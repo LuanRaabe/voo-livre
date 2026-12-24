@@ -30,6 +30,7 @@ import type { Species } from './species';
 import type { BirdPose } from './animation';
 import { foldCurves, blinkAmount, wingFlapAngles } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
+import { Rng } from '../core/rng';
 import { mergeParts, Part } from '../world/mergeGeo';
 import { CROW_VERTS_B64, CROW_COLORS_B64, CROW_VERT_SCALE, CROW_PARTS } from './crowData';
 import { GULL_VERTS_B64, GULL_COLORS_B64, GULL_VERT_SCALE, GULL_PARTS } from './gullData';
@@ -179,7 +180,10 @@ function partGeometries(cfg: GeneratedBirdConfig): Record<string, any> {
       pos[c * 3 + 2] = verts[v + 2] - pz;
       col[c * 3] = linCols[v]; col[c * 3 + 1] = linCols[v + 1]; col[c * 3 + 2] = linCols[v + 2];
     }
-    tuckSkirt(cfg, name, pos);
+    // Build 16: a malha nova já vem com sobreposição mínima e
+    // tampas recuadas; o recolhimento da build 15 deformava a raiz
+    // da asa e a base da cabeça a cada frame (modelo "quebrado").
+    // tuckSkirt(cfg, name, pos);
     // Normais SUAVES (build 16): acumuladas por vértice da malha
     // indexada antes de expandir — a superfície lê como pelúcia
     // facetada leve, não como vidro quebrado do flat shading.
@@ -216,7 +220,11 @@ function generatedMaterial(cfg: GeneratedBirdConfig): any {
     mat = new THREE.MeshStandardMaterial({
       vertexColors: true, flatShading: false,
       roughness: cfg.roughness, metalness: cfg.metalness,
-      transparent: false, opacity: 1, depthWrite: true, side: THREE.FrontSide,
+      transparent: false, opacity: 1, depthWrite: true,
+      // As asas são lâminas abertas (sem tampa, build 16): com
+      // FrontSide o verso sumia e virava "buraco" ao bater/planejar
+      // inclinado; DoubleSide mostra a face de baixo.
+      side: THREE.DoubleSide,
     });
     matCache.set(cfg.kind, mat);
   }
@@ -351,8 +359,13 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   const qFlap = new THREE.Quaternion(), qInnerInv = new THREE.Quaternion();
 
   group.scale.setScalar(sp.scale);
-  const seed = Math.random() * 100;
-  let flapPhase = Math.random() * 6;
+  // RNG com seed da ave: mesma distribuição do Math.random, mas
+  // reproduzível. Cada ave recebe uma seed única (opts.rng), então
+  // a fase de batida e as micro-oscilações seguem diferentes entre
+  // aves — sem sincronizar o bando.
+  const rng = opts.rng ?? new Rng('bird:' + cfg.kind);
+  const seed = rng.next() * 100;
+  let flapPhase = rng.next() * 6;
   // Estado suavizado de TODOS os campos da pose (build 15).
   const sm = {
     flap: 0, rate: 1, fold: 0, spread: 0.3, pitch: 0,

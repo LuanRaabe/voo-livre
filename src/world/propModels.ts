@@ -47,28 +47,45 @@ export function propGeometry(name: string, overrides: Record<string, number> = {
   const index = decodeU16(data.indexB64);
   const classes = decodeU8(data.classB64);
   const palette = data.palette.map(p => overrides[p.name] ?? p.color);
-  const tris = index.length / 3;
+  const nv = verts.length / 3;
+  const V = new Float32Array(nv * 3);
+  for (let i = 0; i < nv * 3; i++) V[i] = verts[i] / 1000;
+  // Build 16: a malha simplificada vinha com faces duplicadas
+  // exatas (piscava/z-fighting) e normais por triângulo + flat
+  // shading (visual de origami, "falhas" em todo modelo).
+  // Remove duplicatas e acumula normais por vértice (área como
+  // peso) para o sombreamento liso; a cor continua por face.
+  const seen = new Set<string>();
+  const keep: number[] = [];
+  const acc = new Float32Array(nv * 3);
+  for (let t = 0; t < index.length; t += 3) {
+    const a = index[t], b = index[t + 1], d = index[t + 2];
+    if (a === b || b === d || a === d) continue;
+    const k = [a, b, d].sort((x, y) => x - y).join('_');
+    if (seen.has(k)) continue;
+    seen.add(k);
+    keep.push(t);
+    const ax = V[a * 3], ay = V[a * 3 + 1], az = V[a * 3 + 2];
+    const ux = V[b * 3] - ax, uy = V[b * 3 + 1] - ay, uz = V[b * 3 + 2] - az;
+    const vx = V[d * 3] - ax, vy = V[d * 3 + 1] - ay, vz = V[d * 3 + 2] - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const v of [a, b, d]) { acc[v * 3] += nx; acc[v * 3 + 1] += ny; acc[v * 3 + 2] += nz; }
+  }
+  const tris = keep.length;
   const pos = new Float32Array(tris * 9);
   const nor = new Float32Array(tris * 9);
   const col = new Float32Array(tris * 9);
   const c = new THREE.Color();
-  for (let t = 0; t < tris; t++) {
-    const pts: number[][] = [];
+  for (let j = 0; j < tris; j++) {
+    const t = keep[j];
+    c.setHex(palette[classes[t / 3]] ?? 0xffffff);
     for (let k = 0; k < 3; k++) {
-      const vi = index[t * 3 + k] * 3;
-      pts.push([verts[vi] / 1000, verts[vi + 1] / 1000, verts[vi + 2] / 1000]);
-    }
-    const [a, b, d] = pts;
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const ln = Math.hypot(nx, ny, nz) || 1;
-    nx /= ln; ny /= ln; nz /= ln;
-    c.setHex(palette[classes[t]] ?? 0xffffff);
-    for (let k = 0; k < 3; k++) {
-      const o = t * 9 + k * 3;
-      pos[o] = pts[k][0]; pos[o + 1] = pts[k][1]; pos[o + 2] = pts[k][2];
-      nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz;
+      const v = index[t + k];
+      const o = j * 9 + k * 3;
+      pos[o] = V[v * 3]; pos[o + 1] = V[v * 3 + 1]; pos[o + 2] = V[v * 3 + 2];
+      let nx = acc[v * 3], ny = acc[v * 3 + 1], nz = acc[v * 3 + 2];
+      const ln = Math.hypot(nx, ny, nz) || 1;
+      nor[o] = nx / ln; nor[o + 1] = ny / ln; nor[o + 2] = nz / ln;
       col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
     }
   }
@@ -85,8 +102,10 @@ let material: any = null;
 export function propMaterial(): any {
   // DoubleSide: interior da barraca e tecido da cadeira/copa são
   // superfícies finas do modelo gerado; custo pequeno nos counts atuais.
+  // Build 16: sombreamento liso (normais por vértice) e DoubleSide
+  // para superfícies finas do modelo gerado (tecido/folha).
   if (!material) material = new THREE.MeshLambertMaterial({
-    vertexColors: true, flatShading: true, side: THREE.DoubleSide,
+    vertexColors: true, side: THREE.DoubleSide,
   });
   return material;
 }

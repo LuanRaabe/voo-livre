@@ -6,6 +6,7 @@
 // transição alguma, jogador e bots inclusos.
 import type { Species } from './species';
 import type { BirdPose } from './animation';
+import type { Rng } from '../core/rng';
 import { createPigeon } from './pigeonModel';
 import { createGeneratedBird, GENERATED_CONFIGS } from './generatedModel';
 
@@ -16,6 +17,7 @@ export interface BirdModel {
 }
 export interface BirdModelOptions {
   shadow?: boolean; // bots voando longe não precisam projetar sombra
+  rng?: Rng;        // RNG com seed da ave (fase de batida/seed individual)
 }
 
 // Rota espécie -> modelo, testável sem navegador.

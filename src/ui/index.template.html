@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<link rel="icon" href="data:,">
+<title>Voo Livre</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="radar"></div>
+<canvas id="minimap" width="192" height="192"></canvas>
+<div id="loading">Carregando a cidade…</div>
+<div id="pause"><div id="pause-card">
+  <h2>Pausa</h2>
+  <div id="pause-stats"></div>
+  <p id="pause-help">Câmera: arrasta na área livre pra ver o pássaro de outro ângulo · pinça/roda dá zoom · toque duplo reseta. Pousado ele anda com W/S ou joystick pra cima/baixo; parado, faz gestos e em 2 min dorme.</p>
+  <p id="pause-credits">Pombo, corvo e gaivota gerados a partir de referências próprias e animados por código.</p>
+  <button id="btn-resume">Continuar voando</button>
+  <button id="btn-restart">Recomeçar o voo</button>
+  <button id="btn-menu">Trocar pássaro / cidade</button>
+</div></div>
+<div id="error-overlay"></div>
+<!-- URLs versionadas por hash de conteúdo (tools/build.ts): republicar
+     muda o nome do arquivo, então o aparelho nunca roda bundle em cache. -->
+<script src="assets/__THREE_FILE__"></script>
+<script src="assets/__BUNDLE_FILE__"></script>
+</body>
+</html>

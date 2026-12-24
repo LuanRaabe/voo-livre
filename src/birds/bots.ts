@@ -1,0 +1,104 @@
+// Outros pássaros (bots locais, singleplayer sempre). A maioria
+// voa em bando; três pousam/nadam perto do jogador e usam a mesma
+// máquina de idle/sono do jogador (build 8) — gesto sorteado,
+// asas fechadas, soneca com o tempo. Custo por frame desprezível.
+import type { BirdModel } from './birdModel';
+import { createBirdModel } from './birdModel';
+import { flightPose, playerPose } from './animation';
+import { createIdleState, stepIdle, IdleState } from './idle';
+import { SPECIES } from './species';
+interface Bot {
+  model: BirdModel; cx: number; cz: number; r: number; h: number;
+  a: number; speed: number; dir: number;
+  ox: number; oy: number; oz: number; // desvio de colisão, decai
+  ground: boolean;                    // pousa/nada perto do jogador
+  gx: number; gz: number; heading: number;
+  idle: IdleState; cycleT: number;    // relógio pousa<->voa
+  swimming: boolean;
+}
+export interface BotGround {
+  surfaceAt(x: number, z: number, refY?: number): number;
+  cellAt(x: number, z: number): string;
+}
+export class Bots {
+  bots: Bot[] = [];
+  group = new THREE.Group();
+  constructor(count = 10) {
+    for (let i = 0; i < count; i++) {
+      const sp = SPECIES[i % SPECIES.length];
+      // Mesmo modelo fofo do jogador; bots voando longe não projetam
+      // sombra (draw calls), os três de chão projetam.
+      const model = createBirdModel(sp, { shadow: i >= count - 3 });
+      this.group.add(model.group);
+      this.bots.push({
+        model, cx: 0, cz: 0, r: 40 + (i % 5) * 26, h: 34 + (i % 4) * 13,
+        a: (i / count) * Math.PI * 2, speed: 0.16 + (i % 3) * 0.035, dir: i % 2 ? 1 : -1,
+        ox: 0, oy: 0, oz: 0,
+        ground: i >= count - 3, gx: 0, gz: 0, heading: i * 2.1,
+        idle: createIdleState(), cycleT: 14 + i * 9, swimming: false,
+      });
+    }
+  }
+  // O bando acompanha a região do jogador, circulando em térmicas.
+  // ground (opcional): superfície/célula pra bots pousados/nadando.
+  update(dt: number, t: number, px: number, pz: number, ground?: BotGround) {
+    for (const b of this.bots) {
+      const decay = Math.exp(-2.2 * dt);
+      b.ox *= decay; b.oy *= decay; b.oz *= decay;
+      if (b.ground && ground) { this.updateGroundBot(b, dt, t, px, pz, ground); continue; }
+      b.cx += (px - b.cx) * dt * 0.05; b.cz += (pz - b.cz) * dt * 0.05;
+      b.a += b.speed * b.dir * dt;
+      const x = b.cx + Math.cos(b.a) * b.r + b.ox, z = b.cz + Math.sin(b.a) * b.r + b.oz;
+      const y = b.h + Math.sin(t * 0.5 + b.a * 3) * 4 + b.oy;
+      b.model.group.position.set(x, y, z);
+      const heading = Math.atan2(-Math.sin(b.a) * b.dir, Math.cos(b.a) * b.dir);
+      b.model.group.rotation.set(0, heading, 0);
+      b.model.animate(t, flightPose(Math.sin(t * 0.7 + b.a * 5) > 0.2 ? 0.8 : 0.05, -0.35 * b.dir), dt);
+    }
+  }
+  private updateGroundBot(b: Bot, dt: number, t: number, px: number, pz: number, ground: BotGround) {
+    b.cycleT -= dt;
+    // Âncora perto do jogador; se ele foi longe, o bot "voa" pra
+    // perto de novo (reposiciona fora do foco, sem teleporte visível
+    // no meio da cena: só quando >70 m).
+    if (Math.hypot(b.gx - px, b.gz - pz) > 70 || (b.gx === 0 && b.gz === 0)) {
+      const a = b.heading * 3.7;
+      b.gx = px + Math.cos(a) * 14; b.gz = pz + Math.sin(a) * 14;
+      b.idle = createIdleState();
+      b.cycleT = 25 + Math.random() * 40;
+    }
+    if (b.cycleT <= 0) { // troca de lugar: pulinho e novo ponto perto
+      const a = Math.random() * Math.PI * 2;
+      b.gx = px + Math.cos(a) * (9 + Math.random() * 12);
+      b.gz = pz + Math.sin(a) * (9 + Math.random() * 12);
+      b.heading = Math.random() * Math.PI * 2;
+      b.cycleT = 25 + Math.random() * 55;
+      b.idle.idleTime = 0; b.idle.sleeping = false; b.idle.wakeHop = 1;
+    }
+    const surf = ground.surfaceAt(b.gx, b.gz, 2);
+    b.swimming = ground.cellAt(b.gx, b.gz) === 'M';
+    const y = surf + 0.24 + b.oy;
+    b.model.group.position.set(b.gx + b.ox, y, b.gz + b.oz);
+    const step = stepIdle(b.idle, dt, {
+      active: true, swimming: b.swimming, hasInput: false, canSleep: true,
+    });
+    b.heading -= step.turnRate * dt;
+    b.model.group.rotation.set(0, b.heading, 0);
+    b.model.animate(t, playerPose({
+      mode: 'landed', flapping: false, bank: 0, flare: 0, crouch: 0,
+      burst: 0, burstProgress: 0, startle: 0, squash: 0, legStep: 0,
+      peck: 0, swimming: b.swimming, idlePose: step.pose,
+    }), dt);
+  }
+  positions() { return this.bots.map(b => b.model.group.position); }
+  // Corpos pra colisão suave; push desvia o bot pro lado oposto.
+  bodies() {
+    return this.bots.map(b => {
+      const p = b.model.group.position;
+      return {
+        x: p.x, y: p.y, z: p.z,
+        push: (dx: number, dz: number) => { b.ox += dx; b.oz += dz; b.oy += 0.35; },
+      };
+    });
+  }
+}

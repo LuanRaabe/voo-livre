@@ -1,0 +1,304 @@
+// Revisão do mundo miúdo (build 6): escala coerente, carros só na
+// rua, props sólidos e colisão dinâmica sem teleporte.
+import { describe, expect, test } from 'bun:test';
+import { generateCity } from '../src/world/generator';
+import { Collision } from '../src/world/collision';
+import { benchPlacements } from '../src/world/props';
+import { speciesById } from '../src/birds/species';
+import { newFlight } from '../src/birds/flight';
+import { stepGround, classifySurfaceContact, STAND_HEIGHT } from '../src/birds/ground';
+import { PEDESTRIAN_HEIGHT, PEDESTRIAN_RADIUS } from '../src/gameplay/pedestrians';
+import { CAR_LENGTH, CAR_HEIGHT, spawnCar, stepCar, footprintOnRoad } from '../src/gameplay/carTraffic';
+import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from '../src/gameplay/dynamicCollision';
+import { detectStartleThreat } from '../src/birds/animation';
+import type { ChunkData } from '../src/world/cityTypes';
+
+describe('escala coerente', () => {
+  test('pássaro < pessoa < carro, envergaduras arcade legíveis', () => {
+    const pombo = speciesById('pombo'), corvo = speciesById('corvo'), gaivota = speciesById('gaivota');
+    const span = (sp: typeof pombo) => sp.wingspan * sp.scale;
+    expect(span(pombo)).toBeLessThan(1);            // pombo < 1 m
+    expect(span(corvo)).toBeGreaterThan(span(pombo));
+    expect(span(gaivota)).toBeGreaterThan(1.3);
+    expect(span(gaivota)).toBeLessThan(1.6);
+    expect(PEDESTRIAN_HEIGHT).toBeGreaterThan(1.6);
+    expect(PEDESTRIAN_HEIGHT).toBeLessThan(1.85);
+    expect(CAR_LENGTH).toBeCloseTo(4.3, 5);
+    expect(span(pombo)).toBeLessThan(PEDESTRIAN_HEIGHT);
+    expect(PEDESTRIAN_HEIGHT).toBeLessThan(CAR_LENGTH);
+    expect(CAR_HEIGHT).toBeLessThan(PEDESTRIAN_HEIGHT); // teto do carro abaixo da cabeça
+  });
+});
+
+describe('carros só na rua', () => {
+  test('spawn alinha na faixa da mão direita conforme a orientação', () => {
+    // Seção S V V S: pista x em [0,8]; rumo +Z -> faixa oeste x=2.
+    const vertical = { cellAt: (x: number) => (x >= 0 && x < 8 ? 'V' : 'S') };
+    const v = spawnCar(vertical, 5, 3, 1, 10)!;
+    expect(v.axis).toBe('z');
+    expect(v.x).toBeCloseTo(2, 5);
+    // Pista horizontal z em [0,8]; rumo +X -> faixa sul z=6.
+    const horizontal = { cellAt: (_x: number, z: number) => (z >= 0 && z < 8 ? 'V' : 'S') };
+    const h = spawnCar(horizontal, 3, 5, 1, 10)!;
+    expect(h.axis).toBe('x');
+    expect(h.z).toBeCloseTo(6, 5);
+    expect(spawnCar(vertical, 40, 3, 1, 10)).toBeNull(); // fora da rua não spawna
+  });
+
+  test('simulação longa nas duas cidades: pegada só sobre V/X', () => {
+    for (const pattern of ['orla', 'centro']) {
+      const { manifest } = generateCity(pattern, pattern === 'orla' ? 'fortaleza-01' : 'centro-01');
+      const grid = new Collision(manifest);
+      let seed = 12345;
+      const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const cars = [];
+      let attempts = 0;
+      while (cars.length < 24 && attempts++ < 4000) {
+        const x = (rng() - 0.5) * 1300, z = (rng() - 0.5) * 1300;
+        const car = spawnCar(grid, x, z, rng() < 0.5 ? 1 : -1, 8 + rng() * 6,
+          rng() < 0.5 ? 'x' : 'z');
+        if (car) cars.push({ car, dist: 0, px: car.x, pz: car.z });
+      }
+      expect(cars.length).toBe(24);
+      let despawns = 0;
+      const dt = 1 / 30;
+      for (let step = 0; step < 90 / dt; step++) {
+        for (const entry of [...cars]) {
+          const result = stepCar(grid, entry.car, dt, rng);
+          if (result === 'despawn') {
+            despawns++;
+            cars.splice(cars.indexOf(entry), 1);
+            continue;
+          }
+          entry.dist += Math.hypot(entry.car.x - entry.px, entry.car.z - entry.pz);
+          entry.px = entry.car.x; entry.pz = entry.car.z;
+          expect(footprintOnRoad(grid, entry.car.x, entry.car.z, entry.car.axis)).toBe(true);
+        }
+      }
+      // Andaram de verdade (não ficaram travados) e quase nunca despawnam.
+      const moved = cars.filter(e => e.dist > 150).length;
+      expect(moved).toBeGreaterThan(18);
+      expect(despawns).toBeLessThan(8); // só saindo do mundo na borda
+    }
+  }, 30000);
+});
+
+describe('props sólidos', () => {
+  const { manifest } = generateCity('orla', 'fortaleza-01');
+  const chunk: ChunkData = {
+    chunk: [6, 6], cells: 'P'.repeat(1024), buildings: [],
+    props: [
+      { kind: 'barraca', x: 4, z: 4, seed: 0 },       // mundo (16,16)
+      { kind: 'guarda-sol', x: 12, z: 4, seed: 1 },   // mundo (48,16)
+      { kind: 'arvore', x: 20, z: 4, seed: 3 },       // mundo (80,16)
+      { kind: 'poste', x: 4, z: 16, seed: 2 },        // mundo (16,64)
+      { kind: 'banco', x: 8, z: 8, seed: 0 },         // mundo (32,32)
+    ],
+    food: [], perches: [],
+  };
+  const collision = new Collision(manifest);
+  collision.rebuild(new Map([['6,6', chunk]]));
+
+  test('barraca é superfície de pouso e parede lateral', () => {
+    expect(collision.surfaceAt(16, 16, 10)).toBeCloseTo(3.5, 5);
+    expect(classifySurfaceContact(4.1, 3.6, collision.surfaceAt(16, 16, 4.1))).toBe('land');
+    const s = newFlight(13.7, 2, 16, Math.PI / 2); // voando pra lateral da barraca
+    expect(collision.resolve(s, 0.34)).toBe(true);
+    expect(s.x).toBeLessThan(13.7); // empurrado pra fora, sem entrar
+    expect(s.y).toBe(2);            // sem snap vertical
+  });
+  test('andando, barraca bloqueia (não atravessa nem teleporta pro teto)', () => {
+    const s = newFlight(10, STAND_HEIGHT, 16, Math.PI / 2);
+    let mode: 'landed' | 'falling' = 'landed';
+    for (let i = 0; i < 240; i++) mode = stepGround(s, mode, 0, 1, collision, 1 / 60);
+    expect(mode).toBe('landed');
+    expect(s.x).toBeLessThan(13.7);
+    expect(s.y).toBeCloseTo(STAND_HEIGHT, 5);
+  });
+  test('guarda-sol: anda por baixo, bate na copa e pousa em cima', () => {
+    expect(collision.surfaceAt(49.6, 16, 0)).toBe(0);        // por baixo da copa: chão
+    expect(collision.surfaceAt(48, 16, 4)).toBeCloseTo(2.78, 5); // em cima: copa
+    const under = newFlight(49.6, STAND_HEIGHT, 16, 0);      // sob a copa, fora da haste
+    expect(collision.resolve(under, 0.34)).toBe(false);
+    const canopy = newFlight(46.2, 2.45, 16, Math.PI / 2);   // voando na altura da copa
+    expect(collision.resolve(canopy, 0.34)).toBe(true);
+    expect(canopy.x).toBeLessThan(45.9);
+  });
+  test('árvore e poste têm tronco sólido; banco também', () => {
+    const trunk = newFlight(79.4, 1.5, 16, Math.PI / 2);
+    expect(collision.resolve(trunk, 0.34)).toBe(true);
+    expect(collision.surfaceAt(80, 16, 9)).toBeGreaterThan(5); // copa é poleiro
+    const pole = newFlight(15.5, 3, 64, Math.PI / 2);
+    expect(collision.resolve(pole, 0.34)).toBe(true);
+    expect(collision.surfaceAt(32, 32, 3)).toBeCloseTo(1.05, 5); // banco do JSON
+    for (const bench of benchPlacements(chunk))
+      expect(collision.surfaceAt(bench.x, bench.z, 3)).toBeGreaterThanOrEqual(1.05);
+  });
+  test('susto não dispara pra prop: só prédio entra na detecção', () => {
+    expect(collision.buildingBoxes.length).toBe(0);
+    expect(collision.propBoxes.length).toBeGreaterThan(0);
+    const s = newFlight(4, 2, 16, Math.PI / 2); s.speed = 20; // de frente pra barraca
+    expect(detectStartleThreat(s, collision.buildingBoxes, 'flying')).toBeNull();
+  });
+});
+
+describe('colisão dinâmica sem teleporte', () => {
+  test('pedestre empurra na horizontal, limitado por frame, y intacto', () => {
+    const s = newFlight(0.2, 1.2, 0, 0);
+    const body = { x: 0, z: 0, r: PEDESTRIAN_RADIUS, h: PEDESTRIAN_HEIGHT };
+    const dt = 1 / 60;
+    const hit = resolveCircleBody(s, body, 0.34, dt);
+    expect(hit.hit).toBe(true);
+    expect(Math.abs(s.x - 0.2)).toBeLessThanOrEqual(11 * dt + 1e-9);
+    expect(s.y).toBe(1.2);
+    for (let i = 0; i < 30; i++) resolveCircleBody(s, body, 0.34, dt);
+    expect(Math.hypot(s.x, s.z)).toBeGreaterThanOrEqual(PEDESTRIAN_RADIUS + 0.34 - 0.01);
+    const above = newFlight(0, PEDESTRIAN_HEIGHT + 0.5, 0, 0);
+    expect(resolveCircleBody(above, body, 0.34, dt).hit).toBe(false);
+  });
+  test('carro empurra pela lateral; acima do teto não empurra (pouso)', () => {
+    const body = { x: 0, z: 0, halfX: 0.95, halfZ: 2.15, h: CAR_HEIGHT };
+    const side = newFlight(1.1, 0.8, 0, 0);
+    const hit = resolveAabbBody(side, body, 0.34, 1 / 60);
+    expect(hit.hit).toBe(true);
+    expect(side.x).toBeGreaterThan(1.1);
+    expect(side.y).toBe(0.8);
+    const roof = newFlight(0, CAR_HEIGHT + STAND_HEIGHT, 0, 0);
+    expect(resolveAabbBody(roof, body, 0.34, 1 / 60).hit).toBe(false);
+  });
+  test('outro pássaro: empurrão suave em 3D', () => {
+    const s = newFlight(0.3, 40, 0, 0);
+    const hit = resolveBirdBody(s, { x: 0, y: 40.2, z: 0 }, 0.95, 1 / 60);
+    expect(hit.hit).toBe(true);
+    expect(s.x).toBeGreaterThan(0.3);
+    expect(s.y).toBe(40);
+    const far = newFlight(5, 40, 0, 0);
+    expect(resolveBirdBody(far, { x: 0, y: 40, z: 0 }, 0.95, 1 / 60).hit).toBe(false);
+  });
+});
+
+describe('pouso em telhado (build 12)', () => {
+  // Regressão da build 11: a colisão lateral rodava antes do teste
+  // de pouso e expulsava o pássaro da footprint ao descer sobre o
+  // telhado. Agora resolveFlightSurface classifica o contato antes.
+  const manifest: any = {
+    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'centro',
+    name: 'Teste', seed: 'teste', cellSize: 4, size: 384, chunkCells: 32,
+    spawn: { x: 0, y: 40, z: 0, heading: 0 },
+    cells: 'S'.repeat(384 * 384), pois: [],
+    sky: '', fog: '', sun: '', ground: '',
+  };
+  const chunk: ChunkData = {
+    chunk: [6, 6], cells: 'S'.repeat(1024),
+    // Prédio 24x24 m, h 30, centrado em (52, 52); telhado em 30,5.
+    buildings: [{ x: 10, z: 10, w: 6, d: 6, h: 30, type: 'predio', palette: 0, roof: 'laje' }],
+    // Barraca (poleiro) centrada em (16, 16), topo em 3,5.
+    props: [{ kind: 'barraca', x: 4, z: 4, seed: 0 }],
+    food: [], perches: [],
+  };
+  const collision = new Collision(manifest);
+  collision.rebuild(new Map([['6,6', chunk]]));
+
+  // Desce em passos de 1/60 como o loop do jogo, sem mover no plano.
+  const descend = (x: number, z: number, y0: number) => {
+    const p = { x, y: y0, z };
+    let contact = 'none', surface = 0, hit = false;
+    for (let i = 0; i < 60 * 20 && contact !== 'land'; i++) {
+      const prevY = p.y;
+      p.y -= 2.2 / 60; // descida do flare
+      ({ contact, surface, hit } = collision.resolveFlightSurface(p, prevY, 0.55));
+    }
+    return { p, contact, surface, hit };
+  };
+
+  test('descendo sobre o centro do telhado pousa, sem empurrão lateral nem snap', () => {
+    const { p, contact, surface, hit } = descend(52, 52, 38);
+    expect(contact).toBe('land');
+    expect(surface).toBeCloseTo(30.5, 5);
+    expect(hit).toBe(false);
+    expect(p.x).toBe(52); // não foi expulso da footprint
+    expect(p.z).toBe(52);
+    expect(p.y).toBeLessThanOrEqual(surface + STAND_HEIGHT);
+    expect(p.y).toBeGreaterThan(surface); // encostou descendo, sem teleporte
+  });
+
+  test('pousado no telhado, anda sobre ele sem cair nem atravessar', () => {
+    const s = newFlight(52, 30.5 + STAND_HEIGHT, 52, Math.PI / 2);
+    let mode: 'landed' | 'falling' = 'landed';
+    for (let i = 0; i < 120; i++) {
+      mode = stepGround(s, mode, 0, 1, collision, 1 / 60);
+      if (mode === 'falling') collision.resolve(s, 0.34); // como no main
+    }
+    expect(mode).toBe('landed');
+    expect(s.x).toBeGreaterThan(53); // andou
+    expect(s.y).toBeCloseTo(30.5 + STAND_HEIGHT, 5); // continua no telhado
+  });
+
+  test('chão e topo de prop (barraca) também pousam descendo de cima', () => {
+    const ground = descend(-40, -40, 6);
+    expect(ground.contact).toBe('land');
+    expect(ground.surface).toBe(0);
+    expect(ground.p.x).toBe(-40);
+    const stall = descend(16, 16, 9);
+    expect(stall.contact).toBe('land');
+    expect(stall.surface).toBeCloseTo(3.5, 5);
+    expect(stall.p.x).toBe(16);
+    expect(stall.hit).toBe(false);
+  });
+
+  test('entrando pela lateral abaixo do telhado é parede, não pouso', () => {
+    const p = { x: 41.6, y: 20, z: 52 }; // dentro da footprint, abaixo do topo
+    const r = collision.resolveFlightSurface(p, 20, 0.55);
+    expect(r.contact).toBe('wall');
+    expect(r.hit).toBe(true);
+    expect(p.x).toBeLessThan(41.6); // empurrado pra fora, sem subir pro telhado
+    expect(p.y).toBe(20);
+  });
+
+  test('pouso por espécie (build 13): telhado, chão e prop p/ as três aves', () => {
+    // A classificação de superfície é a mesma p/ qualquer espécie
+    // (STAND_HEIGHT fixo); o teste roda a descida completa por
+    // espécie p/ travar regressão se a escala/pouso divergir.
+    for (const id of ['pombo', 'corvo', 'gaivota']) {
+      const sp = speciesById(id);
+      expect(sp.scale, id).toBeGreaterThan(0);
+      const roof = descend(52, 52, 38);
+      expect(roof.contact, id).toBe('land');
+      expect(roof.surface, id).toBeCloseTo(30.5, 5);
+      expect(roof.p.x, id).toBe(52);
+      const ground = descend(-40, -40, 6);
+      expect(ground.contact, id).toBe('land');
+      expect(ground.surface, id).toBe(0);
+      const stall = descend(16, 16, 9);
+      expect(stall.contact, id).toBe('land');
+      expect(stall.surface, id).toBeCloseTo(3.5, 5);
+      // Caminhada no telhado sem cair, por espécie.
+      const s = newFlight(52, 30.5 + STAND_HEIGHT, 52, Math.PI / 2);
+      let mode: 'landed' | 'falling' = 'landed';
+      for (let i = 0; i < 120; i++) {
+        mode = stepGround(s, mode, 0, 1, collision, 1 / 60);
+        if (mode === 'falling') collision.resolve(s, 0.34);
+      }
+      expect(mode, id).toBe('landed');
+      expect(s.y, id).toBeCloseTo(30.5 + STAND_HEIGHT, 5);
+    }
+  });
+
+  test('gaivota pousa na água (superfície do mar), as outras não têm waterLanding', () => {
+    const seaManifest: any = { ...manifest, pattern: 'orla', cells: 'M'.repeat(384 * 384) };
+    const sea = new Collision(seaManifest);
+    sea.rebuild(new Map([['6,6', { ...chunk, buildings: [], props: [] }]]));
+    const p = { x: 52, y: 4, z: 52 };
+    let contact = 'none', surface = 0;
+    for (let i = 0; i < 60 * 10 && contact !== 'land'; i++) {
+      const prevY = p.y;
+      p.y -= 2.2 / 60;
+      ({ contact, surface } = sea.resolveFlightSurface(p, prevY, 0.55));
+    }
+    expect(contact).toBe('land');
+    expect(surface).toBeCloseTo(-0.35, 5); // nível do mar
+    expect(speciesById('gaivota').waterLanding).toBe(true);
+    expect(speciesById('corvo').waterLanding).toBe(false);
+    expect(speciesById('pombo').waterLanding).toBe(false);
+  });
+});

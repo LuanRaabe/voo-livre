@@ -1,0 +1,107 @@
+// Tela de escolha: pássaro + padrão de cidade, minimapa do grid, seed.
+import { SPECIES } from '../birds/species';
+import { PATTERNS } from '../world/generator';
+import { drawMinimap } from '../world/minimap';
+import type { CityManifest } from '../world/cityTypes';
+import { BUILD_LABEL } from '../core/version';
+
+export interface MenuSelection { birdId: string; patternId: string; seed: string; generated: boolean; }
+const STAT_LABELS: [string, string][] = [['velocidade', 'Velocidade'], ['agilidade', 'Agilidade'], ['planeio', 'Planeio'], ['fome', 'Apetite']];
+
+export class Menu {
+  el: HTMLElement;
+  selection: MenuSelection = { birdId: 'pombo', patternId: 'orla', seed: PATTERNS.orla.officialSeed, generated: false };
+  private manifests: Record<string, CityManifest> = {};
+  constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
+              private onNewCity: (patternId: string) => CityManifest) {
+    this.el = document.createElement('div');
+    this.el.id = 'menu';
+    this.el.innerHTML = `
+      <div id="menu-inner">
+        <h1>Voo Livre</h1>
+        <p class="menu-sub">Escolhe o pássaro e a cidade. Come, plana e acerta cocô em quem passar.</p>
+        <h2>Pássaro</h2>
+        <div id="bird-cards"></div>
+        <h2>Cidade</h2>
+        <div id="city-cards"></div>
+        <div id="menu-actions">
+          <button id="btn-new-city">Nova cidade (outra seed)</button>
+          <button id="btn-fly">Voar</button>
+        </div>
+        <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro (pinça/roda = zoom, toque duplo reseta). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
+        <p class="build-tag">${BUILD_LABEL}</p>
+      </div>`;
+    parent.appendChild(this.el);
+    this.renderBirds(); this.renderCities();
+    (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => this.onFly({ ...this.selection }));
+    (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
+      const manifest = this.onNewCity(this.selection.patternId);
+      this.manifests[this.selection.patternId] = manifest;
+      this.selection.seed = manifest.seed; this.selection.generated = true;
+      this.renderCities();
+    });
+  }
+  setManifest(patternId: string, manifest: CityManifest) {
+    this.manifests[patternId] = manifest;
+    if (this.selection.patternId === patternId && !this.selection.generated) this.selection.seed = manifest.seed;
+    this.renderCities();
+  }
+  setVisible(v: boolean) { this.el.style.display = v ? 'block' : 'none'; }
+  private renderBirds() {
+    const wrap = this.el.querySelector('#bird-cards')!;
+    wrap.innerHTML = '';
+    for (const sp of SPECIES) {
+      const card = document.createElement('button');
+      card.className = 'bird-card' + (this.selection.birdId === sp.id ? ' selected' : '');
+      const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+      const bodyC = hex(sp.colors.body), covertC = hex(sp.colors.covert);
+      const headC = hex(sp.colors.head), beakC = hex(sp.colors.beak);
+      const bellyC = hex(sp.colors.belly), legC = hex(sp.colors.leg);
+      const eyeC = hex(sp.colors.eye), tailC = hex(sp.colors.tail);
+      // Silhueta fofa de perfil, igual ao modelo novo: corpo gordinho,
+      // cabeça grande, asa dobrada sobre o flanco e pezinhos.
+      const beakTip = sp.id === 'pombo' ? 106 : 112;
+      card.innerHTML = `
+        <svg viewBox="0 0 120 54" class="bird-svg" aria-hidden="true">
+          <path d="M10 38 L34 29 L36 42 L14 45Z" fill="${tailC}" stroke="#40586b" stroke-width="1.5"/>
+          <ellipse cx="58" cy="32" rx="27" ry="15" fill="${bodyC}" stroke="#40586b" stroke-width="1.5" transform="rotate(-7 58 32)"/>
+          <ellipse cx="64" cy="38" rx="17" ry="9" fill="${bellyC}"/>
+          <path d="M38 24 Q64 14 80 29 Q62 43 42 39 Q34 31 38 24Z" fill="${covertC}" stroke="#40586b" stroke-width="1.4"/>
+          <circle cx="85" cy="19" r="11.5" fill="${headC}" stroke="#40586b" stroke-width="1.5"/>
+          <path d="M95 16 L${beakTip} 20 L95 24Z" fill="${beakC}" stroke="#40586b" stroke-width="1"/>
+          <circle cx="88" cy="17" r="2.4" fill="${eyeC}"/>
+          <circle cx="88.8" cy="16.2" r="0.8" fill="#fff"/>
+          <path d="M56 46 L56 51 M52 51 L60 51 M68 46 L68 51 M64 51 L72 51" stroke="${legC}" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <strong>${sp.name}</strong>
+        <span class="tagline">${sp.tagline}</span>
+        ${STAT_LABELS.map(([k, label]) => `
+          <span class="stat"><span>${label}</span><span class="stat-bar"><i style="width:${(sp.stats as any)[k] * 20}%"></i></span></span>`).join('')}`;
+      card.addEventListener('click', () => { this.selection.birdId = sp.id; this.renderBirds(); });
+      wrap.appendChild(card);
+    }
+  }
+  private renderCities() {
+    const wrap = this.el.querySelector('#city-cards')!;
+    wrap.innerHTML = '';
+    for (const pat of Object.values(PATTERNS)) {
+      const card = document.createElement('button');
+      card.className = 'city-card' + (this.selection.patternId === pat.id ? ' selected' : '');
+      const manifest = this.manifests[pat.id];
+      card.innerHTML = `
+        <canvas width="144" height="144"></canvas>
+        <span class="city-info"><strong>${pat.name}</strong>
+        <span class="tagline">${pat.description}</span>
+        <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada agora)' : ''}</span></span>`;
+      if (manifest) drawMinimap(card.querySelector('canvas')!, manifest);
+      card.addEventListener('click', () => {
+        this.selection.patternId = pat.id;
+        const m = this.manifests[pat.id];
+        this.selection.seed = m ? m.seed : pat.officialSeed;
+        this.selection.generated = !!(m && m.seed !== pat.officialSeed);
+        this.renderCities();
+      });
+      wrap.appendChild(card);
+    }
+  }
+}

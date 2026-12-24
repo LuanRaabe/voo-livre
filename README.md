@@ -1,0 +1,79 @@
+# Voo Livre
+
+Jogo de voo de pássaro no navegador, inspirado em Fly Like a Bird 3, com
+arte e código próprios. Sempre singleplayer (outros pássaros são bots locais).
+
+**Build 13:** item 3 da fila — corvo e gaivota gerados no
+Hunyuan3D integrados pelo mesmo pipeline corrigido da build 12
+(simplificados p/ 2.500 tri com QEM pesado por área², segmentados
+com saias/tampas e zero arestas de borda, cabeça endireitada com
+olhos escuros grandes simétricos, asas em dois segmentos, pintura
+nas cores das referências: corvo preto-azulado com brilho roxo na
+garganta, gaivota branca de pontas de asa pretas, bico amarelo com
+mancha vermelha e pés rosas palmados; nada com asa dobrada). O
+modelo procedural antigo foi removido — as três aves são geradas,
+jogador e bots. Pipeline em `tools/bird-model/`. Pombo da build 12
+e cidade inalterados. Próximo item da fila: estruturas.
+
+**Build 12:** correção do pombo após teste no aparelho. A build 11
+segmentava a malha com cortes secos (cascas abertas + pedaço da
+cabeça preso no corpo/asa): rosto vazado ao girar a cabeça, olhos
+posicionados no referencial errado e partes estáticas parecendo o
+modelo antigo. Agora a segmentação tem sobreposição e tampa em
+todas as juntas (nenhuma aresta de borda), cabeça inteira
+endireitada com olhos simétricos, asas em dois segmentos (ombro +
+ponta: batida com atraso, dobra em dois tempos) e pernas sempre
+presentes. Também corrige o pouso em telhado: a colisão lateral
+rodava antes do teste de pouso e expulsava o pássaro da footprint
+do prédio ao descer sobre o telhado — contato de superfície agora
+é classificado antes (`resolveFlightSurface`), com teste
+automatizado de descida/pouso/caminhada em telhado.
+
+**Build 11:** primeiro item da fila de modelos — o pombo gerado no
+Hunyuan3D a partir de referência própria (asas em V, rabo em leque)
+foi integrado: simplificado de 10.000 p/ 2.500 triângulos, pintado
+por face nas cores da referência e segmentado do próprio modelo
+(asas/cabeça/rabo/pernas com pivôs, sem enxerto), ligado no sistema
+de animação por código (voo, planeio, flare, decolagem, susto,
+caminhada com vai-e-vem de cabeça, asa dobrada pousado, idle, sono
+com Zzz, piscar). Corvo e gaivota seguem os procedurais da build 10
+até os próximos itens da fila (`FILA-MODELOS.md`). Pipeline em
+`tools/pombo-model/`.
+
+**V1:** 3 pássaros (pombo, corvo, gaivota) × 2 padrões de cidade (Orla e
+Centro), cidade como grid JSON schema v2 gerado por seed (célula de
+4 m, tipos C/V/S/X/P/A/I/M/E, manifest + 144 chunks),
+streaming controlado (raio 2, máx. 25 chunks na cena), voo arcade, fome/
+energia, comida com radar, cocô com pontos, pedestres, carros, bots,
+pouso/decolagem, pausa, sons procedurais e controles touch.
+
+## Comandos (bun)
+
+```bash
+bun tools/generate-city.ts   # seed + padrão -> data/cities/<padrão>/ (manifest + chunks)
+bun tools/validate-city.ts   # valida os JSONs salvos
+bun test                     # gerador determinístico, voo, streamer
+bun tools/build.ts           # bundle + cidades -> dist-space/ e publica no espaço
+```
+
+Scripts npm equivalentes em `package.json` (`dev`, `typecheck`, `build`,
+`generate`, `validate`, `test`). O build usa o bundler do bun (TypeScript
+direto, sem framework); `typecheck` usa `tsc --noEmit` quando o TypeScript
+estiver instalado.
+
+## Estrutura
+
+Ver `PLANO.md` — fonte modular em `src/` (core, world, birds, gameplay,
+camera, ui, audio), gerador em `tools/` com padrões em `tools/patterns/`,
+cidades oficiais em `data/cities/`, testes em `tests/`. O espaço final é
+`index.html` + `assets/` (bundle, three.min.js local e os JSONs em
+`assets/cities/...`, buscados via fetch relativo por chunk).
+
+## Controles
+
+Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa ·
+Shift mergulho rápido · E pousa/decola · F cocô · Esc/P pausa · M som ·
+` ou F9 debug. Pousado: W anda, S ré. Arrastar na área livre gira a
+câmera ao redor do pássaro (pinça/roda = zoom, toque duplo reseta).
+Celular: joystick virtual + botões Asa/Cocô/Pouso/Mergulho. Parado por
+2 minutos, o pássaro dorme (sai Zzz); qualquer comando acorda.

@@ -1,0 +1,329 @@
+// Tráfego de carros como lógica pura: faixa da mão direita sobre o
+// asfalto desenhado (world/street.ts), pegada inteira checada contra a
+// superfície antes de avançar, virada planejada antes do cruzamento
+// pra sair já alinhado na faixa nova, retorno só em rua simples (nunca
+// por cima do canteiro) e freio pra pedestre na zebra.
+// Testável sem navegador.
+import { CONFIG } from '../config';
+import { StreetNetwork, worldToCell } from '../world/street';
+
+const CS = CONFIG.cellSize, N = CONFIG.cityCells;
+export const CAR_LENGTH = 4.3;
+export const CAR_WIDTH = 1.9;
+export const CAR_HEIGHT = 1.55;
+
+export interface RoadGrid {
+  cellAt(x: number, z: number): string;
+  street?: StreetNetwork;
+}
+export type CarAxis = 'x' | 'z';
+export interface CarState {
+  x: number; z: number;          // centro do carro (já na faixa)
+  axis: CarAxis; dir: 1 | -1;
+  speed: number;
+  heading: number;               // rotation.y do modelo
+  uturnT: number;                // >0 fazendo retorno
+  uturnFrom: number; uturnTo: number; uturnDir: 1 | -1;
+  uturnHeadingFrom: number;
+  // Virada planejada: ao alcançar pendingAt no eixo atual, troca pro
+  // eixo/sentido novos já na faixa de saída.
+  pendingAxis: CarAxis | null;
+  pendingDir: 1 | -1;
+  pendingAt: number;
+  decidedCluster: number;        // cruzamento já avaliado (não sorteia de novo)
+}
+
+const cellIndex = (c: number) => Math.floor(c / CS + N / 2);
+const cellCenter = (i: number) => (i - N / 2 + 0.5) * CS;
+const headingFor = (axis: CarAxis, dir: number) =>
+  axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+
+// Pontos da pegada do carro (cantos + bordas + centro).
+export function carFootprintPoints(x: number, z: number, axis: CarAxis): [number, number][] {
+  const hl = CAR_LENGTH / 2 + 0.12, hw = CAR_WIDTH / 2 + 0.12;
+  const pts: [number, number][] = [[x, z]];
+  for (const along of [-hl, -hl / 2, 0, hl / 2, hl])
+    for (const side of [-hw, hw])
+      pts.push(axis === 'z' ? [x + side, z + along] : [x + along, z + side]);
+  return pts;
+}
+// Pegada inteira sobre pista/faixa de pedestre (células V/X da grid).
+export function footprintOnRoad(grid: RoadGrid, x: number, z: number, axis: CarAxis): boolean {
+  const pts = carFootprintPoints(x, z, axis);
+  if (grid.street) return pts.every(([px, pz]) => grid.street!.isDrivable(px, pz));
+  return pts.every(([px, pz]) => 'VX'.includes(grid.cellAt(px, pz)));
+}
+
+// Continuidade da rua nos dois eixos a partir da célula atual.
+function continuity(grid: RoadGrid, x: number, z: number, axis: CarAxis): number {
+  const cx = cellIndex(x), cz = cellIndex(z);
+  let n = 0;
+  for (const s of [1, -1])
+    for (let k = 1; k <= 3; k++) {
+      const px = axis === 'x' ? cellCenter(cx + s * k) : x;
+      const pz = axis === 'z' ? cellCenter(cz + s * k) : z;
+      if (!'VX'.includes(grid.cellAt(px, pz))) break;
+      n++;
+    }
+  return n;
+}
+// Orientação da rua no ponto: eixo com mais continuidade. null se
+// não é rua ou é célula isolada sem saída.
+export function roadAxisAt(grid: RoadGrid, x: number, z: number): CarAxis | null {
+  if (!'VX'.includes(grid.cellAt(x, z))) return null;
+  if (grid.street) {
+    const info = grid.street.infoAtCell(worldToCell(x), worldToCell(z));
+    if (info) {
+      if (info.vertical && !info.horizontal) return 'z';
+      if (info.horizontal && !info.vertical) return 'x';
+      if (info.intersection) return continuity(grid, x, z, 'z') >= continuity(grid, x, z, 'x') ? 'z' : 'x';
+    }
+  }
+  const vx = continuity(grid, x, z, 'x'), vz = continuity(grid, x, z, 'z');
+  if (vx === 0 && vz === 0) return null;
+  return vz >= vx ? 'z' : 'x';
+}
+
+// Coordenada lateral do centro da faixa da mão direita — a mesma
+// geometria do asfalto desenhado (street.ts). Mão direita: rumo +Z ->
+// faixa em -X; rumo +X -> faixa em +Z. Avenida: pista do lado direito,
+// faixa externa dela.
+export function laneLateralFor(grid: RoadGrid, x: number, z: number, axis: CarAxis, dir: number): number {
+  if (grid.street) return grid.street.laneLateralAtWorld(x, z, axis, dir);
+  // Grade falsa dos testes unitários: seção S V V S em células de 4 m.
+  const lateral = axis === 'z' ? x : z;
+  const idx = cellIndex(lateral);
+  let lo = idx, hi = idx;
+  const isRoad = (i: number) => axis === 'z'
+    ? 'VX'.includes(grid.cellAt(cellCenter(i), z))
+    : 'VX'.includes(grid.cellAt(x, cellCenter(i)));
+  while (lo > 0 && isRoad(lo - 1)) lo--;
+  while (hi < N - 1 && isRoad(hi + 1)) hi++;
+  if (hi - lo >= 3) { // avenida: faixa externa da pista da mão direita
+    if (axis === 'z') return dir > 0 ? cellCenter(lo) : cellCenter(hi);
+    return dir > 0 ? cellCenter(hi) : cellCenter(lo);
+  }
+  const center = (cellCenter(lo) + cellCenter(hi)) / 2;
+  return center + (axis === 'z' ? -2 * dir : 2 * dir);
+}
+
+function isDivided(grid: RoadGrid, c: CarState): boolean {
+  if (!grid.street) return false;
+  return grid.street.roadGroupSpan(worldToCell(c.x), worldToCell(c.z), c.axis).length >= 4;
+}
+
+export function spawnCar(grid: RoadGrid, x: number, z: number,
+  dir: 1 | -1, speed: number, preferredAxis?: CarAxis): CarState | null {
+  if (!'VX'.includes(grid.cellAt(x, z))) return null;
+  let axis: CarAxis | null;
+  if (grid.street) {
+    // Orientação real da via: avenida horizontal não aceita carro
+    // nascendo atravessado só porque tem 2 células de largura.
+    const info = grid.street.infoAtCell(worldToCell(x), worldToCell(z));
+    if (!info) return null;
+    if (info.intersection) axis = preferredAxis || 'z';
+    else if (info.vertical) axis = 'z';
+    else if (info.horizontal) axis = 'x';
+    else return null;
+  } else {
+    axis = preferredAxis && continuity(grid, x, z, preferredAxis) > 0
+      ? preferredAxis : roadAxisAt(grid, x, z);
+  }
+  if (!axis) return null;
+  const lateral = laneLateralFor(grid, x, z, axis, dir);
+  let cx = axis === 'z' ? lateral : x;
+  let cz = axis === 'z' ? z : lateral;
+  if (!footprintOnRoad(grid, cx, cz, axis)) {
+    // Tenta o centro da célula no eixo longitudinal.
+    if (axis === 'z') cz = cellCenter(cellIndex(z)); else cx = cellCenter(cellIndex(x));
+    if (!footprintOnRoad(grid, cx, cz, axis)) return null;
+  }
+  return {
+    x: cx, z: cz, axis, dir, speed, heading: headingFor(axis, dir),
+    uturnT: 0, uturnFrom: 0, uturnTo: 0, uturnDir: dir, uturnHeadingFrom: 0,
+    pendingAxis: null, pendingDir: dir, pendingAt: 0, decidedCluster: -1,
+  };
+}
+
+// Planeja a virada no cruzamento à frente: escolhe o sentido de saída
+// e o ponto exato de virar (a linha da faixa de saída), pra sair do
+// cruzamento já alinhado sem cortar calçada/canteiro.
+function planTurn(grid: RoadGrid, c: CarState, rng: () => number) {
+  if (!grid.street || c.pendingAxis) return;
+  const ahead = grid.street.intersectionAhead(c.x, c.z, c.axis, c.dir, 26);
+  if (!ahead || ahead.entryDist > 22 || ahead.cluster.id === c.decidedCluster) return;
+  const cl = ahead.cluster;
+  c.decidedCluster = cl.id;
+  const straightLeg = c.axis === 'z'
+    ? (c.dir > 0 ? cl.legs.south : cl.legs.north)
+    : (c.dir > 0 ? cl.legs.east : cl.legs.west);
+  const mustTurn = straightLeg.length === 0;
+  if (!mustTurn && rng() >= 0.38) return;
+  const turnAxis: CarAxis = c.axis === 'z' ? 'x' : 'z';
+  const dirs: (1 | -1)[] = rng() < 0.5 ? [1, -1] : [-1, 1];
+  const longitudinal = c.axis === 'z' ? c.z : c.x;
+  for (const dir of dirs) {
+    const leg = turnAxis === 'x'
+      ? (dir > 0 ? cl.legs.east : cl.legs.west)
+      : (dir > 0 ? cl.legs.south : cl.legs.north);
+    if (!leg.length) continue;
+    // Faixa de saída medida na perna de destino.
+    const legCell = leg[Math.floor(leg.length / 2)];
+    const lane = grid.street.laneLateralAtCell(legCell.x, legCell.z, turnAxis, dir);
+    const distToTurn = (lane - longitudinal) * c.dir;
+    if (distToTurn < CAR_LENGTH / 2 + 0.6) continue; // tarde demais pra essa saída
+    // Pegada virada no ponto de virada precisa caber no asfalto.
+    const tx = c.axis === 'z' ? c.x : lane;
+    const tz = c.axis === 'z' ? lane : c.z;
+    if (!footprintOnRoad(grid, tx, tz, turnAxis)) continue;
+    // A pegada na aproximação também precisa caber (T da orla: virar
+    // pra pista distante encostaria o para-choque no calçadão).
+    if (!footprintOnRoad(grid, tx, tz, c.axis)) continue;
+    c.pendingAxis = turnAxis;
+    c.pendingDir = dir;
+    c.pendingAt = lane;
+    return;
+  }
+}
+
+// Virada imediata (entroncamento onde o plano não coube / grade falsa):
+// só se a pegada virada e o avanço seguinte couberem no asfalto.
+function tryTurn(grid: RoadGrid, c: CarState, rng: () => number): boolean {
+  // Com rede urbana, virada imediata só dentro de cruzamento: rua
+  // interrompida por praça/mercado faz retorno na faixa, não vira
+  // pra cima do lote.
+  if (grid.street) {
+    const info = grid.street.infoAtCell(worldToCell(c.x), worldToCell(c.z));
+    if (!info || !info.intersection) return false;
+  }
+  const axis: CarAxis = c.axis === 'z' ? 'x' : 'z';
+  const dirs: (1 | -1)[] = rng() < 0.5 ? [1, -1] : [-1, 1];
+  for (const dir of dirs) {
+    if (!footprintOnRoad(grid, c.x, c.z, axis)) continue;
+    // Não vira pra pista de mão contrária da avenida.
+    if (grid.street) {
+      const lane = laneLateralFor(grid, c.x, c.z, axis, dir);
+      const lateral = axis === 'z' ? c.x : c.z;
+      if (Math.abs(lane - lateral) > 4.5) continue;
+    }
+    const ax = c.x + (axis === 'x' ? dir * 1.6 : 0);
+    const az = c.z + (axis === 'z' ? dir * 1.6 : 0);
+    if (!footprintOnRoad(grid, ax, az, axis)) continue;
+    c.axis = axis; c.dir = dir; c.heading = headingFor(axis, dir);
+    c.pendingAxis = null;
+    return true;
+  }
+  return false;
+}
+
+export interface CrossingPedestrian { x: number; z: number; crosswalkId: number; }
+// Freio pra pedestre atravessando na zebra à frente: desacelera e para
+// antes da linha de retenção; quem já está sobre a zebra sai dela
+// devagar em vez de parar em cima. Sem pedestre, 1 (sem freio).
+export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
+  peds: CrossingPedestrian[]): number {
+  if (!grid.street || !peds.length) return 1;
+  let scale = 1;
+  for (const ped of peds) {
+    const cw = grid.street.crosswalks[ped.crosswalkId];
+    if (!cw || cw.roadAxis !== c.axis) continue;
+    const r = cw.rect;
+    if (ped.x < r.minX - 0.4 || ped.x > r.maxX + 0.4 ||
+        ped.z < r.minZ - 0.4 || ped.z > r.maxZ + 0.4) continue;
+    const lateral = c.axis === 'z' ? c.x : c.z;
+    const latMin = c.axis === 'z' ? r.minX : r.minZ;
+    const latMax = c.axis === 'z' ? r.maxX : r.maxZ;
+    if (lateral < latMin - 0.6 || lateral > latMax + 0.6) continue;
+    const longitudinal = c.axis === 'z' ? c.z : c.x;
+    // Coordenada do CENTRO do carro parado com o para-choque antes
+    // da linha de retenção.
+    const stopCoord = c.dir > 0
+      ? (c.axis === 'z' ? r.minZ : r.minX) - 1.1 - CAR_LENGTH / 2
+      : (c.axis === 'z' ? r.maxZ : r.maxX) + 1.1 + CAR_LENGTH / 2;
+    const dist = (stopCoord - longitudinal) * c.dir;
+    if (dist < -CAR_LENGTH) continue;          // já passou da zebra
+    if (dist < 0) scale = Math.min(scale, 0.35); // sobre a zebra: sai devagar
+    else if (dist < 16) scale = Math.min(scale, dist < 0.55 ? 0 : (dist - 0.4) / 9);
+  }
+  return scale;
+}
+
+export type CarStepResult = 'drive' | 'uturn' | 'despawn';
+// Avança um passo. speedScale <1 é freio (cocô, pássaro, zebra).
+// rng decide viradas em cruzamento (injetável pros testes).
+export function stepCar(grid: RoadGrid, c: CarState, dt: number,
+  rng: () => number = Math.random, speedScale = 1): CarStepResult {
+  if (c.uturnT > 0) {
+    c.uturnT = Math.max(0, c.uturnT - dt);
+    const p = 1 - c.uturnT / 0.85;
+    const eased = p * p * (3 - 2 * p);
+    const lateral = c.uturnFrom + (c.uturnTo - c.uturnFrom) * eased;
+    if (c.axis === 'z') c.x = lateral; else c.z = lateral;
+    c.heading = c.uturnHeadingFrom + Math.PI * eased;
+    if (c.uturnT === 0) { c.dir = c.uturnDir; c.heading = headingFor(c.axis, c.dir); }
+    return 'uturn';
+  }
+  let advance = c.speed * speedScale * dt;
+  if (advance > 0) planTurn(grid, c, rng);
+
+  // Avanço em segmentos: pode virar no meio do passo, no ponto
+  // planejado, e continuar já no eixo novo.
+  let guard = 0;
+  while (advance > 0 && guard++ < 3) {
+    const longitudinal = c.axis === 'z' ? c.z : c.x;
+    let segment = advance;
+    let willTurn = false;
+    if (c.pendingAxis) {
+      const distToTurn = (c.pendingAt - longitudinal) * c.dir;
+      if (distToTurn <= advance) {
+        segment = Math.max(0, distToTurn);
+        willTurn = true;
+      }
+    }
+    const laneTarget = laneLateralFor(grid, c.x, c.z, c.axis, c.dir);
+    const lateral = c.axis === 'z' ? c.x : c.z;
+    const align = Math.max(-3.2 * dt, Math.min(3.2 * dt, laneTarget - lateral));
+    const candidates: [number, number][] = [
+      c.axis === 'z' ? [c.x + align, c.z + c.dir * segment] : [c.x + c.dir * segment, c.z + align],
+      c.axis === 'z' ? [c.x, c.z + c.dir * segment] : [c.x + c.dir * segment, c.z],
+    ];
+    let moved = false;
+    for (const [nx, nz] of candidates) {
+      if (footprintOnRoad(grid, nx, nz, c.axis)) { c.x = nx; c.z = nz; moved = true; break; }
+    }
+    if (!moved) break;
+    advance -= segment;
+    if (willTurn && c.pendingAxis) {
+      const turnAxis = c.pendingAxis, turnDir = c.pendingDir;
+      if (footprintOnRoad(grid, c.x, c.z, turnAxis)) {
+        c.axis = turnAxis; c.dir = turnDir;
+        c.heading = headingFor(turnAxis, turnDir);
+        c.pendingAxis = null;
+        continue;
+      }
+      c.pendingAxis = null; // não coube: segue reto / resolve abaixo
+      break;
+    }
+    break;
+  }
+  if (advance <= 0.0001) return 'drive';
+  // Bloqueado: tenta virar (entroncamento) antes de retornar.
+  if (tryTurn(grid, c, rng)) return 'drive';
+  // Fim da rua simples: retorno girando pra faixa oposta. Em avenida
+  // com canteiro não há retorno por cima do canteiro.
+  if (!isDivided(grid, c)) {
+    const newDir = (c.dir * -1) as 1 | -1;
+    const target = laneLateralFor(grid, c.x, c.z, c.axis, newDir);
+    const lateral = c.axis === 'z' ? c.x : c.z;
+    const tx = c.axis === 'z' ? target : c.x;
+    const tz = c.axis === 'z' ? c.z : target;
+    if (footprintOnRoad(grid, tx, tz, c.axis)) {
+      c.uturnT = 0.85;
+      c.uturnFrom = lateral; c.uturnTo = target;
+      c.uturnDir = newDir; c.uturnHeadingFrom = c.heading;
+      c.pendingAxis = null;
+      return 'uturn';
+    }
+  }
+  return 'despawn'; // sem saída nenhuma: quem chama remove longe do jogador
+}

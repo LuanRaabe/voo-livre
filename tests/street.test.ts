@@ -1,0 +1,215 @@
+import { describe, expect, test } from 'bun:test';
+import { generateCity, validateCity } from '../src/world/generator';
+import { manifestSchemaError, CELL_LEGEND } from '../src/world/cityTypes';
+import { Collision } from '../src/world/collision';
+import { centerlineDashAt, crosswalkStripes, worldToCell } from '../src/world/street';
+import { PedestrianWalker } from '../src/gameplay/pedestrianRoutes';
+import { crosswalkBrakeScale, spawnCar } from '../src/gameplay/carTraffic';
+
+const cellAt = (manifest: { cells: string; size: number }, x: number, z: number) =>
+  manifest.cells[z * manifest.size + x];
+
+function rngFrom(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+describe('schema v2 da grid', () => {
+  test('manifest declara schema, geometria e legenda completa', () => {
+    const { manifest } = generateCity('orla', 'fortaleza-01');
+    expect(manifest.schemaVersion).toBe(2);
+    expect(manifest.cellSize).toBe(4);
+    expect(manifest.size).toBe(384);
+    expect(manifest.chunkCells).toBe(32);
+    expect(manifest.legend).toEqual(CELL_LEGEND);
+    expect(Object.keys(manifest.legend).sort()).toEqual(['A', 'C', 'E', 'I', 'M', 'P', 'S', 'V', 'X']);
+    expect(manifestSchemaError(manifest)).toBeNull();
+  });
+
+  test('loader recusa manifest v1 com erro claro', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const v1 = { ...manifest, schemaVersion: 1, cellSize: 16, size: 96, chunkCells: 8 };
+    expect(manifestSchemaError(v1)).toContain('schemaVersion');
+  });
+
+  test('determinístico por seed e válido em seeds novas', () => {
+    const a = generateCity('orla', 'nova-seed');
+    const b = generateCity('orla', 'nova-seed');
+    expect(a.manifest.cells).toEqual(b.manifest.cells);
+    expect(validateCity(a.manifest, a.chunks)).toEqual([]);
+    const c = generateCity('centro', 'outra-seed');
+    expect(validateCity(c.manifest, c.chunks)).toEqual([]);
+  });
+
+  test('seções S V V S e avenida S V V P V V S existem; C nunca encosta em V/X', () => {
+    for (const pattern of ['orla', 'centro'] as const) {
+      const { manifest } = generateCity(pattern, pattern === 'orla' ? 'fortaleza-01' : 'centro-01');
+      const rows = Array.from({ length: manifest.size }, (_, z) =>
+        manifest.cells.slice(z * manifest.size, (z + 1) * manifest.size)).join('\n');
+      const cols = Array.from({ length: manifest.size }, (_, x) =>
+        Array.from({ length: manifest.size }, (_, z) => cellAt(manifest, x, z)).join('')).join('\n');
+      expect(rows + cols).toContain('SVVS');
+      expect(rows + cols).toContain('SVVPVVS');
+      for (let z = 0; z < manifest.size; z++)
+        for (let x = 0; x < manifest.size; x++) {
+          if (cellAt(manifest, x, z) !== 'C') continue;
+          for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
+            const n = nx >= 0 && nz >= 0 && nx < manifest.size && nz < manifest.size ? cellAt(manifest, nx, nz) : undefined;
+            expect(n).not.toBe('V');
+            expect(n).not.toBe('X');
+          }
+        }
+    }
+  });
+
+  test('validador reprova grid quebrada de propósito', () => {
+    const city = generateCity('centro', 'centro-01');
+    const manifest = structuredClone(city.manifest);
+    // Pinta construção encostada na pista.
+    outer: for (let z = 1; z < manifest.size - 1; z++)
+      for (let x = 1; x < manifest.size - 1; x++)
+        if (cellAt(manifest, x, z) === 'S' && cellAt(manifest, x + 1, z) === 'V') {
+          const i = z * manifest.size + x;
+          manifest.cells = manifest.cells.slice(0, i) + 'C' + manifest.cells.slice(i + 1);
+          break outer;
+        }
+    expect(validateCity(manifest, city.chunks).length).toBeGreaterThan(0);
+
+    const chunks = structuredClone(city.chunks);
+    const chunk = chunks.find((c) => c.cells.includes('V'))!;
+    const i = chunk.cells.indexOf('V');
+    chunk.props.push({ kind: 'arvore', x: i % 32 + 0.5, z: Math.floor(i / 32) + 0.5, seed: 0 });
+    expect(validateCity(city.manifest, chunks).some((e) => e.includes('prop'))).toBe(true);
+  });
+});
+
+describe('faixa de pedestre e píer', () => {
+  test('toda zebra liga áreas andáveis e tem listras; há zebra encostada na borda de chunk', () => {
+    for (const pattern of ['orla', 'centro'] as const) {
+      const { manifest } = generateCity(pattern, pattern === 'orla' ? 'fortaleza-01' : 'centro-01');
+      const grid = new Collision(manifest);
+      expect(grid.street.crosswalks.length).toBeGreaterThan(100);
+      for (const cw of grid.street.crosswalks) {
+        expect(cw.endpoints.length).toBeGreaterThanOrEqual(2);
+        for (const e of cw.endpoints)
+          expect('SPAIE').toContain(grid.cellAt(e.x, e.z));
+        expect(crosswalkStripes(cw).length).toBeGreaterThan(0);
+      }
+      const border = grid.street.crosswalks.some((cw) =>
+        [cw.rect.minX, cw.rect.maxX, cw.rect.minZ, cw.rect.maxZ]
+          .some((v) => (v + 768) % 128 === 0));
+      expect(border).toBe(true);
+    }
+  });
+
+  test('linha central é função da coordenada global (contínua entre chunks)', () => {
+    for (let d = -800; d < 800; d += 0.7)
+      expect(centerlineDashAt(d + 6)).toBe(centerlineDashAt(d));
+  });
+
+  test('píer é deck elevado conectado ao calçadão, cercado de mar/areia', () => {
+    const { manifest } = generateCity('orla', 'fortaleza-01');
+    const grid = new Collision(manifest);
+    let pierCells = 0, touchesPromenade = false;
+    for (let z = 0; z < manifest.size; z++)
+      for (let x = 0; x < manifest.size; x++) {
+        if (cellAt(manifest, x, z) !== 'I') continue;
+        pierCells++;
+        for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
+          const n = nx >= 0 && nz >= 0 && nx < manifest.size && nz < manifest.size ? cellAt(manifest, nx, nz) : undefined;
+          expect('MASI').toContain(n);
+          if (n === 'S') touchesPromenade = true;
+        }
+      }
+    expect(pierCells).toBeGreaterThan(100);
+    expect(touchesPromenade).toBe(true);
+    // Centro do píer: superfície do deck a 1,2 m.
+    const cx = (190 - 192 + 0.5) * 4, cz = (40 - 192 + 0.5) * 4;
+    expect(grid.cellAt(cx, cz)).toBe('I');
+    expect(grid.surfaceAt(cx, cz, 5)).toBeCloseTo(1.2, 5);
+  });
+});
+
+describe('NPCs obedecem à grid', () => {
+  test('pedestre nunca pisa em V/C/M; em X só atravessando', () => {
+    for (const pattern of ['orla', 'centro'] as const) {
+      const { manifest } = generateCity(pattern, pattern === 'orla' ? 'fortaleza-01' : 'centro-01');
+      const grid = new Collision(manifest);
+      const rng = rngFrom(999);
+      const walkers: PedestrianWalker[] = [];
+      for (let i = 0; i < 40; i++) {
+        const w = new PedestrianWalker(grid.street, rng);
+        const cz = pattern === 'orla' ? rng() * 900 - 500 : (rng() - 0.5) * 1000;
+        if (w.spawnNear((rng() - 0.5) * 1000, cz, 0, 220)) walkers.push(w);
+      }
+      expect(walkers.length).toBeGreaterThan(30);
+      for (let step = 0; step < 1800; step++) {
+        const t = step * 0.1;
+        for (const w of walkers) {
+          if (step % 300 === 150 && rng() < 0.3) w.scare(w.x + 1, w.z, t);
+          w.step(0.1, t);
+          const cell = grid.cellAt(w.x, w.z);
+          expect('VCM').not.toContain(cell);
+          if (cell === 'X') expect(w.crossing).toBe(true);
+        }
+      }
+      expect(walkers.reduce((a, w) => a + w.crossings, 0)).toBeGreaterThan(20);
+    }
+  });
+
+  test('carro freia antes da linha de retenção e retoma sem pedestre', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    // Acha uma zebra de rua simples com espaço de aproximação livre.
+    let cw = grid.street.crosswalks[0];
+    let car = null as ReturnType<typeof spawnCar>;
+    let centerZ = 0;
+    for (const candidate of grid.street.crosswalks) {
+      if (candidate.roadAxis !== 'z' || candidate.segments.length !== 1) continue;
+      const seg = candidate.segments[0];
+      if (seg.maxX - seg.minX !== 8) continue;
+      const centerX = candidate.center.x;
+      centerZ = candidate.center.z;
+      car = spawnCar(grid, centerX - 2, centerZ - 34, 1, 10, 'z');
+      if (car) { cw = candidate; break; }
+    }
+    expect(car).not.toBeNull();
+    car = car!;
+    const ped = { x: car.x, z: centerZ, crosswalkId: cw.id };
+    expect(crosswalkBrakeScale(grid, car, [ped])).toBe(1); // longe: sem freio
+    let stopped = false;
+    for (let i = 0; i < 600; i++) {
+      const scale = crosswalkBrakeScale(grid, car, [ped]);
+      if (scale === 0) { stopped = true; break; }
+      car.z += car.speed * scale * (1 / 30);
+    }
+    expect(stopped).toBe(true);
+    const stopLine = cw.stopLines.find((l) => l.dir === 1)!;
+    expect(car.z + 2.27).toBeLessThanOrEqual(stopLine.rect.maxZ + 0.01);
+    expect(crosswalkBrakeScale(grid, car, [])).toBe(1); // pedestre saiu: retoma
+  });
+
+  test('nenhum prop sólido ou comida em V/X/M nas cidades oficiais e seeds novas', () => {
+    for (const [pattern, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01'],
+      ['orla', 'seed-nova'], ['centro', 'seed-nova']] as const) {
+      const { manifest, chunks } = generateCity(pattern, seed);
+      for (const chunk of chunks) {
+        for (const prop of chunk.props) {
+          if (prop.kind === 'guarda-corpo') continue;
+          const gx = chunk.chunk[0] * 32 + Math.floor(prop.x);
+          const gz = chunk.chunk[1] * 32 + Math.floor(prop.z);
+          expect('VXM').not.toContain(cellAt(manifest, gx, gz));
+        }
+        for (const food of chunk.food) {
+          const gx = chunk.chunk[0] * 32 + Math.floor(food.x);
+          const gz = chunk.chunk[1] * 32 + Math.floor(food.z);
+          expect('SPAIE').toContain(cellAt(manifest, gx, gz));
+        }
+      }
+      expect(worldToCell(0)).toBe(192);
+    }
+  });
+});

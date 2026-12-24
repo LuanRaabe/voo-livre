@@ -1,0 +1,97 @@
+// Câmera de acompanhamento com suavização, FOV por velocidade e
+// órbita livre (build 8): arrastar na área livre gira ao redor do
+// pássaro, pinça/roda dá zoom, toque duplo reseta. Voando, o
+// offset volta sozinho pra trás alguns segundos depois de soltar;
+// pousado/nadando fica onde o jogador deixou. Limites puros e
+// testáveis abaixo; o gesto (pointer) é ligado no main.
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+export const ORBIT_PITCH_MIN = -0.34; // não entra no chão
+export const ORBIT_PITCH_MAX = 1.05;  // quase de cima
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 2.3;
+export const clampOrbitPitch = (v: number) => clamp(v, ORBIT_PITCH_MIN, ORBIT_PITCH_MAX);
+export const clampZoom = (v: number) => clamp(v, ZOOM_MIN, ZOOM_MAX);
+// Menor caminho angular de volta pra trás do pássaro (offset 0).
+export function decayOrbitYaw(yaw: number, dt: number, rate = 0.55): number {
+  const wrapped = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  const next = wrapped * Math.exp(-rate * dt);
+  return Math.abs(next) < 0.02 ? 0 : next;
+}
+
+export class FollowCamera {
+  private pos = new THREE.Vector3(0, 40, -30);
+  shake = 0;
+  orbitYaw = 0;    // offset angular ao redor do pássaro (0 = atrás)
+  orbitPitch = 0;  // offset de elevação
+  zoom = 1;        // fator de distância
+  dragging = false;
+  private releasedAt = -Infinity;
+  constructor(private camera: any) {}
+  snap(x: number, y: number, z: number, heading: number) {
+    this.pos.set(x - Math.sin(heading) * 5.2, y + 2.1, z - Math.cos(heading) * 5.2);
+    this.resetOrbit();
+  }
+  resetOrbit() { this.orbitYaw = 0; this.orbitPitch = 0; this.zoom = 1; }
+  dragBy(dxPx: number, dyPx: number) {
+    this.orbitYaw -= dxPx * 0.0052;
+    this.orbitPitch = clampOrbitPitch(this.orbitPitch + dyPx * 0.0042);
+    this.dragging = true;
+  }
+  endDrag(now: number) { this.dragging = false; this.releasedAt = now; }
+  zoomBy(factor: number) { this.zoom = clampZoom(this.zoom * factor); }
+
+  update(dt: number, p: { x: number; y: number; z: number }, heading: number,
+         pitch: number, speed: number, landed: boolean,
+         opts: { now?: number; strongFlap?: boolean; groundAt?: (x: number, z: number) => number } = {}) {
+    // Voando: volta pra trás ~2,5 s depois de soltar (ou já, se
+    // bater asa forte). Pousado/nadando: fica onde deixou.
+    const now = opts.now ?? 0;
+    if (!landed && !this.dragging &&
+        (opts.strongFlap || now - this.releasedAt > 2.5)) {
+      const rate = opts.strongFlap ? 1.6 : 0.55;
+      this.orbitYaw = decayOrbitYaw(this.orbitYaw, dt, rate);
+      this.orbitPitch *= Math.exp(-rate * dt);
+      this.zoom += (1 - this.zoom) * (1 - Math.exp(-rate * 0.7 * dt));
+    }
+    const baseDist = landed ? 3.4 : 5.2;
+    const dist = baseDist * this.zoom;
+    const azimuth = heading + Math.PI + this.orbitYaw;
+    const baseElev = landed ? 0.36 : 0.37 - pitch * 0.32;
+    const elev = clamp(baseElev + this.orbitPitch, 0.03, 1.35);
+    const desired = new THREE.Vector3(
+      p.x + Math.sin(azimuth) * dist * Math.cos(elev),
+      p.y + Math.sin(elev) * dist + 0.25,
+      p.z + Math.cos(azimuth) * dist * Math.cos(elev));
+    // Não atravessa chão/prédio: sobe acima da superfície local.
+    if (opts.groundAt) {
+      const g = opts.groundAt(desired.x, desired.z);
+      if (desired.y < g + 0.4) desired.y = g + 0.4;
+    }
+    const k = 1 - Math.pow(0.0015, dt); // suavização independente de FPS
+    this.pos.lerp(desired, Math.min(1, k * (this.dragging ? 3.2 : 1.6)));
+    if (opts.groundAt) {
+      const g = opts.groundAt(this.pos.x, this.pos.z);
+      if (this.pos.y < g + 0.35) this.pos.y = g + 0.35;
+    }
+    this.camera.position.copy(this.pos);
+    if (this.shake > 0.01) {
+      this.camera.position.x += (Math.random() - 0.5) * this.shake;
+      this.camera.position.y += (Math.random() - 0.5) * this.shake;
+      this.shake *= Math.pow(0.001, dt);
+    }
+    // Olhando de lado/frente, mira no pássaro; atrás, mira à frente
+    // dele (enquadramento de voo de sempre).
+    const orbitAmt = clamp(Math.abs(Math.atan2(Math.sin(this.orbitYaw), Math.cos(this.orbitYaw))) / 1.2, 0, 1);
+    const lookAhead = 4.6 * (1 - orbitAmt) * (landed ? 0.35 : 1);
+    this.camera.lookAt(
+      p.x + Math.sin(heading) * lookAhead,
+      p.y + 0.45 + Math.sin(pitch) * 2.6 * (1 - orbitAmt),
+      p.z + Math.cos(heading) * lookAhead);
+    const targetFov = 62 + Math.max(0, speed - 16) * 0.55;
+    if (Math.abs(this.camera.fov - targetFov) > 0.1) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 3);
+      this.camera.updateProjectionMatrix();
+    }
+  }
+}

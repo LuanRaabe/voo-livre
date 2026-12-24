@@ -8,15 +8,24 @@ import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { propBoxesForChunk, SolidBox } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
-import { classifySurfaceContact, SurfaceContact } from '../birds/ground';
+import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
 export type Box = SolidBox;
 const BUCKET = 32;
+// Telhado casado com o visual (build 19): a laje desenhada termina
+// em h+0,055 (caixa centrada em h-0,12 com 0,35 de espessura) e o
+// parapeito em h+0,425 (centrado em h+0,1 com 0,65). Antes a
+// colisão punha a superfície em h+0,5 — o pássaro flutuava 0,45 m
+// acima da laje e o parapeito não existia pra física: ele andava
+// por cima dele e caía da borda como se não houvesse guarda-corpo.
+export const ROOF_SLAB_TOP = 0.055;
+export const PARAPET_TOP = 0.425;
 export class Collision {
   // Normal da última parede que empurrou (bonk, build 15).
   lastHitNormal: { nx: number; nz: number } | null = null;
   buildingBoxes: Box[] = [];
   propBoxes: Box[] = [];
+  parapetBoxes: Box[] = [];
   // Geometria urbana compartilhada (calçada/asfalto/zebra/grafo de
   // pedestres) — carros, pedestres e desenho leem daqui.
   readonly street: StreetNetwork;
@@ -27,6 +36,7 @@ export class Collision {
   rebuild(chunks: Map<string, ChunkData>) {
     this.buildingBoxes = [];
     this.propBoxes = [];
+    this.parapetBoxes = [];
     for (const data of chunks.values()) {
       const ox = (data.chunk[0] * CH - N / 2) * CS, oz = (data.chunk[1] * CH - N / 2) * CS;
       for (const b of data.buildings) {
@@ -36,13 +46,26 @@ export class Collision {
         this.buildingBoxes.push({
           minX: cx - hw, maxX: cx + hw,
           minZ: cz - hd, maxZ: cz + hd,
-          baseY: 0, h: b.h, surfaceY: b.h + 0.5, kind: 'predio',
+          baseY: 0, h: b.h, surfaceY: b.h + ROOF_SLAB_TOP, kind: 'predio',
         });
+        // Parapeito: 4 caixas finas nas bordas, mesma geometria do
+        // desenho (chunkBuilder/proceduralModels). Pousa em cima
+        // dele vindo do voo; andando na laje, ele barra (blockedAt).
+        const par = (minX: number, maxX: number, minZ: number, maxZ: number) =>
+          this.parapetBoxes.push({
+            minX, maxX, minZ, maxZ,
+            baseY: b.h + ROOF_SLAB_TOP, h: b.h + PARAPET_TOP,
+            surfaceY: b.h + PARAPET_TOP, kind: 'parapeito',
+          });
+        par(cx - hw - 0.15, cx + hw + 0.15, cz - hd - 0.16, cz - hd + 0.16);
+        par(cx - hw - 0.15, cx + hw + 0.15, cz + hd - 0.16, cz + hd + 0.16);
+        par(cx - hw - 0.16, cx - hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
+        par(cx + hw - 0.16, cx + hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
       }
       this.propBoxes.push(...propBoxesForChunk(data));
     }
     this.index.clear();
-    for (const b of [...this.buildingBoxes, ...this.propBoxes]) {
+    for (const b of [...this.buildingBoxes, ...this.propBoxes, ...this.parapetBoxes]) {
       const x0 = Math.floor(b.minX / BUCKET), x1 = Math.floor(b.maxX / BUCKET);
       const z0 = Math.floor(b.minZ / BUCKET), z1 = Math.floor(b.maxZ / BUCKET);
       for (let bz = z0; bz <= z1; bz++) for (let bx = x0; bx <= x1; bx++) {
@@ -73,6 +96,19 @@ export class Collision {
         best = b.surfaceY;
     return best;
   }
+  // Parede baixa andando (build 19): parapeito barra quem anda na
+  // laje (pés abaixo do topo dele), mas não quem já está pousado
+  // em cima — esse pode andar pelo parapeito e descer pra laje.
+  // Sem isto, o degrau de 0,37 m cabia no STEP_UP e o pássaro
+  // subia no parapeito andando e caía pra fora do prédio.
+  blockedAt(x: number, z: number, feet: number): boolean {
+    for (const b of this.near(x, z))
+      if (b.kind === 'parapeito' &&
+          x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ &&
+          feet >= b.baseY - 0.6 && feet < b.surfaceY - 0.06)
+        return true;
+    return false;
+  }
   // Contato de voo com superfície (build 12): o teste de pouso vem
   // ANTES da colisão lateral. Antes, resolve() rodava primeiro e,
   // ao descer sobre um telhado, expulsava o pássaro pra fora da
@@ -100,7 +136,10 @@ export class Collision {
       for (const b of this.near(p.x + ox, p.z + oz)) {
         if (seen.has(b)) continue;
         seen.add(b);
-        if (p.y > b.surfaceY + 0.25 || p.y < b.baseY - 0.25) continue;
+        // Pés acima da superfície = pouso, não parede (build 19:
+        // com +0,25 sobrava uma janela de 1 cm em que quem descia
+        // sobre a laje era expulso lateralmente antes do contato).
+        if (p.y > b.surfaceY + STAND_HEIGHT || p.y < b.baseY - 0.25) continue;
         if (p.x > b.minX - radius && p.x < b.maxX + radius && p.z > b.minZ - radius && p.z < b.maxZ + radius) {
           const dxl = p.x - (b.minX - radius), dxr = (b.maxX + radius) - p.x;
           const dzl = p.z - (b.minZ - radius), dzr = (b.maxZ + radius) - p.z;

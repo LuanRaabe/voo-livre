@@ -9,10 +9,14 @@
 #
 # Pipeline novo, igual pras 3 aves (pombo incluso; o pipeline
 # separado em tools/pombo-model/ é da build 11 e não é mais usado):
-# 1. Simplifica p/ ~6.000 tri (QEM, peso por área, ponto ótimo
-#    preso ao segmento — sem vértice espetado; peso área² p/
-#    corpo/cabeça não perderem orçamento pro rabo denso) + Taubin
-#    leve (tira espinho sem encolher a silhueta).
+# 1. Build 22 (pedido do Luan: "fique pesado o que for, troque os
+#    modelos pros originais... sem reduzir os polígonos"): malha
+#    COMPLETA do GLB (~10.000 tri), sem decimação nem remesh.
+#    Limpeza só por reposicionamento de vértice (despike + Taubin
+#    leve, tools/meshclean) e soldar/remover duplicados
+#    coincidentes — a contagem de triângulos do original fica.
+#    (Build 19 derretia a franja com remesh SDF e reduzia p/
+#    ~6.000; a 22 desfaz isso mantendo os aprendizados.)
 # 2. Segmenta por regras espaciais (asas |x| além do flanco, cabeça
 #    acima do plano do pescoço, rabo fora do elipsoide do corpo,
 #    pernas abaixo da barriga; asa em ombro + ponta).
@@ -27,13 +31,14 @@
 # Exporta src/birds/<espécie>Data.ts (posições quantizadas, cor
 # RGB por vértice e índices por parte em base64, sem fetch/loader).
 # Uso: python3 tools/bird-model/build_birds.py [pombo|corvo|gaivota]
-import base64, collections, heapq, json, math, os, struct, sys
+import base64, collections, json, math, os, struct, sys
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'meshclean'))
+from meshclean import weld, clean_topology, despike, taubin  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 PARTS = ['body', 'head', 'wingRInner', 'wingROuter', 'wingLInner',
          'wingLOuter', 'tail', 'legR', 'legL']
-TARGET_TRIS = 6000
 
 CONFIGS = {
     'pombo': dict(
@@ -100,126 +105,6 @@ def load_glb(path):
     V = np.vstack(Vs)
     F = np.vstack([f + sum(len(v) for v in Vs[:i]) for i, f in enumerate(Fs)])
     return V, F
-
-def simplify(V, F, target=TARGET_TRIS, face_weight=None):
-    # Colapso de arestas QEM (link condition + checagem de flip),
-    # quadric pesado por área² (a malha crua concentra vértice no
-    # rabo/pés; sem o peso, corpo/cabeça colapsam primeiro) e ótimo preso
-    # ao segmento da aresta (sem vértice novo espetando pra fora).
-    n = len(V); pos = V.copy()
-    alive_v = np.ones(n, bool); alive_f = np.ones(len(F), bool)
-    faces = [list(f) for f in F]; vfaces = [set() for _ in range(n)]
-    for fi, f in enumerate(faces):
-        for v in f: vfaces[v].add(fi)
-    Q = np.zeros((n, 10))
-    for fi, f in enumerate(faces):
-        a, b, c = [V[i] for i in f]
-        nrm = np.cross(b - a, c - a); ln = np.linalg.norm(nrm)
-        if ln == 0: continue
-        nrm = nrm / ln; d = -nrm @ a
-        p = np.array([nrm[0], nrm[1], nrm[2], d]); M = np.outer(p, p)
-        q = np.array([M[0,0], M[0,1], M[0,2], M[0,3], M[1,1],
-                      M[1,2], M[1,3], M[2,2], M[2,3], M[3,3]])
-        w = face_weight[fi] if face_weight is not None else 1.0
-        for v in f: Q[v] += q * ln * ln * w  # área² × importância da região
-    def qcost(q, p):
-        x, y, z = p
-        return (q[0]*x*x + 2*q[1]*x*y + 2*q[2]*x*z + 2*q[3]*x + q[4]*y*y
-                + 2*q[5]*y*z + 2*q[6]*y + q[7]*z*z + 2*q[8]*z + q[9])
-    def optimal(q, a, b):
-        # Melhor ponto SOBRE o segmento a-b (amostra + refino):
-        # nunca nasce vértice fora da superfície original.
-        ts = np.linspace(0, 1, 9)
-        pts = a[None, :] + (b - a)[None, :] * ts[:, None]
-        costs = [qcost(q, p) for p in pts]
-        i = int(np.argmin(costs))
-        lo = ts[max(0, i - 1)]; hi = ts[min(8, i + 1)]
-        for _ in range(12):
-            m1 = lo + (hi - lo) / 3; m2 = hi - (hi - lo) / 3
-            if qcost(q, a + (b - a) * m1) < qcost(q, a + (b - a) * m2): hi = m2
-            else: lo = m1
-        return a + (b - a) * ((lo + hi) / 2)
-    version = np.zeros(n, int); heap = []
-    def push(u, v):
-        if u == v or not alive_v[u] or not alive_v[v]: return
-        if u > v: u, v = v, u
-        q = Q[u] + Q[v]; p = optimal(q, pos[u], pos[v])
-        heapq.heappush(heap, (qcost(q, p), u, v, version[u], version[v], p))
-    edges = set()
-    for f in faces:
-        for i in range(3):
-            u, v = f[i], f[(i + 1) % 3]
-            edges.add((min(u, v), max(u, v)))
-    for u, v in edges: push(u, v)
-    def neighbors(v):
-        nb = set()
-        for fi in vfaces[v]:
-            if alive_f[fi]:
-                for w in faces[fi]:
-                    if w != v: nb.add(w)
-        return nb
-    def face_normal(f, override=None):
-        pts = [override[1] if override and v == override[0] else pos[v] for v in f]
-        nrm = np.cross(pts[1] - pts[0], pts[2] - pts[0])
-        ln = np.linalg.norm(nrm)
-        return nrm / ln if ln > 0 else nrm
-    nf = len(F)
-    while nf > target and heap:
-        c, u, v, vu, vv, p = heapq.heappop(heap)
-        if not alive_v[u] or not alive_v[v]: continue
-        if vu != version[u] or vv != version[v]: continue
-        nu, nv = neighbors(u), neighbors(v); opp = set()
-        shared = [fi for fi in vfaces[u] if fi in vfaces[v] and alive_f[fi]]
-        for fi in shared:
-            for w in faces[fi]:
-                if w != u and w != v: opp.add(w)
-        if (nu & nv) != opp: continue
-        bad = False
-        for w in (u, v):
-            for fi in vfaces[w]:
-                if not alive_f[fi] or fi in shared: continue
-                f = faces[fi]; n0 = face_normal(f)
-                f2 = [u if x == v else x for x in f]
-                n1 = face_normal(f2, override=(u, p))
-                if np.linalg.norm(n1) == 0 or n0 @ n1 < 0.05:
-                    bad = True; break
-            if bad: break
-        if bad: continue
-        pos[u] = p; Q[u] = Q[u] + Q[v]; alive_v[v] = False
-        version[u] += 1; version[v] += 1
-        for fi in list(vfaces[v]):
-            if not alive_f[fi]: continue
-            if fi in shared:
-                alive_f[fi] = False; nf -= 1
-                for w in faces[fi]: vfaces[w].discard(fi)
-            else:
-                faces[fi] = [u if x == v else x for x in faces[fi]]
-                vfaces[u].add(fi)
-        vfaces[v] = set()
-        for w in neighbors(u): push(u, w)
-    remap = -np.ones(n, int); remap[alive_v] = np.arange(alive_v.sum())
-    V2 = pos[alive_v]
-    F2 = np.array([remap[f] for fi, f in enumerate(faces) if alive_f[fi]])
-    a, b, c = V2[F2[:, 0]], V2[F2[:, 1]], V2[F2[:, 2]]
-    F2 = F2[np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-9]
-    return V2, F2
-
-def taubin_smooth(V, F, pairs=3, lam=0.32, mu=-0.34):
-    # Suavização Taubin: tira espinho de simplificação sem encolher
-    # o volume (o passo mu desfaz o encolhimento do passo lambda).
-    adj = [set() for _ in range(len(V))]
-    for f in F:
-        for i in range(3):
-            adj[f[i]].add(f[(i + 1) % 3]); adj[f[(i + 1) % 3]].add(f[i])
-    nbrs = [np.array(sorted(a)) for a in adj]
-    out = V.copy()
-    for _ in range(pairs):
-        for k in (lam, mu):
-            nxt = out.copy()
-            for i, nb in enumerate(nbrs):
-                if len(nb): nxt[i] = out[i] + k * (out[nb].mean(0) - out[i])
-            out = nxt
-    return out
 
 def vertex_normals(V, F):
     N = np.zeros_like(V)
@@ -310,8 +195,11 @@ ALLOWED = {
     'wingRInner': {'wingROuter'}, 'wingROuter': {'wingRInner'},
     'wingLInner': {'wingLOuter'}, 'wingLOuter': {'wingLInner'},
 }
-RINGS = {'body': 2, 'head': 2, 'tail': 1, 'legR': 1, 'legL': 1,
-         'wingRInner': 1, 'wingLInner': 1, 'wingROuter': 1, 'wingLOuter': 1}
+# Build 22: malha original densa (~10k tri) — 1 anel é ~metade da
+# largura física do anel da malha reduzida, então os anéis sobem
+# pra banda de blend/cobertura de junta continuar a mesma.
+RINGS = {'body': 3, 'head': 3, 'tail': 2, 'legR': 2, 'legL': 2,
+         'wingRInner': 2, 'wingLInner': 2, 'wingROuter': 2, 'wingLOuter': 2}
 
 def expand(core, adj):
     owner = np.empty(len(adj), dtype=object)
@@ -413,19 +301,19 @@ def band(x, lo, hi, edge=0.045):
     return sstep(lo - edge, lo + edge, x) * (1 - sstep(hi - edge, hi + edge, x))
 
 PALETTES = {
-    'pombo': dict(body=0x93a7bd, belly=0xc7d3e0, back=0x7488a3, wing=0x869cb4,
-                  wingDark=0x5d7492, bar=0x3d5170, head=0x8299b2,
-                  neckG=0x1fae72, neckT=0x1b93a8, neckP=0x6a5fc0,
-                  beak=0x8d7d88, cere=0xe6ded2, foot=0xd63a47,
-                  tail=0x7188a6, tailTip=0x3a4c68),
-    'corvo': dict(body=0x35466a, belly=0x46597e, back=0x2a3854, wing=0x3c5078,
-                  wingDark=0x1b2740, sheen=0x3d5f9e, purple=0x443a78,
-                  head=0x303f5e, throat=0x3d3468, beak=0x454e5e,
-                  foot=0x1d1f26, tail=0x273654, tailTip=0x3d5f9e),
-    'gaivota': dict(body=0xf0f4f7, belly=0xffffff, back=0xc7d3df, wing=0xaebfd0,
-                    wingDark=0x9fb4c8, tip=0x23272e, head=0xf7f9fa,
-                    beak=0xf7b500, beakDark=0xe89b00, red=0xe63b2e,
-                    foot=0xef7d84, tail=0xe4ebf1, tailTip=0xbccbd9),
+    'pombo': dict(body=0x7f98b5, belly=0xb9c9da, back=0x5f7592, wing=0x7189a8,
+                  wingDark=0x4a607e, bar=0x2b3d5c, head=0x6d84a2,
+                  neckG=0x0db56a, neckT=0x0ba873, neckP=0x5b3fd4,
+                  beak=0x6e5a66, cere=0xf2e9dc, foot=0xe02b3c,
+                  tail=0x5d7494, tailTip=0x2b3d5c),
+    'corvo': dict(body=0x222e49, belly=0x2b3a5c, back=0x182238, wing=0x25324e,
+                  wingDark=0x0f1626, sheen=0x35579e, purple=0x4a2f8f,
+                  head=0x1e2a44, throat=0x352a66, beak=0x272d38,
+                  foot=0x14161c, tail=0x1a2742, tailTip=0x35579e),
+    'gaivota': dict(body=0xeef2f5, belly=0xffffff, back=0xb4c4d4, wing=0x8fa6bc,
+                    wingDark=0x7d95ad, tip=0x161a20, head=0xf7f9fa,
+                    beak=0xf5a800, beakDark=0xe07f00, red=0xe02b1e,
+                    foot=0xf28b93, tail=0xdbe4ec, tailTip=0xa9bccd),
 }
 
 def paint_vertices(name, V, F, core, cfg):
@@ -458,14 +346,14 @@ def paint_vertices(name, V, F, core, cfg):
             col = P['wing'].copy()
             if name == 'pombo':
                 col = mix(col, P['wingDark'], sstep(0.88, 1.08, s))
-                col = mix(col, P['bar'], band(s, 0.44, 0.54) * 0.9)
-                col = mix(col, P['bar'], band(s, 0.66, 0.76) * 0.9)
+                col = mix(col, P['bar'], band(s, 0.42, 0.56, 0.03))
+                col = mix(col, P['bar'], band(s, 0.64, 0.78, 0.03))
             elif name == 'corvo':
                 col = mix(col, P['wingDark'], sstep(0.80, 1.05, s))
                 col = mix(col, P['sheen'], sstep(0.25, 0.75, nz) * 0.28)
             else:
                 col = mix(col, P['wingDark'], sstep(0.62, 0.86, s))
-                col = mix(col, P['tip'], sstep(0.84, 0.97, s))  # pontas pretas
+                col = mix(col, P['tip'], sstep(0.76, 0.90, s))  # pontas pretas
             col = mix(col, col * 0.93, sstep(-0.1, -0.6, nz))  # verso
         elif part == 'head':
             col = P['head'].copy()
@@ -477,8 +365,8 @@ def paint_vertices(name, V, F, core, cfg):
                 col = mix(col, P['cere'], cere_m)
                 # gola iridescente começa na base da cabeça
                 hd = (V[i] - neck_c) @ neck_n
-                collar = band(hd, 0.0, 0.13, 0.07) * sstep(-0.45, 0.05, nz)
-                col = mix(col, mix(P['neckT'], P['neckG'], sstep(0.02, 0.14, hd)), collar * 0.85)
+                collar = band(hd, 0.0, 0.13, 0.035) * sstep(-0.45, 0.05, nz)
+                col = mix(col, mix(P['neckT'], P['neckG'], sstep(0.02, 0.14, hd)), collar)
             elif name == 'corvo':
                 beak_m = sstep(0.17, 0.27, along) * (1 - sstep(0.08, 0.14, lat)) \
                     * band(y, 0.12, 0.52, 0.08)
@@ -511,11 +399,11 @@ def paint_vertices(name, V, F, core, cfg):
             if name == 'pombo':
                 # gola: degradê roxo (baixo) -> teal -> verde (alto),
                 # só na frente/laterais do pescoço, sem zigzag.
-                collar = band(hd, -0.13, 0.05, 0.07) * sstep(-0.5, 0.0, nz) \
+                collar = band(hd, -0.11, 0.04, 0.03) * sstep(-0.5, 0.0, nz) \
                     * (1 - sstep(0.30, 0.42, abs(x))) * sstep(-0.28, -0.05, y)
                 grad = mix(P['neckP'], P['neckT'], sstep(-0.11, -0.03, hd))
                 grad = mix(grad, P['neckG'], sstep(-0.03, 0.05, hd))
-                col = mix(col, grad, collar * 0.85)
+                col = mix(col, grad, collar)
                 col = mix(col, P['belly'], sstep(-0.52, -0.68, y) * sstep(0.0, 0.3, nz) * 0.6)
             elif name == 'corvo':
                 throat = band(hd, -0.12, 0.03, 0.07) * sstep(-0.35, 0.15, nz) \
@@ -537,8 +425,11 @@ def mirror_side(V, F, colors, core, cfg):
         pts = C[core[pre + 'Inner'] | core[pre + 'Outer']]
         if len(pts) == 0: return 0
         return np.linalg.norm(np.abs(pts) - sh, axis=1).max()
-    src = 'wingR' if wing_span('wingR') >= wing_span('wingL') else 'wingL'
-    dst = 'wingL' if src == 'wingR' else 'wingR'
+    # Build 19: espelho SEMPRE esquerda -> direita. O runtime
+    # (generatedModel wingQuat mirrored=true na direita) assume
+    # essa direção; escolher pela envergadura podia inverter o
+    # lado entre regenerações e quebrar o eixo da asa em silêncio.
+    src, dst = 'wingL', 'wingR'
     print(f'  espelhando {src} -> {dst} (envergadura simétrica)')
     drop = np.zeros(len(F), bool)
     additions = []  # (faces, owner)
@@ -575,23 +466,84 @@ def mirror_side(V, F, colors, core, cfg):
     core2 = {p: owner2 == p for p in PARTS}
     return Vall, F2, Call, core2
 
+def fill_boundary(V, faces, interior):
+    """Fecha as arestas de borda que o ear clipping não fechou
+    (build 19: a malha SDF tem vértices não-variedade e o loop de
+    borda ramifica, então extrair loop simples falha). Leque por
+    componente conexa da borda: uma face por aresta de borda, pra
+    um centro recuado em direção ao interior — fecha todas, mesmo
+    ramificadas. Devolve (centros, faces, loops) com centro marcado
+    como -(j+1) pra quem chama remapear."""
+    edge_count = collections.Counter(); edge_dir = set()
+    for f in faces:
+        for a, b in [(f[0], f[1]), (f[1], f[2]), (f[2], f[0])]:
+            edge_count[tuple(sorted((a, b)))] += 1; edge_dir.add((a, b))
+    directed = []
+    for (a, b), c in edge_count.items():
+        if c == 1:
+            directed.append((b, a) if (a, b) in edge_dir else (a, b))
+    if not directed:
+        return [], [], []
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+
+    for a, b in directed:
+        parent[find(a)] = find(b)
+    comps = collections.defaultdict(list)
+    for a, b in directed:
+        comps[find(a)].append((a, b))
+    centers = []; tris = []; loops = []
+    interior = np.array(interior, float)
+    for j, edges in enumerate(comps.values()):
+        verts = sorted({v for e in edges for v in e})
+        cen = V[verts].mean(0)
+        cen = cen + (interior - cen) * 0.25  # recua pra dentro
+        centers.append(cen); loops.append(verts)
+        for a, b in edges:
+            tris.append((a, b, -(j + 1)))
+        # Componente em caminho aberto (pontas de grau 1): o leque
+        # deixaria as arestas ponta-centro como borda nova, e
+        # iterar só troca o centro. Membrana dupla entre pontas
+        # fecha tudo (aresta solta é o caso de 2 pontas).
+        deg = collections.Counter(v for e in edges for v in e)
+        ends = [v for v, d in deg.items() if d == 1]
+        for i in range(0, len(ends) - 1, 2):
+            a, b = ends[i], ends[i + 1]
+            tris.append((a, b, -(j + 1)))
+            tris.append((b, a, -(j + 1)))
+    return centers, tris, loops
+
+def resolve_glb(rel):
+    # Originais moram em referencias/ do repo; na cópia de trabalho
+    # da skin eles ficam no repo irmão (voo-de-pombo). Não copia
+    # nem altera o original — só lê.
+    for cand in (os.path.join(ROOT, rel),
+                 os.path.join(ROOT, '..', 'voo-de-pombo', rel)):
+        if os.path.exists(cand):
+            return cand
+    raise FileNotFoundError(rel)
+
+def clean_original(V0, F0):
+    """Limpeza sem reduzir (build 22): solda duplicados, remove
+    face degenerada/duplicada coincidente e reposiciona vértice
+    espetado (despike + Taubin leve). Nenhum triângulo some por
+    decimação/remesh — a malha original entra inteira."""
+    V, F = clean_topology(*weld(V0, F0))
+    V = despike(V, F, iterations=8, threshold=0.30)
+    V = taubin(V, F, pairs=2)
+    return V, F
+
 def build(name):
     cfg = CONFIGS[name]
-    V0, F0 = load_glb(os.path.join(ROOT, cfg['glb']))
-    # Importância por região (build 16): a malha crua concentra
-    # detalhe no rabo em leque (corvo: 58% das faces) e a cabeça
-    # vem grossa; sem peso, o orçamento vai todo pro rabo e a
-    # cabeça/corpo viram estilhaço. Peso baixo no rabo/pés faz a
-    # simplificação gastar triângulo onde o olho olha.
-    core0 = core_masks(V0, F0, cfg)
-    face_weight = np.ones(len(F0))
-    face_weight[core0['head']] = 2.4
-    face_weight[core0['body']] = 1.7
-    face_weight[core0['tail']] = 0.05
-    face_weight[core0['legR'] | core0['legL']] = 0.45
-    V, F = simplify(V0, F0, TARGET_TRIS, face_weight)
-    V = taubin_smooth(V, F)
-    print(name, 'simplificado', len(V0), '->', len(V), 'verts,', len(F), 'tris')
+    V0, F0 = load_glb(resolve_glb(cfg['glb']))
+    V, F = clean_original(V0, F0)
+    print(name, 'original', len(V0), '->', len(V), 'verts,', len(F),
+          'tris (sem redução)')
     core = core_masks(V, F, cfg)
     print(' núcleo', {k: int(v.sum()) for k, v in core.items()})
     colors = paint_vertices(name, V, F, core, cfg)
@@ -635,6 +587,24 @@ def build(name):
         faces = [tuple(int(x) for x in F[i]) for i in idx]
         for f in cap_tris:
             faces.append(tuple(remap.get(v, v) for v in f))
+        if not part.startswith('wing'):
+            # Fecha o que o ear clipping deixou aberto (build 19).
+            # Itera: o próprio leque pode deixar borda quando o
+            # componente é um caminho aberto (pontas de grau 1).
+            for _round in range(6):
+                Vcur = np.vstack(Vlist); Ccur = np.vstack(Clist)
+                fill_c, fill_tris, fill_loops = fill_boundary(
+                    Vcur, faces, interiors[part])
+                if not fill_tris:
+                    break
+                remap_fill = {}
+                for j, cen in enumerate(fill_c):
+                    Vlist.append(np.array([cen]))
+                    Clist.append(np.array(
+                        [Ccur[fill_loops[j]].mean(0) * 0.94]))
+                    remap_fill[-(j + 1)] = offset; offset += 1
+                for f in fill_tris:
+                    faces.append(tuple(remap_fill.get(v, v) for v in f))
         final[part] = (np.array(faces), pivots[part])
         e = collections.Counter()
         for f in faces:
@@ -654,9 +624,9 @@ def export_ts(name, cfg, V, colors, final, total):
     def b64(arr): return base64.b64encode(arr.tobytes()).decode()
     q = np.round(V * 4000).astype('<i2')
     out = []
-    out.append(f"// Geometria do {cfg['label']} gerado (Hunyuan3D, só-forma), build 16:")
-    out.append("// reconstruído do GLB original com pipeline limpo — simplificado")
-    out.append(f"// de 10.000 p/ ~{TARGET_TRIS} triângulos (QEM + Taubin), segmentado com")
+    out.append(f"// Geometria do {cfg['label']} gerado (Hunyuan3D, só-forma), build 22:")
+    out.append("// malha ORIGINAL completa do GLB (~10.000 tri, sem redução")
+    out.append("// nem remesh; só soldar/despike/Taubin leve por reposicionamento),")
     out.append("// sobreposição mínima e tampas fechando cada parte (zero arestas")
     out.append("// de borda), asa/perna espelhadas p/ envergadura simétrica e")
     out.append("// pintado por VÉRTICE com gradientes suaves nas cores da")

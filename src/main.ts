@@ -665,7 +665,12 @@ function surfaceWithCars(x: number, z: number, refY = Infinity): number {
         best = Math.max(best, CAR_HEIGHT);
   return best;
 }
-const groundSurface = { surfaceAt: (x: number, z: number, refY?: number) => surfaceWithCars(x, z, refY) };
+const groundSurface = {
+  surfaceAt: (x: number, z: number, refY?: number) => surfaceWithCars(x, z, refY),
+  // Parapeito barra andando na laje (build 19).
+  blockedAt: (x: number, z: number, feet: number) =>
+    collision ? collision.blockedAt(x, z, feet) : false,
+};
 
 function tryPoop() {
   if (state.state !== 'flying' || mode === 'landed' || poop.cooldown > 0) return;
@@ -774,7 +779,8 @@ function update(dt: number) {
         if (mode === 'landed' && settleRemaining > 0 && settleSpeed > 0.8) {
           const nx = flight.x + Math.sin(flight.heading) * settleSpeed * dt;
           const nz = flight.z + Math.cos(flight.heading) * settleSpeed * dt;
-          if (surfaceWithCars(nx, nz, flight.y - STAND_HEIGHT) <= flight.y - STAND_HEIGHT + 0.6) { flight.x = nx; flight.z = nz; }
+          if (surfaceWithCars(nx, nz, flight.y - STAND_HEIGHT) <= flight.y - STAND_HEIGHT + 0.6 &&
+              !groundSurface.blockedAt(nx, nz, flight.y - STAND_HEIGHT)) { flight.x = nx; flight.z = nz; }
           else settleSpeed = 0;
           settleSpeed = Math.max(0, settleSpeed - 16 * dt);
         }
@@ -1119,7 +1125,7 @@ function render(dt: number, alpha = 1) {
 
   streamer.update(flight.x, flight.z, flight.heading);
   food.update(simTime);
-  if (peds) peds.update(dt, simTime, flight.x, flight.z);
+  if (peds) peds.update(dt, simTime, flight.x, flight.z, quality.tier);
   if (cars) cars.update(dt, simTime, flight.x, flight.z,
     { x: flight.x, y: flight.y, z: flight.z, landed: mode === 'landed' },
     peds ? peds.crossingPositions() : []);

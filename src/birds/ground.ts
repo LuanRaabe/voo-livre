@@ -8,7 +8,13 @@
 // pra cima nem pousa num telhado que estava acima dele.
 import type { FlightState } from './flight';
 
-export interface GroundSurface { surfaceAt(x: number, z: number, refY?: number): number; }
+export interface GroundSurface {
+  surfaceAt(x: number, z: number, refY?: number): number;
+  // Parede baixa que barra andando mas aceita pouso em cima
+  // (parapeito do telhado, build 19). Opcional: superfícies de
+  // teste/simples não precisam.
+  blockedAt?(x: number, z: number, feet: number): boolean;
+}
 export type GroundMode = 'landed' | 'falling';
 
 export const STAND_HEIGHT = 0.24; // altura do corpo acima da superfície (pássaro ~0,5 de escala)
@@ -70,7 +76,9 @@ export function stepGround(
   // acima dos pés bloqueia; tenta deslizar por eixo antes de parar.
   const free = (nx: number, nz: number, ax: number, az: number) =>
     surf.surfaceAt(nx, nz, feet) <= feet + STEP_UP &&
-    surf.surfaceAt(nx + ax * BODY_RADIUS, nz + az * BODY_RADIUS, feet) <= feet + STEP_UP;
+    surf.surfaceAt(nx + ax * BODY_RADIUS, nz + az * BODY_RADIUS, feet) <= feet + STEP_UP &&
+    !(surf.blockedAt && (surf.blockedAt(nx, nz, feet) ||
+      surf.blockedAt(nx + ax * BODY_RADIUS, nz + az * BODY_RADIUS, feet)));
   if (speed !== 0) {
     if (free(s.x + dx, s.z + dz, dirX, dirZ)) { s.x += dx; s.z += dz; }
     else if (dx !== 0 && free(s.x + dx, s.z, Math.sign(dx), 0)) s.x += dx;

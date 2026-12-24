@@ -1,5 +1,9 @@
-// Estruturas geradas (build 14): decodifica propModelData.ts e monta
-// geometria com cor por face (flat shading), cacheada por variante
+// Estruturas geradas (build 14; malha original completa na 22):
+// decodifica propModelData.ts e monta
+// geometria com cor por face e normais suaves com quina (build 19:
+// o flat shading denunciava cada faceta como espinho mesmo com a
+// malha limpa; agora a luz desliza nas curvas e só quebra em quina
+// viva > ~52°, onde a cor por face também já muda), cacheada por variante
 // de repintura. Uma geometria compartilhada por modelo/variante —
 // chunks instanciam, carros/pedestres reusam entre spawns, e o
 // dispose do chunk não mata geometria compartilhada (userData.shared).
@@ -48,34 +52,65 @@ export function propGeometry(name: string, overrides: Record<string, number> = {
   const classes = decodeU8(data.classB64);
   const palette = data.palette.map(p => overrides[p.name] ?? p.color);
   const tris = index.length / 3;
-  const pos = new Float32Array(tris * 9);
-  const nor = new Float32Array(tris * 9);
-  const col = new Float32Array(tris * 9);
+  // Cantos deduplicados + índice (build 22): a malha original tem
+  // 10k tri; expandir cada canto seriam 30k vértices por instância
+  // pra GPU. Canto idêntico (vértice+classe+normal) compartilha —
+  // renderização idêntica, bem menos vértice processado.
+  const posArr: number[] = [], norArr: number[] = [], colArr: number[] = [];
+  const idxArr: number[] = [];
+  const cornerMap = new Map<string, number>();
   const c = new THREE.Color();
+  const pt = (vi: number) => [verts[vi * 3] / 1000, verts[vi * 3 + 1] / 1000,
+    verts[vi * 3 + 2] / 1000];
+  // Normais de face (pesadas por área) + faces incidentes por vértice.
+  const fn = new Float32Array(tris * 3);
+  const vertFaces: number[][] = Array.from({ length: verts.length / 3 }, () => []);
   for (let t = 0; t < tris; t++) {
-    const pts: number[][] = [];
-    for (let k = 0; k < 3; k++) {
-      const vi = index[t * 3 + k] * 3;
-      pts.push([verts[vi] / 1000, verts[vi + 1] / 1000, verts[vi + 2] / 1000]);
-    }
-    const [a, b, d] = pts;
+    const [a, b, d] = [pt(index[t * 3]), pt(index[t * 3 + 1]), pt(index[t * 3 + 2])];
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const ln = Math.hypot(nx, ny, nz) || 1;
-    nx /= ln; ny /= ln; nz /= ln;
+    fn[t * 3] = uy * vz - uz * vy;
+    fn[t * 3 + 1] = uz * vx - ux * vz;
+    fn[t * 3 + 2] = ux * vy - uy * vx;
+    for (let k = 0; k < 3; k++) vertFaces[index[t * 3 + k]].push(t);
+  }
+  const CREASE_COS = Math.cos(52 * Math.PI / 180);
+  for (let t = 0; t < tris; t++) {
+    const fl = Math.hypot(fn[t * 3], fn[t * 3 + 1], fn[t * 3 + 2]) || 1;
+    const fx = fn[t * 3] / fl, fy = fn[t * 3 + 1] / fl, fz = fn[t * 3 + 2] / fl;
     c.setHex(palette[classes[t]] ?? 0xffffff);
     for (let k = 0; k < 3; k++) {
-      const o = t * 9 + k * 3;
-      pos[o] = pts[k][0]; pos[o + 1] = pts[k][1]; pos[o + 2] = pts[k][2];
-      nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz;
-      col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
+      const vi = index[t * 3 + k];
+      const p = pt(vi);
+      // Normal do canto: média das faces incidentes do mesmo lado
+      // da quina (dot com a face atual acima do limiar).
+      let nx = 0, ny = 0, nz = 0;
+      for (const t2 of vertFaces[vi]) {
+        const gx = fn[t2 * 3], gy = fn[t2 * 3 + 1], gz = fn[t2 * 3 + 2];
+        const gl = Math.hypot(gx, gy, gz) || 1;
+        if ((gx * fx + gy * fy + gz * fz) / gl > CREASE_COS) {
+          nx += gx; ny += gy; nz += gz;
+        }
+      }
+      const ln = Math.hypot(nx, ny, nz) || 1;
+      const nnx = nx / ln, nny = ny / ln, nnz = nz / ln;
+      const key = vi + '|' + classes[t] + '|' + nnx + ',' + nny + ',' + nnz;
+      let ci = cornerMap.get(key);
+      if (ci === undefined) {
+        ci = posArr.length / 3;
+        cornerMap.set(key, ci);
+        posArr.push(p[0], p[1], p[2]);
+        norArr.push(nnx, nny, nnz);
+        colArr.push(c.r, c.g, c.b);
+      }
+      idxArr.push(ci);
     }
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(idxArr);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(norArr, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
   geo.userData.shared = true;
   geoCache.set(key, geo);
   return geo;
@@ -86,7 +121,7 @@ export function propMaterial(): any {
   // DoubleSide: interior da barraca e tecido da cadeira/copa são
   // superfícies finas do modelo gerado; custo pequeno nos counts atuais.
   if (!material) material = new THREE.MeshLambertMaterial({
-    vertexColors: true, flatShading: true, side: THREE.DoubleSide,
+    vertexColors: true, flatShading: false, side: THREE.DoubleSide,
   });
   return material;
 }

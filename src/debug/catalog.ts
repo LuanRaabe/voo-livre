@@ -16,9 +16,11 @@ import { FOOD_LABEL } from '../gameplay/food';
 import {
   LEAF_COLORS, PALM_TINTS, BENCH_COLORS,
 } from '../world/proceduralModels';
+import { AFK_BIRD_CLIPS, AFK_PED_CLIPS } from '../afk/afkData';
 
 export type DebugModelKind =
-  'bird' | 'prop' | 'car' | 'pedestrian' | 'procedural' | 'food' | 'effect';
+  'bird' | 'prop' | 'car' | 'pedestrian' | 'procedural' | 'food' | 'effect'
+  | 'afk';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
 }
@@ -96,10 +98,10 @@ const propModels: DebugModel[] = [
       ['Vermelho', 'Branco', 'Azul', 'Amarelo', 'Verde-azulado', 'Cinza', 'Preto', 'Laranja']),
   },
   {
-    id: 'pedestre', name: 'Pedestre', group: 'Veículos e pessoas',
+    id: 'pedestre', name: 'Pedestre (nosso, balanço)', group: 'Veículos e pessoas',
     origin: 'Gerado (Hunyuan3D) + balanço por código',
     kind: 'pedestrian', sourceId: 'pedestre',
-    note: '1,73 m, modelo estático animado por balanço/quique (sem segmentar braços/pernas).',
+    note: '1,73 m, modelo estático animado por balanço/quique. Era o do jogo até a build 22; na 23 o jogo usa o Pedestre AFK — este ficou pra comparar.',
     animations: [
       { id: 'andando', name: 'Andando', duration: 2,
         description: 'Balanço lateral + quique + inclinação sincronizados ao passo.' },
@@ -241,8 +243,92 @@ const effectModels: DebugModel[] = [
   },
 ];
 
+// Build 23: rigs do afk.ai nos modelos ORIGINAIS (10.000 tri),
+// pra comparar com as nossas animações antes de adotar. O
+// pedestre AFK já anda no jogo; as aves AFK são só debug (o
+// jogador/bots seguem com o sistema por código).
+const AFK_BIRD_DESC: Record<string, string> = {
+  Flap: 'Batida de asa do AFK. Na variante "como veio" a asa nem mexe (pesos zerados); reparada, bate mas o corpo fica em pé.',
+  Glide: 'Planeio do AFK: asa aberta, corpo em pé (o clip não deita a ave como o nosso voo).',
+  Idle: 'Pousado parado, asa dobrada no flanco (reparado) ou levantada em V (como veio).',
+  'Rest Pose': 'Pose de repouso do esqueleto, quase estática.',
+  Walk: 'Caminhada no chão, passinhos alternados.',
+  Hop: 'Pulinhos pra frente.',
+  Peck: 'Ciscando o chão com o bico.',
+  'Look Around': 'Olhando em volta, virando a cabeça.',
+  Preen: 'Se limpando/ajeitando as penas com o bico.',
+  'Take Off': 'Decolagem: o corpo sobe bastante no clip.',
+  Bathe: 'Banho: sacode e bate as asas como quem espirra água.',
+  Death: 'Morte: cai de lado e fica.',
+  'Dive Bomb': 'Mergulho de ataque: sobe e despenca.',
+  'Fluff Shake': 'Sacudida de penas, corpo todo tremendo.',
+  Hit: 'Levou um golpe: recua e sacode.',
+  Hover: 'Pairando no ar, batida rápida.',
+  Land: 'Pouso: desce e assenta no chão.',
+  Sing: 'Cantando, peito estufado.',
+  Sleep: 'Dormindo, cabeça recolhida.',
+};
+const AFK_PED_DESC: Record<string, string> = {
+  Walk: 'Caminhada do AFK — é a que anda no jogo (metade dos pedestres).',
+  Walk_Female: 'Caminhada alternativa do AFK — a outra metade dos pedestres do jogo.',
+  Jog: 'Corrida leve — no jogo é o pedestre assustado.',
+  'Idle_A': 'Parado respirando — no jogo é o "levou cocô" (com pulinho por código).',
+  Idle_Subtle: 'Parado, movimento bem sutil.',
+  Idle_TalkingPhone: 'Parado falando no celular.',
+  Sitting_Idle: 'Sentado (sem cadeira no palco: os pés ficam abaixo do chão).',
+  'Rest Pose': 'Pose de repouso do esqueleto, quase estática.',
+};
+const afkAnims = (clips: { name: string; duration: number }[],
+                  desc: Record<string, string>): DebugAnimation[] =>
+  clips.map(c => ({
+    id: c.name, name: c.name, duration: c.duration,
+    description: desc[c.name] || 'Clip do afk.ai.',
+  }));
+const afkBirdNote = 'Rig de 55 ossos do afk.ai no modelo original. ' +
+  'A cabeça continua virada pra esquerda (o AFK não endireitou a referência).';
+const afkModels: DebugModel[] = [
+  {
+    id: 'pombo-afk', name: 'Pombo AFK', group: 'AFK (comparação)',
+    origin: 'afk.ai (bird) no pombo original, pintura nossa',
+    kind: 'afk', sourceId: 'pombo',
+    note: afkBirdNote + ' ATENÇÃO: como veio, os pesos dos ossos de asa são ZERO e a asa não anima; "pesos reparados" usa segmentação/pesos nossos + painel reposicionado, mantendo esqueleto e clips do AFK.',
+    animations: afkAnims(AFK_BIRD_CLIPS, AFK_BIRD_DESC),
+    variants: [
+      { id: 'reparado', name: 'Pesos reparados' },
+      { id: 'original', name: 'Como veio do AFK' },
+    ],
+  },
+  {
+    id: 'corvo-afk', name: 'Corvo AFK (transferido)', group: 'AFK (comparação)',
+    origin: 'Rig do pombo AFK transferido pra malha atual do corvo',
+    kind: 'afk', sourceId: 'corvo',
+    note: afkBirdNote + ' Transferência experimental: mesmos clips/esqueleto do pombo, pesos reparados na malha do corvo.',
+    animations: afkAnims(AFK_BIRD_CLIPS, AFK_BIRD_DESC),
+    variants: [{ id: 'reparado', name: 'Pesos reparados' }],
+  },
+  {
+    id: 'gaivota-afk', name: 'Gaivota AFK (transferida)', group: 'AFK (comparação)',
+    origin: 'Rig do pombo AFK transferido pra malha atual da gaivota',
+    kind: 'afk', sourceId: 'gaivota',
+    note: afkBirdNote + ' Transferência experimental: a asa maior/fina da gaivota sofre mais na dobra.',
+    animations: afkAnims(AFK_BIRD_CLIPS, AFK_BIRD_DESC),
+    variants: [{ id: 'reparado', name: 'Pesos reparados' }],
+  },
+  {
+    id: 'pedestre-afk', name: 'Pedestre AFK', group: 'AFK (comparação)',
+    origin: 'afk.ai (human) no pedestre original, pintura nossa',
+    kind: 'afk', sourceId: 'pedestre',
+    note: 'Rig de 66 ossos; dos 193 clips vieram 8 recortados. Walk/Walk_Female/Jog/Idle_A andam no jogo com as 12 roupas de sempre. Build 25: pisada corrigida (dorsiflexão de 12° + grounding por fase) — antes ele andava na ponta do pé, com o calcanhar até 6 cm do chão.',
+    animations: afkAnims(AFK_PED_CLIPS, AFK_PED_DESC),
+    variants: PEDESTRIAN_VARIANTS.map((v, i) => ({
+      id: String(i), name: 'Roupa ' + (i + 1), color: v.shirt,
+    })),
+  },
+];
+
 export const DEBUG_MODELS: DebugModel[] = [
-  ...birdModels, ...propModels, ...proceduralModels, ...foodModels, ...effectModels,
+  ...birdModels, ...afkModels, ...propModels, ...proceduralModels,
+  ...foodModels, ...effectModels,
 ];
 export const debugModelById = (id: string) =>
   DEBUG_MODELS.find(m => m.id === id) || DEBUG_MODELS[0];

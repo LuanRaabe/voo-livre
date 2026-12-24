@@ -88,8 +88,9 @@ cells.forEach((c, ci) => {
 
   const v = VIEWS[c.view];
   const az = v.az * Math.PI / 180, el = v.el * Math.PI / 180;
-  const dist = (c.pose === 'planeio' || c.pose === 'batendo') ? 2.0 : 1.62;
-  const target = [0, landed ? 0.52 : 0.55, 0];
+  const dist = ((c.pose === 'planeio' || c.pose === 'batendo') ? 2.0 : 1.62)
+    * (process.env.CLOSE ? 0.52 : 1);
+  const target = [0, (landed ? 0.52 : 0.55) + (process.env.CLOSE ? 0.16 : 0), 0];
   const cam = [
     target[0] + Math.sin(az) * Math.cos(el) * dist,
     target[1] + Math.sin(el) * dist,
@@ -160,8 +161,29 @@ cells.forEach((c, ci) => {
     const pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color;
     const m = obj.matrixWorld.elements;
     const nm = new THREE.Matrix3().getNormalMatrix(obj.matrixWorld).elements;
+    // Skinning (build 20): aplica ossos na CPU como o shader faz.
+    let skinMats: any[] | null = null;
+    if (obj.isSkinnedMesh) {
+      obj.skeleton.update();
+      skinMats = obj.skeleton.bones.map((_: any, bi: number) =>
+        new THREE.Matrix4().fromArray(obj.skeleton.boneMatrices, bi * 16));
+    }
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const vTmp = new THREE.Vector3(), vAcc = new THREE.Vector3();
     const xf = (i: number) => {
       const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      if (skinMats) {
+        vTmp.set(x, y, z).applyMatrix4(obj.bindMatrix);
+        vAcc.set(0, 0, 0);
+        for (let k = 0; k < 4; k++) {
+          const w = sw.getComponent(i, k);
+          if (!w) continue;
+          vAcc.addScaledVector(
+            vTmp.clone().applyMatrix4(skinMats[si.getComponent(i, k)]), w);
+        }
+        vAcc.applyMatrix4(obj.bindMatrixInverse).applyMatrix4(obj.matrixWorld);
+        return [vAcc.x, vAcc.y, vAcc.z];
+      }
       return [m[0] * x + m[4] * y + m[8] * z + m[12],
               m[1] * x + m[5] * y + m[9] * z + m[13],
               m[2] * x + m[6] * y + m[10] * z + m[14]];

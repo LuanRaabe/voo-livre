@@ -1,6 +1,7 @@
-// Estruturas geradas (build 14): barraca, palmeira, carro (+roda),
-// pedestre e guarda-sol do Hunyuan3D simplificados/pintados —
-// orçamento de triângulos, escala coerente com a colisão, zero
+// Estruturas geradas (build 14; originais na 22): barraca,
+// palmeira, carro (+roda), pedestre e guarda-sol do Hunyuan3D na
+// malha completa sem redução, pintados — contagem original,
+// escala coerente com a colisão, zero
 // arestas de borda e classes de cor das referências presentes.
 import { describe, expect, test } from 'bun:test';
 import { PROP_MODELS } from '../src/world/propModelData';
@@ -41,15 +42,19 @@ const size = (name: string) => {
   return [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
 };
 
-describe('estruturas geradas (build 14)', () => {
-  test('orçamento de triângulos: props ≤1.000, carro/pedestre um pouco acima', () => {
-    expect(PROP_MODELS['barraca'].tris).toBeLessThanOrEqual(1000);
-    expect(PROP_MODELS['palmeira'].tris).toBeLessThanOrEqual(750);
-    expect(PROP_MODELS['guarda-sol'].tris).toBeLessThanOrEqual(850);
-    // Carro: corpo com tampas da caixa de roda + 4 rodas segmentadas.
-    expect(PROP_MODELS['carro'].tris + 4 * PROP_MODELS['carro-roda'].tris)
-      .toBeLessThanOrEqual(1450);
-    expect(PROP_MODELS['pedestre'].tris).toBeLessThanOrEqual(1300);
+describe('estruturas geradas originais (build 22)', () => {
+  test('malha original completa: ~10.000 tri por modelo, sem redução', () => {
+    expect(PROP_MODELS['barraca'].tris).toBeGreaterThanOrEqual(10000); // + subdivisão conforme build 24
+    expect(PROP_MODELS['palmeira'].tris).toBeGreaterThanOrEqual(10000);
+    expect(PROP_MODELS['guarda-sol'].tris).toBeGreaterThanOrEqual(10000);
+    // Carro: corpo com tampas da caixa de roda + 4 rodas segmentadas
+    // (a roda é uma das 4 do original, instanciada girando).
+    const carTotal = PROP_MODELS['carro'].tris + 4 * PROP_MODELS['carro-roda'].tris;
+    expect(carTotal).toBeGreaterThan(9500);
+    expect(carTotal).toBeLessThan(11500);
+    // Pedestre: original + olhos/sobrancelhas como geometria extra.
+    expect(PROP_MODELS['pedestre'].tris).toBeGreaterThanOrEqual(10000);
+    expect(PROP_MODELS['pedestre'].tris).toBeLessThan(10100);
     for (const data of Object.values(PROP_MODELS))
       expect(decodeU16(data.indexB64).length).toBe(data.tris * 3);
   });
@@ -70,7 +75,7 @@ describe('estruturas geradas (build 14)', () => {
     expect(stall[0]).toBeLessThan(4.3);             // dentro da caixa de colisão
     expect(stall[2]).toBeLessThan(3.7);
     expect(stall[1]).toBeLessThan(3.5);
-    expect(size('palmeira')[1]).toBeCloseTo(7.61, 1);
+    expect(size('palmeira')[1]).toBeCloseTo(6.19, 1); // build 24: proporção da referência
     expect(size('guarda-sol')[1]).toBeCloseTo(3.11, 1);
     // Origem no chão pra todos (roda: origem no centro do eixo).
     for (const name of ['barraca', 'palmeira', 'carro', 'pedestre', 'guarda-sol'])
@@ -94,9 +99,9 @@ describe('estruturas geradas (build 14)', () => {
       PROP_MODELS[name].palette.find(p => p.name === cls)!.color;
     expect(colorOf('barraca', 'stripe')).toBe(0x25a79b);   // toldo verde-azulado
     expect(colorOf('guarda-sol', 'stripe')).toBe(0xf27059); // coral
-    expect(colorOf('carro', 'body')).toBe(0xd63a2f);        // hatch vermelho
-    expect(colorOf('pedestre', 'shirt')).toBe(0x2ea84f);    // camiseta verde
-    expect(colorOf('pedestre', 'shorts')).toBe(0x2470c8);   // bermuda azul
+    expect(colorOf('carro', 'body')).toBe(0xe83224);        // hatch vermelho
+    expect(colorOf('pedestre', 'shirt')).toBe(0x1fae4a);    // camiseta verde
+    expect(colorOf('pedestre', 'shorts')).toBe(0x1663d9);   // bermuda azul
   });
 
   test('caixas de colisão casam com os modelos novos', () => {
@@ -115,7 +120,7 @@ describe('estruturas geradas (build 14)', () => {
     expect(byKind('guarda-sol-topo')[0].surfaceY).toBeCloseTo(3.11, 5);
     expect(byKind('guarda-sol')[0].baseY).toBeGreaterThan(1); // anda por baixo
     expect(byKind('guarda-sol-cadeira').length).toBe(1);
-    expect(byKind('palmeira-copa')[0].surfaceY).toBeCloseTo(7.65, 5);
+    expect(byKind('palmeira-copa')[0].surfaceY).toBeCloseTo(6.25, 5);
     expect(byKind('palmeira-tronco').length).toBe(2); // segue a curva
   });
 });

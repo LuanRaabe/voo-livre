@@ -113,13 +113,13 @@ export function propBoxesForChunk(data: ChunkData): SolidBox[] {
         break;
       }
       case 'palmeira': {
-        // Modelo gerado: tronco curvo (base na origem, meio deslocado
-        // ~0,42 m na direção da inclinação), copa Ø~4 m a 6,35 m,
-        // topo 7,61 m. Duas caixas de tronco seguem a curva.
+        // Modelo gerado (build 24: proporção da referência): tronco
+        // grosso curvo, copa Ø~5 m a 4,55 m, topo ~6,2 m. Duas caixas
+        // de tronco seguem a curva.
         const [lx, lz] = palmLeanDir(p.seed);
-        out.push(box(x, z, 0.85, 0.85, 0, 2.6, 'palmeira-tronco'));
-        out.push(box(x + lx * 0.42, z + lz * 0.42, 0.65, 0.65, 2.2, 6.3, 'palmeira-tronco'));
-        out.push(box(x + lx * 0.25, z + lz * 0.25, 4.1, 4.1, 5.9, 7.65, 'palmeira-copa'));
+        out.push(box(x, z, 1.0, 1.0, 0, 2.0, 'palmeira-tronco'));
+        out.push(box(x + lx * 0.5, z + lz * 0.5, 0.8, 0.8, 1.7, 4.5, 'palmeira-tronco'));
+        out.push(box(x + lx * 0.3, z + lz * 0.3, 5.0, 5.0, 4.1, 6.25, 'palmeira-copa'));
         break;
       }
       case 'poste': {

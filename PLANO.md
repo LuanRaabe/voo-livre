@@ -888,3 +888,84 @@ Atalho de URL: `?debug&model=carro&anim=rodas&view=lado`.
   pegada varia); destacar parte de prop gerado é por classe de cor,
   não por peça física; gestos idle no palco são forçados um a um (no
   jogo o sorteio decide).
+
+## Build 19 — espinhos (nossa limpeza, sem o Freebuff)
+
+Comparação justa pedida pelo Luan: etapa 1 (espinhos) a partir da
+build 17, sem nenhum patch da branch do Freebuff. Skinning é a
+etapa seguinte e NÃO entrou aqui.
+
+- **Diagnóstico medido**: os GLBs originais já nascem espetados nas
+  partes finas (franja de pena é geometria: corvo 25% das arestas
+  com diedro >60°); a redução antiga amplificava. Despike/Taubin na
+  malha crua não remove a franja — amassa uma pena contra a outra.
+- **Aves**: remesh volumétrico SDF (`tools/meshclean/sdf.py`) derrete
+  a franja e devolve painel limpo/fofo (corvo diedro >60°: 25% →
+  1,2%, agulhas 0%), depois Taubin + cluster + QEM novo
+  (`tools/meshclean/meshclean.py`, penalidade por agulha, sem link
+  condition — com ela a ordem dos colapsos amassa a malha).
+  ~6.000 tri de núcleo; renderizado com sobreposições: pombo
+  7.975, corvo 7.868, gaivota 8.243. Segmentação/pivôs/pintura por
+  vértice mantidos; espelho fixo wingL → wingR.
+- **Props**: soldar + despike + Taubin ANTES de reduzir, mesmos
+  orçamentos (barraca 996, palmeira 700, guarda-sol 800, carro
+  1.076 + rodas, pedestre 1.240), zero arestas de borda, normais
+  suaves com quina em runtime (sem flat shading).
+- **Defeitos da lista do Luan**:
+  - Olhos desalinhados: centros/dirs resolvidos pra simetria no
+    mundo na pose pousada (Newton sobre o modelo real; dirs
+    espelhados exatos, mais frontais). Teste apertado p/ <1 cm.
+  - Asas fora de eixo: causa raiz era a asa direita espelhada voar
+    com a corda de cabeça pra baixo; correção em `wingQuat`
+    (qR = M·qL·M exato). Centroides simétricos a milímetros.
+  - Patas no chão: `meshOffset` recalibrado por espécie; pés em
+    −0,24 m (= −STAND_HEIGHT) na pose pousada.
+  - Telhado: colisão punha a superfície em h+0,5 mas a laje visual
+    termina em h+0,055 (flutuava 0,45 m) e o parapeito (h+0,425)
+    não existia pra física. Agora laje e 4 caixas de parapeito
+    casam com o desenho: pousa na laje, pousa em cima do
+    parapeito, andando na laje o parapeito barra. Testes novos.
+- **Pendente (skin, próxima etapa)**: partes rígidas com pivô abrem
+  vão no pescoço/raiz da asa ao animar ("arranca a cabeça") — só
+  malha única com ossos e peso por vértice resolve. A franja
+  residual na dobra da asa fechada é da mesma família.
+- Testes 126/126 verdes.
+
+## Build 20 — skinning (etapa 2, NÃO publicada)
+
+Cópia `~/workspace/voo-livre-skin`, a partir da build 19
+(espinhos). Publicação espera o veredito do Luan na comparação
+build 19 nossa × build 18 Freebuff. Sem merge, sem GitHub.
+
+- **Malha única contínua** (`SkinnedMesh`) com 9 ossos nos
+  mesmos pivôs das partes rígidas (corpo raiz; cabeça, rabo,
+  pernas, ombros; pontas filhas dos ombros). Todas as animações
+  atuais intactas — só o desenho mudou: 1 draw call de corpo por
+  ave (+ olhos), contra 9 antes. Bots compartilham a geometria,
+  ossos próprios por instância.
+- **Pesos por vértice**: distância geodésica (Dijkstra) até a
+  região exclusiva de cada parte, com teto euclidiano (asa é
+  casca separada sobre o flanco — só grafo não misturava a
+  raiz), gaussiana sigma 0,12 + difusão laplaciana (16 iterações)
+  pra não virar de osso numa aresta só. Top-4 por vértice.
+- **Pescoço seção circular** (pedido do Luan 2026-12-24: "pescoço
+  partido na frente, como um ovo, em vez de corte reto em seção
+  circular"): causa era o `tuckSkirt` recolhendo a parte baixa
+  da cabeça pra dentro do eixo (desenhava a fenda oval) somado à
+  gola iridescente pintada só na frente. Correção: tuck da
+  cabeça removido e transição de peso cabeça/corpo forçada a
+  seguir o plano do pescoço (normal = eixo da coluna), banda
+  ±0,16 com entrada/saída suaves. A gola de cor continua (é a
+  iridescência do pombo), mas sem partição geométrica.
+- Menu de debug: ave aparece como "Corpo (skin única, 9 ossos)"
+  + olhos; animações do palco inalteradas.
+- Verificação: testes 130/130 (4 novos de skinning: soma dos
+  pesos, banda de blend pescoço/asa, continuidade entre vizinhos,
+  seção circular no plano); folha de poses por software
+  (render.ts agora aplica skinning na CPU) nas 10 poses × 3
+  espécies e close frente/3-4 do pescoço — pele contínua, sem
+  vão, cabeça virando/avançando sem arrancar.
+- Ressalvas: probe WebGL/console e FPS real só no aparelho após
+  publicar; normal de vértice não é reorientada por osso no
+  render por software (no jogo o shader faz); franja residual na
+  dobra da asa pode persistir em ângulos extremos.

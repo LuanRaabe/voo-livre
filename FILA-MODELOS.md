@@ -28,3 +28,18 @@ Inventário do jogo a gerar/integrar, otimizadas e instanciadas (performance cel
 - Pedestre — **integrado build 14** (balanço por código)
 - Comidas (pizza, batata frita, peixe, restos de praia) — **pendentes (lote 3)**
 Cada uma: referência 3/4 fundo branco → Hunyuan só-forma → simplificar forte (props pequenos ≤500–1.000 tri) → pintar por vértice na paleta → instanciar nos chunks. Colisão/gameplay existentes preservados. Se cota do Hunyuan acabar, registrar onde parou e retomar depois — não trocar por modelo pago (Luan: só grátis).
+
+**Build 24 (auditoria modelo a modelo, pedido do Luan "no jogo eles não
+estão assim"):** os 8 modelos integrados comparados com as referências
+(`preview-build24-<modelo>.png`: referência | antes | depois) e corrigidos
+— paletas/pintura (gola do pombo, corvo escuro, ponta da gaivota, listras
+da barraca/guarda-sol, vidro do carro, rosto/emblema do pedestre),
+proporção da palmeira (tronco grosso, copa larga, topo 6,2 m) e subdivisão
+conforme de triângulos enormes antes da pintura por classe (adiciona,
+nunca reduz). Limite honesto: os GLBs do Hunyuan são só-forma (sem textura);
+a pintura é por regra espacial nas cores da referência, então detalhe fino
+da referência (garrafas, quadro, facetas grandes) não se reproduz 1:1.
+**Resto dos modelos** (árvore, banco, poste, prédio, píer, pizza, comida
+de praia): continuam só com referência pronta, sem GLB — cota do Hunyuan
+acabou; no jogo seguem procedurais no mesmo tema. Retomar quando a cota
+voltar, só grátis.

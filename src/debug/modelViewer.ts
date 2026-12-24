@@ -16,7 +16,11 @@ import {
   propClassGeometry, BARRACA_STRIPE_VARIANTS, GUARDA_SOL_STRIPE_VARIANTS,
 } from '../world/propModels';
 import { createCarModel, spinCarWheels, CAR_COLORS, WHEEL_R } from '../gameplay/cars';
-import { createPedestrianModel, pedestrianWalkPose } from '../gameplay/pedestrians';
+import { createPedestrianModel, pedestrianWalkPose, pedestrianOverrides } from '../gameplay/pedestrians';
+import {
+  createAfkPigeon, createAfkTransferBird, createAfkPedestrian,
+  type AfkModel,
+} from '../afk/afkModel';
 import { createFoodModel, foodAnimTransform } from '../gameplay/food';
 import { createPoopDropMesh, createPoopSplashMesh } from '../gameplay/poop';
 import {
@@ -37,6 +41,8 @@ const PART_LABELS: Record<string, string> = {
   wingRInner: 'Asa direita (ombro)', wingROuter: 'Asa direita (ponta)',
   wingLInner: 'Asa esquerda (ombro)', wingLOuter: 'Asa esquerda (ponta)',
   legR: 'Perna direita', legL: 'Perna esquerda', olhos: 'Olhos',
+  skin: 'Corpo (skin única, 9 ossos)',
+  'pele-afk': 'Pele (skin AFK)',
   carroceria: 'Carroceria', roda: 'Rodas (4)', comida: 'Comida',
   anel: 'Anel de destaque', tronco: 'Tronco', copa: 'Copas', arbusto: 'Arbusto',
   banco: 'Banco', poste: 'Poste', 'braço': 'Braço', 'luminária': 'Luminária',
@@ -78,6 +84,7 @@ export class ModelViewer {
   private inner: any;
   private obj: any = null;
   private bird: BirdModel | null = null;
+  private afk: AfkModel | null = null;
   private driver: BirdAnimationDriver | null = null;
   private lastBirdStep: any = null;
   private poopDrop: any = null;
@@ -283,6 +290,7 @@ export class ModelViewer {
       this.obj = null;
     }
     this.bird = null; this.driver = null; this.lastBirdStep = null;
+    this.afk = null;
     this.poopDrop = null; this.poopSplash = null;
     this.animT = 0; this.animClock = 0; this.carSpin = 0; this.groundScroll = 0;
     this.clearEffects();
@@ -318,6 +326,18 @@ export class ModelViewer {
       case 'pedestrian':
         this.obj = createPedestrianModel(vi);
         break;
+      case 'afk': {
+        this.afk = m.sourceId === 'pombo'
+          ? createAfkPigeon(this.variantId === 'original'
+              ? 'original' : 'reparado')
+          : m.sourceId === 'pedestre'
+            ? createAfkPedestrian(pedestrianOverrides(vi))
+            : createAfkTransferBird(m.sourceId);
+        this.obj = this.afk.group;
+        if (m.animations.some(a => a.id === this.animationId))
+          this.afk.player.setClip(this.animationId, 0);
+        break;
+      }
       case 'food':
         this.obj = createFoodModel(m.sourceId);
         break;
@@ -368,6 +388,15 @@ export class ModelViewer {
       this.inner.position.set(0, 0, 0);
       this.baseInnerY = 0;
       this.targetY = 0.78;
+    } else if (m.kind === 'afk') {
+      // Modelo AFK já nasce com os pés no chão (offset do
+      // pipeline); recentrar pelo bbox quebraria o root motion
+      // dos clips (Take Off/Land sobem de verdade).
+      this.radius = Math.max(this.radius,
+        m.sourceId === 'pedestre' ? 0.95 : 0.62);
+      this.inner.position.set(0, 0, 0);
+      this.baseInnerY = 0;
+      this.targetY = Math.max(0.32, size.y / 2);
     } else {
       this.inner.position.set(-center.x, -box.min.y, -center.z);
       this.baseInnerY = -box.min.y;
@@ -477,6 +506,11 @@ export class ModelViewer {
     (this.el.querySelector('#dbg-info-name') as HTMLElement).textContent = m.name;
     const dims = `${fmtM(this.bboxSize.x)} × ${fmtM(this.bboxSize.y)} × ${fmtM(this.bboxSize.z)}`;
     let extra = '';
+    if (m.kind === 'afk') {
+      extra = m.sourceId === 'pedestre'
+        ? '<div><span>Esqueleto</span><strong>66 ossos · 8 clips (de 193)</strong></div>'
+        : '<div><span>Esqueleto</span><strong>55 ossos · 19 clips</strong></div>';
+    }
     if (m.kind === 'bird') {
       const sp = speciesById(m.sourceId);
       extra = `<div><span>Envergadura</span><strong>${fmtM(sp.wingspan * sp.scale)}</strong></div>` +
@@ -604,6 +638,8 @@ export class ModelViewer {
     if (this.model.kind === 'bird' && this.bird) {
       this.driver = new BirdAnimationDriver(speciesById(this.model.sourceId), id);
     }
+    if (this.model.kind === 'afk' && this.afk)
+      this.afk.player.setClip(id, 0);
     this.renderAnimations();
     this.renderInfo();
     this.applyAnimation(1 / 60);
@@ -803,6 +839,15 @@ export class ModelViewer {
         if (step.ripple) this.spawnRipple();
         this.bird.animate(this.animClock, step.pose, Math.max(dt, 0.0001));
       }
+    } else if (m.kind === 'afk' && this.afk) {
+      this.afk.player.update(dt);
+      const dur = this.afk.player.duration || 1;
+      this.animT = ((this.afk.player.time % dur) + dur) % dur;
+      const groundSpeed: Record<string, number> = {
+        Walk: m.sourceId === 'pedestre' ? 1.4 : 0.5,
+        Walk_Female: 1.4, Jog: 2.6, Hop: 0.7,
+      };
+      this.groundScroll += (groundSpeed[this.animationId] || 0) * dt;
     } else if (m.kind === 'car') {
       const speed = this.animationId === 'rodas' ? 7 : 0;
       this.carSpin += speed * dt / WHEEL_R;
@@ -859,7 +904,7 @@ export class ModelViewer {
     if (dt > 0) {
       this.animClock += dt;
       const anim = this.model.animations.find(a => a.id === this.animationId);
-      if (this.model.kind !== 'bird' && anim) {
+      if (this.model.kind !== 'bird' && this.model.kind !== 'afk' && anim) {
         this.animT += dt;
         if (this.animT >= anim.duration) this.animT %= anim.duration;
       }

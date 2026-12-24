@@ -119,9 +119,12 @@ describe('susto antes do prédio', () => {
     expect(threat!.approachSpeed).toBeCloseTo(16, 5);
     expect(threat!.alignment).toBeCloseTo(1, 5);
   });
-  test('não dispara em aproximação lenta', () => {
+  test('não dispara em aproximação lenta (build 15: limiar 9,5 m/s)', () => {
     expect(detectStartleThreat(toward(8), [wall], 'flying')).toBeNull();
-    expect(detectStartleThreat(toward(11), [wall], 'flying')).toBeNull();
+    expect(detectStartleThreat(toward(9), [wall], 'flying')).toBeNull();
+    // Cruzeiro típico do pombo (16) e até um planeio a 11 disparam:
+    // era 11,5 e o Luan não via o susto no aparelho.
+    expect(detectStartleThreat(toward(11), [wall], 'flying')).not.toBeNull();
   });
   test('não dispara voando paralelo à fachada', () => {
     // Rumo +X ao longo da fachada (parede em z=6, ele em z=0).

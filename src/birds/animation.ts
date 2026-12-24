@@ -84,7 +84,9 @@ export function walkAmountFor(speed: number): number {
 export function flightPose(flapAmount: number, bank: number): BirdPose {
   return makePose({
     flapAmount, bank,
-    tailSpread: flapAmount < 0.3 ? 1 : 0.25,
+    // Rabo em leque no planeio, fechando conforme a rajada entra —
+    // contínuo no envelope, sem degrau (build 15, anti-flicker).
+    tailSpread: clamp(1.05 - flapAmount * 0.8, 0.25, 1),
   });
 }
 
@@ -228,11 +230,11 @@ export interface StartleThreat {
   normalX: number; normalZ: number;
   timeToImpact: number;
 }
-export const STARTLE_MIN_APPROACH = 11.5; // m/s contra a parede
-export const STARTLE_MIN_ALIGNMENT = 0.62;
-export const STARTLE_TIME = 0.45;
-export const STARTLE_COOLDOWN = 1.2;
-export const STARTLE_REARM_DISTANCE = 15;
+export const STARTLE_MIN_APPROACH = 9.5; // m/s contra a parede (build 15: era 11,5 e o Luan não via o susto)
+export const STARTLE_MIN_ALIGNMENT = 0.5; // build 15: era 0,62
+export const STARTLE_TIME = 0.62; // build 15: era 0,45 e a suavização comia a pose
+export const STARTLE_COOLDOWN = 1.0;
+export const STARTLE_REARM_DISTANCE = 12;
 
 export function detectStartleThreat(
   s: FlightState, boxes: WallBox[], mode: string,
@@ -242,7 +244,7 @@ export function detectStartleThreat(
   const vz = Math.cos(s.heading) * Math.cos(s.pitch) * s.speed;
   const speedH = Math.hypot(vx, vz);
   if (speedH < STARTLE_MIN_APPROACH) return null; // aproximação lenta
-  const lookahead = clamp(speedH * 0.44, 4.5, 10.5); // ~0,44 s de reação
+  const lookahead = clamp(speedH * 0.55, 5, 13.5); // ~0,55 s de reação (build 15)
   const radius = 0.8; // mesmo raio da colisão lateral
   let best: StartleThreat | null = null;
   for (const b of boxes) {
@@ -266,7 +268,7 @@ export function detectStartleThreat(
     }
     if (miss || tMin <= 0) continue; // fora do caminho ou já dentro (colisão resolve)
     const distance = speedH * tMin;
-    if (distance < 1.1 || distance > lookahead) continue;
+    if (distance < 0.6 || distance > lookahead) continue;
     const normalX = entryAxis === 'x' ? (vx > 0 ? -1 : 1) : 0;
     const normalZ = entryAxis === 'z' ? (vz > 0 ? -1 : 1) : 0;
     const approachSpeed = -(vx * normalX + vz * normalZ);
@@ -311,11 +313,11 @@ export function triggerStartle(state: StartleState, threat: StartleThreat, s: Fl
   state.cooldown = STARTLE_COOLDOWN;
   state.armed = false;
   state.lastBoxKey = boxKey(threat.box);
-  const recoil = clamp(threat.approachSpeed * 1.15, 17, 26);
+  const recoil = clamp(threat.approachSpeed * 1.25, 18, 28);
   state.recoilX = -Math.sin(s.heading) * recoil;
   state.recoilZ = -Math.cos(s.heading) * recoil;
-  s.speed *= threat.approachSpeed > 28 ? 0.3 : 0.34;
-  s.pitch = Math.max(s.pitch, 0.52);
+  s.speed *= threat.approachSpeed > 28 ? 0.3 : 0.36;
+  s.pitch = Math.max(s.pitch, 0.58);
 }
 export interface StartleStep { factor: number; controlScale: number; }
 export function stepStartle(state: StartleState, dt: number): StartleStep {
@@ -323,11 +325,16 @@ export function stepStartle(state: StartleState, dt: number): StartleStep {
   if (state.active <= 0) { state.recoilX = 0; state.recoilZ = 0; return { factor: 0, controlScale: 1 }; }
   state.active = Math.max(0, state.active - dt);
   const progress = 1 - state.active / STARTLE_TIME;
-  const decay = Math.exp(-3.2 * dt);
+  const decay = Math.exp(-2.4 * dt);
   state.recoilX *= decay; state.recoilZ *= decay;
+  // Envelope legível: entra em ~75 ms, segura perto do topo até
+  // ~45% e só então decai — antes decaía desde o primeiro frame e
+  // a suavização do modelo apagava a reação (build 15).
+  const attack = smoothstep(progress / 0.12);
+  const release = 1 - smoothstep((progress - 0.45) / 0.55);
   return {
-    factor: Math.pow(1 - progress, 0.7),
-    controlScale: 0.25 + 0.75 * progress,
+    factor: attack * release,
+    controlScale: 0.25 + 0.75 * smoothstep(progress),
   };
 }
 // Rearma só depois do cooldown E afastado da parede que assustou
@@ -390,6 +397,8 @@ export interface PlayerPoseInput {
   legStep: number;
   peck: number;
   // Build 8 (opcionais pra não quebrar chamadas antigas/testes):
+  flapAmount?: number;               // envelope do ciclo bater/planar (0 planeio, 1 rajada)
+  bonk?: number;                     // reação de impacto na parede (0..1)
   speed?: number;                    // velocidade de voo (varredura)
   groundSpeed?: number;              // velocidade de andar/nadar (m/s, com sinal)
   walkPhase?: number;
@@ -458,12 +467,14 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
       bodyPitch: 0.28, legs: 0.65, tailSpread: 0.95,
     });
   }
-  // flying / landing
-  const pose = flightPose(p.flapping ? 1 : 0.12, p.bank);
+  // flying / landing — envelope contínuo do ciclo bater/planar
+  // (build 15); sem ele, cai no binário antigo dos testes.
+  const envelope = p.flapAmount ?? (p.flapping ? 1 : 0);
+  const pose = flightPose(envelope, p.bank);
   // Planeio rápido varre as asas pra trás (menos "avião"); batendo
   // asa a varredura some. Corpo acompanha o pitch via grupo no main.
   const spd = p.speed ?? 16;
-  pose.sweep = clamp((spd - 17) / 22, 0, 1) * (p.flapping ? 0.25 : 1) * 0.42;
+  pose.sweep = clamp((spd - 17) / 22, 0, 1) * lerp(1, 0.25, clamp(envelope, 0, 1)) * 0.42;
   if (p.flare > 0) { // flare: asas rápidas e amplas, empinado, pernas prontas
     pose.flapAmount = lerp(pose.flapAmount, 1.18, p.flare);
     pose.flapRate = lerp(1, 2.15, p.flare);
@@ -481,13 +492,180 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
     pose.crouch = p.crouch;
   }
   if (p.startle > 0) { // susto: rajada, empinado, cabeça recuando, pernas pra frente
-    pose.flapAmount = lerp(pose.flapAmount, 1.25, p.startle);
-    pose.flapRate = lerp(pose.flapRate, 2.25, p.startle);
-    pose.bodyPitch = Math.max(pose.bodyPitch, 0.68 * p.startle);
+    pose.flapAmount = lerp(pose.flapAmount, 1.3, p.startle);
+    pose.flapRate = lerp(pose.flapRate, 2.4, p.startle);
+    pose.bodyPitch = Math.max(pose.bodyPitch, 0.72 * p.startle);
     pose.headRecoil = p.startle;
-    pose.legs = Math.max(pose.legs, 0.8 * p.startle);
+    pose.legs = Math.max(pose.legs, 0.9 * p.startle);
     pose.tailSpread = 1;
     pose.bank = p.bank * (1 - 0.6 * p.startle);
   }
+  const bonk = p.bonk ?? 0;
+  if (bonk > 0) { // impacto: cabeça recua, corpo amassa, asa bate pra recuperar
+    pose.flapAmount = lerp(pose.flapAmount, 1.25, bonk);
+    pose.flapRate = lerp(pose.flapRate, 2.3, bonk);
+    pose.bodyPitch = Math.max(pose.bodyPitch, 0.55 * bonk);
+    pose.headRecoil = Math.max(pose.headRecoil, bonk);
+    pose.squash = Math.max(pose.squash, 0.55 * bonk);
+    pose.legs = Math.max(pose.legs, 0.85 * bonk);
+    pose.tailSpread = 1;
+    pose.bank = p.bank * (1 - 0.7 * bonk);
+  }
   return pose;
+}
+
+// ------------------------------------------------------------------
+// Ciclo de voo de pássaro de verdade (build 15): rajadas de batidas
+// alternando com planeio de asas abertas (flap-and-glide/bounding,
+// típico de pombo). Segurar Espaço em cruzeiro = ciclo natural;
+// subir = batida contínua; soltar/mergulhar = planeio longo. O
+// envelope (0 planeio, 1 rajada) entra e sai com easing e alimenta
+// física (sustentação/empurrão), pose e som — nada de degrau
+// binário ligando/desligando a asa (era parte do flicker).
+// ------------------------------------------------------------------
+export interface FlapRhythm {
+  flapHz: number; burstBeats: [number, number]; glideTime: [number, number];
+}
+export interface FlapGlideState {
+  phase: 'burst' | 'glide';
+  t: number;        // tempo na fase atual
+  duration: number; // duração sorteada da fase atual
+  envelope: number; // 0 planeio .. 1 rajada (suavizado)
+  rngState: number;
+}
+export function createFlapGlide(seed = 1): FlapGlideState {
+  return { phase: 'burst', t: 0, duration: 1, envelope: 1, rngState: (seed * 2654435761) >>> 0 || 1 };
+}
+function nextRandom(st: FlapGlideState): number {
+  // mulberry32: determinístico por pássaro (testável, sem Math.random)
+  st.rngState = (st.rngState + 0x6d2b79f5) >>> 0;
+  let x = st.rngState;
+  x = Math.imul(x ^ (x >>> 15), x | 1);
+  x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+  return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+}
+export interface FlapGlideContext {
+  wantFlap: boolean;   // Espaço/Asa segurado
+  climbing: boolean;   // pedindo subida de verdade
+  diving: boolean;     // mergulho (Shift/W forte)
+  forced: boolean;     // decolagem/flare/susto/bonk/queda: rajada já
+  speed: number; cruise: number; minSpeed: number;
+  energy: number;
+}
+export interface FlapGlideStep {
+  envelope: number;
+  phase: 'burst' | 'glide';
+  justStartedBurst: boolean;
+}
+export function stepFlapGlide(
+  st: FlapGlideState, rhythm: FlapRhythm, ctx: FlapGlideContext, dt: number,
+): FlapGlideStep {
+  const prevPhase = st.phase;
+  st.t += dt;
+  const startBurst = () => {
+    const [lo, hi] = rhythm.burstBeats;
+    const beats = lo + nextRandom(st) * (hi - lo);
+    st.phase = 'burst'; st.t = 0;
+    st.duration = beats / rhythm.flapHz;
+  };
+  const startGlide = () => {
+    const [lo, hi] = rhythm.glideTime;
+    // Mais rápido = planeio mais longo; devagar, volta a bater logo.
+    const speedScale = clamp(ctx.speed / Math.max(6, ctx.cruise), 0.7, 1.55);
+    st.phase = 'glide'; st.t = 0;
+    st.duration = (lo + nextRandom(st) * (hi - lo)) * speedScale;
+  };
+  const stalling = ctx.speed < ctx.minSpeed * 1.05 && !ctx.diving;
+  if (ctx.forced || (ctx.wantFlap && ctx.climbing && ctx.energy > 0)) {
+    if (st.phase !== 'burst') startBurst();
+    st.t = Math.min(st.t, st.duration * 0.5); // não expira enquanto força
+  } else if (ctx.energy <= 0 || ctx.diving || (!ctx.wantFlap && !stalling)) {
+    if (st.phase !== 'glide') startGlide();
+    st.t = Math.min(st.t, st.duration * 0.5);
+  } else if (st.t >= st.duration) {
+    // Cruzeiro com Espaço segurado (ou resgate de stall): alterna.
+    if (st.phase === 'burst') startGlide(); else startBurst();
+  }
+  const target = st.phase === 'burst' ? 1 : 0;
+  // Easing exponencial: ataque ~0,22 s, saída ~0,32 s — a asa
+  // nunca salta entre bater e planar.
+  const rate = target > st.envelope ? 6.5 : 4.5;
+  st.envelope += (target - st.envelope) * (1 - Math.exp(-rate * dt));
+  if (Math.abs(st.envelope - target) < 0.002) st.envelope = target;
+  return {
+    envelope: st.envelope, phase: st.phase,
+    justStartedBurst: prevPhase === 'glide' && st.phase === 'burst',
+  };
+}
+
+// Ângulos da asa (rad, + = ponta pra cima) a partir da fase da
+// batida e do envelope. A fase avança sempre na frequência da
+// espécie; quem liga/desliga é a amplitude via envelope com
+// smoothstep — no planeio a asa assenta no V leve sem tremida e
+// sem depender de onde a fase parou (build 15, anti-flicker).
+export function wingFlapAngles(phase: number, envelope: number, glideV = 0.16):
+  { inner: number; outer: number } {
+  const env = clamp(envelope, 0, 1.3);
+  const blend = smoothstep(clamp(env, 0, 1));
+  const wave = Math.sin(phase) + 0.10 * Math.sin(phase * 2 - 0.6);
+  const waveLag = Math.sin(phase - 0.8) + 0.08 * Math.sin(phase * 2 - 1.3);
+  const amp = 0.78 * env;
+  return {
+    inner: lerp(glideV, wave * amp, blend),
+    outer: lerp(glideV + 0.07, wave * amp + waveLag * 0.34 * env, blend),
+  };
+}
+
+// ------------------------------------------------------------------
+// Impacto na parede (bonk, build 15): quando o susto preventivo
+// não disparou (pousando, lento demais pro susto, ângulo raso) e
+// ele bate mesmo assim, o pássaro reage — cabeça recua, corpo
+// amassa, penas soltam (main), velocidade cai proporcional ao
+// impacto, recuo pra longe da parede e breve perda de controle
+// recuperando na batida de asa. Sem dano/morte, sem teleporte:
+// a colisão só empurra pra fora como antes.
+// ------------------------------------------------------------------
+export const BONK_MIN_IMPACT = 6;   // m/s contra a parede
+export const BONK_TIME = 0.75;
+export interface BonkState {
+  active: number; duration: number; cooldown: number;
+  strength: number; recoilX: number; recoilZ: number;
+}
+export function createBonkState(): BonkState {
+  return { active: 0, duration: BONK_TIME, cooldown: 0, strength: 0, recoilX: 0, recoilZ: 0 };
+}
+// impactSpeed = componente da velocidade contra a parede (m/s);
+// (nx, nz) = normal da parede apontando pra fora (pro pássaro).
+// Retorna a força do impacto (0 = raspão, sem reação).
+export function triggerBonk(
+  state: BonkState, impactSpeed: number, nx: number, nz: number, s: FlightState,
+): number {
+  if (impactSpeed < BONK_MIN_IMPACT || state.cooldown > 0) return 0;
+  const strength = clamp(0.18 + (impactSpeed - BONK_MIN_IMPACT) / 17, 0.18, 1);
+  state.strength = strength;
+  state.duration = BONK_TIME * (0.65 + 0.35 * strength);
+  state.active = state.duration;
+  state.cooldown = 0.9;
+  const recoil = 7 + 15 * strength;
+  state.recoilX = nx * recoil;
+  state.recoilZ = nz * recoil;
+  s.speed *= 1 - (0.32 + 0.42 * strength); // freada proporcional
+  s.speed = Math.max(s.speed, 4.5);
+  s.pitch = Math.max(s.pitch, 0.4 * strength); // empina no baque
+  return strength;
+}
+export interface BonkStep { factor: number; controlScale: number; }
+export function stepBonk(state: BonkState, dt: number): BonkStep {
+  state.cooldown = Math.max(0, state.cooldown - dt);
+  if (state.active <= 0) { state.recoilX = 0; state.recoilZ = 0; return { factor: 0, controlScale: 1 }; }
+  state.active = Math.max(0, state.active - dt);
+  const progress = 1 - state.active / state.duration;
+  const decay = Math.exp(-3 * dt);
+  state.recoilX *= decay; state.recoilZ *= decay;
+  const attack = smoothstep(progress / 0.1);
+  const release = 1 - smoothstep((progress - 0.4) / 0.6);
+  return {
+    factor: attack * release * (0.45 + 0.55 * state.strength),
+    controlScale: 0.3 + 0.7 * smoothstep(progress),
+  };
 }

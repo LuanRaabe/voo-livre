@@ -28,7 +28,7 @@ export class Menu {
           <button id="btn-new-city">Nova cidade (outra seed)</button>
           <button id="btn-fly">Voar</button>
         </div>
-        <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro (pinça/roda = zoom, toque duplo reseta). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
+        <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço voa em rajadas de batida e planeio (como pássaro de verdade; subir bate sem parar, soltar plana) · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro (pinça/roda = zoom, toque duplo reseta). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
         <p class="build-tag">${BUILD_LABEL}</p>
       </div>`;
     parent.appendChild(this.el);

@@ -723,3 +723,76 @@ referências prontas aguardando cota (só grátis).
   no menu/pausa/debug, bundle com hash na URL. Sensação fina
   (balanço do pedestre, giro da roda, pouso na copa) é no
   aparelho, junto com o veredito pendente da build 13.
+
+### Build 15 (24/12): correção das aves pelo teste no aparelho
+
+Feedback do Luan na build 14: "o pombo ainda tem uns problemas,
+tem penas pulando pra fora, os olhos estão fora do corpo. O
+pescoço do passaro tá torto. O vôo ele flicka muito, ele não voa
+liso. Um passaro de verdade altera entre bater de asas e planeio
+no voo" + "A animação de susto ao bater de frente com prédio
+sumiu?" + "E se não tem susto, ele só bate?". Diagnóstico com
+renders das poses reais do jogo (frente/3-4 dois lados/lado/cima/
+costas, pousado e voando, folha de poses; preview em
+`referencias/aves-build15-preview.png`):
+
+- **Penas espetando**: o plano da asa em voo estava VERTICAL
+  (normal ao longo da coluna, apontando pra frente) — de cima a
+  asa era um palito, de lado uma barbatana. Normal agora é dorsal
+  (asa deitada). Saias de sobreposição das juntas (gola do
+  pescoço, raiz da asa) recolhidas pra dentro do corpo ao montar
+  a geometria, dobra mais colada no flanco com segmentos
+  encolhendo, gola iridescente suavizada (o zigzag por face
+  lia como pena espetada), rabo/pernas recolhidos no voo.
+- **Olhos fora do corpo**: esferas inteiras pra fora da silhueta.
+  Centros recuados pra dentro da malha, raio menor, olho da
+  crista um pouco mais pra fora pra não enterrar de frente.
+  Simétricos/mesma altura, seguindo a cabeça em todas as poses.
+- **Pescoço torto**: endireitamento medido na malha (bico a
+  -36°/-39°/-51° do eixo; yaw+recentro deixam a ponta do bico a
+  <3 cm do eixo — teste automatizado), roll de compensação por
+  espécie e cabeça de voo menos caída (-0,34 -> -0,16).
+- **Flicker**: (1) frequência da batida acoplada à amplitude e
+  planeio com oscilação residual de ±8°; (2) correção de planeio
+  aplicada dobrada; (3) bank/squash/peck/legStep crus na pose;
+  (4) render sem interpolação entre passos fixos de 60 Hz
+  (judder em tela 90/120 Hz) e lookAt da câmera direto no
+  pássaro; (5) shake de câmera aleatório por frame; (6) near/far
+  0,1/2400 destruindo o z-buffer (saias sobrepostas brigando).
+  Tudo corrigido: fase sempre na frequência da espécie, amplitude
+  por envelope, todos os campos suavizados, interpolação com
+  alpha do loop, alvo de câmera suavizado, shake senoidal,
+  near/far 0,3/1400. Teste de suavidade: salto de ângulo da asa
+  limitado a 30/60/120 fps, planeio assenta no V sem tremida.
+- **Ciclo bater/planar** (`stepFlapGlide`, envelope contínuo):
+  segurar Espaço em cruzeiro alterna rajadas (pombo 4–7 batidas
+  a 5,4 Hz, corvo 3–5 a 3,9 Hz, gaivota 2–4 a 3,3 Hz) com planeio
+  de asas em V (gaivota plana mais); subir = batida contínua,
+  soltar/mergulhar = planeio, stall resgata, decolagem/flare/
+  susto/bonk forçam rajada. Envelope alimenta sustentação/
+  empurrão (rajada compensa, bounding sobe-e-desce), pose, som
+  (uma batida por ciclo de asa) e energia (gasta/recupera
+  proporcional). Bots no mesmo ciclo, com bounding no bando.
+  Pombo/corvo/gaivota unificados num código só de modelo
+  (`generatedModel.ts`; `pigeonModel.ts` virou só config).
+- **Susto**: existia, mas limiar estrito (11,5 m/s, alinhamento
+  0,62, 0,45 s) e envelope decaindo desde o 1º frame — a
+  suavização comia a pose. Agora 9,5 m/s, alinhamento 0,5,
+  reação a ~0,55 s da parede, 0,62 s com ataque/segura/decai,
+  recuo mais forte. Teste ponta a ponta em cruzeiro (16 m/s de
+  frente): dispara, freia, recua sem encostar, pico de pose >0,8.
+- **Bonk**: batendo mesmo assim (pousando, raso, sem susto) o
+  pássaro reage proporcional ao impacto — cabeça recua, corpo
+  amassa, penas, shake, velocidade cai 32–74%, recuo pra longe
+  da parede (normal da colisão), breve perda de controle e
+  recuperação batendo asa. Sem dano/morte/teleporte; raspão
+  <6 m/s só freia. Testes de impacto/recuperação/continuidade.
+- **Verificação**: renders antes/depois das 3 aves (pousado,
+  planeio, asa cima/baixo, flare, andando, coçar, olhar,
+  dormindo, nadando, decolagem, susto, bonk), testes 116/116
+  (14 novos em `tests/flapglide.test.ts`), etiqueta
+  `build 15 · hash` menu/pausa/debug, bundle com hash.
+  Ressalvas: olho esquerdo ainda lê um pouco menor de frente
+  (crista da malha gerada), asa dobrada do corvo ainda tem
+  primárias marcadas no flanco, e a sensação fina do ciclo/
+  flicker é no aparelho dele.

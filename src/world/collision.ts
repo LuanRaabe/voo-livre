@@ -13,6 +13,8 @@ const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
 export type Box = SolidBox;
 const BUCKET = 32;
 export class Collision {
+  // Normal da última parede que empurrou (bonk, build 15).
+  lastHitNormal: { nx: number; nz: number } | null = null;
   buildingBoxes: Box[] = [];
   propBoxes: Box[] = [];
   // Geometria urbana compartilhada (calçada/asfalto/zebra/grafo de
@@ -82,14 +84,16 @@ export class Collision {
   ): { contact: SurfaceContact; surface: number; hit: boolean } {
     const surface = this.surfaceAt(p.x, p.z, Math.max(prevY, p.y));
     const contact = classifySurfaceContact(prevY, p.y, surface);
-    if (contact === 'land') return { contact, surface, hit: false };
+    if (contact === 'land')
+      return { contact, surface, hit: false, hitNormal: null as { nx: number; nz: number } | null };
     const hit = this.resolve(p, radius);
-    return { contact, surface, hit };
+    return { contact, surface, hit, hitNormal: hit ? this.lastHitNormal : null };
   }
   // Empurra pra fora de sólido se estiver dentro (abaixo do topo e
   // acima da base — por baixo da copa não empurra).
   resolve(p: { x: number; y: number; z: number }, radius: number): boolean {
     let hit = false;
+    this.lastHitNormal = null;
     // Baldes vizinhos também: o raio pode alcançar a caixa do lado.
     const seen = new Set<Box>();
     for (const [ox, oz] of [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]]) {
@@ -101,8 +105,10 @@ export class Collision {
           const dxl = p.x - (b.minX - radius), dxr = (b.maxX + radius) - p.x;
           const dzl = p.z - (b.minZ - radius), dzr = (b.maxZ + radius) - p.z;
           const m = Math.min(dxl, dxr, dzl, dzr);
-          if (m === dxl) p.x = b.minX - radius; else if (m === dxr) p.x = b.maxX + radius;
-          else if (m === dzl) p.z = b.minZ - radius; else p.z = b.maxZ + radius;
+          if (m === dxl) { p.x = b.minX - radius; this.lastHitNormal = { nx: -1, nz: 0 }; }
+          else if (m === dxr) { p.x = b.maxX + radius; this.lastHitNormal = { nx: 1, nz: 0 }; }
+          else if (m === dzl) { p.z = b.minZ - radius; this.lastHitNormal = { nx: 0, nz: -1 }; }
+          else { p.z = b.maxZ + radius; this.lastHitNormal = { nx: 0, nz: 1 }; }
           hit = true;
         }
       }

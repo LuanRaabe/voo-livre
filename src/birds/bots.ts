@@ -4,7 +4,7 @@
 // asas fechadas, soneca com o tempo. Custo por frame desprezível.
 import type { BirdModel } from './birdModel';
 import { createBirdModel } from './birdModel';
-import { flightPose, playerPose } from './animation';
+import { flightPose, playerPose, createFlapGlide, stepFlapGlide, FlapGlideState } from './animation';
 import { createIdleState, stepIdle, IdleState } from './idle';
 import { SPECIES } from './species';
 interface Bot {
@@ -15,6 +15,9 @@ interface Bot {
   gx: number; gz: number; heading: number;
   idle: IdleState; cycleT: number;    // relógio pousa<->voa
   swimming: boolean;
+  flapCycle: FlapGlideState;          // ciclo bater/planar (build 15)
+  spIndex: number;
+  yOff: number; yVel: number;         // sobe na rajada, desce no planeio
 }
 export interface BotGround {
   surfaceAt(x: number, z: number, refY?: number): number;
@@ -36,6 +39,8 @@ export class Bots {
         ox: 0, oy: 0, oz: 0,
         ground: i >= count - 3, gx: 0, gz: 0, heading: i * 2.1,
         idle: createIdleState(), cycleT: 14 + i * 9, swimming: false,
+        flapCycle: createFlapGlide(i * 13 + 3), spIndex: i % SPECIES.length,
+        yOff: 0, yVel: 0,
       });
     }
   }
@@ -46,14 +51,24 @@ export class Bots {
       const decay = Math.exp(-2.2 * dt);
       b.ox *= decay; b.oy *= decay; b.oz *= decay;
       if (b.ground && ground) { this.updateGroundBot(b, dt, t, px, pz, ground); continue; }
-      b.cx += (px - b.cx) * dt * 0.05; b.cz += (pz - b.cz) * dt * 0.05;
+      const damp = 1 - Math.exp(-0.05 * dt);
+      b.cx += (px - b.cx) * damp; b.cz += (pz - b.cz) * damp;
       b.a += b.speed * b.dir * dt;
+      // Mesmo ciclo do jogador (build 15): rajada sobe, planeio
+      // desce um pouco — bounding flight no bando também.
+      const sp = SPECIES[b.spIndex];
+      const cycle = stepFlapGlide(b.flapCycle, sp, {
+        wantFlap: true, climbing: false, diving: false, forced: false,
+        speed: sp.cruise, cruise: sp.cruise, minSpeed: sp.minSpeed, energy: 100,
+      }, dt);
+      b.yVel += ((cycle.envelope - 0.45) * 2.6 - b.yVel * 1.6 - b.yOff * 0.55) * dt;
+      b.yOff += b.yVel * dt;
       const x = b.cx + Math.cos(b.a) * b.r + b.ox, z = b.cz + Math.sin(b.a) * b.r + b.oz;
-      const y = b.h + Math.sin(t * 0.5 + b.a * 3) * 4 + b.oy;
+      const y = b.h + Math.sin(t * 0.5 + b.a * 3) * 4 + b.oy + b.yOff;
       b.model.group.position.set(x, y, z);
       const heading = Math.atan2(-Math.sin(b.a) * b.dir, Math.cos(b.a) * b.dir);
       b.model.group.rotation.set(0, heading, 0);
-      b.model.animate(t, flightPose(Math.sin(t * 0.7 + b.a * 5) > 0.2 ? 0.8 : 0.05, -0.35 * b.dir), dt);
+      b.model.animate(t, flightPose(cycle.envelope, -0.35 * b.dir), dt);
     }
   }
   private updateGroundBot(b: Bot, dt: number, t: number, px: number, pz: number, ground: BotGround) {

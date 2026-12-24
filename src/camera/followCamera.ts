@@ -21,6 +21,7 @@ export function decayOrbitYaw(yaw: number, dt: number, rate = 0.55): number {
 
 export class FollowCamera {
   private pos = new THREE.Vector3(0, 40, -30);
+  private look = new THREE.Vector3(0, 40, 0); // alvo suavizado (build 15)
   shake = 0;
   orbitYaw = 0;    // offset angular ao redor do pássaro (0 = atrás)
   orbitPitch = 0;  // offset de elevação
@@ -30,6 +31,7 @@ export class FollowCamera {
   constructor(private camera: any) {}
   snap(x: number, y: number, z: number, heading: number) {
     this.pos.set(x - Math.sin(heading) * 5.2, y + 2.1, z - Math.cos(heading) * 5.2);
+    this.look.set(x, y + 0.45, z);
     this.resetOrbit();
   }
   resetOrbit() { this.orbitYaw = 0; this.orbitPitch = 0; this.zoom = 1; }
@@ -76,18 +78,26 @@ export class FollowCamera {
     }
     this.camera.position.copy(this.pos);
     if (this.shake > 0.01) {
-      this.camera.position.x += (Math.random() - 0.5) * this.shake;
-      this.camera.position.y += (Math.random() - 0.5) * this.shake;
-      this.shake *= Math.pow(0.001, dt);
+      // Oscilação determinística (build 15): o aleatório por frame
+      // lia como flicker; seno rápido decai igual e é liso.
+      this.camera.position.x += Math.sin(now * 71) * this.shake * 0.5;
+      this.camera.position.y += Math.cos(now * 83) * this.shake * 0.5;
+      this.shake *= Math.exp(-7 * dt);
     }
     // Olhando de lado/frente, mira no pássaro; atrás, mira à frente
     // dele (enquadramento de voo de sempre).
     const orbitAmt = clamp(Math.abs(Math.atan2(Math.sin(this.orbitYaw), Math.cos(this.orbitYaw))) / 1.2, 0, 1);
     const lookAhead = 4.6 * (1 - orbitAmt) * (landed ? 0.35 : 1);
-    this.camera.lookAt(
+    // Alvo do lookAt suavizado (build 15): direto no pássaro, cada
+    // tranco da simulação virava tranco de câmera.
+    const lookTarget = new THREE.Vector3(
       p.x + Math.sin(heading) * lookAhead,
       p.y + 0.45 + Math.sin(pitch) * 2.6 * (1 - orbitAmt),
       p.z + Math.cos(heading) * lookAhead);
+    const lk = 1 - Math.exp(-14 * dt);
+    this.look.lerp(lookTarget, lk);
+    if (this.look.distanceTo(lookTarget) > 30) this.look.copy(lookTarget);
+    this.camera.lookAt(this.look);
     const targetFov = 62 + Math.max(0, speed - 16) * 0.55;
     if (Math.abs(this.camera.fov - targetFov) > 0.1) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 3);

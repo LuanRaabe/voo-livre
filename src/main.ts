@@ -17,12 +17,14 @@ import { drawMinimap } from './world/minimap';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
 import { createBirdModel } from './birds/birdModel';
-import { newFlight, stepFlight, FlightState } from './birds/flight';
+import { newFlight, stepFlight, lerpAngle, FlightState } from './birds/flight';
 import { stepGround, STAND_HEIGHT } from './birds/ground';
 import {
   flareAmountFor, applyLandingFlare, createTakeoffState, startTakeoff, stepTakeoff,
   createStartleState, detectStartleThreat, startleReady, triggerStartle, stepStartle,
   rearmStartle, touchdownSettle, playerPose, stepWalkPhase,
+  createFlapGlide, stepFlapGlide,
+  createBonkState, triggerBonk, stepBonk,
 } from './birds/animation';
 import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
@@ -58,7 +60,9 @@ $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fd3f4');
 scene.fog = new THREE.Fog(new THREE.Color('#bfe6f7'), CONFIG.fogNear, CONFIG.fogFar);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 2400);
+// near 0,3 / far 1400 (build 15): 0,1/2400 destruía a precisão
+// do z-buffer e as superfícies sobrepostas do modelo flickavam.
+const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1400);
 camera.position.set(0, 46, -60);
 const quality = new Quality(CONFIG.maxPixelRatio);
 function resize() {
@@ -358,6 +362,13 @@ const takeoff = createTakeoffState();
 let takeoffStep = stepTakeoff(takeoff, 0);
 const startle = createStartleState();
 let startleStep = stepStartle(startle, 0);
+// Build 15: ciclo bater/planar, impacto na parede (bonk) e
+// interpolação do render entre passos fixos (anti-judder).
+const flapCycle = createFlapGlide(7);
+let flapEnvelope = 1;
+const bonk = createBonkState();
+let bonkStep = stepBonk(bonk, 0);
+let prevFlight: FlightState = { ...flight };
 let settleRemaining = 0, settleDuration = 0.42, settleSpeed = 0;
 // Build 8: idle/sono, caminhada sincronizada e nado.
 const idle = createIdleState();
@@ -454,6 +465,8 @@ for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setMani
     orbitYaw: followCam.orbitYaw, zoom: followCam.zoom,
     x: flight.x, y: flight.y, z: flight.z, heading: flight.heading,
     species: species.id, model: bird?.kind || null, build: BUILD_LABEL,
+    flapEnvelope, flapPhase: flapCycle.phase,
+    startle: startleStep.factor, bonk: bonkStep.factor, speed: flight.speed,
     surface: collision ? surfaceWithCars(flight.x, flight.z, flight.y) : null,
   }),
   orbit: (yaw: number, pitch = 0, zoom = 1) => {
@@ -566,6 +579,9 @@ async function startGame(sel: MenuSelection) {
   mode = 'flying'; hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
   flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
+  bonk.active = 0; bonk.cooldown = 0; bonk.recoilX = 0; bonk.recoilZ = 0;
+  flapCycle.phase = 'burst'; flapCycle.t = 0; flapCycle.envelope = 1; flapEnvelope = 1;
+  prevFlight = { ...flight };
   settleRemaining = 0; settleSpeed = 0; flapTakeoffArmed = true;
   idle.idleTime = 0; idle.sleeping = false; idle.sleepBlend = 0; idle.gesture = null;
   walkPhase = 0; groundSpeed = 0; swimmingNow = false;
@@ -647,12 +663,14 @@ function update(dt: number) {
   if (input.pressed('KeyM')) sound.muted = !sound.muted;
   if (input.pressed('Backquote') || input.pressed('F9')) debugOn = !debugOn;
   if (state.state !== 'flying' || !collision || !bird) return;
+  prevFlight = { ...flight }; // p/ interpolar o render (build 15)
   if (input.pressed('KeyF')) tryPoop();
   if (input.pressed('KeyE')) tryLandToggle();
 
   const surf = surfaceWithCars(flight.x, flight.z, flight.y);
   settleRemaining = Math.max(0, settleRemaining - dt);
   startleStep = stepStartle(startle, dt);
+  bonkStep = stepBonk(bonk, dt);
   rearmStartle(startle, collision.buildingBoxes, flight.x, flight.z); // susto só pra prédio
 
   // Decolagem: o agachamento roda ainda pousado; no pulo, o impulso
@@ -700,6 +718,7 @@ function update(dt: number) {
       flight.speed = Math.max(0, flight.speed - 20 * dt);
       flight.pitch *= 0.9; flight.bank *= 0.9;
       flappingNow = false;
+      flapEnvelope += (0 - flapEnvelope) * (1 - Math.exp(-6 * dt));
       flare += (0 - flare) * Math.min(1, dt * 6);
       hunger.update(dt, false, species.staminaDrain);
       // Mundo miúdo no chão: copa de árvore empurra na queda;
@@ -737,32 +756,45 @@ function update(dt: number) {
       const threat = detectStartleThreat(flight, collision.buildingBoxes, mode);
       if (threat) {
         triggerStartle(startle, threat, flight);
-        startleStep = { factor: 1, controlScale: 0.25 };
+        startleStep = stepStartle(startle, 0);
         sound.startle();
-        followCam.shake = Math.max(followCam.shake, 0.3);
+        followCam.shake = Math.max(followCam.shake, 0.35);
         spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
       }
     }
-    const controlScale = Math.min(takeoffStep.controlScale, startleStep.controlScale);
+    const controlScale = Math.min(
+      takeoffStep.controlScale, startleStep.controlScale, bonkStep.controlScale);
+    // Ciclo bater/planar (build 15): segurar Espaço em cruzeiro
+    // alterna rajada e planeio; subir bate contínuo; soltar ou
+    // mergulhar plana. Decolagem/flare/susto/bonk forçam rajada.
+    const cycle = stepFlapGlide(flapCycle, species, {
+      wantFlap: input.flap,
+      climbing: input.pitch > 0.35,
+      diving: input.dive || input.pitch < -0.55,
+      forced: takeoffStep.burst > 0 || flare > 0.25 ||
+        startleStep.factor > 0.05 || bonkStep.factor > 0.05,
+      speed: flight.speed, cruise: species.cruise,
+      minSpeed: species.minSpeed, energy: hunger.energy,
+    }, dt);
+    flapEnvelope = cycle.envelope;
     const fi = {
       turn: input.turn * controlScale,
       pitch: input.pitch * controlScale,
-      flap: input.flap,
+      flap: flapEnvelope as boolean | number,
       dive: input.dive && controlScale > 0.8,
     };
-    if (takeoffStep.burst > 0) { // rajada da decolagem empina e bate asa
+    if (takeoffStep.burst > 0) // rajada da decolagem empina
       fi.pitch = Math.max(fi.pitch, 0.62 * takeoffStep.burst);
-      fi.flap = true;
-    }
-    if (startleStep.factor > 0) { // susto empina e bate asa rápido
+    if (startleStep.factor > 0) // susto empina e bate asa rápido
       fi.pitch = Math.max(fi.pitch, 0.58 * startleStep.factor);
-      fi.flap = true;
-    }
+    if (bonkStep.factor > 0) // bonk: recupera empinando na batida
+      fi.pitch = Math.max(fi.pitch, 0.42 * bonkStep.factor);
     if (mode === 'landing') {
       fi.pitch = Math.max(fi.pitch, -0.12);
-      // Flare é visual + freio (applyLandingFlare): forçar flap na
-      // física daria sustentação demais e ele nunca encostaria.
-      fi.flap = input.flap;
+      // Flare é visual + freio (applyLandingFlare): sustentação
+      // cheia da rajada impediria o toque; no pouso o envelope
+      // físico é só o que o jogador pedir segurando Espaço.
+      fi.flap = input.flap ? Math.min(flapEnvelope, 0.55) : 0;
     }
     const prevY = flight.y; // altura antes do passo: distingue pouso de parede
     flappingNow = stepFlight(flight, fi, species, dt, hunger.energy);
@@ -777,24 +809,46 @@ function update(dt: number) {
       flight.speed = Math.max(4.5, flight.speed - 22 * dt * startleStep.factor);
       flight.pitch = Math.max(flight.pitch, 0.5 * startleStep.factor);
     }
-    hunger.update(dt, flappingNow, species.staminaDrain);
-    // Som de asa acompanha a pose: rajadas (flare/decolagem/susto)
-    // batem rápido mesmo quando o flap não é da física.
-    const rapidFlap = flare > 0.3 || takeoffStep.burst > 0 || startleStep.factor > 0;
-    if ((flappingNow || rapidFlap) && simTime > flapSoundAt) {
+    if (bonk.active > 0) { // recuo pra longe da parede, sem teleporte
+      flight.x += bonk.recoilX * dt;
+      flight.z += bonk.recoilZ * dt;
+    }
+    hunger.update(dt, flapEnvelope, species.staminaDrain);
+    // Som de asa acompanha a batida: uma por ciclo de asa na
+    // rajada (frequência da espécie), nada no planeio.
+    const rapidFlap = flare > 0.3 || takeoffStep.burst > 0 ||
+      startleStep.factor > 0 || bonkStep.factor > 0;
+    if ((flapEnvelope > 0.55 || rapidFlap) && simTime > flapSoundAt) {
       sound.flap();
-      flapSoundAt = simTime + (rapidFlap ? 0.16 : 0.3);
+      flapSoundAt = simTime + 1 / (species.flapHz * (rapidFlap ? 2.1 : 1));
     }
     // Chão / telhado / água / poleiro. O contato de pouso é
     // classificado antes da colisão lateral (build 12): descer
     // sobre o telhado pousa; entrar pela lateral abaixo do topo
     // (ou chunk carregando com ele dentro) é parede e empurra pra
     // fora, nunca snap pra cima.
-    const { contact, surface: s2, hit: wallHit } =
+    const speedBeforeHit = flight.speed;
+    const { contact, surface: s2, hit: wallHit, hitNormal } =
       collision.resolveFlightSurface(flight, prevY, BIRD_RADIUS);
     if (wallHit) {
-      if (flight.speed > 15) { followCam.shake = Math.max(followCam.shake, 0.5); sound.thud(); }
-      flight.speed *= 0.72;
+      // Bonk (build 15): bateu mesmo assim (sem susto prévio ou
+      // pousando) — reação proporcional ao impacto, penas, shake
+      // e breve perda de controle. Raspão leve só freia um pouco.
+      const vx = Math.sin(flight.heading) * Math.cos(flight.pitch) * speedBeforeHit;
+      const vz = Math.cos(flight.heading) * Math.cos(flight.pitch) * speedBeforeHit;
+      const impact = hitNormal ? -(vx * hitNormal.nx + vz * hitNormal.nz) : speedBeforeHit * 0.5;
+      const strength = hitNormal
+        ? triggerBonk(bonk, impact, hitNormal.nx, hitNormal.nz, flight) : 0;
+      if (strength > 0) {
+        bonkStep = stepBonk(bonk, 0);
+        followCam.shake = Math.max(followCam.shake, 0.35 + 0.55 * strength);
+        sound.thud(); sound.startle();
+        spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
+        hud.toast('Bonk! Ai…', simTime);
+      } else {
+        flight.speed *= 0.85;
+        if (speedBeforeHit > 15) { followCam.shake = Math.max(followCam.shake, 0.4); sound.thud(); }
+      }
     }
     if (contact === 'land') {
       const cell = collision.cellAt(flight.x, flight.z);
@@ -951,7 +1005,7 @@ function update(dt: number) {
     });
 }
 
-function render(dt: number) {
+function render(dt: number, alpha = 1) {
   fpsCount++; fpsTime += dt;
   if (fpsTime >= 0.5) { fps = Math.round(fpsCount / fpsTime); fpsCount = 0; fpsTime = 0; }
   quality.sample(dt, applyQuality);
@@ -987,13 +1041,27 @@ function render(dt: number) {
     peds ? peds.crossingPositions() : []);
   bots.update(dt, simTime, flight.x, flight.z, collision);
 
-  bird.group.position.set(flight.x, flight.y, flight.z);
-  bird.group.rotation.set(-flight.pitch, flight.heading, 0, 'YXZ');
+  // Interpolação entre passos fixos (build 15): posição/rumo/
+  // pitch/bank contínuos em qualquer taxa de tela. Salto grande
+  // (teleporte de chunk/respawn) não interpola.
+  const jump = Math.hypot(flight.x - prevFlight.x, flight.y - prevFlight.y,
+    flight.z - prevFlight.z);
+  const a = jump > 3 ? 1 : alpha;
+  const rx = prevFlight.x + (flight.x - prevFlight.x) * a;
+  const ry = prevFlight.y + (flight.y - prevFlight.y) * a;
+  const rz = prevFlight.z + (flight.z - prevFlight.z) * a;
+  const rHeading = lerpAngle(prevFlight.heading, flight.heading, a);
+  const rPitch = prevFlight.pitch + (flight.pitch - prevFlight.pitch) * a;
+  const rBank = prevFlight.bank + (flight.bank - prevFlight.bank) * a;
+  bird.group.position.set(rx, ry, rz);
+  bird.group.rotation.set(-rPitch, rHeading, 0, 'YXZ');
   const settle = touchdownSettle(settleRemaining, settleDuration, settleSpeed, simTime);
   bird.animate(simTime, playerPose({
-    mode, flapping: flappingNow, bank: flight.bank, flare,
+    mode, flapping: flappingNow, flapAmount: flapEnvelope,
+    bank: rBank, flare,
     crouch: takeoffStep.crouch, burst: takeoffStep.burst,
     burstProgress: takeoffStep.progress, startle: startleStep.factor,
+    bonk: bonkStep.factor,
     squash: settle.squash, legStep: settle.legStep, peck: 0,
     speed: flight.speed, groundSpeed, walkPhase,
     swimming: swimmingNow, idlePose: idleStep.pose,
@@ -1002,15 +1070,15 @@ function render(dt: number) {
   updateZzz(dt, simTime);
   updateRipples(dt);
   const surf = surfaceWithCars(flight.x, flight.z, flight.y);
-  blob.position.set(flight.x, surf + 0.09, flight.z);
+  blob.position.set(rx, surf + 0.09, rz);
   const hAbove = Math.max(0, flight.y - surf);
   (blob.material as any).opacity = Math.max(0.04, 0.34 - hAbove * 0.005);
   const bs = 1 + hAbove * 0.028; blob.scale.set(bs, bs, 1);
 
-  followCam.update(dt, flight, flight.heading, flight.pitch, flight.speed,
+  followCam.update(dt, { x: rx, y: ry, z: rz }, rHeading, rPitch, flight.speed,
     mode === 'landed' || mode === 'falling', {
       now: simTime,
-      strongFlap: flappingNow && flight.speed > species.cruise * 0.9,
+      strongFlap: flapEnvelope > 0.7 && flight.speed > species.cruise * 0.9,
       groundAt: (x, z) => collision!.surfaceAt(x, z, flight.y + 6),
     });
   sound.setWind(flight.speed, mode !== 'landed');

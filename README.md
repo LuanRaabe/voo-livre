@@ -3,6 +3,21 @@
 Jogo de voo de pássaro no navegador, inspirado em Fly Like a Bird 3, com
 arte e código próprios. Sempre singleplayer (outros pássaros são bots locais).
 
+**Build 15:** correção das aves pelo teste no aparelho — plano da
+asa em voo estava vertical (normal pra frente; agora dorsal, asa
+deitada), olhos embutidos na cabeça, pescoço endireitado com
+medida na malha (bico no eixo) + roll de compensação, saias das
+juntas recolhidas (sem pena espetada/z-fighting), voo sem flicker
+(envelope contínuo, pose toda suavizada, render interpolado entre
+passos fixos, câmera/z-buffer corrigidos) e ciclo de voo de
+verdade: rajadas de batida alternando com planeio em V (pombo
+bounding, gaivota plana mais; subir bate contínuo, soltar plana),
+bots idem. Susto pré-prédio afrouxado e legível (9,5 m/s,
+alinhamento 0,5, 0,62 s) e bonk de impacto quando bate mesmo
+assim (reação proporcional, recuo, breve perda de controle, sem
+dano/teleporte). Detalhes no PLANO.md; preview em
+`referencias/aves-build15-preview.png`.
+
 **Build 14:** item 4 da fila (parcial) — barraca, palmeira, carro,
 pedestre e guarda-sol gerados no Hunyuan3D integrados no mesmo tema
 facetado das aves: simplificados forte (700–1.200 tri), pintados por

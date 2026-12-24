@@ -37,10 +37,13 @@ olhos-esfera colados). O atual:
    que não compartilha vértices com o corpo.
 4. **Tampas por ear clipping** do loop de borda (sem vértice
    central: tampa em leque denunciava um "sol" radial no flanco).
-   Asa **sem tampa** — raiz fica dentro do corpo e cotovelo
-   coberto pela sobreposição; corpo/cabeça/rabo/pernas fechados
-   com zero arestas de borda (assert no script e teste em
-   `tests/birdModels.test.ts`).
+   Build 19: asas **também** tampadas (raiz e cotovelo); antes
+   ficavam abertas e davam frestas na dobra e no bater. Todas as
+   partes fecham com zero arestas de borda (assert no script e
+   teste em `tests/birdModels.test.ts`).
+   Orçamento por espécie (build 19): o corvo usa peso maior em
+   cabeça/corpo (3,6/3,0) e quase nulo no rabo (0,006), porque o
+   rabo em leque puxava ~36% dos triângulos.
 5. **Pinta por vértice em gradiente suave** (smoothstep, sem
    jitter nem mancha aleatória) nas cores da referência e exporta
    `src/birds/{pigeon,crow,gull}Data.ts` (posições quantizadas

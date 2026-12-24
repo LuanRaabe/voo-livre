@@ -50,6 +50,10 @@ CONFIGS = {
         head_center=(-0.065, 0.43, 0.43), beak_tip=(-0.32, 0.32, 0.78),
     ),
     'corvo': dict(
+        # Build 19: peso maior em cabeça/corpo e quase nulo no rabo.
+        # O rabo em leque do corvo consumia ~36% do orçamento (2.522
+        # tri) e deixava cabeça/corpo com 430/1.154 tri.
+        weights=dict(head=3.6, body=3.0, tail=0.006), tail_target=1400,
         glb='referencias/corvo-hunyuan-34.glb', out='src/birds/crowData.ts',
         prefix='CROW', label='corvo',
         wing_x=0.34, wing_zmax=0.50, wing_ymin=-0.42,
@@ -101,7 +105,7 @@ def load_glb(path):
     F = np.vstack([f + sum(len(v) for v in Vs[:i]) for i, f in enumerate(Fs)])
     return V, F
 
-def simplify(V, F, target=TARGET_TRIS, face_weight=None):
+def simplify(V, F, target=TARGET_TRIS, face_weight=None, strict=True, locked=None):
     # Colapso de arestas QEM (link condition + checagem de flip),
     # quadric pesado por área² (a malha crua concentra vértice no
     # rabo/pés; sem o peso, corpo/cabeça colapsam primeiro) e ótimo preso
@@ -142,6 +146,7 @@ def simplify(V, F, target=TARGET_TRIS, face_weight=None):
     version = np.zeros(n, int); heap = []
     def push(u, v):
         if u == v or not alive_v[u] or not alive_v[v]: return
+        if locked is not None and (locked[u] or locked[v]): return
         if u > v: u, v = v, u
         q = Q[u] + Q[v]; p = optimal(q, pos[u], pos[v])
         heapq.heappush(heap, (qcost(q, p), u, v, version[u], version[v], p))
@@ -173,7 +178,7 @@ def simplify(V, F, target=TARGET_TRIS, face_weight=None):
         for fi in shared:
             for w in faces[fi]:
                 if w != u and w != v: opp.add(w)
-        if (nu & nv) != opp: continue
+        if strict and (nu & nv) != opp: continue
         bad = False
         for w in (u, v):
             for fi in vfaces[w]:
@@ -181,7 +186,7 @@ def simplify(V, F, target=TARGET_TRIS, face_weight=None):
                 f = faces[fi]; n0 = face_normal(f)
                 f2 = [u if x == v else x for x in f]
                 n1 = face_normal(f2, override=(u, p))
-                if np.linalg.norm(n1) == 0 or n0 @ n1 < 0.05:
+                if np.linalg.norm(n1) == 0 or n0 @ n1 < (0.05 if strict else 0.0):
                     bad = True; break
             if bad: break
         if bad: continue
@@ -202,7 +207,34 @@ def simplify(V, F, target=TARGET_TRIS, face_weight=None):
     F2 = np.array([remap[f] for fi, f in enumerate(faces) if alive_f[fi]])
     a, b, c = V2[F2[:, 0]], V2[F2[:, 1]], V2[F2[:, 2]]
     F2 = F2[np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-9]
-    return V2, F2
+    return V2, F2, np.where(alive_v)[0]
+
+def slim_tail(V, F, tail_mask, target):
+    # Build 19: o rabo em leque do corvo (lâmina fina) travava o
+    # colapso estrito (link condition/flip) e ficava com ~36% do
+    # orçamento. Aqui o rabo é simplificado à parte com colapso
+    # agressivo (sem link condition, flip 0.0), mantendo FIXOS os
+    # vértices da fronteira com o corpo — a junção não se move.
+    t_idx = np.where(tail_mask)[0]
+    t_set = set(t_idx.tolist())
+    used = np.unique(F[t_idx].ravel())
+    other = np.ones(len(F), bool); other[t_idx] = False
+    other_v = set(int(v) for v in F[other].ravel())
+    locked = np.array([int(v) in other_v for v in used], bool)
+    remap = {int(v): i for i, v in enumerate(used)}
+    Vt = V[used]; Ft = np.array([[remap[int(v)] for v in F[fi]] for fi in t_idx])
+    V2, F2, old = simplify(Vt, Ft, target, strict=False, locked=locked)
+    keep = np.where(other)[0]
+    Vlist = [V]; Flist = [F[keep]]; off = len(V)
+    back = {}
+    for j, oi in enumerate(old):
+        if locked[oi]: back[j] = int(used[oi])
+        else:
+            back[j] = off; Vlist.append(V2[j:j + 1]); off += 1
+    Ftail = np.array([[back[int(v)] for v in f] for f in F2])
+    Vnew = np.vstack(Vlist); Fnew = np.vstack([F[keep], Ftail])
+    print(f'  rabo simplificado à parte: {len(t_idx)} -> {len(Ftail)} tri')
+    return Vnew, Fnew
 
 def taubin_smooth(V, F, pairs=3, lam=0.32, mu=-0.34):
     # Suavização Taubin: tira espinho de simplificação sem encolher
@@ -588,12 +620,16 @@ def build(name):
     # cabeça/corpo viram estilhaço. Peso baixo no rabo/pés faz a
     # simplificação gastar triângulo onde o olho olha.
     core0 = core_masks(V0, F0, cfg)
+    if cfg.get('tail_target'):
+        V0, F0 = slim_tail(V0, F0, core0['tail'], cfg['tail_target'])
+        core0 = core_masks(V0, F0, cfg)
+    w = cfg.get('weights', {})
     face_weight = np.ones(len(F0))
-    face_weight[core0['head']] = 2.4
-    face_weight[core0['body']] = 1.7
-    face_weight[core0['tail']] = 0.05
-    face_weight[core0['legR'] | core0['legL']] = 0.45
-    V, F = simplify(V0, F0, TARGET_TRIS, face_weight)
+    face_weight[core0['head']] = w.get('head', 2.4)
+    face_weight[core0['body']] = w.get('body', 1.7)
+    face_weight[core0['tail']] = w.get('tail', 0.05)
+    face_weight[core0['legR'] | core0['legL']] = w.get('legs', 0.45)
+    V, F, _ = simplify(V0, F0, TARGET_TRIS, face_weight)
     V = taubin_smooth(V, F)
     print(name, 'simplificado', len(V0), '->', len(V), 'verts,', len(F), 'tris')
     core = core_masks(V, F, cfg)
@@ -618,16 +654,14 @@ def build(name):
     Vlist = [V]; Clist = [colors]; offset = len(V); final = {}
     for part in PARTS:
         idx = np.where(exp[part])[0]
-        # Asa sem tampa (build 16): o painel é fino e a tampa em
-        # leque virava uma membrana radial visível no flanco e sob
-        # a asa. Raiz fica dentro do corpo e cotovelo coberto pela
-        # sobreposição entre segmentos.
-        if part.startswith('wing'):
-            centers, cap_tris, cap_loops = [], [], []
-        else:
-            centers, cap_tris, cap_loops = cap_faces(
-                V, F, idx, interiors[part],
-                recess=0.06 if part == 'body' else 0.82)
+        # Build 19: asa TAMBÉM é tampada (ear clipping, igual às
+        # outras partes). O motivo da build 16 (tampa em leque
+        # virando membrana visível) não vale para o ear clipping,
+        # sem vértice central. Sem tampa, a raiz e o cotovelo da
+        # asa ficavam abertos e davam frestas na dobra e no bater.
+        centers, cap_tris, cap_loops = cap_faces(
+            V, F, idx, interiors[part],
+            recess=0.06 if part == 'body' else 0.82)
         remap = {}
         for j, cen in enumerate(centers):
             remap[len(V) + j] = offset
@@ -646,8 +680,7 @@ def build(name):
                 e[tuple(sorted((a, b)))] += 1
         boundary = sum(1 for v in e.values() if v == 1)
         print(' ', part, 'tris', len(faces), 'arestas de borda', boundary)
-        if not part.startswith('wing'):
-            assert boundary == 0, part
+        assert boundary == 0, part
     Vall = np.vstack(Vlist); Call = np.vstack(Clist)
     total = sum(len(final[p][0]) for p in PARTS)
     print(name, 'total renderizado', total, 'tris,', len(Vall), 'verts')

@@ -1,10 +1,9 @@
 // Aves geradas (Hunyuan3D) reconstruídas na build 16 do GLB
 // original: ~6.000 tri com importância por região, asa/perna
 // espelhadas, pintura por vértice em gradiente, olhos achatados
-// embutidos e simétricos, escala coerente com o mundo. Corpo,
-// cabeça, rabo e pernas fechados (zero arestas de borda); asa sem
-// tampa de propósito (raiz/cotovelo internos — a tampa em leque
-// virava membrana visível no flanco).
+// embutidos e simétricos, escala coerente com o mundo. Todas as
+// partes fechadas (zero arestas de borda), inclusive asas
+// (build 19: tampa por ear clipping nas juntas da asa).
 import { describe, expect, test } from 'bun:test';
 import { speciesById } from '../src/birds/species';
 import { blinkAmount, touchdownSettle } from '../src/birds/animation';
@@ -33,8 +32,7 @@ function decodeColors(b64: string): Uint8Array {
 }
 function boundaryEdges(parts: Record<string, { indexB64: string }>): number {
   let total = 0;
-  for (const [name, part] of Object.entries(parts)) {
-    if (name.startsWith('wing')) continue; // asa sem tampa (build 16)
+  for (const part of Object.values(parts)) {
     const idx = decodeIdx(part.indexB64);
     const edges = new Map<string, number>();
     for (let i = 0; i < idx.length; i += 3)
@@ -131,7 +129,7 @@ describe('pombo reconstruído (build 16)', () => {
     expect(PIGEON_VERTS_B64.length).toBeGreaterThan(1000);
   });
 
-  test('corpo/cabeça/rabo/pernas fechados (sem rosto/junta vazados)', () => {
+  test('todas as partes fechadas, inclusive asas (sem junta vazada)', () => {
     expect(boundaryEdges(PIGEON_PARTS)).toBe(0);
   });
 
@@ -175,7 +173,7 @@ describe('corvo e gaivota reconstruídos (build 16)', () => {
     }
   });
 
-  test('corpo/cabeça/rabo/pernas fechados: nada de rosto transparente (bug da build 11)', () => {
+  test('todas as partes fechadas, inclusive asas: nada de junta vazada', () => {
     for (const b of birds) expect(boundaryEdges(b.parts), b.name).toBe(0);
   });
 

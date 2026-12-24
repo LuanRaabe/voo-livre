@@ -11,6 +11,11 @@
 // (zero arestas de borda), cabeça endireitada, asas em dois
 // segmentos (ombro + ponta) e a skin das builds 20/21.
 //
+// Build 30: a malha saiu do bundle — GLB decimado do original
+// (~10,5k -> ~2,8k tri, LOD ~900 pros bots) com skin de 9 ossos,
+// pesos e pintura (atlas de paleta) assados pelo pipeline em
+// tools/assets-pipeline/. Animação por código intacta.
+//
 // Build 15 (feedback do Luan no aparelho: penas espetando, olhos
 // fora do corpo, pescoço torto, voo flickando):
 // - Plano da asa em voo estava VERTICAL (normal apontando pra
@@ -33,17 +38,14 @@ import type { BirdPose } from './animation';
 import { foldCurves, blinkAmount, wingFlapAngles } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { mergeParts, Part } from '../world/mergeGeo';
-import { CROW_VERTS_B64, CROW_COLORS_B64, CROW_VERT_SCALE, CROW_PARTS } from './crowData';
-import { GULL_VERTS_B64, GULL_COLORS_B64, GULL_VERT_SCALE, GULL_PARTS } from './gullData';
+import { cloneAsset } from '../assets/glbAssets';
 
-export interface GeneratedPartData {
-  pivot: [number, number, number]; tris: number;
-  indexB64: string;
-}
 export interface GeneratedBirdConfig {
   kind: string;
-  vertsB64: string; colorsB64: string; vertScale: number;
-  parts: Record<string, GeneratedPartData>;
+  asset: string; // GLB em assets/ (build 30: decimado do original,
+  // skin de 9 ossos e atlas de paleta; LOD = asset + '-lod')
+  pivots: Record<string, [number, number, number]>;
+  eyePlacements: [number, number, number][]; // assados da build 21
   meshScale: number;
   meshOffset: [number, number, number];
   headPivot: [number, number, number];
@@ -67,9 +69,9 @@ export interface GeneratedBirdConfig {
 // até o centro da cabeça e raio menor — antes a esfera inteira
 // ficava pra fora da silhueta, "olho fora do corpo").
 export const CROW_CONFIG: GeneratedBirdConfig = {
-  kind: 'corvo-hunyuan',
-  vertsB64: CROW_VERTS_B64, colorsB64: CROW_COLORS_B64,
-  vertScale: CROW_VERT_SCALE, parts: CROW_PARTS,
+  kind: 'corvo-hunyuan', asset: 'corvo',
+  pivots: { body: [0, 0, 0], head: [0, 0.2, 0.44], wingRInner: [0.3, 0.02, 0.28], wingROuter: [0.624, 0.427, 0.29], wingLInner: [-0.3, 0.02, 0.28], wingLOuter: [-0.624, 0.427, 0.29], tail: [0, -0.5, -0.24], legR: [0.13, -0.6, 0.14], legL: [-0.13, -0.6, 0.14] },
+  eyePlacements: [[-0.0927, 0.2788, 0.2456], [-0.3307, 0.3188, 0.1117]],
   // Envergadura final ~1,12 m (sp.scale 0,57); offset sobe a malha
   // p/ os pés encostarem na superfície com STAND_HEIGHT fixo.
   meshScale: 0.76, meshOffset: [0, 0.157, -0.05],
@@ -85,9 +87,9 @@ export const CROW_CONFIG: GeneratedBirdConfig = {
   openSpan: 2.58,
 };
 export const GULL_CONFIG: GeneratedBirdConfig = {
-  kind: 'gaivota-hunyuan',
-  vertsB64: GULL_VERTS_B64, colorsB64: GULL_COLORS_B64,
-  vertScale: GULL_VERT_SCALE, parts: GULL_PARTS,
+  kind: 'gaivota-hunyuan', asset: 'gaivota',
+  pivots: { body: [0, 0, 0], head: [0, 0.16, 0.42], wingRInner: [0.28, 0, 0.28], wingROuter: [0.61, 0.44, 0.291], wingLInner: [-0.28, 0, 0.28], wingLOuter: [-0.61, 0.44, 0.291], tail: [0, -0.44, -0.22], legR: [0.12, -0.55, 0.14], legL: [-0.12, -0.55, 0.14] },
+  eyePlacements: [[-0.1443, 0.2935, 0.2267], [-0.3119, 0.2841, 0.0425]],
   // Envergadura final ~1,34 m (sp.scale 0,64): asas mais longas
   // que as do corvo/pombo, corpo esguio mas fofo.
   meshScale: 0.82, meshOffset: [0, 0.221, -0.04],
@@ -106,427 +108,14 @@ export const GENERATED_CONFIGS: Record<string, GeneratedBirdConfig> = {
   corvo: CROW_CONFIG, gaivota: GULL_CONFIG,
 };
 
-function decodeB64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const smooth01 = (v: number) => { const x = clamp01(v); return x * x * (3 - 2 * x); };
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const smooth01 = (x: number) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
 
-// ---------- Skinning (build 20, etapa 2) ----------
-// Antes: cada parte era malha rígida girando em pivô — a cabeça
-// "arrancava" do pescoço ao virar/avançar, abrindo vão. Agora a
-// ave é UMA malha contínua (SkinnedMesh) com 9 ossos nos mesmos
-// pivôs de antes e peso por vértice: nas zonas de transição
-// (pescoço, raiz das asas, cotovelo, rabo, pernas) o peso mistura
-// os ossos vizinhos e a superfície estica/torce como pele.
-//
-// Pesos: distância geodésica (Dijkstra sobre as arestas da malha)
-// até a região EXCLUSIVA de cada parte (vértices que só aquela
-// parte usa); w = exp(-(d/sigma)^2) normalizado, top-4. A
-// sobreposição de 1-2 anéis da segmentação vira banda de blend
-// suave em volta de cada junta, sem costura dura.
 export const SKIN_BONES = ['body', 'head', 'wingRInner', 'wingROuter',
   'wingLInner', 'wingLOuter', 'tail', 'legR', 'legL'];
-const SKIN_SIGMA = 0.12; // largura da banda de blend (unid. da malha)
-
-export interface SkinData {
-  boneOrder: string[];
-  weights: Float32Array; // por vértice original: [boneIdx, peso] x4
-  weightIdx: Uint8Array;
-}
-export function computeSkinWeights(cfg: GeneratedBirdConfig,
-                                   verts: Float32Array): SkinData {
-  const nv = verts.length / 3;
-  const member: Set<string>[] = Array.from({ length: nv }, () => new Set());
-  const adj: Map<number, number>[] = Array.from({ length: nv }, () => new Map());
-  const partIdx: Record<string, Uint16Array> = {};
-  for (const name of SKIN_BONES) {
-    const raw = decodeB64(cfg.parts[name].indexB64);
-    const idx = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
-    partIdx[name] = idx;
-    for (const v of idx) member[v].add(name);
-    for (let i = 0; i + 2 < idx.length; i += 3)
-      for (const [a, b] of [[idx[i], idx[i + 1]], [idx[i + 1], idx[i + 2]], [idx[i + 2], idx[i]]]) {
-        if (a === b) continue;
-        const d = Math.hypot(verts[a * 3] - verts[b * 3],
-          verts[a * 3 + 1] - verts[b * 3 + 1], verts[a * 3 + 2] - verts[b * 3 + 2]);
-        if (!adj[a].has(b) || d < adj[a].get(b)!) { adj[a].set(b, d); adj[b].set(a, d); }
-      }
-  }
-  // Dijkstra multi-fonte por osso a partir dos vértices exclusivos.
-  const dist: Float32Array[] = SKIN_BONES.map(name => {
-    const d = new Float32Array(nv).fill(Infinity);
-    const heap: [number, number][] = [];
-    const push = (distV: number, v: number) => {
-      heap.push([distV, v]);
-      let i = heap.length - 1;
-      while (i > 0) { const p = (i - 1) >> 1;
-        if (heap[p][0] <= heap[i][0]) break;
-        [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; }
-    };
-    for (let v = 0; v < nv; v++)
-      if (member[v].size === 1 && member[v].has(name)) { d[v] = 0; push(0, v); }
-    while (heap.length) {
-      const [dv, v] = heap[0];
-      const last = heap.pop()!;
-      if (heap.length) { heap[0] = last; let i = 0;
-        for (;;) { let m = i; const l = 2 * i + 1, r = l + 1;
-          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
-          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
-          if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
-      if (dv > d[v]) continue;
-      for (const [to, w] of adj[v]) {
-        const nd = dv + w;
-        if (nd < d[to]) { d[to] = nd; push(nd, to); }
-      }
-    }
-    return d;
-  });
-  // Peso cheio por osso + difusão laplaciana sobre a malha: sem
-  // isto o peso vira de um osso pro outro numa aresta só onde as
-  // regiões exclusivas se encostam (costura dura = pele rasgando
-  // no mesmo lugar de antes, só que menor).
-  const nb = SKIN_BONES.length;
-  // Grade espacial dos vértices-semente por osso (build 22): na
-  // malha original densa, varrer todas as sementes por vértice
-  // era ~25M distâncias por espécie no carregamento. Célula de
-  // 0,36 (= 3 sigma): além disso o peso euclidiano é < e^-9 e a
-  // distância geodésica manda — resultado idêntico na prática.
-  const SEED_CELL = 0.36;
-  const seedGrids: Map<string, number[]>[] = SKIN_BONES.map(name => {
-    const grid = new Map<string, number[]>();
-    for (let v = 0; v < nv; v++) {
-      if (!(member[v].size === 1 && member[v].has(name))) continue;
-      const key = Math.floor(verts[v * 3] / SEED_CELL) + ','
-        + Math.floor(verts[v * 3 + 1] / SEED_CELL) + ','
-        + Math.floor(verts[v * 3 + 2] / SEED_CELL);
-      const cell = grid.get(key);
-      if (cell) cell.push(v); else grid.set(key, [v]);
-    }
-    return grid;
-  });
-  const seedNear = (bi: number, v: number): number => {
-    const grid = seedGrids[bi];
-    const cx = Math.floor(verts[v * 3] / SEED_CELL);
-    const cy = Math.floor(verts[v * 3 + 1] / SEED_CELL);
-    const cz = Math.floor(verts[v * 3 + 2] / SEED_CELL);
-    let best = Infinity;
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
-      for (let dz = -1; dz <= 1; dz++) {
-        const cell = grid.get((cx + dx) + ',' + (cy + dy) + ',' + (cz + dz));
-        if (!cell) continue;
-        for (const sv of cell) {
-          const ddx = verts[v * 3] - verts[sv * 3];
-          const ddy = verts[v * 3 + 1] - verts[sv * 3 + 1];
-          const ddz = verts[v * 3 + 2] - verts[sv * 3 + 2];
-          const ed = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-          if (ed < best) best = ed;
-        }
-      }
-    return best;
-  };
-  let full = new Float32Array(nv * nb);
-  for (let v = 0; v < nv; v++) {
-    if (member[v].size === 0) { full[v * nb] = 1; continue; }
-    let sum = 0;
-    for (let bi = 0; bi < nb; bi++) {
-      // Asa é casca separada sobre o flanco: distância só pelo
-      // grafo não mistura raiz da asa com corpo (o caminho pela
-      // malha é longo). Distância euclidiana até a região
-      // exclusiva do osso entra como teto — perto no espaço,
-      // mistura no peso. SÓ onde asa está envolvida (build 21):
-      // aplicada a todos os ossos, a distância "pelo ar" através
-      // do pescoço dava peso de corpo fundo dentro da cabeça, e
-      // ao girar/avançar a cabeça achatava (blend linear perde
-      // volume). Cabeça/pescoço/rabo/pernas: só geodésica.
-      let d = dist[bi][v];
-      const wingInvolved = SKIN_BONES[bi].startsWith('wing')
-        || [...member[v]].some(n => n.startsWith('wing'));
-      if (wingInvolved && d > 0.02) {
-        const ed = seedNear(bi, v);
-        if (ed < d) d = ed;
-      }
-      const w = Number.isFinite(d) ? Math.exp(-((d / SKIN_SIGMA) ** 2)) : 0;
-      full[v * nb + bi] = w; sum += w;
-    }
-    if (sum <= 0) full[v * nb] = 1;
-    else for (let bi = 0; bi < nb; bi++) full[v * nb + bi] /= sum;
-  }
-  // Build 21: 16 iterações espalhavam o blend longe demais
-  // (cabeça com peso de corpo até o topo = achatamento). 10
-  // suavizam a costura sem invadir a região exclusiva vizinha.
-  for (let iter = 0; iter < 10; iter++) {
-    const next = new Float32Array(full);
-    for (let v = 0; v < nv; v++) {
-      if (member[v].size === 0 || adj[v].size === 0) continue;
-      for (let bi = 0; bi < nb; bi++) {
-        let acc = 0;
-        for (const to of adj[v].keys()) acc += full[to * nb + bi];
-        next[v * nb + bi] = full[v * nb + bi] * 0.5
-          + (acc / adj[v].size) * 0.5;
-      }
-    }
-    full = next;
-  }
-  // Seção circular do pescoço (build 20, pedido do Luan): a
-  // transição cabeça/corpo segue o PLANO do pescoço (normal =
-  // eixo da coluna), não a distância difusa — corte reto de
-  // seção circular separando cabeça e costas, sem partição oval
-  // na frente. Só mexe onde cabeça+corpo dominam o peso.
-  {
-    const headBi = SKIN_BONES.indexOf('head');
-    const bodyBi = 0;
-    const n = [0, 0.85, 0.53];
-    const nl = Math.hypot(n[0], n[1], n[2]);
-    const [nx, ny, nz] = [n[0] / nl, n[1] / nl, n[2] / nl];
-    const [cx, cy, cz] = cfg.headPivot;
-    for (let v = 0; v < nv; v++) {
-      const dx = verts[v * 3] - cx, dy = verts[v * 3 + 1] - cy, dz = verts[v * 3 + 2] - cz;
-      const hd = dx * nx + dy * ny + dz * nz;
-      if (Math.abs(hd) > 0.30) continue;
-      const rx = dx - hd * nx, ry = dy - hd * ny, rz = dz - hd * nz;
-      const radial = Math.hypot(rx, ry, rz);
-      if (radial > 0.65) continue;
-      const pair = full[v * nb + headBi] + full[v * nb + bodyBi];
-      if (pair < 0.3) continue;
-      // Entrada/saída suaves do override (sem degrau de peso na
-      // borda radial nem onde outro osso passa a dominar).
-      const k = smooth01((0.65 - radial) / 0.25) * smooth01((pair - 0.3) / 0.4)
-        * smooth01((0.30 - Math.abs(hd)) / 0.12);
-      if (k <= 0) continue;
-      // Build 21: banda estreita (±0,11, era ±0,16; mais estreita
-      // que o espaçamento dos vértices atrás do pescoço vira degrau) — a transição
-      // mora no pescoço, não invade a cabeça; acima da banda a
-      // cabeça é RÍGIDA e mantém o volume ao girar/avançar
-      // (antes o blend largo achatava a cabeça do pombo).
-      const target = smooth01((hd + 0.11) / 0.22);
-      full[v * nb + headBi] += (pair * target - full[v * nb + headBi]) * k;
-      full[v * nb + bodyBi] = pair - full[v * nb + headBi];
-    }
-    // Limpeza rígida fora da banda: resíduo de difusão/euclidiana
-    // não pode deixar peso de corpo na cabeça (nem de cabeça no
-    // peito). Contínuo porque na borda da banda o target já é
-    // 0/1 — aqui só zera o resíduo que o k parcial deixou.
-    for (let v = 0; v < nv; v++) {
-      const dx = verts[v * 3] - cx, dy = verts[v * 3 + 1] - cy, dz = verts[v * 3 + 2] - cz;
-      const hd = dx * nx + dy * ny + dz * nz;
-      const rx = dx - hd * nx, ry = dy - hd * ny, rz = dz - hd * nz;
-      if (Math.hypot(rx, ry, rz) > 0.65) continue;
-      // Transferência GRADUAL fora da banda (limiar duro criava
-      // degrau de peso numa aresta = vinco na pele).
-      const t = smooth01((Math.abs(hd) - 0.11) / 0.16);
-      if (t <= 0) continue;
-      if (hd > 0 && full[v * nb + headBi] > full[v * nb + bodyBi]) {
-        const move = full[v * nb + bodyBi] * t;
-        full[v * nb + headBi] += move;
-        full[v * nb + bodyBi] -= move;
-      } else if (hd < 0 && full[v * nb + bodyBi] > full[v * nb + headBi]) {
-        const move = full[v * nb + headBi] * t;
-        full[v * nb + bodyBi] += move;
-        full[v * nb + headBi] -= move;
-      }
-    }
-  }
-  // Suavização final dos pesos (build 21): arestas longas atrás/
-  // na frente do pescoço cruzam a banda inteira num passo só —
-  // sem isto o peso salta ~0,65 numa aresta (vinco). Difusão
-  // curta com a cabeça rígida e o peito fixados: espalha o
-  // degrau pelos vizinhos sem invadir a cabeça.
-  {
-    const headBi = SKIN_BONES.indexOf('head');
-    const n = [0, 0.85, 0.53];
-    const nl = Math.hypot(n[0], n[1], n[2]);
-    const [nx, ny, nz] = n.map(x => x / nl);
-    const [cx, cy, cz] = cfg.headPivot;
-    const pinned = new Uint8Array(nv);
-    for (let v = 0; v < nv; v++) {
-      const dx = verts[v * 3] - cx, dy = verts[v * 3 + 1] - cy, dz = verts[v * 3 + 2] - cz;
-      const hd = dx * nx + dy * ny + dz * nz;
-      const radial = Math.hypot(dx - hd * nx, dy - hd * ny, dz - hd * nz);
-      if (radial > 0.65) continue;
-      if ((hd > 0.16 && full[v * nb + headBi] > 0.9)
-        || (hd < -0.18 && full[v * nb] > 0.9)) pinned[v] = 1;
-    }
-    for (let iter = 0; iter < 5; iter++) {
-      const next = new Float32Array(full);
-      for (let v = 0; v < nv; v++) {
-        if (pinned[v] || member[v].size === 0 || adj[v].size === 0) continue;
-        for (let bi = 0; bi < nb; bi++) {
-          let acc = 0;
-          for (const to of adj[v].keys()) acc += full[to * nb + bi];
-          next[v * nb + bi] = full[v * nb + bi] * 0.55
-            + (acc / adj[v].size) * 0.45;
-        }
-      }
-      full = next;
-    }
-  }
-  const weights = new Float32Array(nv * 4);
-  const weightIdx = new Uint8Array(nv * 4);
-  for (let v = 0; v < nv; v++) {
-    const scored = SKIN_BONES.map((_, bi) => ({ bi, w: full[v * nb + bi] }))
-      .filter(s => s.w > 1e-4).sort((a, b) => b.w - a.w).slice(0, 4);
-    if (!scored.length) { weightIdx[v * 4] = 0; weights[v * 4] = 1; continue; }
-    const sum = scored.reduce((a, s) => a + s.w, 0) || 1;
-    scored.forEach((s, k) => {
-      weightIdx[v * 4 + k] = s.bi;
-      weights[v * 4 + k] = s.w / sum;
-    });
-  }
-  return { boneOrder: [...SKIN_BONES], weights, weightIdx };
-}
-
-// União dos triângulos de todas as partes SEM duplicados
-// (build 21, "tem divisórias"): a segmentação sobrepõe 1-2 anéis
-// em cada junta, e a build 20 renderizava as duas cópias
-// coincidentes (~1.260 tri, 16% da ave) — z-fighting desenhava
-// linhas de divisória em pescoço, raiz da asa, rabo e pernas, e
-// a saia recolhida da asa divergia da cópia do corpo, criando
-// linha de interseção no flanco. Agora é uma superfície só:
-// cada triângulo entra uma vez, sem tuck (o blend de pesos faz
-// o papel da saia), normais suaves sobre a união.
-export function unionTriangles(cfg: GeneratedBirdConfig): Uint16Array {
-  const seen = new Set<string>();
-  const out: number[] = [];
-  for (const name of SKIN_BONES) {
-    const raw = decodeB64(cfg.parts[name].indexB64);
-    const idx = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
-    for (let c = 0; c + 2 < idx.length; c += 3) {
-      const [a, b, d] = [idx[c], idx[c + 1], idx[c + 2]];
-      if (a === b || b === d || a === d) continue;
-      const key = [a, b, d].sort((x, y) => x - y).join(',');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(a, b, d);
-    }
-  }
-  return new Uint16Array(out);
-}
-export function decodeVerts(cfg: GeneratedBirdConfig): Float32Array {
-  const raw = decodeB64(cfg.vertsB64);
-  const q = new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
-  const verts = new Float32Array(q.length);
-  for (let i = 0; i < q.length; i++) verts[i] = q[i] / cfg.vertScale;
-  return verts;
-}
-// Normais suaves ponderadas por ângulo sobre a superfície única:
-// sem cópias duplicadas pesando o dobro nas juntas e sem degrau
-// de sombreamento nas fronteiras de parte (build 21).
-export function smoothNormals(verts: Float32Array, tris: Uint16Array): Float32Array {
-  const acc = new Float32Array(verts.length);
-  const corner = (v: number, p: number, q: number,
-                  nx: number, ny: number, nz: number) => {
-    const ux = verts[p * 3] - verts[v * 3], uy = verts[p * 3 + 1] - verts[v * 3 + 1],
-      uz = verts[p * 3 + 2] - verts[v * 3 + 2];
-    const vx = verts[q * 3] - verts[v * 3], vy = verts[q * 3 + 1] - verts[v * 3 + 1],
-      vz = verts[q * 3 + 2] - verts[v * 3 + 2];
-    const lu = Math.hypot(ux, uy, uz) || 1, lv = Math.hypot(vx, vy, vz) || 1;
-    const cos = Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / (lu * lv)));
-    const ang = Math.acos(cos);
-    acc[v * 3] += nx * ang; acc[v * 3 + 1] += ny * ang; acc[v * 3 + 2] += nz * ang;
-  };
-  for (let c = 0; c + 2 < tris.length; c += 3) {
-    const [a, b, d] = [tris[c], tris[c + 1], tris[c + 2]];
-    const ux = verts[b * 3] - verts[a * 3], uy = verts[b * 3 + 1] - verts[a * 3 + 1],
-      uz = verts[b * 3 + 2] - verts[a * 3 + 2];
-    const vx = verts[d * 3] - verts[a * 3], vy = verts[d * 3 + 1] - verts[a * 3 + 1],
-      vz = verts[d * 3 + 2] - verts[a * 3 + 2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz);
-    if (l < 1e-12) continue;
-    nx /= l; ny /= l; nz /= l;
-    corner(a, b, d, nx, ny, nz);
-    corner(b, d, a, nx, ny, nz);
-    corner(d, a, b, nx, ny, nz);
-  }
-  for (let v = 0; v < verts.length; v += 3) {
-    const l = Math.hypot(acc[v], acc[v + 1], acc[v + 2]) || 1;
-    acc[v] /= l; acc[v + 1] /= l; acc[v + 2] /= l;
-  }
-  return acc;
-}
-
-// Geometria única compartilhada entre jogador e bots (clone
-// barato: cada instância cria ossos próprios sobre a mesma malha).
-const geoCache = new Map<string, any>();
-const matCache = new Map<string, any>();
-function skinGeometry(cfg: GeneratedBirdConfig): any {
-  const cached = geoCache.get(cfg.kind);
-  if (cached) return cached;
-  const raw = decodeB64(cfg.vertsB64);
-  const q = new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
-  const verts = new Float32Array(q.length);
-  for (let i = 0; i < q.length; i++) verts[i] = q[i] / cfg.vertScale;
-  const srgb = new THREE.Color();
-  const vertCols = decodeB64(cfg.colorsB64);
-  const linCols = new Float32Array(verts.length);
-  for (let v = 0; v < verts.length / 3; v++) {
-    srgb.setRGB(vertCols[v * 3] / 255, vertCols[v * 3 + 1] / 255,
-      vertCols[v * 3 + 2] / 255, THREE.SRGBColorSpace);
-    linCols[v * 3] = srgb.r; linCols[v * 3 + 1] = srgb.g; linCols[v * 3 + 2] = srgb.b;
-  }
-  const skin = computeSkinWeights(cfg, verts);
-  const tris = unionTriangles(cfg);
-  const acc = smoothNormals(verts, tris);
-  // Cor por vértice suavizada sobre as arestas da superfície
-  // (build 21): a pintura por limiar desenhava degrau em
-  // zigue-zague nas fronteiras de marcação (faixa do pescoço) —
-  // uma difusão leve vira gradiente, sem apagar as marcações.
-  {
-    const adj: Set<number>[] = Array.from({ length: verts.length / 3 }, () => new Set());
-    for (let c = 0; c + 2 < tris.length; c += 3)
-      for (const [a, b] of [[tris[c], tris[c + 1]], [tris[c + 1], tris[c + 2]], [tris[c + 2], tris[c]]]) {
-        adj[a].add(b); adj[b].add(a);
-      }
-    for (let iter = 0; iter < 2; iter++) {
-      const next = new Float32Array(linCols);
-      for (let v = 0; v < adj.length; v++) {
-        if (!adj[v].size) continue;
-        for (let ch = 0; ch < 3; ch++) {
-          let sum = 0;
-          for (const to of adj[v]) sum += linCols[to * 3 + ch];
-          next[v * 3 + ch] = linCols[v * 3 + ch] * 0.62
-            + (sum / adj[v].size) * 0.38;
-        }
-      }
-      linCols.set(next);
-    }
-  }
-  // Geometria INDEXADA (build 22): atributos por vértice original
-  // (~6k) e índice da união, em vez de expandir cada canto (~32k).
-  // Renderização idêntica, ~5x menos vértice pra GPU processar —
-  // importa agora que a malha é a original completa e há 11 aves.
-  const pos = new Float32Array(verts);
-  const nor = new Float32Array(acc);
-  const col = new Float32Array(linCols);
-  const sIdx = new Uint8Array(skin.weightIdx);
-  const sW = new Float32Array(skin.weights);
-  const geo = new THREE.BufferGeometry();
-  geo.setIndex(new THREE.BufferAttribute(tris, 1));
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('skinIndex', new THREE.BufferAttribute(sIdx, 4));
-  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sW, 4));
-  geo.userData.shared = true;
-  geoCache.set(cfg.kind, geo);
-  return geo;
-}
-function generatedMaterial(cfg: GeneratedBirdConfig): any {
-  let mat = matCache.get(cfg.kind);
-  if (!mat) {
-    mat = new THREE.MeshStandardMaterial({
-      vertexColors: true, flatShading: false,
-      roughness: cfg.roughness, metalness: cfg.metalness,
-      transparent: false, opacity: 1, depthWrite: true, side: THREE.FrontSide,
-    });
-    matCache.set(cfg.kind, mat);
-  }
-  return mat;
-}
 
 // Orientação da asa por base: u = envergadura, v = corda (borda de
 // ataque), n = normal da asa. Repouso é a pose da referência (V
@@ -564,107 +153,9 @@ function wingQuat(side: number, restU: number[], uT: number[], nT: number[],
   return new THREE.Quaternion().setFromRotationMatrix(target.multiply(restInv));
 }
 
-// Distância com sinal do centro medido do olho até a superfície
-// da cabeça ao longo do dir (raycast nos triângulos da cabeça;
-// negativo = centro já fora da malha). Build 21.
-const eyePlaceCache = new Map<string, number[][]>();
-export function eyeSurfaceT(cfg: GeneratedBirdConfig,
-                            centers?: number[][]): number[] {
-  const verts = decodeVerts(cfg);
-  const raw = decodeB64(cfg.parts.head.indexB64);
-  const idx = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
-  const cast = (o: number[], d: number[]): number => {
-    let best = Infinity;
-    for (let i = 0; i + 2 < idx.length; i += 3) {
-      const A = [verts[idx[i] * 3], verts[idx[i] * 3 + 1], verts[idx[i] * 3 + 2]];
-      const B = [verts[idx[i + 1] * 3], verts[idx[i + 1] * 3 + 1], verts[idx[i + 1] * 3 + 2]];
-      const C = [verts[idx[i + 2] * 3], verts[idx[i + 2] * 3 + 1], verts[idx[i + 2] * 3 + 2]];
-      const e1 = B.map((x, k) => x - A[k]), e2 = C.map((x, k) => x - A[k]);
-      const p = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2],
-        d[0] * e2[1] - d[1] * e2[0]];
-      const det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
-      if (Math.abs(det) < 1e-12) continue;
-      const tv = o.map((x, k) => x - A[k]);
-      const u = (tv[0] * p[0] + tv[1] * p[1] + tv[2] * p[2]) / det;
-      if (u < 0 || u > 1) continue;
-      const qq = [tv[1] * e1[2] - tv[2] * e1[1], tv[2] * e1[0] - tv[0] * e1[2],
-        tv[0] * e1[1] - tv[1] * e1[0]];
-      const v = (d[0] * qq[0] + d[1] * qq[1] + d[2] * qq[2]) / det;
-      if (v < 0 || u + v > 1) continue;
-      const t = (e2[0] * qq[0] + e2[1] * qq[1] + e2[2] * qq[2]) / det;
-      if (t > 0.001 && t < best) best = t;
-    }
-    return best;
-  };
-  return cfg.eyes.map((e, ei) => {
-    const c = centers ? centers[ei] : e.center;
-    const o = [c[0] + cfg.headPivot[0], c[1] + cfg.headPivot[1],
-      c[2] + cfg.headPivot[2]];
-    const dl = Math.hypot(e.dir[0], e.dir[1], e.dir[2]);
-    const d = e.dir.map(x => x / dl);
-    const fwd = cast(o, d);
-    if (Number.isFinite(fwd)) return fwd;
-    const back = cast(o, d.map(x => -x));
-    return Number.isFinite(back) ? -back : 0;
-  });
-}
-// Centros finais dos olhos no referencial da cabeça (build 21):
-// rente à superfície E simétricos no mundo depois de endireitar.
-// Só avançar cada olho até a superfície quebrava a simetria
-// (corvo Δz 0,083 — um olho bem mais à frente), porque a
-// superfície da referência virada é assimétrica. Então: (1)
-// avanço até a superfície, (2) simetriza as posições no mundo
-// da pose pousada, (3) corrige a profundidade de novo por
-// raycast a partir do centro simetrizado (correção pequena).
-export function eyePlacements(cfg: GeneratedBirdConfig): number[][] {
-  let placed = eyePlaceCache.get(cfg.kind);
-  if (placed) return placed;
-  const depth = cfg.eyeR * (cfg.eyeDepth ?? 0.20);
-  const dirs = cfg.eyes.map(e => {
-    const dl = Math.hypot(e.dir[0], e.dir[1], e.dir[2]);
-    return e.dir.map(x => x / dl);
-  });
-  const flush = cfg.eyes.map((e, i) => {
-    const adv = eyeSurfaceT(cfg)[i] - depth;
-    return e.center.map((v, k) => v + dirs[i][k] * adv);
-  });
-  // Rotação da cabeça na pose pousada (YXZ: endireitar/roll/pitch).
-  const yaw = cfg.headStraighten, roll = cfg.headRoll, pitch = 0.02;
-  const cy = Math.cos(yaw), sy = Math.sin(yaw);
-  const cx = Math.cos(pitch), sx = Math.sin(pitch);
-  const cz = Math.cos(roll), sz = Math.sin(roll);
-  const R = [
-    [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx],
-    [cx * sz, cx * cz, -sx],
-    [-sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx]];
-  const origin = [cfg.headBaseX, cfg.headPivot[1], cfg.headPivot[2]];
-  const world = flush.map(c => R.map((row, i) =>
-    origin[i] + row[0] * c[0] + row[1] * c[1] + row[2] * c[2]));
-  const xSym = (world[0][0] - world[1][0]) / 2;
-  const yAvg = (world[0][1] + world[1][1]) / 2;
-  const zAvg = (world[0][2] + world[1][2]) / 2;
-  const targets = [[xSym, yAvg, zAvg], [-xSym, yAvg, zAvg]];
-  const symLocal = targets.map(t => {
-    const d = t.map((v, i) => v - origin[i]);
-    return [0, 1, 2].map(k => R[0][k] * d[0] + R[1][k] * d[1] + R[2][k] * d[2]);
-  });
-  const surf = eyeSurfaceT(cfg, symLocal);
-  // Correção de profundidade parcial (65%): a superfície da
-  // referência é assimétrica, então rente+simétrico ao mesmo
-  // tempo é impossível — correção cheia devolve a assimetria
-  // inteira (Δz 0,083 no corvo), nenhuma enterra/salta um olho.
-  // Repartee o erro entre assimetria e profundidade.
-  placed = symLocal.map((c, i) =>
-    c.map((v, k) => v + dirs[i][k] * (surf[i] - depth) * 0.65));
-  eyePlaceCache.set(cfg.kind, placed);
-  return placed;
-}
-
 export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
                                     opts: BirdModelOptions = {}): BirdModel {
   const shadow = opts.shadow !== false;
-  const geo = skinGeometry(cfg);
-  const mat = generatedMaterial(cfg);
   const group = new THREE.Group();
   const body = new THREE.Group(); group.add(body);
   // pitchGroup inclina a malha (em pé -> voo horizontal) em torno do
@@ -677,50 +168,51 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   meshScale.position.set(cfg.meshOffset[0], cfg.meshOffset[1], cfg.meshOffset[2]);
   pitchGroup.add(meshScale);
 
-  // Ossos nos mesmos pivôs das partes rígidas de antes; a malha
-  // única deforma pelos pesos (build 20). Hierarquia: corpo é a
-  // raiz; cabeça/rabo/pernas/ombros filhos; ponta filha do ombro.
-  const mkBone = (name: string, parent: any = null) => {
-    const bone = new THREE.Bone();
-    bone.name = name;
-    const [px, py, pz] = cfg.parts[name].pivot;
-    if (!parent) bone.position.set(px, py, pz);
-    if (parent) parent.add(bone);
-    return bone;
-  };
-  const rootBone = mkBone('body');
-  const head = mkBone('head', rootBone);
-  head.position.set(...cfg.parts.head.pivot);
-  const tail = mkBone('tail', rootBone);
-  tail.position.set(...cfg.parts.tail.pivot);
-  const legR = mkBone('legR', rootBone);
-  legR.position.set(...cfg.parts.legR.pivot);
-  const legL = mkBone('legL', rootBone);
-  legL.position.set(...cfg.parts.legL.pivot);
+  // Build 30: malha única com skin vem do GLB (decimada do original
+  // ~10,5k -> ~2,8k tri; LOD ~900 pros bots), com os mesmos 9 ossos
+  // e pesos das builds 20/21 assados no arquivo. A animação por
+  // código abaixo é a mesma de sempre — só muda a fonte da malha.
+  const scene = cloneAsset(opts.lod ? cfg.asset + '-lod' : cfg.asset);
+  let skinMesh: any = null;
+  const bonesByName: Record<string, any> = {};
+  scene.traverse((o: any) => {
+    if (o.isSkinnedMesh) skinMesh = o;
+    if (o.isBone) bonesByName[o.name] = o;
+  });
+  if (!skinMesh) { // GLB falhou: placeholder do cloneAsset
+    meshScale.add(scene);
+    skinMesh = scene.children[0];
+    for (const name of SKIN_BONES) {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      bone.position.set(...cfg.pivots[name]);
+      bonesByName[name] = bone;
+    }
+  } else {
+    skinMesh.name = 'skin';
+    skinMesh.castShadow = shadow;
+    skinMesh.frustumCulled = false; // asa dobrada/batendo sai do bbox
+    if (skinMesh.material) {
+      skinMesh.material.roughness = cfg.roughness;
+      skinMesh.material.metalness = cfg.metalness;
+    }
+    meshScale.add(scene);
+  }
+  const head = bonesByName.head;
+  const tail = bonesByName.tail;
+  const legR = bonesByName.legR;
+  const legL = bonesByName.legL;
   const mkWing = (sideName: 'R' | 'L') => {
-    const inner = mkBone(`wing${sideName}Inner`, rootBone);
-    inner.position.set(...cfg.parts[`wing${sideName}Inner`].pivot);
-    const outer = mkBone(`wing${sideName}Outer`, inner);
-    const ip = cfg.parts[`wing${sideName}Inner`].pivot;
-    const op = cfg.parts[`wing${sideName}Outer`].pivot;
-    outer.position.set(op[0] - ip[0], op[1] - ip[1], op[2] - ip[2]);
+    const inner = bonesByName[`wing${sideName}Inner`];
+    const outer = bonesByName[`wing${sideName}Outer`];
     return { inner, outer, base: inner.position.clone() };
   };
   const wingR = mkWing('R');
   const wingL = mkWing('L');
-  const bonesByName: Record<string, any> = {
-    body: rootBone, head, tail, legR, legL,
-    wingRInner: wingR.inner, wingROuter: wingR.outer,
-    wingLInner: wingL.inner, wingLOuter: wingL.outer,
-  };
-  const skinMesh = new THREE.SkinnedMesh(geo, mat);
-  skinMesh.name = 'skin';
-  skinMesh.castShadow = shadow;
-  skinMesh.frustumCulled = false; // asa dobrada/batendo sai do bbox de repouso
-  skinMesh.add(rootBone);
-  meshScale.add(skinMesh);
-  meshScale.updateMatrixWorld(true);
-  skinMesh.bind(new THREE.Skeleton(SKIN_BONES.map(n => bonesByName[n])));
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, flatShading: false,
+    roughness: cfg.roughness, metalness: cfg.metalness,
+  });
 
   // Olhos embutidos na silhueta (build 21, "olhos pra fora"): o
   // avanço fixo de 0,45r da build 16 não servia — medido por
@@ -735,7 +227,7 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   // superfície sem flutuar nem afundar ao animar.
   const ball = (w = 14, h = 10) => new THREE.SphereGeometry(1, w, h);
   const eyeGroups: any[] = [];
-  const placements = eyePlacements(cfg);
+  const placements = cfg.eyePlacements;
   cfg.eyes.forEach((e, ei) => {
     const eye = new THREE.Group();
     const d = new THREE.Vector3(e.dir[0], e.dir[1], e.dir[2]).normalize();

@@ -1,27 +1,20 @@
-// Catálogo do menu de debug (build 17): TODOS os modelos usados
+// Catálogo do menu de debug (build 30): TODOS os modelos usados
 // no jogo e suas animações/variantes, numa lista só que alimenta
-// a tela do viewer e os testes (modelo novo no jogo entra aqui e
-// o teste cobra animação/variante coerentes). Só metadados — a
-// construção usa as fábricas reais (createBirdModel, propMesh,
-// createCarModel, createPedestrianModel, createFoodModel e os
-// procedurais de world/proceduralModels.ts).
+// a tela do viewer e os testes. Build 30 migrou todos os assets
+// pro pipeline do carro (GLB + atlas de paleta + AO assado);
+// cada modelo GLB mostra as métricas antes/depois na nota.
+// Só metadados — a construção usa as fábricas reais do jogo.
 import { SPECIES } from '../birds/species';
 import { BIRD_ANIMATION_DEFS } from './birdAnimations';
-import {
-  BARRACA_STRIPE_VARIANTS, GUARDA_SOL_STRIPE_VARIANTS,
-} from '../world/propModels';
 import { CAR_COLORS } from '../gameplay/cars';
 import { PEDESTRIAN_VARIANTS } from '../gameplay/pedestrians';
+import { PED_CLIPS } from '../gameplay/pedestrianModel';
 import { FOOD_LABEL } from '../gameplay/food';
-import {
-  LEAF_COLORS, PALM_TINTS, BENCH_COLORS,
-} from '../world/proceduralModels';
-import { AFK_BIRD_CLIPS, AFK_PED_CLIPS } from '../afk/afkData';
-import { CAR_PILOT_METRICS, CURRENT_CAR_METRICS } from './carPilotMetrics';
+import { LEAF_COLORS } from '../world/proceduralModels';
+import { ASSET_METRICS } from '../assets/glbAssets';
 
 export type DebugModelKind =
-  'bird' | 'prop' | 'car' | 'car-pilot' | 'pedestrian' | 'procedural' | 'food' | 'effect'
-  | 'afk';
+  'bird' | 'glb' | 'car' | 'pedestrian' | 'procedural' | 'food' | 'effect';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
 }
@@ -29,7 +22,7 @@ export interface DebugVariant { id: string; name: string; color?: number; }
 export interface DebugModel {
   id: string; name: string; group: string; origin: string;
   kind: DebugModelKind;
-  sourceId: string; // espécie / prop / comida / procedural de origem
+  sourceId: string; // espécie / asset / comida / procedural de origem
   note: string;
   animations: DebugAnimation[];
   variants: DebugVariant[];
@@ -42,101 +35,154 @@ const staticAnim: DebugAnimation[] = [{
 const colorVariants = (colors: number[], names: string[]): DebugVariant[] =>
   colors.map((color, i) => ({ id: String(i), name: names[i] || ('Variante ' + (i + 1)), color }));
 
+// Nota de métricas antes/depois do asset migrado (build 30).
+export function metricsNote(asset: string): string {
+  const m = ASSET_METRICS[asset];
+  if (!m) return '';
+  const kb = (m.bytes / 1024).toFixed(0);
+  const before = m.beforeTris
+    ? ` Antes: ${m.beforeTris.toLocaleString('pt-BR')} tri` +
+      (m.beforeChars
+        ? ` e ${Math.round(m.beforeChars / 1024)} KB de base64 no bundle.`
+        : ' embutidos.')
+    : '';
+  return `GLB: ${m.tris.toLocaleString('pt-BR')} tri, ${m.drawCalls} draw ` +
+    `call${m.drawCalls > 1 ? 's' : ''}, ${kb} KB fora do bundle, ` +
+    `1 material, AO assado.${before}`;
+}
+
 const birdModels: DebugModel[] = SPECIES.map(sp => ({
   id: 'ave-' + sp.id,
   name: sp.name,
   group: 'Aves',
-  origin: 'Gerado (Hunyuan3D) + animação por código',
+  origin: 'GLB decimado do original (Hunyuan3D) + animação por código',
   kind: 'bird' as const,
   sourceId: sp.id,
-  note: sp.tagline + ' Mesmo modelo do jogador e dos bots.',
+  note: sp.tagline + ' Mesmo modelo do jogador; bots usam o LOD. ' +
+    metricsNote(sp.id),
   animations: BIRD_ANIMATION_DEFS
     .filter(a => !a.gullOnly || sp.waterLanding)
     .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description })),
   variants: SPECIES.map(s => ({ id: s.id, name: s.name, color: s.colors.body })),
 }));
 
-const propModels: DebugModel[] = [
+const glbModels: DebugModel[] = [
   {
-    id: 'barraca', name: 'Barraca de feira', group: 'Estruturas geradas',
-    origin: 'Gerado (Hunyuan3D), pintado por face',
-    kind: 'prop', sourceId: 'barraca',
-    note: 'Balcão, banquinhos e mercadoria numa malha só; fileira da orla/feira.',
+    id: 'barraca', name: 'Barraca de feira', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo da referência + atlas de paleta (build 30)',
+    kind: 'glb', sourceId: 'barraca',
+    note: 'Balcão, banquinhos, cocos e mercadoria; fileira da orla/feira. ' +
+      metricsNote('barraca'),
     animations: staticAnim,
-    variants: colorVariants(BARRACA_STRIPE_VARIANTS,
+    variants: colorVariants([0x25a79b, 0xd95f4b, 0xe3b34c, 0x5b7fa6],
       ['Verde-azulado', 'Vermelho', 'Amarelo', 'Azul']),
   },
   {
-    id: 'palmeira', name: 'Palmeira', group: 'Estruturas geradas',
-    origin: 'Gerado (Hunyuan3D), pintado por face',
-    kind: 'prop', sourceId: 'palmeira',
-    note: 'Tronco curvo, copa pousável a ~6,3 m. Variantes são o tint sutil do jogo.',
+    id: 'palmeira', name: 'Palmeira', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo da referência + atlas de paleta (build 30)',
+    kind: 'glb', sourceId: 'palmeira',
+    note: 'Tronco curvo, copa pousável a ~6,2 m. Variantes são o tint sutil do jogo. ' +
+      metricsNote('palmeira'),
     animations: staticAnim,
-    variants: colorVariants(PALM_TINTS,
+    variants: colorVariants([0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6],
       ['Natural', 'Verde-claro', 'Ensolarado', 'Azulado']),
   },
   {
-    id: 'guarda-sol', name: 'Guarda-sol + cadeira', group: 'Estruturas geradas',
-    origin: 'Gerado (Hunyuan3D), pintado por face',
-    kind: 'prop', sourceId: 'guarda-sol',
-    note: 'Copa, haste inclinada, cadeira e areia numa malha só; dá pra pousar na copa.',
+    id: 'guarda-sol', name: 'Guarda-sol + cadeira', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo da referência + atlas de paleta (build 30)',
+    kind: 'glb', sourceId: 'guarda-sol',
+    note: 'Copa listrada, haste inclinada, cadeira e areia; dá pra pousar na copa. ' +
+      metricsNote('guarda-sol'),
     animations: staticAnim,
-    variants: colorVariants(GUARDA_SOL_STRIPE_VARIANTS,
+    variants: colorVariants([0xf27059, 0x25a79b, 0xe3b34c, 0xc96f8a],
       ['Coral', 'Verde-azulado', 'Amarelo', 'Rosa']),
   },
   {
-    id: 'carro', name: 'Carro', group: 'Veículos e pessoas',
-    origin: 'Gerado (Hunyuan3D) + rodas segmentadas',
-    kind: 'car', sourceId: 'carro',
-    note: 'Hatch de 4,3 m; no jogo as rodas são instanciadas e giram pela distância.',
-    animations: [
-      { id: 'rodas', name: 'Andando (rodas girando)', duration: 2,
-        description: 'Rodas girando pela distância percorrida, esteira do chão andando.' },
-      { id: 'parado', name: 'Parado', duration: 1,
-        description: 'Carro estacionado/freado, rodas quietas.' },
-    ],
-    variants: colorVariants(CAR_COLORS,
-      ['Vermelho', 'Branco', 'Azul', 'Amarelo', 'Verde-azulado', 'Cinza', 'Preto', 'Laranja']),
+    id: 'arvore', name: 'Árvore', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo da referência + atlas de paleta (build 30)',
+    kind: 'glb', sourceId: 'arvore',
+    note: 'Tronco com galhos e copa de bolhas facetadas, pousável. ' +
+      metricsNote('arvore'),
+    animations: staticAnim,
+    variants: colorVariants(LEAF_COLORS,
+      ['Verde 1', 'Verde 2', 'Verde 3', 'Verde 4', 'Verde 5', 'Verde 6']),
   },
   {
-    // Build 26: piloto do pipeline profissional, só no debug —
-    // o jogo segue com o carro atual até o veredito do Luan.
-    // Build 27: forma refeita em loft arredondado (a da 26 era
-    // "um cubo"); pipeline e métricas atualizados.
-    // Build 29: retrovisores refeitos (carcaça larga/baixa, base
-    // triangular + haste curta, espelho claro atrás).
-    id: 'carro-piloto', name: 'Carro (piloto)', group: 'Veículos e pessoas',
-    origin: 'GLB loft arredondado + atlas de paleta 256² (build 29)',
-    kind: 'car-pilot', sourceId: 'carro-piloto',
-    note: `Piloto: ${CAR_PILOT_METRICS.tris.toLocaleString('pt-BR')} tri, ` +
-      `${CAR_PILOT_METRICS.drawCalls} draw calls, GLB de ` +
-      `${(CAR_PILOT_METRICS.bytes / 1024).toFixed(0)} KB fora do bundle, ` +
-      `1 material, AO assado. Atual: ${CURRENT_CAR_METRICS.tris.toLocaleString('pt-BR')} tri ` +
-      `embutidos no bundle. Variante troca a coluna do atlas, sem novo modelo.`,
+    id: 'banco', name: 'Banco', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo da referência + atlas de paleta (build 30)',
+    kind: 'glb', sourceId: 'banco',
+    note: 'Réguas de madeira, laterais de ferro verde, pousável. ' +
+      metricsNote('banco'),
+    animations: staticAnim,
+    variants: colorVariants([0xd98e4a, 0x3f8f83, 0xdd7a52, 0x5b7fa6],
+      ['Madeira', 'Verde-azulado', 'Laranja', 'Azul']),
+  },
+  {
+    id: 'poste', name: 'Poste de luz', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo da referência + atlas de paleta (build 30)',
+    kind: 'glb', sourceId: 'poste',
+    note: 'Poste verde de dois globos; na rua e sobre o deck do píer. ' +
+      metricsNote('poste'),
+    animations: staticAnim,
+    variants: [
+      { id: '0', name: 'Braços em X' }, { id: '1', name: 'Braços em Z' },
+      { id: '2', name: 'Braços em X (180°)' }, { id: '3', name: 'Braços em Z (270°)' },
+    ],
+  },
+  {
+    id: 'predio', name: 'Prédio / kit da orla', group: 'Estruturas (GLB)',
+    origin: 'Kit GLB (térreo + andar repetível + topo) (build 30)',
+    kind: 'glb', sourceId: 'predio',
+    note: 'Kit empilhável sem distorcer a fachada: térreo comercial, ' +
+      'andar de 3,2 m com varandas e topo com caixa-d\'água. No jogo os ' +
+      'prédios seguem caixa instanciada com fachada texturizada por ' +
+      'performance; o kit completo vive aqui. ' + metricsNote('predio'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xf6d9c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3, 0xe2d8f0],
+      ['Pêssego', 'Verde-água', 'Areia', 'Azul-claro', 'Rosa', 'Lavanda']),
+  },
+  {
+    id: 'pier', name: 'Píer (módulo)', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo da referência + atlas de paleta (build 30)',
+    kind: 'glb', sourceId: 'pier',
+    note: 'Módulo 4×4 de tábuas sobre estacas (topo 1,2 m) + ' +
+      'guarda-corpo de madeira; o jogo instancia por célula do deck. ' +
+      metricsNote('pier'),
+    animations: staticAnim,
+    variants: [{ id: '0', name: 'Módulo com guarda-corpo' }],
+  },
+  {
+    id: 'carro', name: 'Carro', group: 'Veículos e pessoas',
+    origin: 'GLB loft arredondado + atlas de paleta (builds 27-30)',
+    kind: 'car', sourceId: 'carro',
+    note: 'Hatch de 4,3 m aprovado como piloto e agora oficial no jogo; ' +
+      'rodas separadas girando, variante troca a coluna do atlas. ' +
+      metricsNote('carro'),
     animations: [
       { id: 'rodas', name: 'Andando (rodas girando)', duration: 2,
         description: 'Rodas separadas girando pela distância, esteira do chão andando.' },
       { id: 'parado', name: 'Parado', duration: 1,
         description: 'Carro estacionado/freado, rodas quietas.' },
     ],
-    variants: colorVariants([0xe83224, ...CAR_COLORS.slice(1)],
+    variants: colorVariants(CAR_COLORS,
       ['Vermelho vivo', 'Branco', 'Azul', 'Amarelo', 'Verde-azulado', 'Cinza', 'Preto', 'Laranja']),
   },
   {
-    id: 'pedestre', name: 'Pedestre (nosso, balanço)', group: 'Veículos e pessoas',
-    origin: 'Gerado (Hunyuan3D) + balanço por código',
+    id: 'pedestre', name: 'Pedestre', group: 'Veículos e pessoas',
+    origin: 'GLB decimado + rig/clips do afk.ai (build 30)',
     kind: 'pedestrian', sourceId: 'pedestre',
-    note: '1,73 m, modelo estático animado por balanço/quique. Era o do jogo até a build 22; na 23 o jogo usa o Pedestre AFK — este ficou pra comparar.',
-    animations: [
-      { id: 'andando', name: 'Andando', duration: 2,
-        description: 'Balanço lateral + quique + inclinação sincronizados ao passo.' },
-      { id: 'assustado', name: 'Assustado', duration: 2,
-        description: 'Pássaro encostou: passo rápido e balanço exagerado.' },
-      { id: 'coco', name: 'Levou cocô', duration: 2,
-        description: 'Para e pula balançando, com squash.' },
-      { id: 'parado', name: 'Parado', duration: 1,
-        description: 'Pose base do modelo, sem balanço.' },
-    ],
+    note: '1,73 m, 12 roupas por coluna do atlas. Walk/Walk_Female/Jog/' +
+      'Idle_A andam no jogo com a pisada corrigida da build 25 ' +
+      '(dorsiflexão de 12° + grounding por fase). ' + metricsNote('pedestre'),
+    animations: PED_CLIPS.map(c => ({
+      id: c.name, name: c.name, duration: c.duration,
+      description: c.name === 'Walk' || c.name === 'Walk_Female'
+        ? 'Caminhada do jogo (metade dos pedestres cada).'
+        : c.name === 'Jog' ? 'Corrida leve — pedestre assustado no jogo.'
+        : c.name === 'Idle_A' ? 'Parado respirando — "levou cocô" no jogo.'
+        : 'Clip do afk.ai (só debug).',
+    })),
     variants: PEDESTRIAN_VARIANTS.map((v, i) => ({
       id: String(i), name: 'Roupa ' + (i + 1), color: v.shirt,
     })),
@@ -145,15 +191,6 @@ const propModels: DebugModel[] = [
 
 const proceduralModels: DebugModel[] = [
   {
-    id: 'arvore', name: 'Árvore', group: 'Procedurais do mundo',
-    origin: 'Procedural (tronco + copas facetadas instanciadas)',
-    kind: 'procedural', sourceId: 'arvore',
-    note: 'Copa sólida e pousável; seed muda tamanho e tom do verde.',
-    animations: staticAnim,
-    variants: colorVariants(LEAF_COLORS,
-      ['Verde 1', 'Verde 2', 'Verde 3', 'Verde 4', 'Verde 5', 'Verde 6']),
-  },
-  {
     id: 'arbusto', name: 'Arbusto', group: 'Procedurais do mundo',
     origin: 'Procedural (copa facetada instanciada)',
     kind: 'procedural', sourceId: 'arbusto',
@@ -161,25 +198,6 @@ const proceduralModels: DebugModel[] = [
     animations: staticAnim,
     variants: colorVariants(LEAF_COLORS,
       ['Verde 1', 'Verde 2', 'Verde 3', 'Verde 4', 'Verde 5', 'Verde 6']),
-  },
-  {
-    id: 'banco', name: 'Banco', group: 'Procedurais do mundo',
-    origin: 'Procedural (réguas fundidas numa geometria)',
-    kind: 'procedural', sourceId: 'banco',
-    note: 'Assento em réguas, encosto vazado, braços e pernas; pousável.',
-    animations: staticAnim,
-    variants: colorVariants(BENCH_COLORS, ['Madeira', 'Verde-azulado', 'Laranja', 'Azul']),
-  },
-  {
-    id: 'poste', name: 'Poste de luz', group: 'Procedurais do mundo',
-    origin: 'Procedural (poste + braço + luminária)',
-    kind: 'procedural', sourceId: 'poste',
-    note: 'Na rua e sobre o deck do píer; braço aponta pra pista.',
-    animations: staticAnim,
-    variants: [
-      { id: '0', name: 'Braço pra frente' }, { id: '1', name: 'Braço pra direita' },
-      { id: '2', name: 'Braço pra trás' }, { id: '3', name: 'Braço pra esquerda' },
-    ],
   },
   {
     id: 'lixeira', name: 'Lixeira', group: 'Procedurais do mundo',
@@ -191,35 +209,11 @@ const proceduralModels: DebugModel[] = [
   },
   {
     id: 'guarda-corpo', name: 'Guarda-corpo do píer', group: 'Procedurais do mundo',
-    origin: 'Procedural (dois trilhos + montantes)',
+    origin: 'GLB do píer (trecho de madeira)',
     kind: 'procedural', sourceId: 'guarda-corpo',
     note: 'Trecho de 4 m da borda do píer; dá pra pousar no trilho.',
     animations: staticAnim,
     variants: [{ id: '0', name: 'Trecho de 4 m' }],
-  },
-  {
-    id: 'predio', name: 'Prédio / fachada', group: 'Procedurais do mundo',
-    origin: 'Procedural (caixa + textura de fachada + detalhe instanciado)',
-    kind: 'procedural', sourceId: 'predio',
-    note: 'Lote representativo 4×3 células: térreo comercial, varandas, AC, toldo, laje com parapeito.',
-    animations: staticAnim,
-    variants: [
-      { id: 'baixo-caixa', name: "Baixo · caixa-d'água" },
-      { id: 'medio-antena', name: 'Médio · antena' },
-      { id: 'alto', name: "Alto · caixa-d'água" },
-      { id: 'alto-fachada-b', name: 'Alto · fachada B' },
-    ],
-  },
-  {
-    id: 'pier', name: 'Píer', group: 'Procedurais do mundo',
-    origin: 'Procedural (deck de tábuas + estacas + guarda-corpo)',
-    kind: 'procedural', sourceId: 'pier',
-    note: 'Trecho do deck (1,2 m sobre a água no jogo), andável e pousável.',
-    animations: staticAnim,
-    variants: [
-      { id: 'reto', name: 'Trecho reto' },
-      { id: 'ponta', name: 'Ponta larga' },
-    ],
   },
 ];
 
@@ -227,10 +221,14 @@ const foodModels: DebugModel[] = Object.keys(FOOD_LABEL).map(kind => ({
   id: 'comida-' + kind,
   name: 'Comida: ' + FOOD_LABEL[kind],
   group: 'Comidas',
-  origin: 'Procedural (primitivas fundidas + anel de destaque)',
+  origin: kind === 'pizza' || kind === 'fritas'
+    ? 'GLB limpo da referência + atlas (build 30)'
+    : 'Procedural (primitivas fundidas + anel de destaque)',
   kind: 'food' as const,
   sourceId: kind,
-  note: 'Flutua e gira no mundo pra ser enxergada de longe; radar aponta pra ela.',
+  note: 'Flutua e gira no mundo pra ser enxergada de longe; radar aponta pra ela. ' +
+    (kind === 'pizza' ? metricsNote('pizza')
+      : kind === 'fritas' ? metricsNote('comida-praia') : ''),
   animations: [
     { id: 'girando', name: 'Flutuando e girando', duration: 4,
       description: 'A animação real da comida no mundo (sobe-desce + giro).' },
@@ -268,91 +266,8 @@ const effectModels: DebugModel[] = [
   },
 ];
 
-// Build 23: rigs do afk.ai nos modelos ORIGINAIS (10.000 tri),
-// pra comparar com as nossas animações antes de adotar. O
-// pedestre AFK já anda no jogo; as aves AFK são só debug (o
-// jogador/bots seguem com o sistema por código).
-const AFK_BIRD_DESC: Record<string, string> = {
-  Flap: 'Batida de asa do AFK. Na variante "como veio" a asa nem mexe (pesos zerados); reparada, bate mas o corpo fica em pé.',
-  Glide: 'Planeio do AFK: asa aberta, corpo em pé (o clip não deita a ave como o nosso voo).',
-  Idle: 'Pousado parado, asa dobrada no flanco (reparado) ou levantada em V (como veio).',
-  'Rest Pose': 'Pose de repouso do esqueleto, quase estática.',
-  Walk: 'Caminhada no chão, passinhos alternados.',
-  Hop: 'Pulinhos pra frente.',
-  Peck: 'Ciscando o chão com o bico.',
-  'Look Around': 'Olhando em volta, virando a cabeça.',
-  Preen: 'Se limpando/ajeitando as penas com o bico.',
-  'Take Off': 'Decolagem: o corpo sobe bastante no clip.',
-  Bathe: 'Banho: sacode e bate as asas como quem espirra água.',
-  Death: 'Morte: cai de lado e fica.',
-  'Dive Bomb': 'Mergulho de ataque: sobe e despenca.',
-  'Fluff Shake': 'Sacudida de penas, corpo todo tremendo.',
-  Hit: 'Levou um golpe: recua e sacode.',
-  Hover: 'Pairando no ar, batida rápida.',
-  Land: 'Pouso: desce e assenta no chão.',
-  Sing: 'Cantando, peito estufado.',
-  Sleep: 'Dormindo, cabeça recolhida.',
-};
-const AFK_PED_DESC: Record<string, string> = {
-  Walk: 'Caminhada do AFK — é a que anda no jogo (metade dos pedestres).',
-  Walk_Female: 'Caminhada alternativa do AFK — a outra metade dos pedestres do jogo.',
-  Jog: 'Corrida leve — no jogo é o pedestre assustado.',
-  'Idle_A': 'Parado respirando — no jogo é o "levou cocô" (com pulinho por código).',
-  Idle_Subtle: 'Parado, movimento bem sutil.',
-  Idle_TalkingPhone: 'Parado falando no celular.',
-  Sitting_Idle: 'Sentado (sem cadeira no palco: os pés ficam abaixo do chão).',
-  'Rest Pose': 'Pose de repouso do esqueleto, quase estática.',
-};
-const afkAnims = (clips: { name: string; duration: number }[],
-                  desc: Record<string, string>): DebugAnimation[] =>
-  clips.map(c => ({
-    id: c.name, name: c.name, duration: c.duration,
-    description: desc[c.name] || 'Clip do afk.ai.',
-  }));
-const afkBirdNote = 'Rig de 55 ossos do afk.ai no modelo original. ' +
-  'A cabeça continua virada pra esquerda (o AFK não endireitou a referência).';
-const afkModels: DebugModel[] = [
-  {
-    id: 'pombo-afk', name: 'Pombo AFK', group: 'AFK (comparação)',
-    origin: 'afk.ai (bird) no pombo original, pintura nossa',
-    kind: 'afk', sourceId: 'pombo',
-    note: afkBirdNote + ' ATENÇÃO: como veio, os pesos dos ossos de asa são ZERO e a asa não anima; "pesos reparados" usa segmentação/pesos nossos + painel reposicionado, mantendo esqueleto e clips do AFK.',
-    animations: afkAnims(AFK_BIRD_CLIPS, AFK_BIRD_DESC),
-    variants: [
-      { id: 'reparado', name: 'Pesos reparados' },
-      { id: 'original', name: 'Como veio do AFK' },
-    ],
-  },
-  {
-    id: 'corvo-afk', name: 'Corvo AFK (transferido)', group: 'AFK (comparação)',
-    origin: 'Rig do pombo AFK transferido pra malha atual do corvo',
-    kind: 'afk', sourceId: 'corvo',
-    note: afkBirdNote + ' Transferência experimental: mesmos clips/esqueleto do pombo, pesos reparados na malha do corvo.',
-    animations: afkAnims(AFK_BIRD_CLIPS, AFK_BIRD_DESC),
-    variants: [{ id: 'reparado', name: 'Pesos reparados' }],
-  },
-  {
-    id: 'gaivota-afk', name: 'Gaivota AFK (transferida)', group: 'AFK (comparação)',
-    origin: 'Rig do pombo AFK transferido pra malha atual da gaivota',
-    kind: 'afk', sourceId: 'gaivota',
-    note: afkBirdNote + ' Transferência experimental: a asa maior/fina da gaivota sofre mais na dobra.',
-    animations: afkAnims(AFK_BIRD_CLIPS, AFK_BIRD_DESC),
-    variants: [{ id: 'reparado', name: 'Pesos reparados' }],
-  },
-  {
-    id: 'pedestre-afk', name: 'Pedestre AFK', group: 'AFK (comparação)',
-    origin: 'afk.ai (human) no pedestre original, pintura nossa',
-    kind: 'afk', sourceId: 'pedestre',
-    note: 'Rig de 66 ossos; dos 193 clips vieram 8 recortados. Walk/Walk_Female/Jog/Idle_A andam no jogo com as 12 roupas de sempre. Build 25: pisada corrigida (dorsiflexão de 12° + grounding por fase) — antes ele andava na ponta do pé, com o calcanhar até 6 cm do chão.',
-    animations: afkAnims(AFK_PED_CLIPS, AFK_PED_DESC),
-    variants: PEDESTRIAN_VARIANTS.map((v, i) => ({
-      id: String(i), name: 'Roupa ' + (i + 1), color: v.shirt,
-    })),
-  },
-];
-
 export const DEBUG_MODELS: DebugModel[] = [
-  ...birdModels, ...afkModels, ...propModels, ...proceduralModels,
+  ...birdModels, ...glbModels, ...proceduralModels,
   ...foodModels, ...effectModels,
 ];
 export const debugModelById = (id: string) =>

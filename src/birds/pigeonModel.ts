@@ -5,7 +5,6 @@
 import type { Species } from './species';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { createGeneratedBird, GeneratedBirdConfig } from './generatedModel';
-import { PIGEON_VERTS_B64, PIGEON_COLORS_B64, PIGEON_VERT_SCALE, PIGEON_PARTS } from './pigeonData';
 
 // A referência tem a cabeça virada ~35° pra esquerda do corpo
 // (bico em x=-0,31); endireitar gira a cabeça inteira no pivô do
@@ -30,9 +29,9 @@ export const PIGEON_EYES = [
 ] as const;
 
 export const PIGEON_CONFIG: GeneratedBirdConfig = {
-  kind: 'pombo-hunyuan',
-  vertsB64: PIGEON_VERTS_B64, colorsB64: PIGEON_COLORS_B64,
-  vertScale: PIGEON_VERT_SCALE, parts: PIGEON_PARTS,
+  kind: 'pombo-hunyuan', asset: 'pombo',
+  pivots: { body: [0, 0, 0], head: [0, 0.23, 0.46], wingRInner: [0.3, 0.02, 0.28], wingROuter: [0.624, 0.427, 0.29], wingLInner: [-0.3, 0.02, 0.28], wingLOuter: [-0.624, 0.427, 0.29], tail: [0, -0.52, -0.22], legR: [0.13, -0.62, 0.16], legL: [-0.13, -0.62, 0.16] },
+  eyePlacements: [[-0.1227, 0.2547, 0.1694], [-0.3082, 0.2309, 0.0676]],
   meshScale: 0.68, meshOffset: [0, 0.066, -0.068], // envergadura ~0,95 m
   headPivot: [0, 0.23, 0.46], headStraighten: HEAD_STRAIGHTEN,
   headBaseX: HEAD_BASE_X, headRoll: -0.13, headAxisX: -0.065,

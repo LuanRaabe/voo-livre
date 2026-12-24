@@ -7,10 +7,10 @@ import { describe, expect, test } from 'bun:test';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 import { BirdAnimationDriver, BIRD_ANIMATION_DEFS } from '../src/debug/birdAnimations';
 import { SPECIES, speciesById } from '../src/birds/species';
-import { PROP_MODELS } from '../src/world/propModelData';
 import { FOOD_LABEL, foodAnimTransform } from '../src/gameplay/food';
 import { pedestrianWalkPose, PEDESTRIAN_VARIANTS } from '../src/gameplay/pedestrians';
 import { CAR_COLORS, WHEEL_R } from '../src/gameplay/cars';
+import { ASSET_METRICS } from '../src/assets/assetMetrics';
 
 describe('catálogo do menu de debug (build 17)', () => {
   test('todos os modelos usados estão listados, ids únicos', () => {
@@ -18,7 +18,7 @@ describe('catálogo do menu de debug (build 17)', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const expected of [
       'ave-pombo', 'ave-corvo', 'ave-gaivota',
-      'barraca', 'palmeira', 'guarda-sol', 'carro', 'carro-piloto', 'pedestre',
+      'barraca', 'palmeira', 'guarda-sol', 'carro', 'pedestre',
       'arvore', 'arbusto', 'banco', 'poste', 'lixeira',
       'guarda-corpo', 'predio', 'pier',
       'comida-pizza', 'comida-fritas', 'comida-fruta',
@@ -32,8 +32,8 @@ describe('catálogo do menu de debug (build 17)', () => {
     for (const m of DEBUG_MODELS) {
       if (m.kind === 'bird')
         expect(SPECIES.some(s => s.id === m.sourceId), m.id).toBe(true);
-      if (m.kind === 'prop' || m.kind === 'car' || m.kind === 'pedestrian')
-        expect(PROP_MODELS[m.sourceId], m.id).toBeDefined();
+      if (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian')
+        expect(ASSET_METRICS[m.sourceId], m.id).toBeDefined();
       if (m.kind === 'food')
         expect(FOOD_LABEL[m.sourceId], m.id).toBeDefined();
       expect(m.name.length, m.id).toBeGreaterThan(0);
@@ -52,8 +52,7 @@ describe('catálogo do menu de debug (build 17)', () => {
         if (v.color !== undefined)
           expect(Number.isFinite(v.color), m.id + '/' + v.id).toBe(true);
     }
-    // Rodas do carro e variantes reais casam com o catálogo.
-    expect(PROP_MODELS['carro-roda']).toBeDefined();
+    // Variantes reais casam com o catálogo.
     const carro = DEBUG_MODELS.find(m => m.id === 'carro')!;
     expect(carro.variants.length).toBe(CAR_COLORS.length);
     const ped = DEBUG_MODELS.find(m => m.id === 'pedestre')!;

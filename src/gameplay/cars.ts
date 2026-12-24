@@ -1,61 +1,99 @@
 // Carros andando pelas ruas perto do jogador (pool/despawn).
 // A lógica de tráfego (faixa, virada, retorno) é pura em
 // carTraffic.ts; aqui só modelo, spawn/despawn e freio pro pássaro.
-// Modelo gerado (build 14): hatch 4,30 m, teto 1,55 m, variantes
-// por repintura e rodas segmentadas girando instanciadas.
+// Build 30: o carro piloto aprovado pelo Luan ("Ficou perfeito")
+// virou o carro oficial — GLB em loft arredondado + atlas de
+// paleta (tools/car-pilot/), variante = coluna do atlas, rodas
+// separadas girando instanciadas. O Hunyuan embutido saiu.
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
-import { propMesh, propGeometry, propMaterial, shade } from '../world/propModels';
+import { cloneAsset, assetMaterial } from '../assets/glbAssets';
 import { CarState, spawnCar, stepCar, CAR_HEIGHT, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
-export const CAR_COLORS = [0xc24b42, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
+// Mesma ordem das colunas do atlas do GLB (vermelho vivo primeiro).
+export const CAR_COLORS = [0xe83224, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
 interface Car {
   group: any; state: CarState; splatUntil: number; brakeUntil: number;
   spin: number; px: number; pz: number; // giro acumulado das rodas
 }
-// Rodas do modelo gerado: centros locais e raio (build 14).
-// Build 17 (menu de debug expôs): a 0,80 a roda ficava toda
-// escondida atrás da lateral da carroceria (máx. 0,948 embaixo);
-// 0,95 deixa a face externa ~0,10 pra fora, visível de lado.
-export const WHEEL_X = 0.95, WHEEL_Y = 0.37, WHEEL_Z = 1.34, WHEEL_R = 0.34;
+// Rodas do GLB: centros locais e raio (tools/car-pilot).
+export const WHEEL_X = 0.86, WHEEL_Y = 0.355, WHEEL_Z = 1.34, WHEEL_R = 0.34;
 
-// Modelo do carro (corpo gerado repintado + rodas segmentadas
-// opcionais). No jogo as rodas são instanciadas à parte (1 draw
-// call pra todos); no menu de debug entram como meshes girando
-// pela mesma conta (spin = distância / raio).
-export function createCarModel(color: number, opts: { wheels?: boolean } = {}): any {
-  const mesh = propMesh('carro', {
-    body: color, bodyDark: shade(color, 0.82), mirror: color,
-  });
-  mesh.name = 'carroceria';
-  const g = new THREE.Group(); g.add(mesh);
-  if (opts.wheels) {
-    for (const ox of [-WHEEL_X, WHEEL_X]) for (const oz of [-WHEEL_Z, WHEEL_Z]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(ox, WHEEL_Y, oz);
-      pivot.rotation.order = 'YXZ';
-      if (ox < 0) pivot.rotation.y = Math.PI; // esquerda espelhada
-      pivot.userData.wheelSide = ox > 0 ? 1 : -1;
-      // Geometria clonada: a compartilhada vive no InstancedMesh
-      // do jogo e a roda avulsa não renderizava no palco de debug.
-      const wheel = new THREE.Mesh(propGeometry('carro-roda').clone(), propMaterial());
-      wheel.name = 'roda';
-      wheel.castShadow = true;
-      wheel.frustumCulled = false;
-      pivot.add(wheel);
-      g.add(pivot);
+// Variante de cor = trocar de coluna no atlas: desloca o U dos
+// vértices de pintura (linhas 0-1 de uma grade de 8 colunas).
+export function applyCarColor(group: any, variant: number) {
+  const current = group.userData.carVariant || 0;
+  if (variant === current) return;
+  const shift = Math.round(variant * 65535 / 8) -
+    Math.round(current * 65535 / 8);
+  group.traverse((o: any) => {
+    if (!o.isMesh || o.name !== 'carroceria') return;
+    if (!o.userData.ownGeometry) {
+      o.geometry = o.geometry.clone();
+      o.geometry.userData.shared = false;
+      o.userData.ownGeometry = true;
     }
+    const uv = o.geometry.attributes.uv;
+    const arr = uv.array as Uint16Array;
+    for (let i = 0; i < uv.count; i++)
+      if (arr[i * 2 + 1] < 16384) arr[i * 2] += shift; // linhas 0-1
+    uv.needsUpdate = true;
+  });
+  group.userData.carVariant = variant;
+}
+
+// Modelo do carro (GLB oficial). No jogo as rodas são instanciadas
+// à parte (1 draw call pra todos) e os nós de roda do clone são
+// removidos; no debug elas ficam e giram pela mesma conta.
+export function createCarModel(colorOrVariant: number,
+                               opts: { wheels?: boolean } = {}): any {
+  const variant = colorOrVariant < CAR_COLORS.length
+    ? colorOrVariant
+    : Math.max(0, CAR_COLORS.indexOf(colorOrVariant));
+  const g = cloneAsset('carro');
+  if (!opts.wheels) {
+    const wheels: any[] = [];
+    g.traverse((o: any) => {
+      if (o.name && o.name.startsWith('roda-')) wheels.push(o);
+    });
+    for (const w of wheels) w.parent?.remove(w);
+  } else {
+    g.traverse((o: any) => {
+      if (o.name && o.name.startsWith('roda-')) o.rotation.order = 'YXZ';
+    });
   }
+  applyCarColor(g, variant);
   return g;
 }
-// Giro das rodas do modelo avulso (debug): esquerda espelhada gira
-// ao contrário no referencial dela, igual às instanciadas do jogo.
+// Giro das rodas do modelo avulso (debug): traverse porque as
+// rodas são netas do grupo (cena -> nó raiz -> rodas); esquerda
+// espelhada gira ao contrário no referencial dela.
 export function spinCarWheels(group: any, spin: number) {
-  for (const child of group.children) {
-    if (!child.userData || !child.userData.wheelSide) continue;
-    const side = child.userData.wheelSide;
-    child.rotation.set(side > 0 ? spin : -spin, side > 0 ? 0 : Math.PI, 0);
+  group.traverse((child: any) => {
+    if (!child.name || !child.name.startsWith('roda-')) return;
+    const side = child.name.includes('-esq-') ? -1 : 1;
+    child.rotation.set(side > 0 ? spin : -spin,
+      side > 0 ? 0 : Math.PI, 0);
+  });
+}
+// Geometria da roda pra InstancedMesh do jogo (escala do nó assada).
+let wheelGeoCache: any = null;
+export function carWheelGeometry(): any {
+  if (wheelGeoCache) return wheelGeoCache;
+  const scene = cloneAsset('carro');
+  let wheel: any = null;
+  scene.traverse((o: any) => {
+    if (!wheel && o.isMesh && o.name.startsWith('roda-')) wheel = o;
+  });
+  if (!wheel) {
+    wheelGeoCache = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12);
+    wheelGeoCache.rotateZ(Math.PI / 2);
+  } else {
+    wheelGeoCache = wheel.geometry.clone();
+    wheelGeoCache.scale(0.001, 0.001, 0.001);
   }
+  wheelGeoCache.userData.shared = true;
+  return wheelGeoCache;
 }
 export interface BirdNear { x: number; y: number; z: number; landed: boolean; }
 export class Cars {
@@ -68,7 +106,7 @@ export class Cars {
     // (1 draw call): matriz por roda a cada frame, giro pela
     // distância percorrida.
     this.wheels = new THREE.InstancedMesh(
-      propGeometry('carro-roda'), propMaterial(), count * 4);
+      carWheelGeometry(), assetMaterial('carro'), count * 4);
     this.wheels.castShadow = true;
     this.wheels.frustumCulled = false;
     this.wheels.count = 0;
@@ -76,10 +114,10 @@ export class Cars {
     this.group.add(this.wheels);
   }
   private makeCar(): any {
-    // Corpo gerado (build 14) repintado por variante; rodas são
+    // GLB oficial por variante de atlas; rodas são
     // instanciadas à parte e giram (ver update).
-    const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
-    return createCarModel(color);
+    const variant = Math.floor(Math.random() * CAR_COLORS.length);
+    return createCarModel(variant);
   }
   update(dt: number, t: number, px: number, pz: number, bird?: BirdNear, crossingPeds: CrossingPedestrian[] = []) {
     let tries = 0;

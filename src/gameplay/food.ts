@@ -2,6 +2,7 @@
 import type { ChunkData } from '../world/cityTypes';
 import { CONFIG } from '../config';
 import { mergeParts, vertexMat, Part } from '../world/mergeGeo';
+import { assetMesh, assetLoaded } from '../assets/glbAssets';
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
 export const FOOD_LABEL: Record<string, string> = {
   pizza: 'pizza', fritas: 'batata frita', fruta: 'fruta', peixe: 'peixe', resto: 'resto de praia', pipoca: 'pipoca',
@@ -11,6 +12,23 @@ export const FOOD_COLOR: Record<string, number> = {
 };
 export function createFoodModel(kind: string): any {
   const g = new THREE.Group();
+  // Build 30: pizza e comida de praia (fritas + peixe) são GLBs
+  // limpos do pipeline; as outras seguem procedurais.
+  const glbName = kind === 'pizza' ? 'pizza'
+    : kind === 'fritas' ? 'comida-praia' : null;
+  if (glbName && assetLoaded(glbName)) {
+    const mesh = assetMesh(glbName);
+    mesh.name = 'comida';
+    mesh.scale.setScalar(kind === 'pizza' ? 0.95 : 0.82);
+    mesh.position.y = kind === 'pizza' ? 0.05 : 0.28;
+    g.add(mesh);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+    ring.name = 'anel';
+    ring.rotation.x = -Math.PI / 2; ring.position.y = -0.25; g.add(ring);
+    g.scale.setScalar(0.95);
+    return g;
+  }
   const parts: Part[] = [];
   if (kind === 'pizza') {
     parts.push({ geo: new THREE.CylinderGeometry(0.85, 0.85, 0.14, 14), color: 0xf4c95d });

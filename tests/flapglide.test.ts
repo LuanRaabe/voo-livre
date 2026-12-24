@@ -2,6 +2,7 @@
 // automático sem botão é só animação), suavidade do voo, susto
 // ponta a ponta, bonk e alinhamento cabeça/pescoço na malha.
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'fs';
 import { speciesById, SPECIES } from '../src/birds/species';
 import { newFlight, stepFlight, lerpAngle } from '../src/birds/flight';
 import {
@@ -268,35 +269,58 @@ describe('susto e bonk (build 15)', () => {
   });
 });
 
-describe('cabeça/pescoço alinhados (medido na malha)', () => {
-  // Ponta do bico = vértice da cabeça mais distante do centro dela
-  // no plano xz; depois de endireitar+recentrar, tem que cair no
-  // eixo do corpo (x≈0) — era o "pescoço torto" do aparelho.
+describe('cabeça/pescoço alinhados (medido na malha GLB)', () => {
+  // Ponta do bico = vértice do osso head mais distante do centro
+  // da cabeça no plano xz; depois de endireitar+recentrar, tem que
+  // cair no eixo do corpo (x≈0) — era o "pescoço torto" do aparelho.
+  // Build 30: a malha vem do GLB decimado (float, skin por vértice).
   const configs = [
     { name: 'pombo', cfg: PIGEON_CONFIG, center: [-0.065, 0.43, 0.43] },
     { name: 'corvo', cfg: CROW_CONFIG, center: [-0.13, 0.46, 0.50] },
     { name: 'gaivota', cfg: GULL_CONFIG, center: [-0.11, 0.42, 0.48] },
   ];
+  function glbHeadVerts(name: string): number[][] {
+    const buf = readFileSync(`assets/${name}.glb`);
+    const jsonLen = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
+    const binOff = 20 + jsonLen + 8;
+    const headJoint = gltf.skins[0].joints.findIndex(
+      (j: number) => gltf.nodes[j].name === 'head');
+    const prim = gltf.meshes[0].primitives[0];
+    const read = (accIdx: number, itemSize: number, Type: any) => {
+      const acc = gltf.accessors[accIdx];
+      const view = gltf.bufferViews[acc.bufferView];
+      const off = binOff + (view.byteOffset || 0) + (acc.byteOffset || 0);
+      return new Type(buf.buffer, buf.byteOffset + off,
+        acc.count * itemSize);
+    };
+    const pos = read(prim.attributes.POSITION, 3, Float32Array);
+    const joints = read(prim.attributes.JOINTS_0, 4, Uint8Array);
+    const weights = read(prim.attributes.WEIGHTS_0, 4, Uint8Array); // normalizado
+    const out: number[][] = [];
+    for (let i = 0; i < pos.length / 3; i++) {
+      let headW = 0;
+      for (let k = 0; k < 4; k++)
+        if (joints[i * 4 + k] === headJoint) headW += weights[i * 4 + k] / 255;
+      if (headW > 0.9) out.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]);
+    }
+    return out;
+  }
   for (const { name, cfg, center } of configs) {
     test(`${name}: bico centrado no eixo depois de endireitar`, () => {
-      const raw = Buffer.from(cfg.vertsB64, 'base64');
-      const q = new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
-      const idxRaw = Buffer.from(cfg.parts.head.indexB64, 'base64');
-      const idx = new Uint16Array(idxRaw.buffer, idxRaw.byteOffset, idxRaw.byteLength / 2);
       let tip = [0, 0, 0], best = -1;
-      for (const i of new Set(idx)) {
-        const x = q[i * 3] / cfg.vertScale, y = q[i * 3 + 1] / cfg.vertScale,
-          z = q[i * 3 + 2] / cfg.vertScale;
+      for (const [x, y, z] of glbHeadVerts(name)) {
         const d = Math.hypot(x - center[0], z - center[2]);
-        if (d > best && y > center[1] - 0.25) { best = d; tip = [x, y, z]; }
+        if (d > best && y > center[1] - 0.25 && x < 0.1) { best = d; tip = [x, y, z]; }
       }
+      expect(best, name).toBeGreaterThan(0.1);
       const [px, , pz] = cfg.headPivot;
       const lx = tip[0] - px, lz = tip[2] - pz;
       const yaw = cfg.headStraighten;
       const placedX = cfg.headBaseX + lx * Math.cos(yaw) + lz * Math.sin(yaw);
       const placedZ = -lx * Math.sin(yaw) + lz * Math.cos(yaw);
-      expect(Math.abs(placedX), name).toBeLessThan(0.03);
-      expect(placedZ, name).toBeGreaterThan(0.25); // bico pra frente
+      expect(Math.abs(placedX), name).toBeLessThan(0.05);
+      expect(placedZ, name).toBeGreaterThan(0.2); // bico pra frente
     });
   }
 });

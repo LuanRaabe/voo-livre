@@ -11,30 +11,17 @@ import { DEBUG_MODELS, DebugModel, debugModelById } from './catalog';
 import { BirdAnimationDriver } from './birdAnimations';
 import { speciesById } from '../birds/species';
 import { createBirdModel, BirdModel } from '../birds/birdModel';
-import {
-  propMesh, propMaterial, stripeOverrides, propClassFaceCounts,
-  propClassGeometry, BARRACA_STRIPE_VARIANTS, GUARDA_SOL_STRIPE_VARIANTS,
-} from '../world/propModels';
-import { createCarModel, spinCarWheels, CAR_COLORS, WHEEL_R } from '../gameplay/cars';
-import { createPedestrianModel, pedestrianWalkPose, pedestrianOverrides } from '../gameplay/pedestrians';
-import {
-  createAfkPigeon, createAfkTransferBird, createAfkPedestrian,
-  type AfkModel,
-} from '../afk/afkModel';
+import { createCarModel, spinCarWheels, applyCarColor, WHEEL_R } from '../gameplay/cars';
+import { createPedestrianGlb, type PedestrianModel } from '../gameplay/pedestrianModel';
+import { assetMesh, cloneAsset, applyVariantUV, ASSET_METRICS } from '../assets/glbAssets';
 import { createFoodModel, foodAnimTransform } from '../gameplay/food';
 import { createPoopDropMesh, createPoopSplashMesh } from '../gameplay/poop';
 import {
-  buildTreeModel, buildBushModel, buildBenchModel, buildLampModel,
-  buildTrashModel, buildRailModel, buildBuildingModel, buildPierModel,
-  buildCloudModel, PALM_TINTS,
+  buildBushModel, buildTrashModel, buildCloudModel,
 } from '../world/proceduralModels';
 import type { Materials } from '../world/materials';
 import type { Archetypes } from '../world/archetypes';
 import { BUILD_LABEL } from '../core/version';
-import {
-  loadCarPilot, cloneCarPilot, applyCarPilotColor, spinCarPilotWheels,
-  CAR_PILOT_METRICS, CURRENT_CAR_METRICS,
-} from './carPilot';
 
 interface PartInfo {
   id: string; label: string; tris: number;
@@ -46,7 +33,7 @@ const PART_LABELS: Record<string, string> = {
   wingLInner: 'Asa esquerda (ombro)', wingLOuter: 'Asa esquerda (ponta)',
   legR: 'Perna direita', legL: 'Perna esquerda', olhos: 'Olhos',
   skin: 'Corpo (skin única, 9 ossos)',
-  'pele-afk': 'Pele (skin AFK)',
+  pedestre: 'Corpo (skin, 66 ossos)',
   carroceria: 'Carroceria', roda: 'Rodas (4)', comida: 'Comida',
   anel: 'Anel de destaque', tronco: 'Tronco', copa: 'Copas', arbusto: 'Arbusto',
   banco: 'Banco', poste: 'Poste', 'braço': 'Braço', 'luminária': 'Luminária',
@@ -88,7 +75,7 @@ export class ModelViewer {
   private inner: any;
   private obj: any = null;
   private bird: BirdModel | null = null;
-  private afk: AfkModel | null = null;
+  private afk: PedestrianModel | null = null;
   private driver: BirdAnimationDriver | null = null;
   private lastBirdStep: any = null;
   private poopDrop: any = null;
@@ -110,8 +97,6 @@ export class ModelViewer {
   private bboxSize = { x: 1, y: 1, z: 1 };
   private totalTris = 0;
   private drawCalls = 0;
-  private pilotLoaded = false;
-  private pilotError = '';
   private buildToken = 0;
   private parts: PartInfo[] = [];
   private highlighted: PartInfo | null = null;
@@ -238,6 +223,9 @@ export class ModelViewer {
 
   // ---------- abertura / estado público (probe) ----------
   open() {
+    // Build 30: reconstrói ao abrir — o construtor roda antes do
+    // preload dos GLBs e montaria placeholder.
+    this.buildModel(true);
     this.isOpen = true;
     this.el.style.display = 'grid';
     this.frameCamera(); // palco já tem tamanho real (retrato/paisagem)
@@ -255,7 +243,6 @@ export class ModelViewer {
       view: this.lastView, yaw: this.yaw, pitch: this.pitch,
       distance: this.distance, autoRotate: this.autoRotate,
       tris: this.totalTris, drawCalls: this.drawCalls,
-      pilotLoaded: this.pilotLoaded, pilotError: this.pilotError,
       parts: this.parts.map(p => p.id),
       dimensions: { ...this.bboxSize },
       highlighted: this.highlighted ? this.highlighted.id : null,
@@ -293,8 +280,6 @@ export class ModelViewer {
   // ---------- construção do modelo ----------
   private buildModel(frame: boolean) {
     const token = ++this.buildToken;
-    this.pilotLoaded = false;
-    this.pilotError = '';
     this.clearHighlight();
     this.pinnedPart = null;
     if (this.obj) {
@@ -319,60 +304,36 @@ export class ModelViewer {
         this.driver = new BirdAnimationDriver(sp, this.animationId);
         break;
       }
-      case 'prop': {
-        if (m.sourceId === 'barraca')
-          this.obj = propMesh('barraca', stripeOverrides(BARRACA_STRIPE_VARIANTS[vi % 4]));
-        else if (m.sourceId === 'guarda-sol')
-          this.obj = propMesh('guarda-sol', stripeOverrides(GUARDA_SOL_STRIPE_VARIANTS[vi % 4]));
-        else {
-          this.obj = propMesh('palmeira');
-          const mat = propMaterial().clone();
-          mat.color.setHex(PALM_TINTS[vi % PALM_TINTS.length]);
-          mat.userData.debugClone = true;
-          this.obj.material = mat;
+      case 'glb': {
+        this.obj = assetMesh(m.sourceId, vi);
+        if (m.sourceId === 'palmeira') {
+          // tint sutil por variante (material clonado só no palco)
+          const tints = [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6];
+          this.obj.traverse((o: any) => {
+            if (!o.isMesh) return;
+            o.material = o.material.clone();
+            o.material.color.setHex(tints[vi % tints.length]);
+            o.material.userData.debugClone = true;
+          });
+        }
+        if (m.sourceId === 'poste')
+          this.obj.rotation.y = vi * Math.PI / 2;
+        if (m.sourceId === 'pier') {
+          // mostra os dois lados do guarda-corpo
+          const rail = cloneAsset('pier');
+          rail.traverse((o: any) => {
+            if (o.isMesh && o.name === 'deck') o.visible = false;
+          });
+          rail.scale.x = -1;
+          this.obj.add(rail);
         }
         break;
       }
       case 'car':
-        this.obj = createCarModel(CAR_COLORS[vi % CAR_COLORS.length], { wheels: true });
+        this.obj = createCarModel(vi, { wheels: true });
         break;
-      case 'car-pilot': {
-        // GLB assíncrono: placeholder cinza no tamanho do carro
-        // até o parse terminar; troca só se ainda for este modelo.
-        this.obj = new THREE.Mesh(
-          new THREE.BoxGeometry(1.9, 1.5, 4.3),
-          new THREE.MeshStandardMaterial({ color: 0x9fb2bf, roughness: 1 }));
-        this.obj.position.y = 0.75;
-        this.obj.name = 'carregando-glb';
-        const variant = vi;
-        loadCarPilot().then(scene => {
-          if (token !== this.buildToken || this.model.kind !== 'car-pilot')
-            return;
-          this.inner.remove(this.obj);
-          this.disposeObject(this.obj);
-          this.obj = cloneCarPilot(scene);
-          applyCarPilotColor(this.obj,
-            parseInt(this.variantId, 10) || variant);
-          this.pilotLoaded = true;
-          this.finishBuild(true);
-        }).catch((err: any) => {
-          if (token !== this.buildToken) return;
-          this.pilotError = String(err && err.message || err);
-          console.error('carro piloto:', err);
-          this.renderInfo();
-        });
-        break;
-      }
-      case 'pedestrian':
-        this.obj = createPedestrianModel(vi);
-        break;
-      case 'afk': {
-        this.afk = m.sourceId === 'pombo'
-          ? createAfkPigeon(this.variantId === 'original'
-              ? 'original' : 'reparado')
-          : m.sourceId === 'pedestre'
-            ? createAfkPedestrian(pedestrianOverrides(vi))
-            : createAfkTransferBird(m.sourceId);
+      case 'pedestrian': {
+        this.afk = createPedestrianGlb(vi);
         this.obj = this.afk.group;
         if (m.animations.some(a => a.id === this.animationId))
           this.afk.player.setClip(this.animationId, 0);
@@ -394,14 +355,18 @@ export class ModelViewer {
       }
       default: {
         const builders: Record<string, () => any> = {
-          arvore: () => buildTreeModel(this.arch, this.mats, vi),
           arbusto: () => buildBushModel(this.arch, this.mats, vi),
-          banco: () => buildBenchModel(this.arch, this.mats, vi),
-          poste: () => buildLampModel(this.arch, this.mats, vi),
           lixeira: () => buildTrashModel(this.arch, this.mats),
-          'guarda-corpo': () => buildRailModel(this.arch, this.mats),
-          predio: () => buildBuildingModel(this.arch, this.mats, this.variantId),
-          pier: () => buildPierModel(this.arch, this.mats, this.variantId === 'ponta'),
+          'guarda-corpo': () => {
+            const g = cloneAsset('pier');
+            g.traverse((o: any) => {
+              if (o.isMesh && o.name === 'deck') o.visible = false;
+            });
+            g.position.x = -1.92;
+            const wrap = new THREE.Group();
+            wrap.add(g);
+            return wrap;
+          },
         };
         this.obj = builders[m.sourceId]();
       }
@@ -433,12 +398,12 @@ export class ModelViewer {
       this.inner.position.set(0, 0, 0);
       this.baseInnerY = 0;
       this.targetY = 0.78;
-    } else if (m.kind === 'afk') {
+    } else if (m.kind === 'pedestrian') {
       // Modelo AFK já nasce com os pés no chão (offset do
       // pipeline); recentrar pelo bbox quebraria o root motion
       // dos clips (Take Off/Land sobem de verdade).
       this.radius = Math.max(this.radius,
-        m.sourceId === 'pedestre' ? 0.95 : 0.62);
+0.95);
       this.inner.position.set(0, 0, 0);
       this.baseInnerY = 0;
       this.targetY = Math.max(0.32, size.y / 2);
@@ -516,18 +481,6 @@ export class ModelViewer {
       if (!g) return 0;
       return Math.round((g.index ? g.index.count : g.attributes.position.count) / 3);
     };
-    if (this.model.kind === 'prop' || this.model.kind === 'pedestrian') {
-      // Malha única: as "partes" são as classes de cor da pintura.
-      for (const cls of propClassFaceCounts(this.model.sourceId)) {
-        this.parts.push({
-          id: 'class:' + cls.name, className: cls.name,
-          label: PART_LABELS[cls.name] || cls.name, tris: cls.faces, meshes: [],
-        });
-        this.totalTris += cls.faces;
-      }
-      this.drawCalls = 1;
-      return;
-    }
     const byName = new Map<string, PartInfo>();
     this.obj.traverse((o: any) => {
       if (!o.isMesh) return;
@@ -554,29 +507,22 @@ export class ModelViewer {
     (this.el.querySelector('#dbg-info-name') as HTMLElement).textContent = m.name;
     const dims = `${fmtM(this.bboxSize.x)} × ${fmtM(this.bboxSize.y)} × ${fmtM(this.bboxSize.z)}`;
     let extra = '';
-    if (m.kind === 'afk') {
-      extra = m.sourceId === 'pedestre'
-        ? '<div><span>Esqueleto</span><strong>66 ossos · 8 clips (de 193)</strong></div>'
-        : '<div><span>Esqueleto</span><strong>55 ossos · 19 clips</strong></div>';
-    }
-    if (m.kind === 'car' || m.kind === 'car-pilot') {
+    const metrics = ASSET_METRICS[m.sourceId];
+    if (metrics) {
       const kb = (n: number) => (n / 1024).toFixed(0) + ' KB';
-      extra = `<div><span>Draw calls</span><strong>${this.drawCalls}</strong></div>` +
-        (m.kind === 'car'
-          ? `<div><span>Piloto GLB</span><strong>${fmt(CAR_PILOT_METRICS.tris)} tri · ` +
-            `${CAR_PILOT_METRICS.drawCalls} draws · ${kb(CAR_PILOT_METRICS.bytes)} fora do bundle</strong></div>` +
-            `<div><span>Este (atual)</span><strong>${fmt(CURRENT_CAR_METRICS.tris)} tri · ` +
-            `${fmt(CURRENT_CAR_METRICS.embeddedChars)} caracteres no bundle</strong></div>`
-          : `<div><span>Arquivo</span><strong>GLB ${kb(CAR_PILOT_METRICS.bytes)} · atlas 256² · 1 material</strong></div>` +
-            `<div><span>Atual (jogo)</span><strong>${fmt(CURRENT_CAR_METRICS.tris)} tri · ` +
-            `${CURRENT_CAR_METRICS.drawCalls} draws · embutido no bundle</strong></div>` +
-            (this.pilotLoaded ? '' : this.pilotError
-              ? `<div><span>GLB</span><strong>erro: ${this.pilotError}</strong></div>`
-              : '<div><span>GLB</span><strong>carregando…</strong></div>'));
+      extra = `<div><span>Arquivo</span><strong>GLB ${kb(metrics.bytes)} · atlas 256² · 1 material</strong></div>` +
+        (metrics.beforeTris
+          ? `<div><span>Antes</span><strong>${fmt(metrics.beforeTris)} tri` +
+            (metrics.beforeChars
+              ? ` · ${fmt(metrics.beforeChars)} caracteres no bundle`
+              : ' embutidos') + '</strong></div>'
+          : '');
     }
+    if (m.kind === 'pedestrian')
+      extra += '<div><span>Esqueleto</span><strong>66 ossos · 8 clips (de 193)</strong></div>';
     if (m.kind === 'bird') {
       const sp = speciesById(m.sourceId);
-      extra = `<div><span>Envergadura</span><strong>${fmtM(sp.wingspan * sp.scale)}</strong></div>` +
+      extra += `<div><span>Envergadura</span><strong>${fmtM(sp.wingspan * sp.scale)}</strong></div>` +
         `<div><span>Batida</span><strong>${String(sp.flapHz).replace('.', ',')} Hz · rajada ${sp.burstBeats[0]}–${sp.burstBeats[1]}</strong></div>`;
     }
     (this.el.querySelector('#dbg-info') as HTMLElement).innerHTML = `
@@ -701,7 +647,7 @@ export class ModelViewer {
     if (this.model.kind === 'bird' && this.bird) {
       this.driver = new BirdAnimationDriver(speciesById(this.model.sourceId), id);
     }
-    if (this.model.kind === 'afk' && this.afk)
+    if (this.model.kind === 'pedestrian' && this.afk)
       this.afk.player.setClip(id, 0);
     this.renderAnimations();
     this.renderInfo();
@@ -717,10 +663,9 @@ export class ModelViewer {
       return;
     }
     if (!this.model.variants.some(v => v.id === id)) return;
-    if (this.model.kind === 'car-pilot') {
+    if (this.model.kind === 'car') {
       this.variantId = id;
-      if (this.pilotLoaded && this.obj)
-        applyCarPilotColor(this.obj, parseInt(id, 10) || 0);
+      if (this.obj) applyCarColor(this.obj, parseInt(id, 10) || 0);
       this.renderVariants();
       this.renderInfo();
       return;
@@ -753,23 +698,6 @@ export class ModelViewer {
     }
     this.highlighted = part;
     if (!part) return;
-    if (part.className) {
-      const geo = propClassGeometry(this.model.sourceId, part.className);
-      this.overlay = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-        color: 0xffd23f, transparent: true, opacity: 0.55,
-        depthWrite: false, side: THREE.DoubleSide,
-      }));
-      this.overlay.renderOrder = 5;
-      // Mesma transformada da malha real (prop avulso ou filho do grupo).
-      const host = this.model.kind === 'pedestrian' ? this.obj : this.inner;
-      if (this.model.kind !== 'pedestrian' && this.obj) {
-        this.overlay.position.copy(this.obj.position);
-        this.overlay.rotation.copy(this.obj.rotation);
-        this.overlay.scale.copy(this.obj.scale);
-      }
-      host.add(this.overlay);
-      return;
-    }
     for (const mesh of part.meshes) {
       const clone = mesh.material.clone();
       clone.userData.debugClone = true;
@@ -910,30 +838,19 @@ export class ModelViewer {
         if (step.ripple) this.spawnRipple();
         this.bird.animate(this.animClock, step.pose, Math.max(dt, 0.0001));
       }
-    } else if (m.kind === 'afk' && this.afk) {
+    } else if (m.kind === 'pedestrian' && this.afk) {
       this.afk.player.update(dt);
       const dur = this.afk.player.duration || 1;
       this.animT = ((this.afk.player.time % dur) + dur) % dur;
       const groundSpeed: Record<string, number> = {
-        Walk: m.sourceId === 'pedestre' ? 1.4 : 0.5,
-        Walk_Female: 1.4, Jog: 2.6, Hop: 0.7,
+        Walk: 1.4, Walk_Female: 1.4, Jog: 2.6,
       };
       this.groundScroll += (groundSpeed[this.animationId] || 0) * dt;
-    } else if (m.kind === 'car' || m.kind === 'car-pilot') {
+    } else if (m.kind === 'car') {
       const speed = this.animationId === 'rodas' ? 7 : 0;
       this.carSpin += speed * dt / WHEEL_R;
-      if (m.kind === 'car') spinCarWheels(this.obj, this.carSpin);
-      else if (this.pilotLoaded) spinCarPilotWheels(this.obj, this.carSpin);
+      spinCarWheels(this.obj, this.carSpin);
       this.groundScroll += speed * dt;
-    } else if (m.kind === 'pedestrian') {
-      const mode = this.animationId === 'andando' ? 'walk'
-        : this.animationId === 'assustado' ? 'scared'
-        : this.animationId === 'coco' ? 'splat' : 'idle';
-      const pose = pedestrianWalkPose(this.animClock, 0, mode as any);
-      this.obj.position.y = pose.y;
-      this.obj.rotation.set(pose.rx, pose.ry, pose.rz);
-      this.obj.scale.set(pose.sx, pose.sy, 1);
-      this.groundScroll += (mode === 'walk' ? 1.4 : mode === 'scared' ? 2.2 : 0) * dt;
     } else if (m.kind === 'food') {
       if (this.animationId === 'girando') {
         const tr = foodAnimTransform(this.animClock, 0, 0);
@@ -976,7 +893,7 @@ export class ModelViewer {
     if (dt > 0) {
       this.animClock += dt;
       const anim = this.model.animations.find(a => a.id === this.animationId);
-      if (this.model.kind !== 'bird' && this.model.kind !== 'afk' && anim) {
+      if (this.model.kind !== 'bird' && this.model.kind !== 'pedestrian' && anim) {
         this.animT += dt;
         if (this.animT >= anim.duration) this.animT %= anim.duration;
       }

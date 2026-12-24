@@ -11,9 +11,8 @@
 // e pro pulinho do "levou cocô".
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
-import { propMesh, shade } from '../world/propModels';
 import { PedestrianWalker, CrossingPosition } from './pedestrianRoutes';
-import { createAfkPedestrian, type AfkModel } from '../afk/afkModel';
+import { createPedestrianGlb, type PedestrianModel } from './pedestrianModel';
 export const PEDESTRIAN_HEIGHT = 1.73;
 export const PEDESTRIAN_RADIUS = 0.38;
 // Combos fechados de repintura (cache de geometria limitado).
@@ -32,31 +31,10 @@ export const PEDESTRIAN_VARIANTS: { shirt: number; shorts: number; skin: number;
   { shirt: 0x4aa88f, shorts: 0x3a465e, skin: 0xffdbac, hair: 0x2b2118, flipflop: 0x4aa88f },
   { shirt: 0xdd7a52, shorts: 0x3f8f83, skin: 0x8d5524, hair: 0x111111, flipflop: 0xdd7a52 },
 ];
-// Repintura da variante como overrides de classe (o modelo
-// estático do debug e o pedestre AFK do jogo pintam igual).
-export function pedestrianOverrides(variantIndex: number):
-    Record<string, number> {
-  const v = PEDESTRIAN_VARIANTS[((variantIndex % PEDESTRIAN_VARIANTS.length) +
-    PEDESTRIAN_VARIANTS.length) % PEDESTRIAN_VARIANTS.length];
-  const green = v.shirt === 0x2ea84f;
-  return {
-    shirt: v.shirt, shirtDark: shade(v.shirt, 0.82),
-    shorts: v.shorts, shortsDark: shade(v.shorts, 0.82),
-    skin: v.skin, skinDark: shade(v.skin, 0.85),
-    hair: v.hair, flipflop: v.flipflop,
-    // Emblema losango/círculo só na camiseta verde da referência;
-    // nas outras vira estampa clara da própria cor.
-    emblem: green ? 0xf7d117 : shade(v.shirt, 1.35),
-    emblemCore: green ? 0x2456a6 : 0xf7f3e8,
-  };
-}
-// Modelo estático repintado (comparação no debug; no jogo quem
-// anda é o AFK, ver Pedestrians).
+// Build 30: as 12 roupas são colunas do atlas do GLB do pedestre
+// (camiseta/bermuda/pele/cabelo/chinelo/emblema por linha).
 export function createPedestrianModel(variantIndex: number): any {
-  const mesh = propMesh('pedestre', pedestrianOverrides(variantIndex));
-  const g = new THREE.Group(); g.add(mesh);
-  g.rotation.order = 'YXZ'; // yaw, depois inclinação/balanço locais
-  return g;
+  return createPedestrianGlb(variantIndex).group;
 }
 
 export type PedestrianAnimMode = 'walk' | 'scared' | 'splat' | 'idle';
@@ -88,7 +66,7 @@ export function pedestrianWalkPose(t: number, phase: number, mode: PedestrianAni
 
 interface Ped {
   group: any; walker: PedestrianWalker; phase: number;
-  afk: AfkModel; walkClip: string; mode: string; animAcc: number;
+  afk: PedestrianModel; walkClip: string; mode: string; animAcc: number;
 }
 const clamp = (v: number, a: number, b: number) =>
   Math.max(a, Math.min(b, v));
@@ -98,7 +76,7 @@ export class Pedestrians {
   constructor(private collision: Collision, private count = 22) {}
   private makePed(walker: PedestrianWalker): Ped {
     const variant = Math.floor(Math.random() * PEDESTRIAN_VARIANTS.length);
-    const afk = createAfkPedestrian(pedestrianOverrides(variant));
+    const afk = createPedestrianGlb(variant);
     // Metade anda de Walk, metade de Walk_Female (clips do AFK).
     const walkClip = Math.random() < 0.5 ? 'Walk' : 'Walk_Female';
     afk.player.setClip(walkClip, 0);
@@ -153,7 +131,7 @@ export class Pedestrians {
         p.afk.player.update(p.animAcc);
         p.animAcc = 0;
       }
-      // Sombra só de perto: são 22 malhas de 10 mil triângulos.
+      // Sombra só de perto (22 pedestres).
       p.afk.mesh.castShadow = dist < fullDist + 25;
       // Levou cocô: idle do AFK + pulinho/squash do grupo.
       const pose = mode === 'splat'

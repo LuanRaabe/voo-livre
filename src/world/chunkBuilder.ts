@@ -10,12 +10,9 @@ import { Archetypes } from './archetypes';
 import { PATTERNS } from './generator';
 import { hash2, benchPlacements, propRotation } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
+import { assetGeometry, assetMaterial } from '../assets/glbAssets';
 import {
-  propGeometry, propMaterial, stripeOverrides,
-  BARRACA_STRIPE_VARIANTS, GUARDA_SOL_STRIPE_VARIANTS,
-} from './propModels';
-import {
-  LEAF_COLORS, PALM_TINTS, STALL_COLORS, ROOF_COLORS, SHOP_TINTS, BENCH_COLORS,
+  LEAF_COLORS, STALL_COLORS, ROOF_COLORS, SHOP_TINTS,
 } from './proceduralModels';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
@@ -256,12 +253,15 @@ export class ChunkBuilder {
       });
       group.add(new THREE.Mesh(mergeGeos(planes), this.mats.foam));
     }
-    // Deck do píer elevado (~1,2 m sobre a água), pousável/andável.
+    // Deck do píer GLB (build 30): módulo de tábuas+estacas 4×4,
+    // topo a 1,2 m sobre a água, pousável/andável.
     if (pierCells.length) {
-      const deck = new THREE.InstancedMesh(this.arch.box, this.mats.deck, pierCells.length);
+      const deck = new THREE.InstancedMesh(
+        assetGeometry('pier', 0, 'deck'), assetMaterial('pier'),
+        pierCells.length);
       pierCells.forEach(([x, z], i) => {
         d.position.set((x + 0.5) * CS, 0, (z + 0.5) * CS);
-        d.scale.set(CS, 1.2, CS); d.rotation.set(0, 0, 0); d.updateMatrix();
+        d.scale.set(1, 1, 1); d.rotation.set(0, 0, 0); d.updateMatrix();
         deck.setMatrixAt(i, d.matrix);
       });
       deck.castShadow = detailed; deck.receiveShadow = true;
@@ -372,107 +372,94 @@ export class ChunkBuilder {
         mesh.castShadow = shadow; mesh.receiveShadow = true;
         group.add(mesh);
       };
-      addInst(this.arch.trunk, this.mats.trunk, trees.length, set => {
-        for (const p of trees) set(p.x * CS, 0, p.z * CS, 1.15, 3.6, 1.15, 0, p.seed, 0);
-      });
-      addInst(this.arch.canopy, this.mats.leaf, trees.length * 4, set => {
-        for (const p of trees) {
-          const s = 2.0 + (p.seed % 10) / 7;
-          const base = LEAF_COLORS[p.seed % LEAF_COLORS.length];
-          set(p.x * CS, 4.9, p.z * CS, s, s * 0.88, s, 0, p.seed, 0, base);
-          set(p.x * CS + s * 0.55, 4.1, p.z * CS + s * 0.3, s * 0.62, s * 0.55, s * 0.62,
-            0, p.seed * 2, 0, LEAF_COLORS[(p.seed + 2) % LEAF_COLORS.length]);
-          set(p.x * CS - s * 0.5, 5.6, p.z * CS - s * 0.35, s * 0.5, s * 0.45, s * 0.5,
-            0, p.seed * 3, 0, LEAF_COLORS[(p.seed + 4) % LEAF_COLORS.length]);
-          set(p.x * CS + s * 0.15, 3.7, p.z * CS - s * 0.55, s * 0.48, s * 0.42, s * 0.48,
-            0, p.seed * 5, 0, LEAF_COLORS[(p.seed + 1) % LEAF_COLORS.length]);
-        }
-      });
-      // Palmeira gerada (build 14): 1 instanced mesh no lugar de
-      // tronco+folhas+cocos procedurais; rotação pelo seed casa com
-      // a colisão (props.ts), tint sutil varia o verde.
-      addInst(propGeometry('palmeira'), propMaterial(), palms.length, set => {
-        for (const p of palms)
-          set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0,
-            PALM_TINTS[p.seed % PALM_TINTS.length]);
-      });
-      // Guarda-sol gerado (copa+haste+cadeira+areia numa malha só),
-      // variante de listra por seed.
-      GUARDA_SOL_STRIPE_VARIANTS.forEach((color, vi) => {
-        const list = umbs.filter(p => p.seed % GUARDA_SOL_STRIPE_VARIANTS.length === vi);
-        addInst(propGeometry('guarda-sol', stripeOverrides(color)), propMaterial(),
+      // Árvore GLB (build 30): 1 instanced mesh por variante de
+      // folha; escala casa com a caixa de colisão da copa.
+      for (let vi = 0; vi < 6; vi++) {
+        const list = trees.filter(p => p.seed % 6 === vi);
+        addInst(assetGeometry('arvore', vi), assetMaterial('arvore'),
           list.length, set => {
-            for (const p of list)
-              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0, 0xffffff);
+            for (const p of list) {
+              const s2 = 2.0 + (p.seed % 10) / 7;
+              const k = 0.62 + 0.11 * s2;
+              set(p.x * CS, 0, p.z * CS, k, k, k, 0, p.seed, 0);
+            }
           });
-      });
-      // Postes (no píer, sobre o deck).
+      }
+      // Palmeira GLB (build 30): rotação pelo seed casa com a
+      // colisão (props.ts), tint sutil varia o verde.
+      addInst(assetGeometry('palmeira'), assetMaterial('palmeira'),
+        palms.length, set => {
+          for (const p of palms)
+            set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0,
+              [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6][p.seed % 4]);
+        });
+      // Guarda-sol GLB (copa+haste+cadeira+areia), listra por seed.
+      for (let vi = 0; vi < 4; vi++) {
+        const list = umbs.filter(p => p.seed % 4 === vi);
+        addInst(assetGeometry('guarda-sol', vi),
+          assetMaterial('guarda-sol'), list.length, set => {
+            for (const p of list)
+              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0);
+          });
+      }
+      // Poste GLB de dois globos (build 30; no píer, sobre o deck).
       const lampBase = (p: { x: number; z: number }) =>
         localCell(Math.floor(p.x), Math.floor(p.z)) === 'I' ? 1.2 : 0;
-      addInst(this.arch.pole, this.mats.lamp, lamps.length, set => {
-        for (const p of lamps) set(p.x * CS, lampBase(p), p.z * CS, 1.3, 6.2, 1.3);
-      });
-      addInst(this.arch.box, this.mats.lamp, lamps.length, set => {
-        for (const p of lamps) {
-          const a = (p.seed % 4) * Math.PI / 2;
-          set(p.x * CS + Math.sin(a) * 0.75, lampBase(p) + 6.15, p.z * CS + Math.cos(a) * 0.75,
-            0.14, 0.14, 1.6, 0, a, 0);
-        }
-      });
-      addInst(this.arch.lampHead, this.mats.lampHead, lamps.length, set => {
-        for (const p of lamps) {
-          const a = (p.seed % 4) * Math.PI / 2;
-          set(p.x * CS + Math.sin(a) * 1.5, lampBase(p) + 6.1, p.z * CS + Math.cos(a) * 1.5, 1, 0.8, 1);
-        }
-      }, false);
-      // Barraca gerada (build 14): balcão, banquinhos, mercadoria e
-      // telhado listrado numa malha só. Seed da barraca é sempre 0
-      // (fileira alinhada), então a variante de listra vem do hash
-      // da célula global — fileira não fica toda igual.
-      BARRACA_STRIPE_VARIANTS.forEach((color, vi) => {
+      addInst(assetGeometry('poste'), assetMaterial('poste'),
+        lamps.length, set => {
+          for (const p of lamps)
+            set(p.x * CS, lampBase(p), p.z * CS, 1, 1, 1,
+              0, (p.seed % 4) * Math.PI / 2, 0);
+        });
+      // Barraca GLB (build 30): balcão, banquinhos, mercadoria e
+      // telhado listrado. Seed é sempre 0 (fileira alinhada), então
+      // a variante de listra vem do hash da célula global.
+      for (let vi = 0; vi < 4; vi++) {
         const list = stalls.filter(p => {
           const gx = data.chunk[0] * CH + Math.floor(p.x);
           const gz = data.chunk[1] * CH + Math.floor(p.z);
-          return Math.floor(hash2(gx, gz, 17) * BARRACA_STRIPE_VARIANTS.length) === vi;
+          return Math.floor(hash2(gx, gz, 17) * 4) === vi;
         });
-        addInst(propGeometry('barraca', stripeOverrides(color)), propMaterial(),
+        addInst(assetGeometry('barraca', vi), assetMaterial('barraca'),
           list.length, set => {
             for (const p of list)
-              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, (p.seed % 4) * Math.PI / 2, 0, 0xffffff);
+              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0,
+                (p.seed % 4) * Math.PI / 2, 0);
           });
-      });
-      // Bancos do JSON (calçada/praça) + bancos derivados do parque.
+      }
+      // Bancos GLB (JSON + derivados do parque), réguas por variante.
       const benches = benchPlacements(data);
-      addInst(this.arch.bench, this.mats.bench, benchProps.length + benches.length, set => {
-        for (const p of benchProps)
-          set(p.x * CS, 0, p.z * CS, 1.15, 1.15, 1.15, 0, (p.seed % 4) * Math.PI / 2, 0,
-            BENCH_COLORS[p.seed % BENCH_COLORS.length]);
-        for (const b of benches)
-          set(b.x, 0, b.z, 1.15, 1.15, 1.15, 0, b.rotation, 0,
-            BENCH_COLORS[b.colorIndex % BENCH_COLORS.length]);
-      });
+      for (let vi = 0; vi < 4; vi++) {
+        const fromJson = benchProps.filter(p => p.seed % 4 === vi);
+        const fromPark = benches.filter(b => b.colorIndex % 4 === vi);
+        addInst(assetGeometry('banco', vi), assetMaterial('banco'),
+          fromJson.length + fromPark.length, set => {
+            for (const p of fromJson)
+              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0,
+                (p.seed % 4) * Math.PI / 2, 0);
+            for (const b of fromPark)
+              set(b.x, 0, b.z, 1, 1, 1, 0, b.rotation, 0);
+          });
+      }
       addInst(this.arch.box, this.mats.trash, trash.length, set => {
         for (const p of trash) set(p.x * CS, 0, p.z * CS, 0.7, 0.9, 0.7);
       });
       addInst(this.arch.box, this.mats.lamp, trash.length, set => {
         for (const p of trash) set(p.x * CS, 0.9, p.z * CS, 0.8, 0.12, 0.8);
       });
-      // Guarda-corpo do píer: dois trilhos + montantes por trecho.
-      addInst(this.arch.box, this.mats.rail, rails.length * 6, set => {
-        for (const p of rails) {
-          const alongZ = p.seed % 2 === 1;
-          const x = p.x * CS, z = p.z * CS;
-          set(x, 2.18, z, alongZ ? 0.16 : 4.0, 0.14, alongZ ? 4.0 : 0.16);
-          set(x, 1.72, z, alongZ ? 0.1 : 4.0, 0.1, alongZ ? 4.0 : 0.1);
-          for (let k = -1.5; k <= 1.5; k += 1)
-            set(x + (alongZ ? 0 : k), 1.2, z + (alongZ ? k : 0), 0.13, 1.05, 0.13);
-        }
-      });
-      // Estacas do píer descendo pra água.
-      addInst(this.arch.pole, this.mats.deck, pierCells.length, set => {
-        for (const [x, z] of pierCells)
-          set((x + 0.5) * CS, -0.5, (z + 0.5) * CS, 3.2, 1.8, 3.2);
-      });
+      // Guarda-corpo do píer GLB (build 30): trecho de madeira de
+      // 4 m instanciado nas bordas; seed 1 = ao longo de Z.
+      addInst(assetGeometry('pier', 0, 'guarda-corpo'),
+        assetMaterial('pier'), rails.length, set => {
+          for (const p of rails) {
+            const alongZ = p.seed % 2 === 1;
+            // o módulo tem trilhos nos dois lados (±x): desloca pra
+            // borda do prop e gira conforme o trecho.
+            const x = p.x * CS, z = p.z * CS;
+            if (alongZ) set(x - 1.92, 0, z, 1, 1, 1, 0, 0, 0);
+            else set(x, 0, z - 1.92, 1, 1, 1, 0, Math.PI / 2, 0);
+          }
+        });
       // Fachada com profundidade (build 9): varandas com guarda-corpo,
       // caixas de ar-condicionado e toldo da loja como geometria
       // instanciada — detalhe modelado, não só textura repetida.

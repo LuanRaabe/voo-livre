@@ -43,6 +43,7 @@ import { ModelViewer } from './debug/modelViewer';
 import { DEBUG_MODELS } from './debug/catalog';
 import { Hud } from './ui/hud';
 import { TouchControls } from './ui/touchControls';
+import { preloadAssets, assetsError } from './assets/glbAssets';
 
 const $ = (id: string) => document.getElementById(id)!;
 window.addEventListener('error', e => {
@@ -165,7 +166,13 @@ const mats = new Materials();
 const arch = new Archetypes();
 const builder = new ChunkBuilder(mats, arch);
 const followCam = new FollowCamera(camera);
-const bots = new Bots(10); scene.add(bots.group);
+// Build 30: modelos são GLBs externos — preload no boot; bots só
+// nascem com os GLBs prontos (menu aparece antes, sem travar).
+let bots: Bots | null = null;
+const assetsReady = preloadAssets().then(() => {
+  bots = new Bots(10); scene.add(bots.group);
+  if (assetsError) hud.toast('Algum modelo não carregou — veja o debug', simTime);
+});
 const food = new FoodSystem(); scene.add(food.group);
 const poop = new PoopSystem(); scene.add(poop.group);
 const radar = new Radar($('radar'));
@@ -404,8 +411,9 @@ for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setMani
 // devolve pra tela de onde abriu (menu ou pausa, voo intacto).
 let debugReturnTo: 'menu' | 'paused' = 'menu';
 const modelViewer = new ModelViewer(document.body, mats, arch, () => closeDebug());
-function openDebug(returnTo: 'menu' | 'paused') {
+async function openDebug(returnTo: 'menu' | 'paused') {
   if (state.state === 'debug') return;
+  await assetsReady;
   debugReturnTo = returnTo;
   menu.setVisible(false);
   $('pause').style.display = 'none';
@@ -604,6 +612,7 @@ async function startGame(sel: MenuSelection) {
   sound.init();
   state.set('loading');
   $('loading').style.display = 'flex';
+  await assetsReady; // GLBs prontos antes de ave/carros/pedestres
   menu.setVisible(false);
   // Dispose caprichado da cidade anterior
   if (streamer) { streamer.disposeAll(); streamer = null; }
@@ -984,7 +993,7 @@ function update(dt: number) {
             if (simTime > dynamicHitAt) { sound.thud(); dynamicHitAt = simTime + 0.45; }
           }
         }
-        for (const b of bots.bodies()) {
+        for (const b of bots?.bodies() ?? []) {
           const hit = resolveBirdBody(flight, b, 0.95, dt);
           if (hit.hit) {
             flight.speed *= 0.88;
@@ -1073,7 +1082,7 @@ function update(dt: number) {
   const targets = [
     ...(peds ? peds.targets(simTime) : []),
     ...(cars ? cars.targets(simTime) : []),
-    ...bots.positions().map(p => ({ x: p.x, y: p.y, z: p.z, r: 1.6, points: 100, label: 'outro pássaro', onHit: () => {} })),
+    ...(bots?.positions() ?? []).map(p => ({ x: p.x, y: p.y, z: p.z, r: 1.6, points: 100, label: 'outro pássaro', onHit: () => {} })),
   ];
   poop.update(dt, simTime, (x, z) => collision!.surfaceAt(x, z), targets,
     (points, label, x, y, z) => {
@@ -1117,7 +1126,7 @@ function render(dt: number, alpha = 1) {
     const t = performance.now() / 1000;
     camera.position.set(Math.sin(t * 0.05) * 90, 52, Math.cos(t * 0.05) * 90);
     camera.lookAt(0, 26, 0);
-    bots.update(dt, t, 0, 0, collision ?? undefined);
+    bots?.update(dt, t, 0, 0, collision ?? undefined);
     renderer.render(scene, camera);
     return;
   }
@@ -1129,7 +1138,7 @@ function render(dt: number, alpha = 1) {
   if (cars) cars.update(dt, simTime, flight.x, flight.z,
     { x: flight.x, y: flight.y, z: flight.z, landed: mode === 'landed' },
     peds ? peds.crossingPositions() : []);
-  bots.update(dt, simTime, flight.x, flight.z, collision);
+  bots?.update(dt, simTime, flight.x, flight.z, collision);
 
   // Interpolação entre passos fixos (build 15): posição/rumo/
   // pitch/bank contínuos em qualquer taxa de tela. Salto grande

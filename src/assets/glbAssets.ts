@@ -1,0 +1,177 @@
+// Assets GLB (build 30): todos os modelos migrados pro pipeline
+// do carro — .glb real fora do bundle, atlas de paleta 256² com
+// 1 material, AO assado em COLOR_0, variantes por coluna do atlas.
+// Carregados uma vez no boot (preloadAssets) via GLTFLoader; o
+// jogo/debug só constroem modelos depois do preload, então as
+// fábricas seguem síncronas como antes.
+import { ASSET_METRICS } from './assetMetrics';
+export { ASSET_METRICS };
+
+export const ASSET_NAMES = [
+  'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
+  'predio', 'pier', 'pizza', 'comida-praia',
+  'pombo', 'corvo', 'gaivota', 'pombo-lod', 'corvo-lod', 'gaivota-lod',
+  'pedestre', 'carro',
+] as const;
+export type AssetName = typeof ASSET_NAMES[number];
+
+const FILES: Record<string, string> =
+  typeof __ASSET_FILES__ !== 'undefined' ? __ASSET_FILES__ : {};
+
+interface LoadedAsset { scene: any; animations: any[]; }
+const cache = new Map<string, LoadedAsset>();
+let preloadPromise: Promise<void> | null = null;
+export let assetsReady = false;
+export let assetsError = '';
+
+function loadOne(name: string): Promise<void> {
+  const file = FILES[name] || (name + '.glb');
+  return fetch('assets/' + file)
+    .then(r => {
+      if (!r.ok) throw new Error(name + ': HTTP ' + r.status);
+      return r.arrayBuffer();
+    })
+    .then(buf => new Promise<void>((resolve, reject) => {
+      new THREE.GLTFLoader().parse(buf, '', (gltf: any) => {
+        gltf.scene.traverse((o: any) => {
+          if (!o.isMesh) return;
+          o.castShadow = true;
+          o.receiveShadow = true;
+          // Geometria/material do cache: dispose de chunk/palco
+          // não pode matar o que a próxima instância reusa.
+          o.geometry.userData.shared = true;
+          if (o.material) o.material.userData.shared = true;
+        });
+        cache.set(name, { scene: gltf.scene, animations: gltf.animations || [] });
+        resolve();
+      }, reject);
+    }));
+}
+
+// Preload de todos os GLBs em paralelo. Falha de um asset não
+// trava o jogo: o erro fica registrado e a fábrica daquele modelo
+// cai num placeholder visível (nunca tela preta).
+export function preloadAssets(): Promise<void> {
+  if (!preloadPromise) {
+    preloadPromise = Promise.all(ASSET_NAMES.map(name =>
+      loadOne(name).catch(err => {
+        assetsError += name + ' ';
+        console.error('asset GLB falhou:', name, err);
+      }))).then(() => { assetsReady = true; });
+  }
+  return preloadPromise;
+}
+
+export function assetLoaded(name: string): boolean {
+  return cache.has(name);
+}
+export function assetAnimations(name: string): any[] {
+  return cache.get(name)?.animations || [];
+}
+
+function placeholder(name: string): any {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xd95f4b, roughness: 1 }));
+  mesh.name = name + '-placeholder';
+  mesh.position.y = 0.5;
+  const g = new THREE.Group();
+  g.add(mesh);
+  return g;
+}
+
+// Clone de cena (props estáticos, comida, prédio...). SkeletonUtils
+// quando há skin (pedestre/aves), clone comum no resto.
+export function cloneAsset(name: string): any {
+  const loaded = cache.get(name);
+  if (!loaded) return placeholder(name);
+  let hasSkin = false;
+  loaded.scene.traverse((o: any) => { if (o.isSkinnedMesh) hasSkin = true; });
+  const clone = hasSkin && THREE.SkeletonUtils
+    ? THREE.SkeletonUtils.clone(loaded.scene)
+    : loaded.scene.clone(true);
+  return clone;
+}
+
+// Variante de cor = deslocar o U dos vértices da faixa de
+// variantes do atlas (linhas 0..band-1, grade 16×16; carro tem
+// grade própria de 8 colunas — ver applyCarColor em cars.ts).
+// A geometria clonada é própria da instância (não compartilhada).
+export function applyVariantUV(root: any, name: string, variant: number) {
+  if (!variant) return;
+  const band = ASSET_METRICS[name]?.variantBandRows || 0;
+  if (!band) return;
+  const vLimit = band / 16;
+  root.traverse((o: any) => {
+    if (!o.isMesh || o.userData.variantApplied) return;
+    o.geometry = o.geometry.clone();
+    o.geometry.userData.shared = false;
+    const uv = o.geometry.attributes.uv;
+    if (!uv) return;
+    const arr = uv.array;
+    const isU16 = arr instanceof Uint16Array;
+    const shift = isU16 ? Math.round(variant * 65535 / 16) : variant / 16;
+    const limit = isU16 ? vLimit * 65535 : vLimit;
+    for (let i = 0; i < uv.count; i++)
+      if (arr[i * 2 + 1] < limit) arr[i * 2] += shift;
+    uv.needsUpdate = true;
+    o.userData.variantApplied = variant;
+  });
+}
+
+const geoCache = new Map<string, any>();
+// Geometria instanciável de um asset estático (chunks): extrai a
+// malha principal já com a escala do nó (0,001) assada e a variante
+// aplicada. Cacheada e compartilhada entre chunks.
+export function assetGeometry(name: string, variant = 0, meshName = ''): any {
+  const key = name + '|' + variant + '|' + meshName;
+  const cached = geoCache.get(key);
+  if (cached) return cached;
+  const loaded = cache.get(name);
+  if (!loaded) {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geo.translate(0, 0.5, 0);
+    geo.userData.shared = true;
+    geoCache.set(key, geo);
+    return geo;
+  }
+  let mesh: any = null;
+  loaded.scene.traverse((o: any) => {
+    if (o.isMesh && (!meshName || o.name === meshName) && !mesh) mesh = o;
+  });
+  const geo = mesh.geometry.clone();
+  loaded.scene.updateMatrixWorld(true);
+  geo.applyMatrix4(mesh.matrixWorld);
+  geo.userData.shared = true;
+  if (variant) {
+    const holder = new THREE.Mesh(geo);
+    const g = new THREE.Group(); g.add(holder);
+    applyVariantUV(g, name, variant);
+    holder.geometry.userData.shared = true;
+    geoCache.set(key, holder.geometry);
+    return holder.geometry;
+  }
+  geoCache.set(key, geo);
+  return geo;
+}
+
+export function assetMaterial(name: string): any {
+  const loaded = cache.get(name);
+  let mat: any = null;
+  if (loaded) loaded.scene.traverse((o: any) => {
+    if (!mat && o.isMesh) mat = o.material;
+  });
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({ color: 0x9fb2bf, roughness: 1 });
+    mat.userData.shared = true;
+  }
+  return mat;
+}
+
+// Instância pronta de prop estático com variante (debug/comida).
+export function assetMesh(name: string, variant = 0): any {
+  const group = cloneAsset(name);
+  applyVariantUV(group, name, variant);
+  group.name = name;
+  return group;
+}

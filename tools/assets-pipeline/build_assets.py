@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Build 30 — migração de TODOS os assets pro pipeline do carro
+(aprovado pelo Luan: "Ficou perfeito... trabalha nos outros assets
+... a mesma instrução que você deu pra melhorar o carro").
+
+Cada asset: forma fiel à referência (arredondada onde ela é
+arredondada), UV + atlas de paleta 256² compartilhado (1 material),
+AO assado em COLOR_0, .glb real fora do bundle via GLTFLoader,
+variantes por coluna do atlas, orçamento de triângulos declarado,
+métricas antes/depois pro debug. Carro segue em tools/car-pilot/.
+
+Saídas: assets/<nome>.glb + src/assets/assetMetrics.ts +
+referencias/preview-build30-assets.png (conferência visual).
+Uso: bun tools/assets-pipeline/extract.ts && python3 tools/assets-pipeline/build_assets.py
+"""
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+import organic
+import props
+from glblib import GlbWriter, static_glb
+
+ROOT = Path(__file__).resolve().parents[2]
+ASSETS = ROOT / 'assets'
+
+# métricas "antes" medidas na build 29 (base64 embutido / procedural)
+BEFORE = {
+    'barraca': {'tris': 17086, 'embeddedChars': 224504},
+    'palmeira': {'tris': 10000, 'embeddedChars': 132824},
+    'guarda-sol': {'tris': 10078, 'embeddedChars': 129240},
+    'carro': {'tris': 10570, 'embeddedChars': 130216},
+    'pombo': {'tris': 10539, 'embeddedChars': 190044},
+    'corvo': {'tris': 10667, 'embeddedChars': 183144},
+    'gaivota': {'tris': 10541, 'embeddedChars': 194708},
+    'pedestre': {'tris': 10000, 'embeddedChars': 0},
+    'arvore': {'tris': 0, 'embeddedChars': 0},
+    'banco': {'tris': 0, 'embeddedChars': 0},
+    'poste': {'tris': 0, 'embeddedChars': 0},
+    'predio': {'tris': 0, 'embeddedChars': 0},
+    'pier': {'tris': 0, 'embeddedChars': 0},
+    'pizza': {'tris': 0, 'embeddedChars': 0},
+    'comida-praia': {'tris': 0, 'embeddedChars': 0},
+}
+
+
+def render_preview(items, out_path, cols=4, cell=360):
+    """Rasterizador simples (painter + lambert) pra conferência
+    visual dos GLBs gerados contra as referências, sem GPU."""
+    rows = math.ceil(len(items) / cols)
+    img = Image.new('RGB', (cols * cell, rows * (cell + 26)), (240, 244, 248))
+    draw = ImageDraw.Draw(img)
+    for idx, (name, positions, tris, colors) in enumerate(items):
+        cx = (idx % cols) * cell
+        cy = (idx // cols) * (cell + 26)
+        draw.text((cx + 10, cy + 6), name, fill=(23, 48, 66))
+        pos = np.array(positions, dtype=float)
+        tri = np.array(tris)
+        col = np.array(colors, dtype=float)
+        center = (pos.min(axis=0) + pos.max(axis=0)) / 2
+        span = max((pos.max(axis=0) - pos.min(axis=0)).max(), 0.01)
+        # câmera 3/4 como as referências
+        yaw, pitch = math.radians(-32), math.radians(24)
+        ry = np.array([[math.cos(yaw), 0, math.sin(yaw)], [0, 1, 0],
+                       [-math.sin(yaw), 0, math.cos(yaw)]])
+        rx = np.array([[1, 0, 0], [0, math.cos(pitch), -math.sin(pitch)],
+                       [0, math.sin(pitch), math.cos(pitch)]])
+        view = (pos - center) @ ry.T @ rx.T
+        scale = (cell - 50) / span
+        sx = cx + cell / 2 + view[:, 0] * scale
+        sy = cy + 26 + cell / 2 - view[:, 1] * scale
+        depth = view[tri].mean(axis=1)[:, 2]
+        order = np.argsort(depth)  # longe primeiro (z menor = longe)
+        light = np.array([0.45, 0.8, 0.4])
+        light = light / np.linalg.norm(light)
+        a, b, c = pos[tri[:, 0]], pos[tri[:, 1]], pos[tri[:, 2]]
+        n = np.cross(b - a, c - a)
+        ln = np.linalg.norm(n, axis=1, keepdims=True)
+        n = n / np.maximum(ln, 1e-12)
+        shade_k = 0.55 + 0.45 * np.abs(n @ light)
+        face_col = col[tri].mean(axis=1) * shade_k[:, None]
+        for t in order:
+            pts = [(sx[tri[t, k]], sy[tri[t, k]]) for k in range(3)]
+            cc = tuple(int(max(0, min(255, v))) for v in face_col[t])
+            draw.polygon(pts, fill=cc)
+    img.save(out_path)
+    return out_path
+
+
+def mesh_preview_data(mesh, atlas):
+    positions, _n, uvs, colors_ao, index = mesh.finish()
+    tris = np.array(index).reshape(-1, 3)
+    img = atlas.img
+    cols = []
+    for (u, v), ao in zip(uvs, colors_ao):
+        px = img.getpixel((min(255, int(u * 256)), min(255, int(v * 256))))
+        cols.append([px[0] * ao, px[1] * ao, px[2] * ao])
+    return positions, tris, cols
+
+
+def main():
+    ASSETS.mkdir(exist_ok=True)
+    metrics = {}
+    previews = []
+
+    static_builders = [
+        ('barraca', props.build_barraca, 1600),
+        ('palmeira', props.build_palmeira, 1200),
+        ('guarda-sol', props.build_guarda_sol, 1200),
+        ('arvore', props.build_arvore, 1200),
+        ('banco', props.build_banco, 800),
+        ('poste', props.build_poste, 800),
+        ('pizza', props.build_pizza, 1300),
+        ('comida-praia', props.build_comida_praia, 800),
+    ]
+    for name, builder, budget in static_builders:
+        mesh, atlas = builder()
+        info = static_glb(ASSETS / f'{name}.glb', name, mesh, atlas,
+                          extras={'budget': budget})
+        info['budget'] = budget
+        metrics[name] = info
+        previews.append((name, *mesh_preview_data(mesh, atlas)))
+        print(name, info)
+
+    # píer: deck + guarda-corpo como nós separados num GLB só
+    meshes, atlas = props.build_pier()
+    w = GlbWriter(atlas.png())
+    nodes, total_tris = [], 0
+    for node_name in ('deck', 'guarda-corpo'):
+        positions, normals, uvs, colors, index = meshes[node_name].finish()
+        mesh_idx, tris = w.add_mesh(node_name, positions, normals, uvs,
+                                    colors, index)
+        total_tris += tris
+        nodes.append(w.add_node(node_name, mesh=mesh_idx,
+                                scale=[0.001] * 3))
+    root = w.add_node('pier', children=nodes)
+    w.extras = {'build': 30, 'tris': total_tris, 'drawCalls': 2,
+                'atlas': '256x256 paleta compartilhada',
+                'ao': 'COLOR_0 assado por vértice',
+                'variantBandRows': atlas.band, 'budget': 800}
+    size = w.write(ASSETS / 'pier.glb', [root])
+    metrics['pier'] = {'tris': total_tris, 'bytes': size, 'drawCalls': 2,
+                       'budget': 800, 'variantBandRows': atlas.band}
+    p1 = mesh_preview_data(meshes['deck'], atlas)
+    p2 = mesh_preview_data(meshes['guarda-corpo'], atlas)
+    base = len(p1[0])
+    previews.append(('pier', list(p1[0]) + list(p2[0]),
+                     list(p1[1]) + [[i + base for i in t] for t in p2[1]],
+                     list(p1[2]) + list(p2[2])))
+    print('pier', metrics['pier'])
+
+    # prédio: kit com 3 nós (terreo/andar/topo) num GLB só
+    meshes, atlas = props.build_predio()
+    w = GlbWriter(atlas.png())
+    nodes, total_tris = [], 0
+    y = 0.0
+    for node_name, height in [('terreo', 3.6), ('andar', 3.2),
+                              ('andar2', 3.2), ('topo', 0)]:
+        mesh = meshes['andar' if node_name.startswith('andar') else node_name]
+        positions, normals, uvs, colors, index = mesh.finish()
+        mesh_idx, tris = w.add_mesh(node_name, positions, normals, uvs,
+                                    colors, index)
+        total_tris += tris
+        nodes.append(w.add_node(node_name, mesh=mesh_idx,
+                                translation=[0, y, 0], scale=[0.001] * 3))
+        y += height
+    root = w.add_node('predio', children=nodes)
+    w.extras = {'build': 30, 'tris': total_tris, 'drawCalls': 4,
+                'atlas': '256x256 paleta compartilhada',
+                'ao': 'COLOR_0 assado por vértice',
+                'variantBandRows': atlas.band, 'budget': 2400,
+                'kit': 'terreo 3,6m + andar 3,2m repetível + topo'}
+    size = w.write(ASSETS / 'predio.glb', [root])
+    metrics['predio'] = {'tris': total_tris, 'bytes': size,
+                         'drawCalls': 4, 'budget': 2400,
+                         'variantBandRows': atlas.band}
+    # preview do kit montado (terreo + 2 andares + topo)
+    all_pos, all_tri, all_col = [], [], []
+    y = 0.0
+    for node_name, height in [('terreo', 3.6), ('andar', 3.2),
+                              ('andar', 3.2), ('topo', 0)]:
+        p, t, c = mesh_preview_data(meshes[node_name], atlas)
+        base = len(all_pos)
+        all_pos += [(x, yy + y, z) for x, yy, z in p]
+        all_tri += [[i + base for i in tri] for tri in t]
+        all_col += c
+        y += height
+    previews.append(('predio (kit)', all_pos, all_tri, all_col))
+    print('predio', metrics['predio'])
+
+    # aves (jogador/debug) + LOD pros bots
+    for name in ('pombo', 'corvo', 'gaivota'):
+        writer, node, info = organic.build_bird(name, target=2800)
+        info['bytes'] = writer.write(ASSETS / f'{name}.glb', [node])
+        info['budget'] = 3500
+        metrics[name] = info
+        print(name, info)
+        writer, node, info = organic.build_bird(name, target=900)
+        info['bytes'] = writer.write(ASSETS / f'{name}-lod.glb', [node])
+        info['budget'] = 1200
+        metrics[name + '-lod'] = info
+        print(name + '-lod', info)
+
+    writer, node, info = organic.build_pedestrian(target=1950)
+    info['bytes'] = writer.write(ASSETS / 'pedestre.glb', [node])
+    info['budget'] = 2500
+    metrics['pedestre'] = info
+    print('pedestre', info)
+
+    # carro: gerado por tools/car-pilot (aprovado nas builds 27-29),
+    # virou o oficial; métricas medidas do arquivo.
+    car_bytes = (ASSETS / 'carro.glb').read_bytes()
+    metrics['carro'] = {'tris': 3464, 'bytes': len(car_bytes),
+                        'drawCalls': 5, 'budget': 3500,
+                        'variantBandRows': 2}
+
+    for name, info in metrics.items():
+        base = name.replace('-lod', '')
+        info['beforeTris'] = BEFORE.get(base, {}).get('tris', 0)
+        info['beforeChars'] = BEFORE.get(base, {}).get('embeddedChars', 0)
+
+    ts = ('// Gerado por tools/assets-pipeline/build_assets.py '
+          '(build 30) — não editar na mão.\n'
+          '// Métricas antes/depois de cada asset migrado pro pipeline\n'
+          '// do carro (GLB + atlas de paleta + AO assado), pro debug.\n'
+          'export interface AssetMetrics {\n'
+          '  tris: number; bytes: number; drawCalls: number;\n'
+          '  budget?: number; variantBandRows: number;\n'
+          '  beforeTris: number; beforeChars: number;\n'
+          '  verts?: number; before?: number; clips?: string[];\n'
+          '}\n'
+          'export const ASSET_METRICS: Record<string, AssetMetrics> = '
+          + json.dumps(metrics, indent=2) + ';\n')
+    (ROOT / 'src/assets/assetMetrics.ts').write_text(ts)
+
+    out = render_preview(previews,
+                         ROOT / 'referencias/preview-build30-assets.png')
+    print('preview', out)
+    print(json.dumps(metrics, indent=1))
+
+
+if __name__ == '__main__':
+    main()

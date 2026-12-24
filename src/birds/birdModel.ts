@@ -16,6 +16,7 @@ export interface BirdModel {
 }
 export interface BirdModelOptions {
   shadow?: boolean; // bots voando longe não precisam projetar sombra
+  lod?: boolean; // build 30: GLB LOD (~900 tri) pros bots
 }
 
 // Rota espécie -> modelo, testável sem navegador.

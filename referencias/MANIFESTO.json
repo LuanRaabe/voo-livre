@@ -1,0 +1,317 @@
+[
+ {
+  "arquivo": "arvore-referencia-34.png",
+  "bytes": 848484,
+  "sha256": "83a2bf889b274f96ccedc45ba0e0851c83bfeb2938f50e0fad5dbc70bc30b337"
+ },
+ {
+  "arquivo": "aves-build15-preview.png",
+  "bytes": 970031,
+  "sha256": "9af0d539de5e7555129f5686a00aca1bc07db7e258488c3fa1812a7b7ab13269"
+ },
+ {
+  "arquivo": "aves-build16-poses.png",
+  "bytes": 672042,
+  "sha256": "aae592a3288408bb483c9d7323bf9d7f0dac7036197aa9f57905c76611097b04"
+ },
+ {
+  "arquivo": "aves-build16-preview.png",
+  "bytes": 962541,
+  "sha256": "dfc50ca260481c5fa631d15389fdda09217e7e90b5902c7e0482753aafbf3ed4"
+ },
+ {
+  "arquivo": "banco-referencia-34.png",
+  "bytes": 716729,
+  "sha256": "f2f9dcffffbed70c58e7b0472aecdc9848014050dd0c5c1bfde34ce1a0872ed2"
+ },
+ {
+  "arquivo": "barraca-hunyuan-34.glb",
+  "bytes": 175916,
+  "sha256": "b46a5662b96f6d0c6a289d143293c5293006f63bf538157d4525b244987869f2"
+ },
+ {
+  "arquivo": "barraca-referencia-34.png",
+  "bytes": 1626206,
+  "sha256": "d5f02f8bd57e46a903ae079ceea06571234dbf1b5f746505929ba08eb060c31e"
+ },
+ {
+  "arquivo": "carro-hunyuan-34.glb",
+  "bytes": 180836,
+  "sha256": "3928ea693ce1f155d0700f6bb5b4f02fec6e59ef1facd1c8d063ffd5ec726568"
+ },
+ {
+  "arquivo": "carro-referencia-34.png",
+  "bytes": 657291,
+  "sha256": "de21e3ec4e6e3c23c0a8242a5f36e55874e500cf72c51de1774c9d8eb866a59a"
+ },
+ {
+  "arquivo": "comida-praia-referencia-34.png",
+  "bytes": 863293,
+  "sha256": "8cee8635f4f29dd2ed7d9235b5dca51a4c70b1396ff34c8e71753e5d854652cf"
+ },
+ {
+  "arquivo": "corvo-gaivota-hunyuan-preview.png",
+  "bytes": 261077,
+  "sha256": "274c8028771a5c9541458126d12831adc298faed857d4c6d5b53362d429246c0"
+ },
+ {
+  "arquivo": "corvo-hunyuan-34.glb",
+  "bytes": 175892,
+  "sha256": "9a142077cfc90e8c5c1d7388d87c9eebb6593009283caba5b78d6f9cd4698af3"
+ },
+ {
+  "arquivo": "corvo-referencia-34.png",
+  "bytes": 862549,
+  "sha256": "979a97f1f2c5e3e52d04ee2c81a4f22d1ca66eb3f89f46b1dabbc24f0b3b2358"
+ },
+ {
+  "arquivo": "estruturas-geradas-preview.png",
+  "bytes": 189180,
+  "sha256": "1b5b2b811be3d23e4e2b9c8145d5e5de301ada5840b53613b0076543d3977860"
+ },
+ {
+  "arquivo": "estruturas-integradas-preview.png",
+  "bytes": 289172,
+  "sha256": "6f93e6337388629def448a34f13b1296adf27d7ce10e1bdf0d5788efcab6c184"
+ },
+ {
+  "arquivo": "estruturas-lote1-referencias.png",
+  "bytes": 750919,
+  "sha256": "58a59572dd0300cca42aada876f75411a048e0092483528dfa203dc907d89938"
+ },
+ {
+  "arquivo": "estruturas-lote2-referencias.png",
+  "bytes": 580483,
+  "sha256": "72bf9ec468991d23b38db508f1ec9434ddcd411d89c3e7e1c274a5b3905afdb5"
+ },
+ {
+  "arquivo": "estruturas-lote3-referencias.png",
+  "bytes": 888915,
+  "sha256": "292fefe7a4b8b37c0e9cdfd93e0e38b7b53c3f5a71fd8ea681e99fabdb9bddbd"
+ },
+ {
+  "arquivo": "gaivota-hunyuan-34.glb",
+  "bytes": 179104,
+  "sha256": "e16fc878d65c2df8a0f8bc62415a43e33a24f7d92c0790641cc50d02ee1e36c9"
+ },
+ {
+  "arquivo": "gaivota-referencia-34.png",
+  "bytes": 631671,
+  "sha256": "2934679e8c502bfaeccf75bc6a91262acaf5892d00a8e27843a59e71766d32b7"
+ },
+ {
+  "arquivo": "guarda-sol-hunyuan-34.glb",
+  "bytes": 173180,
+  "sha256": "92060adafeeab283ba6a8911d848c34bc6ff910496db0e9ba214531dd3aaf052"
+ },
+ {
+  "arquivo": "guarda-sol-referencia-34.png",
+  "bytes": 511467,
+  "sha256": "f978efb0c944ff68b302da81c81e3a80d7dd98e745ea1119df859bdab9ad310e"
+ },
+ {
+  "arquivo": "media-generation-3d-render-of-a-cute-chunky-low-0-bf4c6f72-307d-4b0f-a5a1-aa094e3e8761.webp",
+  "bytes": 161874,
+  "sha256": "2caa4c6ba3b1749cd66e9e9bbf832a32d1731b323f8fdba5719aa43d9267666d"
+ },
+ {
+  "arquivo": "media-generation-3d-render-of-a-cute-chunky-low-poly-cart-1798082471.json",
+  "bytes": 402,
+  "sha256": "3f0f12d991387b366ae62fed37f13571dfafe111ebe65a724f726a94db7846ac"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-05be58c1-a89f-4ef5-9d4f-0c70ced222f7.webp",
+  "bytes": 372484,
+  "sha256": "83ded161840280f106ff8b10bca9c65da405ab4bcf580da08a148581da181bfe"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-1ac68afb-7cb5-4650-a8f6-d52be7d76b4e.webp",
+  "bytes": 210330,
+  "sha256": "a97a8f214c7135b65fc44b7a28e2bb77d2ebbe7a50f95326b12b908ffe056b68"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-29155964-fb2f-4447-b260-f7b24de832da.webp",
+  "bytes": 353296,
+  "sha256": "ff93145daef4860a19377894f1a35661053194bd167a5c17cbf714e8bb54aaf3"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-379f06b1-f2e7-4dbf-a460-1ce67403a940.webp",
+  "bytes": 117002,
+  "sha256": "593c0362b971e6422ad1a0f57955c778c9aaac187590d686a0048d0a91f5f207"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-42df1559-9406-4522-9ba4-29400fb5648a.webp",
+  "bytes": 195546,
+  "sha256": "56a2533dd25820f7fedeb856984ed0d9964d4c19b9f4deea5a6d9eed1b855fa6"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-57ac9037-00b8-4e7e-acb7-14be4c60a3a1.webp",
+  "bytes": 177856,
+  "sha256": "901cdbfce2a94a797d71741bbeee15dd0ccb157a67fb7e71b277d3c119d66516"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-73b98edd-63d6-4874-8ca9-c3358ee4ffac.webp",
+  "bytes": 167142,
+  "sha256": "b61f688af9224ceebd8fe5f30839ce1904121dfb7696233cbdeb9a17c6109d83"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-917b1e41-1d87-4242-ac03-cdad7714c74b.webp",
+  "bytes": 179730,
+  "sha256": "99d4adbb39f4c6ac12ce951019b01d8f34d577576ca2cb0449ad83f6709991cc"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-941de668-9c42-48d5-8395-c6f213cb168b.webp",
+  "bytes": 198990,
+  "sha256": "0c511a721fe916582d0d3417d6959795763621d3bea1c3ea458a2320bdd06e24"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-b94f1620-c5f6-44c6-b189-9072a581472a.webp",
+  "bytes": 209362,
+  "sha256": "6c170a167519593bcb312270488470b204731b41cc09e7e929255dadfbda331a"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-d31f261b-027b-46a1-bf7e-2cf80c304259.webp",
+  "bytes": 287896,
+  "sha256": "2da68c9052da0816179c66504e210ca35e8ae090475335b57c38cd82f5744e14"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3-0-e96823f1-cd09-4db8-9cc6-8ecd78d7302a.webp",
+  "bytes": 128606,
+  "sha256": "02f5e7fcb3236cbb8b13d84f6ab4ec32fe796a87f9c2242039a23c50a33f7675"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3d-render-o-1798085881.json",
+  "bytes": 402,
+  "sha256": "2d1afc4014a072ed87b162e7e64091bf4dc13c40073b0218c0f4f931442501bf"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3d-render-o-1798085883.json",
+  "bytes": 402,
+  "sha256": "c88dceb6de0987f699b6aae7fa23e862eac2d002c8cc73ada47fe5fe725e2634"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3d-render-o-1798085886.json",
+  "bytes": 402,
+  "sha256": "4e3a4bd48db76cc6504a2113114e4419e4142dc22e22aa82fefae9ca52df58ab"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3d-render-o-1798093626.json",
+  "bytes": 402,
+  "sha256": "7011509629d4b107e9f46879cf3a4782126ae520ecfe1cdd24225fa30f2a6189"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3d-render-o-1798093627.json",
+  "bytes": 402,
+  "sha256": "48d5bbaaeea2ee2e5b5b9b184d7a1938180558d91be221b01cdac579c04d6116"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3d-render-o-1798114065.json",
+  "bytes": 402,
+  "sha256": "43a9c539030a0a7a8cdc00bc4186732134ba0d21bd871c3d46066cc5d3ca4999"
+ },
+ {
+  "arquivo": "media-generation-cute-chunky-low-poly-faceted-3d-render-o-1798114066.json",
+  "bytes": 402,
+  "sha256": "f90bbfa6db24ce9ad178468be12746bc8e04f0fc8fc330f103134aba977a2f0a"
+ },
+ {
+  "arquivo": "media-generation-same-cute-chunky-low-poly-cart-0-14c468bd-61f5-4bb9-b000-7eed784357d3.webp",
+  "bytes": 153780,
+  "sha256": "f4f234e1e57accaacc57961fe5fa80962ad17325cff8c288e86d814b326e047a"
+ },
+ {
+  "arquivo": "media-generation-same-cute-chunky-low-poly-cart-0-65f555b6-8fb9-4393-a4c0-1c55fce6281b.webp",
+  "bytes": 202058,
+  "sha256": "af3c1bd80684877c158d547cc5d74238793807a56dcd082c40208cae0d0849f4"
+ },
+ {
+  "arquivo": "media-generation-same-cute-chunky-low-poly-cart-0-e82f9ca7-a354-4be4-a3d1-3461c1d39a42.webp",
+  "bytes": 170804,
+  "sha256": "1c9e9ad25d50a223aee4a6331a89b00710e0f8f443066ee23deac8e2d0f6ca7f"
+ },
+ {
+  "arquivo": "media-generation-same-cute-chunky-low-poly-cartoon-bird-s-1798083201.json",
+  "bytes": 402,
+  "sha256": "cbbe0a51b680396df80abaf66d49ea1123a0903b27911b10afdb3e3d554b16da"
+ },
+ {
+  "arquivo": "media-generation-same-cute-chunky-low-poly-cartoon-bird-s-1798083210.json",
+  "bytes": 402,
+  "sha256": "827b16b632c57b6384347ddd868ce0addb38a1cbdbf18394c12d8d62f13b63d7"
+ },
+ {
+  "arquivo": "media-generation-same-cute-chunky-low-poly-cartoon-pigeon-1798082913.json",
+  "bytes": 402,
+  "sha256": "7ed63fa77b5ef99619d78edba462ecaa9abdc3729d1810225627fd7ed7844d69"
+ },
+ {
+  "arquivo": "palmeira-hunyuan-34.glb",
+  "bytes": 180116,
+  "sha256": "82493785254cf1370ce8be52b00a21b408cda81f1890dc3eb976b3842db5528a"
+ },
+ {
+  "arquivo": "palmeira-referencia-34.png",
+  "bytes": 897830,
+  "sha256": "8c6a202327f80c9dc32a7e4b4b9aafad1672bbb9681cddad3f272a42314e5e40"
+ },
+ {
+  "arquivo": "pedestre-hunyuan-34.glb",
+  "bytes": 180812,
+  "sha256": "c5e9132499fe519f8c41e51e4f54d69f42983a7e2be298ee7d238d8d8eeb5f53"
+ },
+ {
+  "arquivo": "pedestre-referencia-34.png",
+  "bytes": 876582,
+  "sha256": "1646c086b12d79818abd8e207c8beff70cc620c7941281163f6d4e8f3bd08c97"
+ },
+ {
+  "arquivo": "pier-referencia-34.png",
+  "bytes": 1029702,
+  "sha256": "31a87a4b538ada2c823e0b07236b55ce8140324f12972937e630cb48b8a7f9b2"
+ },
+ {
+  "arquivo": "pizza-referencia-34.png",
+  "bytes": 1251416,
+  "sha256": "d0d069412dd31e2653e6b13a7e9de46c6e5a9da944453a492925a5f6d6692e60"
+ },
+ {
+  "arquivo": "pombo-hunyuan-34-preview.png",
+  "bytes": 150142,
+  "sha256": "281af1bc8024fb5f211433ae6ac34da8d579387d722f6512578cde9656eb1636"
+ },
+ {
+  "arquivo": "pombo-hunyuan-34.glb",
+  "bytes": 180908,
+  "sha256": "3b53892f321ee32a58283c531101f4a5766cb35d29f688ba51fd023be651dc02"
+ },
+ {
+  "arquivo": "pombo-hunyuan-preview.png",
+  "bytes": 87331,
+  "sha256": "5cf3d4aa4acfec911f6c0bbcb2839061dc13978e6001fc4e125f57535d8bc7f8"
+ },
+ {
+  "arquivo": "pombo-hunyuan.glb",
+  "bytes": 172556,
+  "sha256": "1edd85eb4dce66728e8f01a9a7c442f638228bb32076c57408b25db13a93c47c"
+ },
+ {
+  "arquivo": "pombo-referencia-34.png",
+  "bytes": 719257,
+  "sha256": "3f0ddee48108cd049a670f5d25bfe654dc5c5f7af8992d777bf723345f62aa85"
+ },
+ {
+  "arquivo": "pombo-referencia.png",
+  "bytes": 655174,
+  "sha256": "9a1905273c1df274c8343b85a7822eb9353da61fcea4f1eb0dc8452f35e7d1f5"
+ },
+ {
+  "arquivo": "poste-referencia-34.png",
+  "bytes": 494185,
+  "sha256": "5f07111c872489902e8755e280a156a0c4121695418353c7d6c4db69cfecc642"
+ },
+ {
+  "arquivo": "predio-referencia-34.png",
+  "bytes": 1608574,
+  "sha256": "2cc78546f2f847f747bc4318efeafdcbb09a24b4793bce6d1aac71f460dc2c80"
+ }
+]

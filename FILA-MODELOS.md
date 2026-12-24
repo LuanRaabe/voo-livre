@@ -43,3 +43,16 @@ da referência (garrafas, quadro, facetas grandes) não se reproduz 1:1.
 de praia): continuam só com referência pronta, sem GLB — cota do Hunyuan
 acabou; no jogo seguem procedurais no mesmo tema. Retomar quando a cota
 voltar, só grátis.
+
+**Build 26 (piloto pipeline profissional no carro, pedido do Luan
+"faz o piloto no carro"):** modelo hard-surface procedural novo
+(loft + painéis, sem decimação do Hunyuan) com UV + atlas de
+paleta 256² compartilhado (1 material, variante = coluna do
+atlas), AO assado em COLOR_0 e `.glb` real fora do bundle
+(quantizado; Meshopt/Draco indisponíveis no ambiente), rodas
+separadas girando. 1.668 tri · 5 draw calls · GLB ~31 KB, contra
+10.570 tri e 130.216 caracteres base64 do atual. **Só no menu de
+debug** ("Carro (piloto)", ao lado do atual, com métricas dos
+dois) — o jogo não trocou; aguardando veredito pra migrar os
+outros modelos. Pipeline em `tools/car-pilot/`, comparativo em
+`referencias/preview-build26-carro-piloto.png`.

@@ -18,7 +18,7 @@ describe('catálogo do menu de debug (build 17)', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const expected of [
       'ave-pombo', 'ave-corvo', 'ave-gaivota',
-      'barraca', 'palmeira', 'guarda-sol', 'carro', 'pedestre',
+      'barraca', 'palmeira', 'guarda-sol', 'carro', 'carro-piloto', 'pedestre',
       'arvore', 'arbusto', 'banco', 'poste', 'lixeira',
       'guarda-corpo', 'predio', 'pier',
       'comida-pizza', 'comida-fritas', 'comida-fruta',

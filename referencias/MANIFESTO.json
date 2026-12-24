@@ -50,6 +50,16 @@
   "sha256": "3928ea693ce1f155d0700f6bb5b4f02fec6e59ef1facd1c8d063ffd5ec726568"
  },
  {
+  "arquivo": "carro-piloto-atlas.png",
+  "bytes": 4778,
+  "sha256": "8d7c25b13a69dee19a026b5bfde6517340d9a13e6e0ae579db8fea97f63a530b"
+ },
+ {
+  "arquivo": "carro-piloto.glb",
+  "bytes": 64008,
+  "sha256": "ab8844deff413db547a942f86d1a7921c0d694242f6739b0d655fd250944b91a"
+ },
+ {
   "arquivo": "carro-referencia-34.png",
   "bytes": 657291,
   "sha256": "de21e3ec4e6e3c23c0a8242a5f36e55874e500cf72c51de1774c9d8eb866a59a"
@@ -438,6 +448,21 @@
   "arquivo": "preview-build25-pedestre-pisada.png",
   "bytes": 401403,
   "sha256": "2c824e91373ded79990e7f8d6d9e13f76bf0ac8e1cf86a3c4bc1967d8e9cf0c8"
+ },
+ {
+  "arquivo": "preview-build26-carro-piloto.png",
+  "bytes": 220836,
+  "sha256": "2f1384cea66a5da6551de17d766822cf54f1f8ff8f5ea37c512119d37dcc65db"
+ },
+ {
+  "arquivo": "preview-build27-carro-piloto.png",
+  "bytes": 524650,
+  "sha256": "88afd980ca60acd29290b2c93c400741fb8e4807748ed2dced2cec553d0e8a3c"
+ },
+ {
+  "arquivo": "preview-build29-retrovisores.png",
+  "bytes": 315664,
+  "sha256": "895167ce5e5b9019bd51dd064ebe8d5ca3921335ba397d0c4d08b57d1e2db034"
  },
  {
   "arquivo": "preview-skin-pescoco-34.png",

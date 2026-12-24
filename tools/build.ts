@@ -30,7 +30,11 @@ function hashSources(dir: string): string {
 // Build 10: nenhum asset externo — os pássaros são procedurais.
 // O hash é só do fonte; republicar muda a URL do bundle e nada fica
 // em cache velho no aparelho.
-const buildHash = hashSources('src');
+// Build 26: o GLB do carro piloto entra no hash (etiqueta muda
+// junto) e sai como asset próprio com hash no nome, fora do bundle.
+const carPilotBytes = readFileSync('assets/carro-piloto.glb');
+const carPilotFile = `carro-piloto.${hash8(carPilotBytes)}.glb`;
+const buildHash = hash8(hashSources('src') + hash8(carPilotBytes));
 const bundleFile = `bundle.${buildHash}.js`;
 
 rmSync('dist-space', { recursive: true, force: true });
@@ -44,11 +48,13 @@ const result = await Bun.build({
   minify: true,
   define: {
     __BUILD_HASH__: JSON.stringify(buildHash),
+    __CAR_PILOT_FILE__: JSON.stringify(carPilotFile),
   },
 });
 if (!result.success) { console.error(result.logs); process.exit(1); }
 
 cpSync('data/cities', 'dist-space/assets/cities', { recursive: true });
+writeFileSync(`dist-space/assets/${carPilotFile}`, carPilotBytes);
 const threeSrc = '/opt/hatch-image/three/three.min.js';
 let threeBytes: Buffer;
 if (existsSync(threeSrc)) threeBytes = readFileSync(threeSrc);
@@ -80,9 +86,10 @@ mkdirSync(`${SPACE_DIR}/assets`, { recursive: true });
 // (o padrão pigeon.*.glb limpa o modelo externo removido na build 10)
 for (const f of readdirSync(`${SPACE_DIR}/assets`)) {
   if (/^bundle(\.[0-9a-f]{8})?\.js$/.test(f) || /^three(\.[0-9a-f]{8})?\.min\.js$/.test(f) ||
-      /^pigeon(\.[0-9a-f]{8})?\.glb$/.test(f))
+      /^pigeon(\.[0-9a-f]{8})?\.glb$/.test(f) ||
+      /^carro-piloto(\.[0-9a-f]{8})?\.glb$/.test(f))
     rmSync(`${SPACE_DIR}/assets/${f}`);
 }
 cpSync('dist-space/index.html', `${SPACE_DIR}/index.html`);
 cpSync('dist-space/assets', `${SPACE_DIR}/assets`, { recursive: true });
-console.log(`build ok (${bundleFile}, ${threeFile}) -> dist-space/ e`, SPACE_DIR);
+console.log(`build ok (${bundleFile}, ${threeFile}, ${carPilotFile}) -> dist-space/ e`, SPACE_DIR);

@@ -31,6 +31,10 @@ import {
 import type { Materials } from '../world/materials';
 import type { Archetypes } from '../world/archetypes';
 import { BUILD_LABEL } from '../core/version';
+import {
+  loadCarPilot, cloneCarPilot, applyCarPilotColor, spinCarPilotWheels,
+  CAR_PILOT_METRICS, CURRENT_CAR_METRICS,
+} from './carPilot';
 
 interface PartInfo {
   id: string; label: string; tris: number;
@@ -105,6 +109,10 @@ export class ModelViewer {
   private lastView = '3/4';
   private bboxSize = { x: 1, y: 1, z: 1 };
   private totalTris = 0;
+  private drawCalls = 0;
+  private pilotLoaded = false;
+  private pilotError = '';
+  private buildToken = 0;
   private parts: PartInfo[] = [];
   private highlighted: PartInfo | null = null;
   private pinnedPart: PartInfo | null = null;
@@ -246,7 +254,9 @@ export class ModelViewer {
       playing: this.playing, speed: this.speed, time: this.animT,
       view: this.lastView, yaw: this.yaw, pitch: this.pitch,
       distance: this.distance, autoRotate: this.autoRotate,
-      tris: this.totalTris, parts: this.parts.map(p => p.id),
+      tris: this.totalTris, drawCalls: this.drawCalls,
+      pilotLoaded: this.pilotLoaded, pilotError: this.pilotError,
+      parts: this.parts.map(p => p.id),
       dimensions: { ...this.bboxSize },
       highlighted: this.highlighted ? this.highlighted.id : null,
       build: BUILD_LABEL,
@@ -282,6 +292,9 @@ export class ModelViewer {
 
   // ---------- construção do modelo ----------
   private buildModel(frame: boolean) {
+    const token = ++this.buildToken;
+    this.pilotLoaded = false;
+    this.pilotError = '';
     this.clearHighlight();
     this.pinnedPart = null;
     if (this.obj) {
@@ -323,6 +336,33 @@ export class ModelViewer {
       case 'car':
         this.obj = createCarModel(CAR_COLORS[vi % CAR_COLORS.length], { wheels: true });
         break;
+      case 'car-pilot': {
+        // GLB assíncrono: placeholder cinza no tamanho do carro
+        // até o parse terminar; troca só se ainda for este modelo.
+        this.obj = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 1.5, 4.3),
+          new THREE.MeshStandardMaterial({ color: 0x9fb2bf, roughness: 1 }));
+        this.obj.position.y = 0.75;
+        this.obj.name = 'carregando-glb';
+        const variant = vi;
+        loadCarPilot().then(scene => {
+          if (token !== this.buildToken || this.model.kind !== 'car-pilot')
+            return;
+          this.inner.remove(this.obj);
+          this.disposeObject(this.obj);
+          this.obj = cloneCarPilot(scene);
+          applyCarPilotColor(this.obj,
+            parseInt(this.variantId, 10) || variant);
+          this.pilotLoaded = true;
+          this.finishBuild(true);
+        }).catch((err: any) => {
+          if (token !== this.buildToken) return;
+          this.pilotError = String(err && err.message || err);
+          console.error('carro piloto:', err);
+          this.renderInfo();
+        });
+        break;
+      }
       case 'pedestrian':
         this.obj = createPedestrianModel(vi);
         break;
@@ -366,6 +406,11 @@ export class ModelViewer {
         this.obj = builders[m.sourceId]();
       }
     }
+    this.finishBuild(frame);
+  }
+
+  private finishBuild(frame: boolean) {
+    const m = this.model;
     this.inner.add(this.obj);
     // Reseta a transformada ANTES do bbox: sem isso o offset do
     // modelo anterior (ave voando a 0,9 m) afundava o carro no
@@ -465,6 +510,7 @@ export class ModelViewer {
   private computeParts() {
     this.parts = [];
     this.totalTris = 0;
+    this.drawCalls = 0;
     const trisOf = (mesh: any) => {
       const g = mesh.geometry;
       if (!g) return 0;
@@ -479,15 +525,17 @@ export class ModelViewer {
         });
         this.totalTris += cls.faces;
       }
-      if (this.model.kind === 'pedestrian') return;
+      this.drawCalls = 1;
       return;
     }
     const byName = new Map<string, PartInfo>();
     this.obj.traverse((o: any) => {
       if (!o.isMesh) return;
+      this.drawCalls++;
       const tris = trisOf(o);
       this.totalTris += tris;
-      const id = o.name || 'parte';
+      const id = (o.name || 'parte').startsWith('roda-')
+        ? 'roda' : (o.name || 'parte');
       let part = byName.get(id);
       if (!part) {
         part = { id, label: PART_LABELS[id] || id, tris: 0, meshes: [] };
@@ -510,6 +558,21 @@ export class ModelViewer {
       extra = m.sourceId === 'pedestre'
         ? '<div><span>Esqueleto</span><strong>66 ossos · 8 clips (de 193)</strong></div>'
         : '<div><span>Esqueleto</span><strong>55 ossos · 19 clips</strong></div>';
+    }
+    if (m.kind === 'car' || m.kind === 'car-pilot') {
+      const kb = (n: number) => (n / 1024).toFixed(0) + ' KB';
+      extra = `<div><span>Draw calls</span><strong>${this.drawCalls}</strong></div>` +
+        (m.kind === 'car'
+          ? `<div><span>Piloto GLB</span><strong>${fmt(CAR_PILOT_METRICS.tris)} tri · ` +
+            `${CAR_PILOT_METRICS.drawCalls} draws · ${kb(CAR_PILOT_METRICS.bytes)} fora do bundle</strong></div>` +
+            `<div><span>Este (atual)</span><strong>${fmt(CURRENT_CAR_METRICS.tris)} tri · ` +
+            `${fmt(CURRENT_CAR_METRICS.embeddedChars)} caracteres no bundle</strong></div>`
+          : `<div><span>Arquivo</span><strong>GLB ${kb(CAR_PILOT_METRICS.bytes)} · atlas 256² · 1 material</strong></div>` +
+            `<div><span>Atual (jogo)</span><strong>${fmt(CURRENT_CAR_METRICS.tris)} tri · ` +
+            `${CURRENT_CAR_METRICS.drawCalls} draws · embutido no bundle</strong></div>` +
+            (this.pilotLoaded ? '' : this.pilotError
+              ? `<div><span>GLB</span><strong>erro: ${this.pilotError}</strong></div>`
+              : '<div><span>GLB</span><strong>carregando…</strong></div>'));
     }
     if (m.kind === 'bird') {
       const sp = speciesById(m.sourceId);
@@ -654,6 +717,14 @@ export class ModelViewer {
       return;
     }
     if (!this.model.variants.some(v => v.id === id)) return;
+    if (this.model.kind === 'car-pilot') {
+      this.variantId = id;
+      if (this.pilotLoaded && this.obj)
+        applyCarPilotColor(this.obj, parseInt(id, 10) || 0);
+      this.renderVariants();
+      this.renderInfo();
+      return;
+    }
     const keepAnim = this.animationId;
     this.variantId = id;
     this.buildModel(this.model.sourceId === 'predio');
@@ -848,10 +919,11 @@ export class ModelViewer {
         Walk_Female: 1.4, Jog: 2.6, Hop: 0.7,
       };
       this.groundScroll += (groundSpeed[this.animationId] || 0) * dt;
-    } else if (m.kind === 'car') {
+    } else if (m.kind === 'car' || m.kind === 'car-pilot') {
       const speed = this.animationId === 'rodas' ? 7 : 0;
       this.carSpin += speed * dt / WHEEL_R;
-      spinCarWheels(this.obj, this.carSpin);
+      if (m.kind === 'car') spinCarWheels(this.obj, this.carSpin);
+      else if (this.pilotLoaded) spinCarPilotWheels(this.obj, this.carSpin);
       this.groundScroll += speed * dt;
     } else if (m.kind === 'pedestrian') {
       const mode = this.animationId === 'andando' ? 'walk'

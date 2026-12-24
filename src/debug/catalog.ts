@@ -17,9 +17,10 @@ import {
   LEAF_COLORS, PALM_TINTS, BENCH_COLORS,
 } from '../world/proceduralModels';
 import { AFK_BIRD_CLIPS, AFK_PED_CLIPS } from '../afk/afkData';
+import { CAR_PILOT_METRICS, CURRENT_CAR_METRICS } from './carPilotMetrics';
 
 export type DebugModelKind =
-  'bird' | 'prop' | 'car' | 'pedestrian' | 'procedural' | 'food' | 'effect'
+  'bird' | 'prop' | 'car' | 'car-pilot' | 'pedestrian' | 'procedural' | 'food' | 'effect'
   | 'afk';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
@@ -96,6 +97,30 @@ const propModels: DebugModel[] = [
     ],
     variants: colorVariants(CAR_COLORS,
       ['Vermelho', 'Branco', 'Azul', 'Amarelo', 'Verde-azulado', 'Cinza', 'Preto', 'Laranja']),
+  },
+  {
+    // Build 26: piloto do pipeline profissional, só no debug —
+    // o jogo segue com o carro atual até o veredito do Luan.
+    // Build 27: forma refeita em loft arredondado (a da 26 era
+    // "um cubo"); pipeline e métricas atualizados.
+    // Build 29: retrovisores refeitos (carcaça larga/baixa, base
+    // triangular + haste curta, espelho claro atrás).
+    id: 'carro-piloto', name: 'Carro (piloto)', group: 'Veículos e pessoas',
+    origin: 'GLB loft arredondado + atlas de paleta 256² (build 29)',
+    kind: 'car-pilot', sourceId: 'carro-piloto',
+    note: `Piloto: ${CAR_PILOT_METRICS.tris.toLocaleString('pt-BR')} tri, ` +
+      `${CAR_PILOT_METRICS.drawCalls} draw calls, GLB de ` +
+      `${(CAR_PILOT_METRICS.bytes / 1024).toFixed(0)} KB fora do bundle, ` +
+      `1 material, AO assado. Atual: ${CURRENT_CAR_METRICS.tris.toLocaleString('pt-BR')} tri ` +
+      `embutidos no bundle. Variante troca a coluna do atlas, sem novo modelo.`,
+    animations: [
+      { id: 'rodas', name: 'Andando (rodas girando)', duration: 2,
+        description: 'Rodas separadas girando pela distância, esteira do chão andando.' },
+      { id: 'parado', name: 'Parado', duration: 1,
+        description: 'Carro estacionado/freado, rodas quietas.' },
+    ],
+    variants: colorVariants([0xe83224, ...CAR_COLORS.slice(1)],
+      ['Vermelho vivo', 'Branco', 'Azul', 'Amarelo', 'Verde-azulado', 'Cinza', 'Preto', 'Laranja']),
   },
   {
     id: 'pedestre', name: 'Pedestre (nosso, balanço)', group: 'Veículos e pessoas',

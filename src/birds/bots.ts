@@ -54,11 +54,12 @@ export class Bots {
       const damp = 1 - Math.exp(-0.05 * dt);
       b.cx += (px - b.cx) * damp; b.cz += (pz - b.cz) * damp;
       b.a += b.speed * b.dir * dt;
-      // Mesmo ciclo do jogador (build 15): rajada sobe, planeio
-      // desce um pouco — bounding flight no bando também.
+      // Ciclo automático só visual (build 16): bot não tem botão,
+      // então vive no alternar bater/planar de vida — rajada sobe
+      // um pouco, planeio desce, bounding flight no bando.
       const sp = SPECIES[b.spIndex];
       const cycle = stepFlapGlide(b.flapCycle, sp, {
-        wantFlap: true, climbing: false, diving: false, forced: false,
+        wantFlap: false, diving: false, forced: false,
         speed: sp.cruise, cruise: sp.cruise, minSpeed: sp.minSpeed, energy: 100,
       }, dt);
       b.yVel += ((cycle.envelope - 0.45) * 2.6 - b.yVel * 1.6 - b.yOff * 0.55) * dt;

@@ -796,3 +796,35 @@ costas, pousado e voando, folha de poses; preview em
   (crista da malha gerada), asa dobrada do corvo ainda tem
   primárias marcadas no flanco, e a sensação fina do ciclo/
   flicker é no aparelho dele.
+
+## Build 16 — botão manda na asa, modelos reconstruídos (2026-12-24)
+
+Veredito do Luan sobre a 15: "O ajuste de modelos não ficou bom, está bem
+porco." + regra nova de voo. Mudanças:
+
+- **Botão manda na asa**: segurar Espaço/toque bate SEMPRE e continuamente
+  (sustentação/empurrão correspondentes), em qualquer atitude, sem o ciclo
+  interromper pra planar. Soltar plana na hora; apertar no meio do planeio
+  retoma já. Sem energia ele continua batendo, com força reduzida (~45%).
+- **Ciclo automático é só animação**: sem apertar, bater/planar alterna só
+  como vida visual — física plana sempre, sem roubar controle. Bots vivem
+  nesse ciclo visual. Física, energia e som distinguem envelope físico
+  (botão/forçado) de visual (ciclo).
+- **Modelos reconstruídos do GLB original** (pipeline refeito em
+  `tools/bird-model/build_birds.py`, unificado pras 3 aves): a malha crua do
+  Hunyuan já era fofa; o pipeline antigo destruía (2.500 tri, pintura por
+  face com jitter, saias grandes, flat shading, olhos-esfera). Agora:
+  simplificação QEM ~6.000 tri com importância por região (cabeça/corpo
+  densos, rabo leve), suavização Taubin, asa+perna espelhadas (referência
+  3/4 é assimétrica), pintura por vértice em gradiente suave, tampas por
+  ear clipping (sem leque radial), asa sem tampa (raiz/cotovelo internos),
+  adjacência por proximidade pra sobreposição do lado espelhado, olhos em
+  calota achatada embutida, normais suaves. Total renderizado ~6.800–8.400
+  tri/ave com sobreposições.
+- Verificação: renders frente/3-4/lado/cima/costas pousado+planeio e folha
+  de poses (flare, decolagem, susto, bonk, andar, coçar, dormir, nadar) em
+  `referencias/aves-build16-*.png`; testes novos do botão (segurar vários
+  segundos sem planeio, soltar plana, apertar retoma, sem energia bate);
+  suíte 119/119.
+- Ressalvas: pés da gaivota ainda leem como placas rosas de trás no
+  planeio; rabo do corvo segue bem emplumado (traço da malha gerada).

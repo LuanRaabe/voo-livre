@@ -5,7 +5,7 @@
 import type { Species } from './species';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { createGeneratedBird, GeneratedBirdConfig } from './generatedModel';
-import { PIGEON_VERTS_B64, PIGEON_VERT_SCALE, PIGEON_PARTS } from './pigeonData';
+import { PIGEON_VERTS_B64, PIGEON_COLORS_B64, PIGEON_VERT_SCALE, PIGEON_PARTS } from './pigeonData';
 
 // A referência tem a cabeça virada ~35° pra esquerda do corpo
 // (bico em x=-0,31); endireitar gira a cabeça inteira no pivô do
@@ -28,7 +28,8 @@ export const PIGEON_EYES = [
 
 export const PIGEON_CONFIG: GeneratedBirdConfig = {
   kind: 'pombo-hunyuan',
-  vertsB64: PIGEON_VERTS_B64, vertScale: PIGEON_VERT_SCALE, parts: PIGEON_PARTS,
+  vertsB64: PIGEON_VERTS_B64, colorsB64: PIGEON_COLORS_B64,
+  vertScale: PIGEON_VERT_SCALE, parts: PIGEON_PARTS,
   meshScale: 0.68, meshOffset: [0, 0.068, -0.068], // envergadura ~0,95 m
   headPivot: [0, 0.23, 0.46], headStraighten: HEAD_STRAIGHTEN,
   headBaseX: HEAD_BASE_X, headRoll: -0.13, headAxisX: -0.065,
@@ -37,7 +38,7 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
     center: [...e.center] as [number, number, number],
     dir: [...e.dir] as [number, number, number],
   })),
-  eyeR: 0.086, eyeColor: 0xf06a12, // olho laranja do pombo
+  eyeR: 0.078, eyeColor: 0xf06a12, // olho laranja do pombo
   roughness: 0.72, metalness: 0.02,
   openSpan: 2.57,
 };

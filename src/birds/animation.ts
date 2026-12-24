@@ -515,13 +515,17 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
 }
 
 // ------------------------------------------------------------------
-// Ciclo de voo de pássaro de verdade (build 15): rajadas de batidas
-// alternando com planeio de asas abertas (flap-and-glide/bounding,
-// típico de pombo). Segurar Espaço em cruzeiro = ciclo natural;
-// subir = batida contínua; soltar/mergulhar = planeio longo. O
-// envelope (0 planeio, 1 rajada) entra e sai com easing e alimenta
-// física (sustentação/empurrão), pose e som — nada de degrau
-// binário ligando/desligando a asa (era parte do flicker).
+// Botão manda na asa (build 16, regra do Luan): segurar o botão de
+// bater asas = bater SEMPRE e continuamente, em qualquer atitude,
+// com sustentação/empurrão correspondentes — o ciclo automático
+// nunca interrompe o botão pra planar. Sem apertar, o alternar
+// bater/planar (flap-and-glide da build 15) continua só como
+// animação de vida visual: ele parece vivo voando sozinho, mas não
+// comanda a física (physicsEnvelope = 0, planeio de verdade) nem
+// tira o controle. Bots vivem nesse ciclo visual. Decolagem,
+// flare, susto e bonk forçam rajada visual + física (reação).
+// Sem energia o botão continua batendo (visual cheio), só a força
+// cai pra ~45% até soltar e recuperar — nunca para de bater.
 // ------------------------------------------------------------------
 export interface FlapRhythm {
   flapHz: number; burstBeats: [number, number]; glideTime: [number, number];
@@ -530,11 +534,15 @@ export interface FlapGlideState {
   phase: 'burst' | 'glide';
   t: number;        // tempo na fase atual
   duration: number; // duração sorteada da fase atual
-  envelope: number; // 0 planeio .. 1 rajada (suavizado)
+  envelope: number; // envelope VISUAL: 0 planeio .. 1 batendo (suavizado)
+  prevWantFlap: boolean;
   rngState: number;
 }
 export function createFlapGlide(seed = 1): FlapGlideState {
-  return { phase: 'burst', t: 0, duration: 1, envelope: 1, rngState: (seed * 2654435761) >>> 0 || 1 };
+  return {
+    phase: 'burst', t: 0, duration: 1, envelope: 1, prevWantFlap: false,
+    rngState: (seed * 2654435761) >>> 0 || 1,
+  };
 }
 function nextRandom(st: FlapGlideState): number {
   // mulberry32: determinístico por pássaro (testável, sem Math.random)
@@ -545,15 +553,16 @@ function nextRandom(st: FlapGlideState): number {
   return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
 }
 export interface FlapGlideContext {
-  wantFlap: boolean;   // Espaço/Asa segurado
-  climbing: boolean;   // pedindo subida de verdade
-  diving: boolean;     // mergulho (Shift/W forte)
-  forced: boolean;     // decolagem/flare/susto/bonk/queda: rajada já
+  wantFlap: boolean;   // botão de bater asas segurado (Espaço/toque)
+  climbing?: boolean;  // ignorado desde a build 16 (botão já manda)
+  diving: boolean;     // mergulho: sem botão, visual plana; com botão, bate
+  forced: boolean;     // decolagem/flare/susto/bonk: rajada já
   speed: number; cruise: number; minSpeed: number;
   energy: number;
 }
 export interface FlapGlideStep {
-  envelope: number;
+  envelope: number;        // visual (pose/som): ciclo de vida ou botão
+  physicsEnvelope: number; // física/energia: só botão ou reação forçada
   phase: 'burst' | 'glide';
   justStartedBurst: boolean;
 }
@@ -575,25 +584,39 @@ export function stepFlapGlide(
     st.phase = 'glide'; st.t = 0;
     st.duration = (lo + nextRandom(st) * (hi - lo)) * speedScale;
   };
-  const stalling = ctx.speed < ctx.minSpeed * 1.05 && !ctx.diving;
-  if (ctx.forced || (ctx.wantFlap && ctx.climbing && ctx.energy > 0)) {
+  if (ctx.forced || ctx.wantFlap) {
+    // Botão segurado (ou reação forçada): bate sempre, sem o ciclo
+    // interromper pra planar — nem em cruzeiro, nem mergulhando,
+    // nem sem energia. Apertar no meio do planeio retoma já.
     if (st.phase !== 'burst') startBurst();
-    st.t = Math.min(st.t, st.duration * 0.5); // não expira enquanto força
-  } else if (ctx.energy <= 0 || ctx.diving || (!ctx.wantFlap && !stalling)) {
+    st.t = Math.min(st.t, st.duration * 0.5); // não expira com botão segurado
+  } else if (ctx.diving) {
+    // Mergulho sem botão: visual de planeio varrido, sem bater.
     if (st.phase !== 'glide') startGlide();
     st.t = Math.min(st.t, st.duration * 0.5);
-  } else if (st.t >= st.duration) {
-    // Cruzeiro com Espaço segurado (ou resgate de stall): alterna.
-    if (st.phase === 'burst') startGlide(); else startBurst();
+  } else {
+    // Voando sozinho: ciclo bater/planar só como animação de vida.
+    // Soltar o botão entra em planeio visual antes da próxima
+    // rajada automática (resposta imediata ao soltar).
+    if (st.prevWantFlap) startGlide();
+    else if (st.t >= st.duration) {
+      if (st.phase === 'burst') startGlide(); else startBurst();
+    }
   }
+  st.prevWantFlap = ctx.wantFlap;
   const target = st.phase === 'burst' ? 1 : 0;
-  // Easing exponencial: ataque ~0,22 s, saída ~0,32 s — a asa
-  // nunca salta entre bater e planar.
-  const rate = target > st.envelope ? 6.5 : 4.5;
+  // Easing exponencial — a asa nunca salta entre bater e planar.
+  // Ataque do botão é mais rápido (resposta imediata ao apertar).
+  const rate = target > st.envelope ? (ctx.wantFlap || ctx.forced ? 11 : 6.5) : 4.5;
   st.envelope += (target - st.envelope) * (1 - Math.exp(-rate * dt));
   if (Math.abs(st.envelope - target) < 0.002) st.envelope = target;
+  // Física só obedece botão/reação; o ciclo automático é visual.
+  // Cansado (energia 0) o botão bate com força reduzida, sem parar.
+  const physicsEnvelope = ctx.forced ? st.envelope
+    : ctx.wantFlap ? st.envelope * (ctx.energy > 0 ? 1 : 0.45)
+    : 0;
   return {
-    envelope: st.envelope, phase: st.phase,
+    envelope: st.envelope, physicsEnvelope, phase: st.phase,
     justStartedBurst: prevPhase === 'glide' && st.phase === 'burst',
   };
 }

@@ -1,16 +1,18 @@
-// Aves geradas (Hunyuan3D): pombo build 11/12, corvo e gaivota
-// build 13 — segmentação fechada (zero arestas de borda), olhos
-// simétricos depois de endireitar a cabeça, escala coerente com o
-// mundo, marcações pintadas por face e piscar do sistema de poses.
-// O modelo procedural antigo não existe mais em nenhuma espécie.
+// Aves geradas (Hunyuan3D) reconstruídas na build 16 do GLB
+// original: ~6.000 tri com importância por região, asa/perna
+// espelhadas, pintura por vértice em gradiente, olhos achatados
+// embutidos e simétricos, escala coerente com o mundo. Corpo,
+// cabeça, rabo e pernas fechados (zero arestas de borda); asa sem
+// tampa de propósito (raiz/cotovelo internos — a tampa em leque
+// virava membrana visível no flanco).
 import { describe, expect, test } from 'bun:test';
 import { speciesById } from '../src/birds/species';
 import { blinkAmount, touchdownSettle } from '../src/birds/animation';
 import { birdModelKindForSpecies } from '../src/birds/birdModel';
-import { PIGEON_PARTS, PIGEON_TOTAL_TRIS, PIGEON_VERTS_B64 } from '../src/birds/pigeonData';
+import { PIGEON_PARTS, PIGEON_TOTAL_TRIS, PIGEON_VERTS_B64, PIGEON_COLORS_B64 } from '../src/birds/pigeonData';
 import { PIGEON_EYES, HEAD_STRAIGHTEN, HEAD_BASE_X } from '../src/birds/pigeonModel';
-import { CROW_PARTS, CROW_TOTAL_TRIS, CROW_VERTS_B64 } from '../src/birds/crowData';
-import { GULL_PARTS, GULL_TOTAL_TRIS, GULL_VERTS_B64 } from '../src/birds/gullData';
+import { CROW_PARTS, CROW_TOTAL_TRIS, CROW_VERTS_B64, CROW_COLORS_B64 } from '../src/birds/crowData';
+import { GULL_PARTS, GULL_TOTAL_TRIS, GULL_VERTS_B64, GULL_COLORS_B64 } from '../src/birds/gullData';
 import { CROW_CONFIG, GULL_CONFIG, GENERATED_CONFIGS } from '../src/birds/generatedModel';
 
 const PART_NAMES = ['body', 'head', 'wingRInner', 'wingROuter',
@@ -31,7 +33,8 @@ function decodeColors(b64: string): Uint8Array {
 }
 function boundaryEdges(parts: Record<string, { indexB64: string }>): number {
   let total = 0;
-  for (const part of Object.values(parts)) {
+  for (const [name, part] of Object.entries(parts)) {
+    if (name.startsWith('wing')) continue; // asa sem tampa (build 16)
     const idx = decodeIdx(part.indexB64);
     const edges = new Map<string, number>();
     for (let i = 0; i < idx.length; i += 3)
@@ -43,14 +46,12 @@ function boundaryEdges(parts: Record<string, { indexB64: string }>): number {
   }
   return total;
 }
-function paintedFaces(parts: Record<string, { colorB64: string }>,
+function paintedVerts(colorsB64: string,
                       pred: (r: number, g: number, b: number) => boolean): number {
+  const cols = decodeColors(colorsB64);
   let n = 0;
-  for (const part of Object.values(parts)) {
-    const cols = decodeColors(part.colorB64);
-    for (let i = 0; i < cols.length; i += 3)
-      if (pred(cols[i], cols[i + 1], cols[i + 2])) n++;
-  }
+  for (let i = 0; i < cols.length; i += 3)
+    if (pred(cols[i], cols[i + 1], cols[i + 2])) n++;
   return n;
 }
 
@@ -119,10 +120,10 @@ describe('piscar e overshoot do pouso', () => {
   });
 });
 
-describe('pombo gerado corrigido (build 12, inalterado)', () => {
-  test('segmentação com cotovelo: ombro + ponta por asa', () => {
-    expect(PIGEON_TOTAL_TRIS).toBeGreaterThan(3400);
-    expect(PIGEON_TOTAL_TRIS).toBeLessThan(4400);
+describe('pombo reconstruído (build 16)', () => {
+  test('segmentação com cotovelo: ombro + ponta por asa, ~6.000 tri base', () => {
+    expect(PIGEON_TOTAL_TRIS).toBeGreaterThan(6000);
+    expect(PIGEON_TOTAL_TRIS).toBeLessThan(9000);
     for (const part of PART_NAMES)
       expect(PIGEON_PARTS[part].tris).toBeGreaterThan(50);
     const sum = Object.values(PIGEON_PARTS).reduce((a, p) => a + p.tris, 0);
@@ -130,7 +131,7 @@ describe('pombo gerado corrigido (build 12, inalterado)', () => {
     expect(PIGEON_VERTS_B64.length).toBeGreaterThan(1000);
   });
 
-  test('nenhuma parte tem aresta de borda (rosto/juntas fechados)', () => {
+  test('corpo/cabeça/rabo/pernas fechados (sem rosto/junta vazados)', () => {
     expect(boundaryEdges(PIGEON_PARTS)).toBe(0);
   });
 
@@ -150,19 +151,19 @@ describe('pombo gerado corrigido (build 12, inalterado)', () => {
   });
 });
 
-describe('corvo e gaivota gerados (build 13)', () => {
+describe('corvo e gaivota reconstruídos (build 16)', () => {
   const birds = [
     { name: 'corvo', parts: CROW_PARTS, total: CROW_TOTAL_TRIS,
-      verts: CROW_VERTS_B64, cfg: CROW_CONFIG },
+      verts: CROW_VERTS_B64, colors: CROW_COLORS_B64, cfg: CROW_CONFIG },
     { name: 'gaivota', parts: GULL_PARTS, total: GULL_TOTAL_TRIS,
-      verts: GULL_VERTS_B64, cfg: GULL_CONFIG },
+      verts: GULL_VERTS_B64, colors: GULL_COLORS_B64, cfg: GULL_CONFIG },
   ];
 
-  test('base simplificada ~2.500 tri, segmentação com cotovelo nas duas', () => {
+  test('base simplificada ~6.000 tri, segmentação com cotovelo nas duas', () => {
     for (const b of birds) {
-      // Total renderizado = núcleo 2.500 + saias de junta + tampas.
-      expect(b.total, b.name).toBeGreaterThan(2900);
-      expect(b.total, b.name).toBeLessThan(4000);
+      // Total renderizado = núcleo 6.000 + sobreposições de junta.
+      expect(b.total, b.name).toBeGreaterThan(6000);
+      expect(b.total, b.name).toBeLessThan(9000);
       for (const part of PART_NAMES)
         expect(b.parts[part].tris, `${b.name}/${part}`).toBeGreaterThan(50);
       const sum = Object.values(b.parts).reduce((a, p) => a + p.tris, 0);
@@ -174,7 +175,7 @@ describe('corvo e gaivota gerados (build 13)', () => {
     }
   });
 
-  test('zero arestas de borda: nada de rosto/corpo transparente (bug da build 11)', () => {
+  test('corpo/cabeça/rabo/pernas fechados: nada de rosto transparente (bug da build 11)', () => {
     for (const b of birds) expect(boundaryEdges(b.parts), b.name).toBe(0);
   });
 
@@ -193,29 +194,29 @@ describe('corvo e gaivota gerados (build 13)', () => {
       expect(Math.abs(Math.abs(placed[0].x) - Math.abs(placed[1].x)), b.name)
         .toBeLessThan(0.04); // crista da malha (build 15)
       // Olhos grandes e escuros, como nas referências.
-      expect(b.cfg.eyeR).toBeGreaterThan(0.085);
+      expect(b.cfg.eyeR).toBeGreaterThan(0.07); // calota achatada (build 16)
       expect(b.cfg.eyeColor).toBeLessThan(0x403020);
     }
   });
 
-  test('pintura nas cores da referência (por face)', () => {
+  test('pintura nas cores da referência (por vértice, gradiente)', () => {
     // Corvo: preto-azulado dominante, brilho roxo na garganta/penas.
-    const crowDark = paintedFaces(CROW_PARTS, (r, g, b) => b > r && b < 110);
-    const crowPurple = paintedFaces(CROW_PARTS, (r, g, b) => b > 90 && r > 45 && g < 70);
-    expect(crowDark).toBeGreaterThan(CROW_TOTAL_TRIS * 0.65);
-    expect(crowPurple).toBeGreaterThan(15);
+    const crowDark = paintedVerts(CROW_COLORS_B64, (r, g, b) => b > r + 12 && b < 145);
+    const crowPurple = paintedVerts(CROW_COLORS_B64, (r, g, b) => b > 90 && r > 45 && g < 70);
+    expect(crowDark).toBeGreaterThan(1400); // preto-azulado dominante
+    expect(crowPurple).toBeGreaterThan(8);
     // Gaivota: branca, asas cinza de pontas pretas, bico amarelo com
     // mancha vermelha, pés rosas.
-    const gullWhite = paintedFaces(GULL_PARTS, (r, g, b) => r > 225 && g > 225 && b > 225);
-    const gullTip = paintedFaces(GULL_PARTS, (r, g, b) => r < 60 && g < 60 && b < 70);
-    const gullBeak = paintedFaces(GULL_PARTS, (r, g, b) => r > 220 && g > 140 && g < 210 && b < 60);
-    const gullRed = paintedFaces(GULL_PARTS, (r, g, b) => r > 190 && g < 90 && b < 80);
-    const gullFeet = paintedFaces(GULL_PARTS, (r, g, b) => r > 200 && g > 90 && g < 150 && b > 90 && b < 150);
-    expect(gullWhite).toBeGreaterThan(GULL_TOTAL_TRIS * 0.35);
-    expect(gullTip).toBeGreaterThan(10);
-    expect(gullBeak).toBeGreaterThan(5);
+    const gullWhite = paintedVerts(GULL_COLORS_B64, (r, g, b) => r > 225 && g > 225 && b > 225);
+    const gullTip = paintedVerts(GULL_COLORS_B64, (r, g, b) => r < 60 && g < 60 && b < 70);
+    const gullBeak = paintedVerts(GULL_COLORS_B64, (r, g, b) => r > 220 && g > 140 && g < 210 && b < 60);
+    const gullRed = paintedVerts(GULL_COLORS_B64, (r, g, b) => r > 190 && g < 90 && b < 80);
+    const gullFeet = paintedVerts(GULL_COLORS_B64, (r, g, b) => r > 200 && g > 90 && g < 150 && b > 90 && b < 150);
+    expect(gullWhite).toBeGreaterThan(700); // branca dominante
+    expect(gullTip).toBeGreaterThan(5);
+    expect(gullBeak).toBeGreaterThan(3);
     expect(gullRed).toBeGreaterThan(0);
-    expect(gullFeet).toBeGreaterThan(30);
+    expect(gullFeet).toBeGreaterThan(15);
   });
 
   test('as três espécies são modelos gerados; procedural removido', () => {

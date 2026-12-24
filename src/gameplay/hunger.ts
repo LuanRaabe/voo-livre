@@ -1,8 +1,9 @@
 // Fome e energia: bater asa gasta energia, planar recupera; fome zera a recuperação.
 export class Hunger {
   hunger = 82; energy = 100;
-  // envelope: 0 planeio (recupera), 1 rajada (gasta) — build 15,
-  // o ciclo bater/planar gasta/recupera proporcionalmente.
+  // envelope FÍSICO (build 16): 1 = botão segurado batendo (gasta),
+  // 0 = planeio/ciclo visual automático (recupera). Dreno menor
+  // que na build 15 porque agora segurar é batida contínua.
   update(dt: number, flapping: boolean | number, drain: number) {
     const env = typeof flapping === 'number'
       ? Math.max(0, Math.min(1, flapping)) : flapping ? 1 : 0;

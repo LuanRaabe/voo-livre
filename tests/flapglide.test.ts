@@ -1,6 +1,6 @@
-// Build 15: ciclo bater/planar, suavidade do voo (anti-flicker),
-// susto ponta a ponta em cruzeiro, bonk de impacto e alinhamento
-// cabeça/pescoço medido na malha.
+// Build 16: botão manda na asa (segurar = bater sempre; ciclo
+// automático sem botão é só animação), suavidade do voo, susto
+// ponta a ponta, bonk e alinhamento cabeça/pescoço na malha.
 import { describe, expect, test } from 'bun:test';
 import { speciesById, SPECIES } from '../src/birds/species';
 import { newFlight, stepFlight, lerpAngle } from '../src/birds/flight';
@@ -19,40 +19,58 @@ const cruiseCtx = (sp: any, over: any = {}) => ({
   energy: 100, ...over,
 });
 
-describe('ciclo bater/planar (flap-and-glide)', () => {
-  test('em cruzeiro segurando Espaço, rajada e planeio alternam nas 3 espécies', () => {
+describe('botão manda na asa (build 16)', () => {
+  test('segurar o botão em cruzeiro bate SEMPRE, sem planeio forçado (3 espécies)', () => {
     for (const sp of SPECIES) {
       const st = createFlapGlide(42);
-      const phases = new Set<string>();
-      let bursts = 0, glides = 0, prev = st.phase;
-      let burstTime = 0, glideTime = 0;
-      for (let i = 0; i < 60 * 30; i++) {
+      for (let i = 0; i < 60 * 12; i++) {
         const r = stepFlapGlide(st, sp, cruiseCtx(sp), 1 / 60);
-        phases.add(r.phase);
-        if (r.phase !== prev) {
-          if (r.phase === 'burst') bursts++; else glides++;
-          prev = r.phase;
+        expect(r.phase, sp.id).toBe('burst'); // nunca interrompe pra planar
+        if (i > 60) {
+          expect(r.envelope, sp.id).toBeGreaterThan(0.95);
+          expect(r.physicsEnvelope, sp.id).toBeGreaterThan(0.95);
         }
-        if (r.phase === 'burst') burstTime += 1 / 60; else glideTime += 1 / 60;
-        expect(r.envelope).toBeGreaterThanOrEqual(0);
-        expect(r.envelope).toBeLessThanOrEqual(1);
       }
-      expect(phases.size, sp.id).toBe(2);
-      expect(bursts, sp.id).toBeGreaterThan(4);
-      expect(glides, sp.id).toBeGreaterThan(4);
-      // Nenhuma fase domina tudo: é alternância de verdade.
-      expect(burstTime, sp.id).toBeGreaterThan(6);
-      expect(glideTime, sp.id).toBeGreaterThan(6);
     }
   });
 
-  test('gaivota plana mais que o pombo; pombo bate mais rápido', () => {
+  test('botão segurado bate em qualquer atitude: subindo, mergulhando, devagar', () => {
+    const sp = speciesById('pombo');
+    for (const over of [{ climbing: true }, { diving: true, speed: 32 },
+                        { speed: sp.minSpeed * 0.8 }, { speed: 30 }]) {
+      const st = createFlapGlide(3);
+      for (let i = 0; i < 60 * 4; i++) {
+        const r = stepFlapGlide(st, sp, cruiseCtx(sp, over), 1 / 60);
+        expect(r.phase).toBe('burst');
+        if (i > 60) expect(r.physicsEnvelope).toBeGreaterThan(0.95);
+      }
+    }
+  });
+
+  test('sem botão, o ciclo bater/planar é só animação: física plana sempre', () => {
+    for (const sp of SPECIES) {
+      const st = createFlapGlide(7);
+      const phases = new Set<string>();
+      let burstTime = 0, glideTime = 0;
+      for (let i = 0; i < 60 * 30; i++) {
+        const r = stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60);
+        phases.add(r.phase);
+        expect(r.physicsEnvelope, sp.id).toBe(0); // animação não comanda física
+        if (r.phase === 'burst') burstTime += 1 / 60; else glideTime += 1 / 60;
+      }
+      expect(phases.size, sp.id).toBe(2); // alterna: parece vivo sozinho
+      expect(burstTime, sp.id).toBeGreaterThan(3);
+      expect(glideTime, sp.id).toBeGreaterThan(5);
+    }
+  });
+
+  test('gaivota plana mais que o pombo no ciclo automático; pombo bate mais rápido', () => {
     const glideShare = (id: string) => {
       const sp = speciesById(id);
       const st = createFlapGlide(7);
       let glide = 0;
       for (let i = 0; i < 60 * 40; i++)
-        if (stepFlapGlide(st, sp, cruiseCtx(sp), 1 / 60).phase === 'glide') glide++;
+        if (stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60).phase === 'glide') glide++;
       return glide / (60 * 40);
     };
     expect(glideShare('gaivota')).toBeGreaterThan(glideShare('pombo') + 0.08);
@@ -60,60 +78,77 @@ describe('ciclo bater/planar (flap-and-glide)', () => {
     expect(speciesById('corvo').flapHz).toBeGreaterThan(speciesById('gaivota').flapHz);
   });
 
-  test('subida exige batida contínua; soltar ou mergulhar plana', () => {
-    const sp = speciesById('pombo');
-    const climbing = createFlapGlide(3);
-    for (let i = 0; i < 60 * 6; i++) {
-      const r = stepFlapGlide(climbing, sp, cruiseCtx(sp, { climbing: true }), 1 / 60);
-      if (i > 60) expect(r.envelope).toBeGreaterThan(0.9);
-    }
-    const released = createFlapGlide(3);
-    for (let i = 0; i < 60 * 3; i++)
-      stepFlapGlide(released, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60);
-    expect(released.envelope).toBeLessThan(0.05);
-    const diving = createFlapGlide(3);
-    for (let i = 0; i < 60 * 3; i++)
-      stepFlapGlide(diving, sp, cruiseCtx(sp, { diving: true, speed: 30 }), 1 / 60);
-    expect(diving.envelope).toBeLessThan(0.05);
-  });
-
-  test('forçado (decolagem/flare/susto) entra em rajada já; stall resgata', () => {
+  test('soltar plana na hora; apertar no meio do planeio retoma já', () => {
     const sp = speciesById('pombo');
     const st = createFlapGlide(5);
-    for (let i = 0; i < 120; i++)
+    for (let i = 0; i < 60 * 3; i++) stepFlapGlide(st, sp, cruiseCtx(sp), 1 / 60);
+    expect(st.envelope).toBeGreaterThan(0.95);
+    // Soltou: física zera no mesmo passo e o visual entra em planeio.
+    let r = stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60);
+    expect(r.physicsEnvelope).toBe(0);
+    expect(r.phase).toBe('glide');
+    for (let i = 0; i < 30; i++)
+      r = stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60);
+    expect(r.envelope).toBeLessThan(0.15);
+    // Espera estar em planeio automático e aperta no meio dele.
+    for (let i = 0; i < 60 * 6 && st.phase !== 'glide'; i++)
       stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60);
-    expect(st.envelope).toBeLessThan(0.05);
-    let r = stepFlapGlide(st, sp, cruiseCtx(sp, { forced: true }), 1 / 60);
+    expect(st.phase).toBe('glide');
+    r = stepFlapGlide(st, sp, cruiseCtx(sp), 1 / 60);
     expect(r.phase).toBe('burst');
     expect(r.justStartedBurst).toBe(true);
-    for (let i = 0; i < 40; i++)
-      r = stepFlapGlide(st, sp, cruiseCtx(sp, { forced: true }), 1 / 60);
-    expect(r.envelope).toBeGreaterThan(0.9);
-    // Sem Espaço mas devagar demais: bate pra não cair.
-    const stall = createFlapGlide(5);
-    for (let i = 0; i < 60 * 4; i++)
-      stepFlapGlide(stall, sp, cruiseCtx(sp, { wantFlap: false, speed: sp.minSpeed * 0.9 }), 1 / 60);
-    expect(stall.phase).toBe('burst');
+    for (let i = 0; i < 24; i++) // 0,4 s
+      r = stepFlapGlide(st, sp, cruiseCtx(sp), 1 / 60);
+    expect(r.physicsEnvelope).toBeGreaterThan(0.9);
   });
 
-  test('bounding flight: segurando Espaço sobe na rajada, desce no planeio, sem despencar', () => {
+  test('forçado (decolagem/flare/susto) entra em rajada já, com física', () => {
+    const sp = speciesById('pombo');
+    const st = createFlapGlide(5);
+    for (let i = 0; i < 60 * 6 && st.phase !== 'glide'; i++)
+      stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60);
+    expect(st.phase).toBe('glide');
+    const r = stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false, forced: true }), 1 / 60);
+    expect(r.phase).toBe('burst');
+    expect(r.justStartedBurst).toBe(true);
+    let last = r;
+    for (let i = 0; i < 40; i++)
+      last = stepFlapGlide(st, sp, cruiseCtx(sp, { wantFlap: false, forced: true }), 1 / 60);
+    expect(last.physicsEnvelope).toBeGreaterThan(0.9);
+  });
+
+  test('sem energia o botão continua batendo (visual cheio, força reduzida)', () => {
+    const sp = speciesById('pombo');
+    const st = createFlapGlide(9);
+    let r: any;
+    for (let i = 0; i < 60 * 3; i++)
+      r = stepFlapGlide(st, sp, cruiseCtx(sp, { energy: 0 }), 1 / 60);
+    expect(r.phase).toBe('burst');
+    expect(r.envelope).toBeGreaterThan(0.95);       // bate sempre
+    expect(r.physicsEnvelope).toBeGreaterThan(0.35); // cansado, não parado
+    expect(r.physicsEnvelope).toBeLessThan(0.6);
+  });
+
+  test('integração: segurar sobe e ganha velocidade; soltar plana descendo devagar', () => {
     const sp = speciesById('pombo');
     const s = newFlight(0, 60, 0, 0); s.speed = sp.cruise;
     const cycle = createFlapGlide(11);
-    let vySignChanges = 0, prevSign = 0, minY = s.y, maxY = s.y;
-    for (let i = 0; i < 60 * 24; i++) {
+    for (let i = 0; i < 60 * 8; i++) {
       const r = stepFlapGlide(cycle, sp, cruiseCtx(sp, { speed: s.speed }), 1 / 60);
-      stepFlight(s, { turn: 0, pitch: 0, flap: r.envelope, dive: false }, sp, 1 / 60, 100);
-      const sign = Math.sign(s.vy);
-      if (prevSign !== 0 && sign !== 0 && sign !== prevSign) vySignChanges++;
-      if (sign !== 0) prevSign = sign;
-      minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y);
+      stepFlight(s, { turn: 0, pitch: 0, flap: r.physicsEnvelope, dive: false }, sp, 1 / 60, 100);
     }
-    expect(vySignChanges).toBeGreaterThan(6); // sobe-e-desce do ciclo
-    expect(s.y).toBeGreaterThan(52);          // não despenca em cruzeiro
-    expect(maxY - minY).toBeGreaterThan(1.5); // ondulação visível
-    expect(s.speed).toBeGreaterThan(sp.minSpeed);
+    expect(s.y).toBeGreaterThan(66);            // batida contínua sustenta e sobe
+    expect(s.speed).toBeGreaterThan(sp.cruise); // e empurra
     expect(s.speed).toBeLessThanOrEqual(sp.maxSpeed);
+    const yRelease = s.y;
+    for (let i = 0; i < 60 * 8; i++) {
+      const r = stepFlapGlide(cycle, sp,
+        cruiseCtx(sp, { wantFlap: false, speed: s.speed }), 1 / 60);
+      stepFlight(s, { turn: 0, pitch: 0, flap: r.physicsEnvelope, dive: false }, sp, 1 / 60, 100);
+    }
+    expect(s.y).toBeLessThan(yRelease - 3);  // planeio perde altura
+    expect(s.y).toBeGreaterThan(yRelease - 16); // mas devagar, sem despencar
+    expect(s.speed).toBeGreaterThan(sp.minSpeed);
   });
 });
 
@@ -139,7 +174,7 @@ describe('suavidade do voo (anti-flicker)', () => {
       // Limiar por segundo: a asa pode varrer rápido batendo, mas
       // sem descontinuidade (salto seria > 1 rad num frame só).
       expect(maxJump / dt, `${fps}fps`).toBeLessThan(34);
-      expect(maxEnvJump, `${fps}fps`).toBeLessThan(0.22);
+      expect(maxEnvJump, `${fps}fps`).toBeLessThan(0.32); // ataque rápido do botão
     }
   });
 

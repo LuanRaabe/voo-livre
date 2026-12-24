@@ -1,7 +1,8 @@
 // Física arcade do voo: matemática pura, testável sem navegador.
 import type { Species } from './species';
-// flap: envelope contínuo do ciclo bater/planar (build 15) —
-// 0 = planeio, 1 = rajada cheia. Boolean antigo ainda aceito.
+// flap: envelope FÍSICO da batida (build 16) — 1 = botão segurado
+// batendo sem parar, 0 = planeio (o ciclo automático sem botão é
+// só animação e não entra aqui). Boolean antigo ainda aceito.
 export interface FlightInput { turn: number; pitch: number; flap: boolean | number; dive: boolean; }
 export interface FlightState {
   x: number; y: number; z: number;
@@ -32,23 +33,25 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
   const targetPitch = input.pitch * 0.62 + (input.dive ? -0.85 : 0);
   s.pitch += (clamp(targetPitch, -0.95, 0.7) - s.pitch) * damp(3.2);
   // Velocidade: mergulho acelera, subida freia, asa batendo empurra.
-  // O empurrão/sustentação seguem o envelope do ciclo: na rajada
-  // empurra mais forte (compensa o planeio), no planeio só o
-  // arrasto — a média em cruzeiro fica como a batida contínua de
-  // antes, mas com o sobe-e-desce do bounding flight.
-  const envelope = energy > 0
-    ? clamp(typeof input.flap === 'number' ? input.flap : input.flap ? 1 : 0, 0, 1.25)
-    : 0;
+  // Build 16: envelope 1 é batida CONTÍNUA do botão (antes era a
+  // rajada que compensava o planeio do ciclo, por isso os ganhos
+  // eram ~2,5× maiores). Segurando em nível ele sobe de leve e
+  // ganha velocidade sem estourar; soltando, plana perdendo altura
+  // devagar. Energia não zera mais a batida aqui — quem decide a
+  // força (cansado = 45%) é o stepFlapGlide.
+  void energy;
+  const envelope = clamp(
+    typeof input.flap === 'number' ? input.flap : input.flap ? 1 : 0, 0, 1.25);
   const flapping = envelope > 0.35;
   const gravityAccel = -Math.sin(s.pitch) * 13;
   let accel = gravityAccel + (sp.cruise - s.speed) * 0.35;
-  accel += sp.flapPower * 0.85 * envelope * 1.3;
+  accel += sp.flapPower * 0.34 * envelope;
   if (input.dive) accel += 9;
   s.speed = clamp(s.speed + accel * dt, 4, sp.maxSpeed + (input.dive ? 9 : 0));
   // Sustentação: planar perde altura devagar; stall suave se devagar demais.
   const stall = clamp((sp.minSpeed - s.speed) / sp.minSpeed, 0, 1);
   if (stall > 0) s.pitch -= stall * dt * 1.4;
-  const lift = sp.flapPower * 0.72 * envelope * 1.45;
+  const lift = sp.flapPower * 0.36 * envelope;
   const sink = sp.sink * (0.55 + stall * 2.4) * clamp(sp.cruise / Math.max(6, s.speed), 0.6, 1.8);
   // vy suavizado (build 15): antes era atribuído direto e cada
   // troca rajada/planeio (ou de pitch) dava um tranco vertical.

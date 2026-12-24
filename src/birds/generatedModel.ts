@@ -1,10 +1,13 @@
 // Aves geradas (Hunyuan3D) — pombo, corvo e gaivota pelo MESMO
 // código de animação (build 15 unificou o pombo, que tinha uma
 // cópia própria em pigeonModel.ts; agora lá só mora a config).
-// Malha simplificada p/ ~2.500 tri, segmentada com saias de
-// sobreposição e tampas em todas as juntas (zero arestas de
-// borda), cabeça endireitada, asas em dois segmentos (ombro +
-// ponta: batida com atraso, dobra em dois tempos).
+// Build 16 reconstruiu as três do GLB original (veredito do Luan:
+// o ajuste da build 15 ficou "bem porco"): ~6.000 tri com peso de
+// importância por região, Taubin, asa/perna espelhadas, pintura
+// por vértice em gradiente e sombreamento SUAVE (flat shading era
+// metade do visual estilhaçado). Segmentação com sobreposição
+// mínima e tampas em todas as juntas (zero arestas de borda),
+// cabeça endireitada, asas em dois segmentos (ombro + ponta).
 //
 // Build 15 (feedback do Luan no aparelho: penas espetando, olhos
 // fora do corpo, pescoço torto, voo flickando):
@@ -28,16 +31,16 @@ import type { BirdPose } from './animation';
 import { foldCurves, blinkAmount, wingFlapAngles } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { mergeParts, Part } from '../world/mergeGeo';
-import { CROW_VERTS_B64, CROW_VERT_SCALE, CROW_PARTS } from './crowData';
-import { GULL_VERTS_B64, GULL_VERT_SCALE, GULL_PARTS } from './gullData';
+import { CROW_VERTS_B64, CROW_COLORS_B64, CROW_VERT_SCALE, CROW_PARTS } from './crowData';
+import { GULL_VERTS_B64, GULL_COLORS_B64, GULL_VERT_SCALE, GULL_PARTS } from './gullData';
 
 export interface GeneratedPartData {
   pivot: [number, number, number]; tris: number;
-  indexB64: string; colorB64: string;
+  indexB64: string;
 }
 export interface GeneratedBirdConfig {
   kind: string;
-  vertsB64: string; vertScale: number;
+  vertsB64: string; colorsB64: string; vertScale: number;
   parts: Record<string, GeneratedPartData>;
   meshScale: number;
   meshOffset: [number, number, number];
@@ -62,7 +65,8 @@ export interface GeneratedBirdConfig {
 // ficava pra fora da silhueta, "olho fora do corpo").
 export const CROW_CONFIG: GeneratedBirdConfig = {
   kind: 'corvo-hunyuan',
-  vertsB64: CROW_VERTS_B64, vertScale: CROW_VERT_SCALE, parts: CROW_PARTS,
+  vertsB64: CROW_VERTS_B64, colorsB64: CROW_COLORS_B64,
+  vertScale: CROW_VERT_SCALE, parts: CROW_PARTS,
   // Envergadura final ~1,12 m (sp.scale 0,57); offset sobe a malha
   // p/ os pés encostarem na superfície com STAND_HEIGHT fixo.
   meshScale: 0.76, meshOffset: [0, 0.15, -0.05],
@@ -73,13 +77,14 @@ export const CROW_CONFIG: GeneratedBirdConfig = {
     { center: [-0.082, 0.302, 0.190], dir: [0.408, 0.099, 0.908] },
     { center: [-0.314, 0.315, 0.040], dir: [-0.971, 0.099, -0.218] },
   ],
-  eyeR: 0.09, eyeColor: 0x2b1a12,
+  eyeR: 0.082, eyeColor: 0x3a2415,
   roughness: 0.62, metalness: 0.18, // brilho azul/roxo do corvo
   openSpan: 2.58,
 };
 export const GULL_CONFIG: GeneratedBirdConfig = {
   kind: 'gaivota-hunyuan',
-  vertsB64: GULL_VERTS_B64, vertScale: GULL_VERT_SCALE, parts: GULL_PARTS,
+  vertsB64: GULL_VERTS_B64, colorsB64: GULL_COLORS_B64,
+  vertScale: GULL_VERT_SCALE, parts: GULL_PARTS,
   // Envergadura final ~1,34 m (sp.scale 0,64): asas mais longas
   // que as do corvo/pombo, corpo esguio mas fofo.
   meshScale: 0.82, meshOffset: [0, 0.21, -0.04],
@@ -90,7 +95,7 @@ export const GULL_CONFIG: GeneratedBirdConfig = {
     { center: [-0.095, 0.302, 0.193], dir: [0.219, 0.099, 0.971] },
     { center: [-0.269, 0.302, 0.004], dir: [-0.908, 0.099, -0.407] },
   ],
-  eyeR: 0.09, eyeColor: 0x241611,
+  eyeR: 0.082, eyeColor: 0x241611,
   roughness: 0.8, metalness: 0.02,
   openSpan: 2.56,
 };
@@ -128,8 +133,8 @@ function tuckSkirt(cfg: GeneratedBirdConfig, name: string, pos: Float32Array) {
     const outer = name.includes('Outer');
     const u = [side * cfg.wingRestU[0], cfg.wingRestU[1], cfg.wingRestU[2]];
     const ul = Math.hypot(u[0], u[1], u[2]);
-    const thresh = outer ? 0.05 : 0.16;
-    const amount = outer ? 0.26 : 0.34;
+    const thresh = outer ? 0.05 : 0.24;
+    const amount = outer ? 0.3 : 0.52;
     for (let i = 0; i < pos.length; i += 3) {
       const s = (pos[i] * u[0] + pos[i + 1] * u[1] + pos[i + 2] * u[2]) / ul;
       const t = smooth01((thresh - s) / 0.4);
@@ -153,10 +158,17 @@ function partGeometries(cfg: GeneratedBirdConfig): Record<string, any> {
   for (let i = 0; i < q.length; i++) verts[i] = q[i] / cfg.vertScale;
   const geos: Record<string, any> = {};
   const srgb = new THREE.Color();
+  const vertCols = decodeB64(cfg.colorsB64);
+  // Cor por vértice convertida uma vez (sRGB -> linear).
+  const linCols = new Float32Array((verts.length / 3) * 3);
+  for (let v = 0; v < verts.length / 3; v++) {
+    srgb.setRGB(vertCols[v * 3] / 255, vertCols[v * 3 + 1] / 255,
+      vertCols[v * 3 + 2] / 255, THREE.SRGBColorSpace);
+    linCols[v * 3] = srgb.r; linCols[v * 3 + 1] = srgb.g; linCols[v * 3 + 2] = srgb.b;
+  }
   for (const [name, part] of Object.entries(cfg.parts)) {
     const iraw = decodeB64(part.indexB64);
     const idx = new Uint16Array(iraw.buffer, iraw.byteOffset, iraw.byteLength / 2);
-    const cols = decodeB64(part.colorB64);
     const pos = new Float32Array(idx.length * 3);
     const col = new Float32Array(idx.length * 3);
     const [px, py, pz] = part.pivot;
@@ -165,24 +177,33 @@ function partGeometries(cfg: GeneratedBirdConfig): Record<string, any> {
       pos[c * 3] = verts[v] - px;
       pos[c * 3 + 1] = verts[v + 1] - py;
       pos[c * 3 + 2] = verts[v + 2] - pz;
-      const f = Math.floor(c / 3) * 3;
-      let r = cols[f], g = cols[f + 1], b = cols[f + 2];
-      // Gola iridescente do pombo: o limite verde/roxo por face
-      // virava um zigzag espetado no pescoço (build 15). Misturar
-      // as cores saturadas da gola com o cinza do corpo mantém o
-      // brilho sem o recorte de papel picado.
-      if (cfg.kind === 'pombo-hunyuan' && r < 130 && (g > r + 45 || b > r + 45)) {
-        r = r * 0.55 + 138 * 0.45; g = g * 0.55 + 158 * 0.45; b = b * 0.55 + 178 * 0.45;
-      }
-      // Cor da malha é sRGB; converter p/ linear (senão sai lavado).
-      srgb.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
-      col[c * 3] = srgb.r; col[c * 3 + 1] = srgb.g; col[c * 3 + 2] = srgb.b;
+      col[c * 3] = linCols[v]; col[c * 3 + 1] = linCols[v + 1]; col[c * 3 + 2] = linCols[v + 2];
     }
     tuckSkirt(cfg, name, pos);
+    // Normais SUAVES (build 16): acumuladas por vértice da malha
+    // indexada antes de expandir — a superfície lê como pelúcia
+    // facetada leve, não como vidro quebrado do flat shading.
+    const acc = new Float32Array(verts.length);
+    for (let c = 0; c + 2 < idx.length; c += 3) {
+      const a = c * 3, b = (c + 1) * 3, d = (c + 2) * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+      const vx = pos[d] - pos[a], vy = pos[d + 1] - pos[a + 1], vz = pos[d + 2] - pos[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const k of [c, c + 1, c + 2]) {
+        const v = idx[k] * 3;
+        acc[v] += nx; acc[v + 1] += ny; acc[v + 2] += nz;
+      }
+    }
+    const nor = new Float32Array(idx.length * 3);
+    for (let c = 0; c < idx.length; c++) {
+      const v = idx[c] * 3;
+      const l = Math.hypot(acc[v], acc[v + 1], acc[v + 2]) || 1;
+      nor[c * 3] = acc[v] / l; nor[c * 3 + 1] = acc[v + 1] / l; nor[c * 3 + 2] = acc[v + 2] / l;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
     geos[name] = geo;
   }
   geoCache.set(cfg.kind, geos);
@@ -192,7 +213,7 @@ function generatedMaterial(cfg: GeneratedBirdConfig): any {
   let mat = matCache.get(cfg.kind);
   if (!mat) {
     mat = new THREE.MeshStandardMaterial({
-      vertexColors: true, flatShading: true,
+      vertexColors: true, flatShading: false,
       roughness: cfg.roughness, metalness: cfg.metalness,
       transparent: false, opacity: 1, depthWrite: true, side: THREE.FrontSide,
     });
@@ -208,11 +229,17 @@ function generatedMaterial(cfg: GeneratedBirdConfig): any {
 // horizontal e normal DORSAL (asa deitada — build 15; antes a
 // normal era a coluna e a asa voava em pé, como uma barbatana).
 // Dobra: ponta pra trás junto ao flanco, normal pra fora.
-function wingQuat(side: number, restU: number[], uT: number[], nT: number[]): any {
+function wingQuat(side: number, restU: number[], uT: number[], nT: number[],
+                  mirrored = false): any {
   const mir = (v: number[]) => new THREE.Vector3(side * v[0], v[1], v[2]);
   const u0 = mir(restU).normalize();
   const n0 = mir([0, 0, 1]);
   const v0 = new THREE.Vector3().crossVectors(n0, u0).normalize();
+  // Asa espelhada no pipeline (build 16: direita é espelho da
+  // esquerda nas 3 aves): a corda do repouso vem invertida; sem
+  // refletir a base, o painel dobra pro lado errado (leque no
+  // flanco e envergadura torta no planeio).
+  if (mirrored) v0.negate();
   const nn0 = new THREE.Vector3().crossVectors(u0, v0).normalize();
   const u = mir(uT).normalize();
   const v = new THREE.Vector3().crossVectors(mir(nT).normalize(), u).normalize();
@@ -268,22 +295,31 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   const wingR = mkWing('R');
   const wingL = mkWing('L');
 
-  // Olhos com pupila e brilho, um pivô por olho no centro dele:
-  // piscar/dormir achata em Y sem deslocar o olho.
-  const ball = (w = 12, h = 9) => new THREE.SphereGeometry(1, w, h);
+  // Olhos achatados e embutidos (build 16): calota sobre a
+  // superfície da cabeça, não esfera colada pra fora da silhueta
+  // (o "olho fora do corpo" das builds 14/15). O grupo é orientado
+  // pela direção do olhar; pupila e brilho são calotas menores na
+  // frente. Piscar/dormir achata em Y sem deslocar o olho.
+  const ball = (w = 14, h = 10) => new THREE.SphereGeometry(1, w, h);
   const eyeGroups: any[] = [];
   for (const e of cfg.eyes) {
     const eye = new THREE.Group();
-    eye.position.set(e.center[0], e.center[1], e.center[2]);
     const d = new THREE.Vector3(e.dir[0], e.dir[1], e.dir[2]).normalize();
     const r = cfg.eyeR;
+    // Centro medido na malha fica ~0,5r dentro da superfície;
+    // avançar 0,45r põe a calota rente à cabeça, sem enterrar
+    // (build 16, medido na malha nova) nem saltar pra fora.
+    eye.position.set(
+      e.center[0] + d.x * r * 0.45,
+      e.center[1] + d.y * r * 0.45,
+      e.center[2] + d.z * r * 0.45);
+    eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
     const parts: Part[] = [
-      { geo: ball(12, 9), color: cfg.eyeColor, s: [r, r * 1.05, r] },
-      { geo: ball(9, 7), color: 0x14161c,
-        p: [d.x * r * 0.55, d.y * r * 0.55, d.z * r * 0.55], s: [r * 0.5, r * 0.56, r * 0.5] },
+      { geo: ball(14, 10), color: cfg.eyeColor, s: [r, r * 1.08, r * 0.52] },
+      { geo: ball(10, 8), color: 0x14161c,
+        p: [0, 0, r * 0.34], s: [r * 0.5, r * 0.56, r * 0.3] },
       { geo: ball(7, 5), color: 0xffffff,
-        p: [d.x * r * 0.8, r * 0.34, d.z * r * 0.8],
-        s: [r * 0.2, r * 0.2, r * 0.2] },
+        p: [r * 0.3, r * 0.38, r * 0.5], s: [r * 0.17, r * 0.17, r * 0.12] },
     ];
     const mesh = new THREE.Mesh(mergeParts(parts), mat);
     mesh.castShadow = false;
@@ -294,17 +330,17 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
 
   // Orientações-alvo dos segmentos (referencial da malha).
   const DORSAL = [0, 0.69, -0.72];
-  const qFlightR = wingQuat(1, cfg.wingRestU, [1, 0.02, -0.05], DORSAL);
+  const qFlightR = wingQuat(1, cfg.wingRestU, [1, 0.02, -0.05], DORSAL, true);
   const qFlightL = wingQuat(-1, cfg.wingRestU, [1, 0.02, -0.05], DORSAL);
   // Dobra colada no flanco (build 15: ponta mais pra baixo/trás e
   // menos cruzada sobre o rabo — antes abria como saia espetada).
-  const qFoldInnerR = wingQuat(1, cfg.wingRestU, [0.06, -0.62, -0.78], [0.90, -0.25, -0.35]);
-  const qFoldInnerL = wingQuat(-1, cfg.wingRestU, [0.06, -0.62, -0.78], [0.90, -0.25, -0.35]);
-  const qFoldOuterR = wingQuat(1, cfg.wingRestU, [-0.02, -0.48, -0.88], [0.90, -0.12, -0.40]);
-  const qFoldOuterL = wingQuat(-1, cfg.wingRestU, [-0.02, -0.48, -0.88], [0.90, -0.12, -0.40]);
-  const qUpR = wingQuat(1, cfg.wingRestU, [0.40, 0.88, 0.10], [0.10, 0.30, 0.95]);
+  const qFoldInnerR = wingQuat(1, cfg.wingRestU, [0.12, -0.50, -0.85], [0.93, -0.29, 0.30], true);
+  const qFoldInnerL = wingQuat(-1, cfg.wingRestU, [0.12, -0.50, -0.85], [0.93, -0.29, 0.30]);
+  const qFoldOuterR = wingQuat(1, cfg.wingRestU, [0.02, -0.40, -0.92], [1.0, 0.0, 0.05], true);
+  const qFoldOuterL = wingQuat(-1, cfg.wingRestU, [0.02, -0.40, -0.92], [1.0, 0.0, 0.05]);
+  const qUpR = wingQuat(1, cfg.wingRestU, [0.40, 0.88, 0.10], [0.10, 0.30, 0.95], true);
   const qUpL = wingQuat(-1, cfg.wingRestU, [0.40, 0.88, 0.10], [0.10, 0.30, 0.95]);
-  const qUpOuterR = wingQuat(1, cfg.wingRestU, [0.26, 0.93, 0.02], [0.08, 0.30, 0.95]);
+  const qUpOuterR = wingQuat(1, cfg.wingRestU, [0.26, 0.93, 0.02], [0.08, 0.30, 0.95], true);
   const qUpOuterL = wingQuat(-1, cfg.wingRestU, [0.26, 0.93, 0.02], [0.08, 0.30, 0.95]);
   const spineAxis = new THREE.Vector3(0, 0.72, 0.69).normalize();
   const dorsalAxis = new THREE.Vector3(0, 0.69, -0.72).normalize();
@@ -329,7 +365,7 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
 
   const animate = (t: number, pose: BirdPose, dt = 1 / 60) => {
     const step = Math.max(0, Math.min(dt, 0.05));
-    sm.flap = approach(sm.flap, pose.flapAmount, 10, step);
+    sm.flap = approach(sm.flap, pose.flapAmount, 14, step); // botão responde já
     sm.rate = approach(sm.rate, pose.flapRate, 7, step);
     sm.fold = approach(sm.fold, pose.fold, 8, step);
     sm.spread = approach(sm.spread, pose.tailSpread, 6, step);
@@ -382,7 +418,7 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
       // Dobra recolhe o ombro pra dentro do flanco (build 15).
       const tuck = shoulder * (1 - liftK);
       w.inner.position.set(
-        w.base.x - side * 0.09 * tuck,
+        w.base.x - side * 0.13 * tuck,
         w.base.y - 0.02 * tuck,
         w.base.z - 0.03 * tuck);
       // Ombro: voo -> dobra (primeiro tempo) ou levanta pra coçar.
@@ -408,7 +444,7 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
       // pra fora da silhueta do flanco (build 15).
       const innerScale = 1 - 0.06 * shoulder * (1 - liftK);
       w.inner.scale.setScalar(innerScale);
-      w.outer.scale.setScalar(1 - 0.16 * elbow * (1 - liftK));
+      w.outer.scale.setScalar(1 - 0.10 * elbow * (1 - liftK));
     };
     setWing(wingR, 1, sm.liftR, qFlightR, qFoldInnerR, qFoldOuterR, qUpR, qUpOuterR);
     setWing(wingL, -1, sm.liftL, qFlightL, qFoldInnerL, qFoldOuterL, qUpL, qUpOuterL);
@@ -493,7 +529,8 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
         - swing + sm.legStep * 0.5 * stepSign
         - lift * 0.5 - sm.hop * 0.4 + sm.crouch * 0.25 + sm.swim * 0.9;
       leg.position.y = cfg.legPivotY + lift * 0.09 + sm.hop * 0.04
-        + (1 - fold) * (1 - sm.legs) * 0.1; // recolhe pra dentro da barriga
+        + (1 - fold) * (1 - sm.legs) * 0.17; // recolhe pra dentro da barriga
+      leg.scale.setScalar(1 - (1 - fold) * (1 - sm.legs) * 0.28);
     };
     setLeg(legR, 0, 1);
     setLeg(legL, Math.PI, -1);

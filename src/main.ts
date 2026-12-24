@@ -364,8 +364,12 @@ const startle = createStartleState();
 let startleStep = stepStartle(startle, 0);
 // Build 15: ciclo bater/planar, impacto na parede (bonk) e
 // interpolação do render entre passos fixos (anti-judder).
+// Build 16: botão manda na asa — flapEnvelope é o visual (ciclo de
+// vida sem botão), flapPhysics é o que a física/energia obedecem
+// (só botão segurado ou reação forçada).
 const flapCycle = createFlapGlide(7);
 let flapEnvelope = 1;
+let flapPhysics = 0;
 const bonk = createBonkState();
 let bonkStep = stepBonk(bonk, 0);
 let prevFlight: FlightState = { ...flight };
@@ -465,7 +469,7 @@ for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setMani
     orbitYaw: followCam.orbitYaw, zoom: followCam.zoom,
     x: flight.x, y: flight.y, z: flight.z, heading: flight.heading,
     species: species.id, model: bird?.kind || null, build: BUILD_LABEL,
-    flapEnvelope, flapPhase: flapCycle.phase,
+    flapEnvelope, flapPhysics, flapPhase: flapCycle.phase,
     startle: startleStep.factor, bonk: bonkStep.factor, speed: flight.speed,
     surface: collision ? surfaceWithCars(flight.x, flight.z, flight.y) : null,
   }),
@@ -580,7 +584,8 @@ async function startGame(sel: MenuSelection) {
   flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
   bonk.active = 0; bonk.cooldown = 0; bonk.recoilX = 0; bonk.recoilZ = 0;
-  flapCycle.phase = 'burst'; flapCycle.t = 0; flapCycle.envelope = 1; flapEnvelope = 1;
+  flapCycle.phase = 'burst'; flapCycle.t = 0; flapCycle.envelope = 1;
+  flapCycle.prevWantFlap = false; flapEnvelope = 1; flapPhysics = 0;
   prevFlight = { ...flight };
   settleRemaining = 0; settleSpeed = 0; flapTakeoffArmed = true;
   idle.idleTime = 0; idle.sleeping = false; idle.sleepBlend = 0; idle.gesture = null;
@@ -719,6 +724,7 @@ function update(dt: number) {
       flight.pitch *= 0.9; flight.bank *= 0.9;
       flappingNow = false;
       flapEnvelope += (0 - flapEnvelope) * (1 - Math.exp(-6 * dt));
+      flapPhysics = 0;
       flare += (0 - flare) * Math.min(1, dt * 6);
       hunger.update(dt, false, species.staminaDrain);
       // Mundo miúdo no chão: copa de árvore empurra na queda;
@@ -764,9 +770,10 @@ function update(dt: number) {
     }
     const controlScale = Math.min(
       takeoffStep.controlScale, startleStep.controlScale, bonkStep.controlScale);
-    // Ciclo bater/planar (build 15): segurar Espaço em cruzeiro
-    // alterna rajada e planeio; subir bate contínuo; soltar ou
-    // mergulhar plana. Decolagem/flare/susto/bonk forçam rajada.
+    // Botão manda na asa (build 16): segurar bate sempre, sem o
+    // ciclo interromper; sem apertar, o ciclo bater/planar é só
+    // animação de vida (visual), a física plana. Decolagem/flare/
+    // susto/bonk forçam rajada visual + física.
     const cycle = stepFlapGlide(flapCycle, species, {
       wantFlap: input.flap,
       climbing: input.pitch > 0.35,
@@ -777,10 +784,11 @@ function update(dt: number) {
       minSpeed: species.minSpeed, energy: hunger.energy,
     }, dt);
     flapEnvelope = cycle.envelope;
+    flapPhysics = cycle.physicsEnvelope;
     const fi = {
       turn: input.turn * controlScale,
       pitch: input.pitch * controlScale,
-      flap: flapEnvelope as boolean | number,
+      flap: flapPhysics as boolean | number,
       dive: input.dive && controlScale > 0.8,
     };
     if (takeoffStep.burst > 0) // rajada da decolagem empina
@@ -792,9 +800,9 @@ function update(dt: number) {
     if (mode === 'landing') {
       fi.pitch = Math.max(fi.pitch, -0.12);
       // Flare é visual + freio (applyLandingFlare): sustentação
-      // cheia da rajada impediria o toque; no pouso o envelope
-      // físico é só o que o jogador pedir segurando Espaço.
-      fi.flap = input.flap ? Math.min(flapEnvelope, 0.55) : 0;
+      // cheia impediria o toque; no pouso a física é só o que o
+      // jogador pedir segurando o botão, e mesmo assim limitada.
+      fi.flap = input.flap ? Math.min(flapPhysics, 0.55) : 0;
     }
     const prevY = flight.y; // altura antes do passo: distingue pouso de parede
     flappingNow = stepFlight(flight, fi, species, dt, hunger.energy);
@@ -813,7 +821,7 @@ function update(dt: number) {
       flight.x += bonk.recoilX * dt;
       flight.z += bonk.recoilZ * dt;
     }
-    hunger.update(dt, flapEnvelope, species.staminaDrain);
+    hunger.update(dt, flapPhysics, species.staminaDrain); // energia só gasta no botão
     // Som de asa acompanha a batida: uma por ciclo de asa na
     // rajada (frequência da espécie), nada no planeio.
     const rapidFlap = flare > 0.3 || takeoffStep.burst > 0 ||
@@ -1078,7 +1086,7 @@ function render(dt: number, alpha = 1) {
   followCam.update(dt, { x: rx, y: ry, z: rz }, rHeading, rPitch, flight.speed,
     mode === 'landed' || mode === 'falling', {
       now: simTime,
-      strongFlap: flapEnvelope > 0.7 && flight.speed > species.cruise * 0.9,
+      strongFlap: flapPhysics > 0.7 && flight.speed > species.cruise * 0.9,
       groundAt: (x, z) => collision!.surfaceAt(x, z, flight.y + 6),
     });
   sound.setWind(flight.speed, mode !== 'landed');

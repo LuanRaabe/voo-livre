@@ -13,7 +13,9 @@ import { speciesById } from '../birds/species';
 import { createBirdModel, BirdModel } from '../birds/birdModel';
 import { createCarModel, spinCarWheels, applyCarColor, WHEEL_R } from '../gameplay/cars';
 import { createPedestrianGlb, type PedestrianModel } from '../gameplay/pedestrianModel';
-import { assetMesh, cloneAsset, applyVariantUV, ASSET_METRICS } from '../assets/glbAssets';
+import {
+  assetMesh, cloneAsset, applyVariantUV, ASSET_METRICS, assetLoaded,
+} from '../assets/glbAssets';
 import { createFoodModel, foodAnimTransform } from '../gameplay/food';
 import { createPoopDropMesh, createPoopSplashMesh } from '../gameplay/poop';
 import {
@@ -53,7 +55,7 @@ const PART_LABELS: Record<string, string> = {
   trunk: 'Tronco', trunkDark: 'Tronco escuro', leaf: 'Folhas',
   leafLight: 'Folhas claras', leafDark: 'Folhas escuras',
   sand: 'Areia', chair: 'Cadeira', chairDark: 'Cadeira escura',
-  skin: 'Pele', skinDark: 'Pele (sombra)', hair: 'Cabelo',
+  skinDark: 'Pele (sombra)', hair: 'Cabelo',
   shirt: 'Camiseta', shirtDark: 'Camiseta (sombra)', shorts: 'Bermuda',
   shortsDark: 'Bermuda (sombra)', flipflop: 'Chinelo',
   emblem: 'Emblema', emblemCore: 'Emblema (centro)',
@@ -94,7 +96,7 @@ export class ModelViewer {
   private radius = 1;
   private autoRotate = false;
   private lastView = '3/4';
-  private bboxSize = { x: 1, y: 1, z: 1 };
+  private bboxSize = { x: 0, y: 0, z: 0 };
   private totalTris = 0;
   private drawCalls = 0;
   private buildToken = 0;
@@ -218,13 +220,16 @@ export class ModelViewer {
     this.makeEffects();
     this.renderModelList();
     this.bindControls();
-    this.buildModel(true);
+    // Build 31: o construtor roda antes do preload dos GLBs.
+    // Não montar modelo aqui — montar gerava um placeholder
+    // oculto com metadados falsos no DOM. O palco nasce em
+    // estado "carregando" e open()/refreshAfterAssets() montam
+    // o modelo real quando os arquivos chegam.
+    this.renderLoadingState();
   }
 
   // ---------- abertura / estado público (probe) ----------
   open() {
-    // Build 30: reconstrói ao abrir — o construtor roda antes do
-    // preload dos GLBs e montaria placeholder.
     this.buildModel(true);
     this.isOpen = true;
     this.el.style.display = 'grid';
@@ -235,15 +240,40 @@ export class ModelViewer {
     this.isOpen = false;
     this.el.style.display = 'none';
   }
+  // Chamado quando o preload termina: se o modelo selecionado
+  // estava esperando o GLB, monta o real mesmo com o debug
+  // fechado, pra nenhum metadado de placeholder sobreviver.
+  refreshAfterAssets() {
+    if (!this.obj) this.buildModel(true);
+  }
   state() {
+    const assetId = this.model.assetId ||
+      (this.model.kind === 'glb' || this.model.kind === 'car' ||
+       this.model.kind === 'pedestrian' ? this.model.sourceId : null);
+    const metrics = assetId ? ASSET_METRICS[assetId] : undefined;
     return {
       open: this.isOpen, model: this.model.id, modelName: this.model.name,
+      asset: assetId, lod: !!this.model.lod,
+      loaded: !!this.obj,
       animation: this.animationId, variant: this.variantId,
       playing: this.playing, speed: this.speed, time: this.animT,
       view: this.lastView, yaw: this.yaw, pitch: this.pitch,
       distance: this.distance, autoRotate: this.autoRotate,
-      tris: this.totalTris, drawCalls: this.drawCalls,
+      // tris = palco inteiro (inclui olhos/anel/guarda-corpo extra);
+      // assetTris = GLB renderizado; uniqueTris = arquivo.
+      tris: this.totalTris, stageTris: this.totalTris,
+      assetTris: metrics ? metrics.tris : null,
+      uniqueTris: metrics ? metrics.uniqueTris : null,
+      uniquePrimitives: metrics ? metrics.uniquePrimitives : null,
+      drawCalls: this.drawCalls,
+      carSpin: this.carSpin,
+      pedestrianClip: this.afk ? this.afk.player.clipName : null,
+      pedestrianTime: this.afk ? this.afk.player.time : null,
       parts: this.parts.map(p => p.id),
+      partDetails: this.parts.map(p => ({
+        id: p.id, label: p.label, tris: p.tris,
+        meshes: p.meshes.length,
+      })),
       dimensions: { ...this.bboxSize },
       highlighted: this.highlighted ? this.highlighted.id : null,
       build: BUILD_LABEL,
@@ -296,10 +326,25 @@ export class ModelViewer {
     this.builtKind = m.kind;
     this.builtSource = m.sourceId;
     const vi = parseInt(this.variantId, 10) || 0;
+    const requiredAsset = m.assetId ||
+      (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian'
+        ? m.sourceId
+        : m.kind === 'procedural' && m.sourceId === 'guarda-corpo'
+          ? 'pier' : null);
+    if (requiredAsset && !assetLoaded(requiredAsset)) {
+      // GLB ainda carregando: palco vazio com estado explícito,
+      // nunca placeholder disfarçado de modelo.
+      this.parts = [];
+      this.totalTris = 0;
+      this.drawCalls = 0;
+      this.bboxSize = { x: 0, y: 0, z: 0 };
+      this.renderLoadingState();
+      return;
+    }
     switch (m.kind) {
       case 'bird': {
         const sp = speciesById(m.sourceId);
-        this.bird = createBirdModel(sp);
+        this.bird = createBirdModel(sp, { lod: !!m.lod });
         this.obj = this.bird.group;
         this.driver = new BirdAnimationDriver(sp, this.animationId);
         break;
@@ -500,17 +545,41 @@ export class ModelViewer {
     });
   }
 
+  private renderLoadingState() {
+    const m = this.model;
+    (this.el.querySelector('#dbg-info-name') as HTMLElement).textContent = m.name;
+    (this.el.querySelector('#dbg-info') as HTMLElement).innerHTML = `
+      <div><span>Origem</span><strong>${m.origin}</strong></div>
+      <div><span>Estado</span><strong>Carregando GLB…</strong></div>
+      <p>${m.note}</p>`;
+    const anim = m.animations.find(a => a.id === this.animationId);
+    (this.el.querySelector('#dbg-anim-desc') as HTMLElement).textContent =
+      anim ? anim.description : '';
+    this.renderAnimations();
+    this.renderVariants();
+    this.renderParts();
+    this.syncModelSelection();
+  }
+
   private renderInfo() {
+    if (!this.obj) { this.renderLoadingState(); return; }
     const m = this.model;
     const anim = m.animations.find(a => a.id === this.animationId);
     const variant = m.variants.find(v => v.id === this.variantId);
     (this.el.querySelector('#dbg-info-name') as HTMLElement).textContent = m.name;
     const dims = `${fmtM(this.bboxSize.x)} × ${fmtM(this.bboxSize.y)} × ${fmtM(this.bboxSize.z)}`;
     let extra = '';
-    const metrics = ASSET_METRICS[m.sourceId];
+    const assetId = m.assetId ||
+      (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian'
+        ? m.sourceId : '');
+    const metrics = assetId ? ASSET_METRICS[assetId] : undefined;
     if (metrics) {
       const kb = (n: number) => (n / 1024).toFixed(0) + ' KB';
-      extra = `<div><span>Arquivo</span><strong>GLB ${kb(metrics.bytes)} · atlas 256² · 1 material</strong></div>` +
+      extra = `<div><span>Triângulos do GLB</span><strong>${fmt(metrics.tris)} renderizados · ${metrics.drawCalls} draw call${metrics.drawCalls > 1 ? 's' : ''}</strong></div>` +
+        (metrics.uniqueTris !== metrics.tris
+          ? `<div><span>No arquivo</span><strong>${fmt(metrics.uniqueTris)} tri únicos · ${metrics.uniquePrimitives} primitivas (malha reutilizada)</strong></div>`
+          : '') +
+        `<div><span>Arquivo</span><strong>${assetId}.glb · ${kb(metrics.bytes)} · atlas 256² · 1 material</strong></div>` +
         (metrics.beforeTris
           ? `<div><span>Antes</span><strong>${fmt(metrics.beforeTris)} tri` +
             (metrics.beforeChars
@@ -527,7 +596,7 @@ export class ModelViewer {
     }
     (this.el.querySelector('#dbg-info') as HTMLElement).innerHTML = `
       <div><span>Origem</span><strong>${m.origin}</strong></div>
-      <div><span>Triângulos</span><strong>${fmt(this.totalTris)}</strong></div>
+      <div><span>Triângulos no palco</span><strong>${fmt(this.totalTris)} · ${this.drawCalls} draw call${this.drawCalls > 1 ? 's' : ''}</strong></div>
       <div><span>Dimensões L×A×P</span><strong>${dims}</strong></div>
       ${extra}
       <div><span>Variante</span><strong>${variant ? variant.name : '-'}</strong></div>
@@ -655,9 +724,10 @@ export class ModelViewer {
   }
   private selectVariant(id: string) {
     if (this.model.kind === 'bird') {
-      // Variante da ave = trocar de espécie sem sair da tela.
+      // Variante da ave = trocar de espécie sem sair da tela,
+      // preservando modelo cheio vs LOD.
       const keepAnim = this.animationId;
-      this.select('ave-' + id);
+      this.select('ave-' + id + (this.model.lod ? '-lod' : ''));
       if (this.model.animations.some(a => a.id === keepAnim))
         this.selectAnimation(keepAnim);
       return;

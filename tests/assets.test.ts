@@ -1,9 +1,10 @@
-// Assets GLB (build 30): todos os modelos migrados pro pipeline
-// do carro — GLB real fora do bundle, 1 material com atlas de
-// paleta 256², AO em COLOR_0, variantes por coluna do atlas,
-// orçamento de triângulos declarado e métricas batendo com o
-// arquivo. Substitui propModels/carPilot/afk tests das builds
-// anteriores (dados embutidos removidos).
+// Assets GLB (builds 30-31): todos os modelos migrados pro
+// pipeline do carro — GLB real fora do bundle, 1 material com
+// atlas de paleta 256², AO em COLOR_0, variantes por coluna do
+// atlas, orçamento de triângulos declarado e métricas batendo
+// com o arquivo. Build 31: pintura orgânica por face (sem
+// interpolar UV entre células do atlas), classes do pedestre
+// sem deslocamento e métricas únicas vs renderizadas.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 import { ASSET_NAMES } from '../src/assets/glbAssets';
@@ -26,8 +27,36 @@ function glbTris(gltf: any): number {
       tris += gltf.accessors[prim.indices].count / 3;
   return tris;
 }
+function glbPrimitives(gltf: any): number {
+  return gltf.meshes.reduce(
+    (sum: number, mesh: any) => sum + mesh.primitives.length, 0);
+}
+// Lê um accessor numérico simples (UV uint16 / índice) do binário.
+function readAccessor(buf: any, gltf: any, index: number): number[][] {
+  const acc = gltf.accessors[index];
+  const view = gltf.bufferViews[acc.bufferView];
+  const jsonLen = buf.readUInt32LE(12);
+  const binStart = 20 + jsonLen + 8;
+  const start = binStart + (view.byteOffset || 0) + (acc.byteOffset || 0);
+  const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type as string] || 1;
+  const out: number[][] = [];
+  for (let i = 0; i < acc.count; i++) {
+    const row: number[] = [];
+    for (let c = 0; c < comps; c++) {
+      const size = acc.componentType === 5126 || acc.componentType === 5125
+        ? 4 : acc.componentType === 5121 ? 1 : 2;
+      const at = start + (i * comps + c) * size;
+      row.push(acc.componentType === 5126 ? buf.readFloatLE(at)
+        : acc.componentType === 5125 ? buf.readUInt32LE(at)
+        : acc.componentType === 5121 ? buf.readUInt8(at)
+        : buf.readUInt16LE(at));
+    }
+    out.push(row);
+  }
+  return out;
+}
 
-describe('GLBs da build 30', () => {
+describe('GLBs das builds 30-31', () => {
   test('todos os assets existem, 1 material, atlas embutido, AO', () => {
     for (const name of ASSET_NAMES) {
       expect(existsSync(`assets/${name}.glb`), name).toBe(true);
@@ -44,10 +73,19 @@ describe('GLBs da build 30', () => {
       const m = ASSET_METRICS[name];
       expect(m, name).toBeDefined();
       expect(m.bytes, name).toBe(buf.length);
-      // carro: roda é 1 malha instanciada 4× — métrica conta o
-      // renderizado; os demais batem com o arquivo.
-      if (name === 'carro') expect(m.tris).toBeGreaterThan(glbTris(gltf));
-      else expect(m.tris, name).toBe(glbTris(gltf));
+      // uniqueTris/uniquePrimitives = arquivo; tris/drawCalls =
+      // renderizado. Carro: roda é 1 malha reutilizada 4×.
+      expect(m.uniqueTris, name).toBe(glbTris(gltf));
+      expect(m.uniquePrimitives, name).toBe(glbPrimitives(gltf));
+      if (name === 'carro') {
+        expect(m.tris).toBe(3464);
+        expect(m.uniqueTris).toBe(2876);
+        expect(m.drawCalls).toBe(5);
+        expect(m.uniquePrimitives).toBe(2);
+      } else {
+        expect(m.tris, name).toBe(m.uniqueTris);
+        expect(m.drawCalls, name).toBe(m.uniquePrimitives);
+      }
       expect(m.tris, name).toBeLessThanOrEqual(m.budget);
       expect(gltf.extras.tris, name).toBe(m.tris);
     }
@@ -123,10 +161,76 @@ describe('GLBs da build 30', () => {
       expect(predioNames).toContain(part);
   });
 
+  test('orgânicos: UV constante por face (sem manchas arco-íris)', () => {
+    // Build 30 pintava ave por vértice e o triângulo interpolava
+    // UV atravessando o atlas; pedestre deslocava as classes.
+    // Build 31: cada face orgânica usa uma célula só.
+    for (const name of ['pombo', 'corvo', 'gaivota',
+                        'pombo-lod', 'corvo-lod', 'gaivota-lod',
+                        'pedestre']) {
+      const { buf, gltf } = parseGlb(name);
+      const prim = gltf.meshes[0].primitives[0];
+      const uv = readAccessor(buf, gltf, prim.attributes.TEXCOORD_0);
+      const index = readAccessor(buf, gltf, prim.indices)
+        .map(row => row[0]);
+      expect(index.length % 3, name).toBe(0);
+      for (let i = 0; i < index.length; i += 3) {
+        const a = uv[index[i]], b = uv[index[i + 1]], c = uv[index[i + 2]];
+        expect(b, `${name} face ${i / 3}`).toEqual(a);
+        expect(c, `${name} face ${i / 3}`).toEqual(a);
+      }
+    }
+  });
+
+  test('asas simétricas: decimação não dilui peso de um lado', () => {
+    // Regressão vista pelo Luan: cluster espacial misturava a asa
+    // direita com o corpo, ela perdia peso dominante e animava
+    // espetada ("asa quebrada") enquanto a esquerda dobrava.
+    // Build 31 separa clusters por osso dominante.
+    for (const name of ['pombo', 'corvo', 'gaivota',
+                        'pombo-lod', 'corvo-lod', 'gaivota-lod']) {
+      const { buf, gltf } = parseGlb(name);
+      const prim = gltf.meshes[0].primitives[0];
+      const pos = readAccessor(buf, gltf, prim.attributes.POSITION);
+      const joints = readAccessor(buf, gltf, prim.attributes.JOINTS_0);
+      const weights = readAccessor(buf, gltf, prim.attributes.WEIGHTS_0);
+      // Deduplica cantos da pintura por face pela posição exata.
+      const byPos = new Map<string, { p: number[]; w: number[]; n: number }>();
+      pos.forEach((p, i) => {
+        const key = p.map(v => v.toFixed(6)).join(',');
+        let row = byPos.get(key);
+        if (!row) { row = { p, w: new Array(9).fill(0), n: 0 }; byPos.set(key, row); }
+        row.n++;
+        joints[i].forEach((bone, k) => { row!.w[bone] += weights[i][k] / 255; });
+      });
+      const verts = [...byPos.values()].map(r => ({
+        p: r.p, w: r.w.map(v => v / r.n),
+      }));
+      const side = (a: number, b: number) => {
+        const rows = verts.map(v => ({ ...v, wing: v.w[a] + v.w[b] }));
+        const dom = rows.filter(v => v.wing > 0.5);
+        return {
+          dom: dom.length,
+          sum: rows.reduce((s, v) => s + v.wing, 0),
+          cx: dom.reduce((s, v) => s + v.p[0], 0) / dom.length,
+          cy: dom.reduce((s, v) => s + v.p[1], 0) / dom.length,
+        };
+      };
+      const r = side(2, 3), l = side(4, 5);
+      expect(Math.min(r.dom, l.dom) / Math.max(r.dom, l.dom), name)
+        .toBeGreaterThan(0.65);
+      expect(Math.min(r.sum, l.sum) / Math.max(r.sum, l.sum), name)
+        .toBeGreaterThan(0.72);
+      expect(Math.abs(Math.abs(r.cx) - Math.abs(l.cx)), name).toBeLessThan(0.11);
+      expect(Math.abs(r.cy - l.cy), name).toBeLessThan(0.09);
+    }
+  });
+
   test('catálogo debug: modelos novos, sem duplicatas antigas', () => {
     const ids = DEBUG_MODELS.map(m => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const expected of ['ave-pombo', 'ave-corvo', 'ave-gaivota',
+      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
       'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
       'predio', 'pier', 'carro', 'pedestre', 'comida-pizza',
       'comida-fritas'])
@@ -134,5 +238,10 @@ describe('GLBs da build 30', () => {
     for (const gone of ['carro-piloto', 'pedestre-afk', 'ave-afk-pombo'])
       expect(ids).not.toContain(gone);
     expect(ids.some(id => id.includes('afk'))).toBe(false);
+    // Os 18 GLBs são inspecionáveis no debug, um a um.
+    const covered = new Set(DEBUG_MODELS.map(m => m.assetId ||
+      (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian'
+        ? m.sourceId : null)).filter(Boolean));
+    expect([...covered].sort()).toEqual([...ASSET_NAMES].sort());
   });
 });

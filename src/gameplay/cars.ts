@@ -15,6 +15,7 @@ export const CAR_COLORS = [0xe83224, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x7
 interface Car {
   group: any; state: CarState; splatUntil: number; brakeUntil: number;
   spin: number; px: number; pz: number; // giro acumulado das rodas
+  variant: number;
 }
 // Rodas do GLB: centros locais e raio (tools/car-pilot).
 export const WHEEL_X = 0.86, WHEEL_Y = 0.355, WHEEL_Z = 1.34, WHEEL_R = 0.34;
@@ -113,11 +114,11 @@ export class Cars {
     this.dummy.rotation.order = 'YXZ';
     this.group.add(this.wheels);
   }
-  private makeCar(): any {
+  private makeCar(): { group: any; variant: number } {
     // GLB oficial por variante de atlas; rodas são
     // instanciadas à parte e giram (ver update).
     const variant = Math.floor(Math.random() * CAR_COLORS.length);
-    return createCarModel(variant);
+    return { group: createCarModel(variant), variant };
   }
   update(dt: number, t: number, px: number, pz: number, bird?: BirdNear, crossingPeds: CrossingPedestrian[] = []) {
     let tries = 0;
@@ -128,10 +129,10 @@ export class Cars {
         Math.random() < 0.5 ? 1 : -1, 8 + Math.random() * 6,
         Math.random() < 0.5 ? 'x' : 'z');
       if (!state) continue;
-      const group = this.makeCar(); this.group.add(group);
+      const { group, variant } = this.makeCar(); this.group.add(group);
       group.position.set(state.x, 0, state.z);
       group.rotation.y = state.heading;
-      this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0, spin: 0, px: state.x, pz: state.z });
+      this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0, spin: 0, px: state.x, pz: state.z, variant });
     }
     for (const c of [...this.cars]) {
       const s = c.state;
@@ -177,6 +178,13 @@ export class Cars {
     }
     this.wheels.count = wi;
     this.wheels.instanceMatrix.needsUpdate = true;
+  }
+  // Estado pra validação/probe: posição, variante e giro das rodas.
+  snapshot() {
+    return this.cars.map(c => ({
+      x: c.state.x, z: c.state.z, heading: c.state.heading,
+      speed: c.state.speed, spin: c.spin, variant: c.variant,
+    }));
   }
   // Corpos dinâmicos pro pássaro bater / pousar no teto.
   bodies(t: number) {

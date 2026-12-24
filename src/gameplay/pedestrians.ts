@@ -67,6 +67,7 @@ export function pedestrianWalkPose(t: number, phase: number, mode: PedestrianAni
 interface Ped {
   group: any; walker: PedestrianWalker; phase: number;
   afk: PedestrianModel; walkClip: string; mode: string; animAcc: number;
+  variant: number;
 }
 const clamp = (v: number, a: number, b: number) =>
   Math.max(a, Math.min(b, v));
@@ -84,6 +85,7 @@ export class Pedestrians {
     return {
       group: afk.group, walker, phase: Math.random() * 6,
       afk, walkClip, mode: 'walk', animAcc: Math.random() * 0.1,
+      variant,
     };
   }
   // tier = qualidade automática (core/quality.ts): tier alto
@@ -141,6 +143,15 @@ export class Pedestrians {
       p.group.rotation.set(pose.rx, w.heading + pose.ry, pose.rz);
       p.group.scale.set(pose.sx, pose.sy, 1);
     }
+  }
+  // Estado pra validação/probe: posição, roupa, clip e tempo.
+  snapshot() {
+    return this.peds.map(p => ({
+      x: p.walker.x, z: p.walker.z, heading: p.walker.heading,
+      speed: p.walker.speed, mode: p.mode, variant: p.variant,
+      clip: p.afk.player.clipName, clipTime: p.afk.player.time,
+      walkClip: p.walkClip,
+    }));
   }
   // Quem está sobre a zebra agora (pro carro frear).
   crossingPositions(): CrossingPosition[] {

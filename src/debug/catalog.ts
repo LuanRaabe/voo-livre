@@ -1,9 +1,11 @@
-// Catálogo do menu de debug (build 30): TODOS os modelos usados
-// no jogo e suas animações/variantes, numa lista só que alimenta
-// a tela do viewer e os testes. Build 30 migrou todos os assets
-// pro pipeline do carro (GLB + atlas de paleta + AO assado);
-// cada modelo GLB mostra as métricas antes/depois na nota.
-// Só metadados — a construção usa as fábricas reais do jogo.
+// Catálogo do menu de debug (builds 30-31): TODOS os modelos
+// usados no jogo e suas animações/variantes, numa lista só que
+// alimenta a tela do viewer e os testes. Build 30 migrou todos
+// os assets pro pipeline do carro (GLB + atlas de paleta + AO
+// assado); build 31 inclui também os 3 GLBs LOD das aves, pra
+// os 18 arquivos serem inspecionáveis um a um. Cada modelo GLB
+// mostra as métricas antes/depois na nota. Só metadados — a
+// construção usa as fábricas reais do jogo.
 import { SPECIES } from '../birds/species';
 import { BIRD_ANIMATION_DEFS } from './birdAnimations';
 import { CAR_COLORS } from '../gameplay/cars';
@@ -23,6 +25,8 @@ export interface DebugModel {
   id: string; name: string; group: string; origin: string;
   kind: DebugModelKind;
   sourceId: string; // espécie / asset / comida / procedural de origem
+  assetId?: string; // GLB exato quando difere da fonte (LOD, fritas)
+  lod?: boolean;
   note: string;
   animations: DebugAnimation[];
   variants: DebugVariant[];
@@ -35,7 +39,10 @@ const staticAnim: DebugAnimation[] = [{
 const colorVariants = (colors: number[], names: string[]): DebugVariant[] =>
   colors.map((color, i) => ({ id: String(i), name: names[i] || ('Variante ' + (i + 1)), color }));
 
-// Nota de métricas antes/depois do asset migrado (build 30).
+// Nota de métricas antes/depois do asset migrado (builds 30-31).
+// tris/drawCalls são os renderizados; uniqueTris/uniquePrimitives
+// são os gravados no arquivo. Só diferem quando uma malha é
+// reutilizada por vários nós (roda do carro ×4).
 export function metricsNote(asset: string): string {
   const m = ASSET_METRICS[asset];
   if (!m) return '';
@@ -46,25 +53,51 @@ export function metricsNote(asset: string): string {
         ? ` e ${Math.round(m.beforeChars / 1024)} KB de base64 no bundle.`
         : ' embutidos.')
     : '';
-  return `GLB: ${m.tris.toLocaleString('pt-BR')} tri, ${m.drawCalls} draw ` +
-    `call${m.drawCalls > 1 ? 's' : ''}, ${kb} KB fora do bundle, ` +
-    `1 material, AO assado.${before}`;
+  const unique = m.uniqueTris !== m.tris
+    ? ` No arquivo são ${m.uniqueTris.toLocaleString('pt-BR')} tri ` +
+      `únicos em ${m.uniquePrimitives} primitivas (malha reutilizada).`
+    : '';
+  return `GLB renderizado: ${m.tris.toLocaleString('pt-BR')} tri, ` +
+    `${m.drawCalls} draw call${m.drawCalls > 1 ? 's' : ''}, ` +
+    `${kb} KB fora do bundle, 1 material, AO assado.${unique}${before}`;
 }
 
-const birdModels: DebugModel[] = SPECIES.map(sp => ({
-  id: 'ave-' + sp.id,
-  name: sp.name,
-  group: 'Aves',
-  origin: 'GLB decimado do original (Hunyuan3D) + animação por código',
-  kind: 'bird' as const,
-  sourceId: sp.id,
-  note: sp.tagline + ' Mesmo modelo do jogador; bots usam o LOD. ' +
-    metricsNote(sp.id),
-  animations: BIRD_ANIMATION_DEFS
+const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
+  const animations = BIRD_ANIMATION_DEFS
     .filter(a => !a.gullOnly || sp.waterLanding)
-    .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description })),
-  variants: SPECIES.map(s => ({ id: s.id, name: s.name, color: s.colors.body })),
-}));
+    .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description }));
+  const variants = SPECIES.map(s => ({ id: s.id, name: s.name, color: s.colors.body }));
+  return [
+    {
+      id: 'ave-' + sp.id,
+      name: sp.name,
+      group: 'Aves',
+      origin: 'GLB decimado do original (Hunyuan3D) + animação por código',
+      kind: 'bird' as const,
+      sourceId: sp.id,
+      assetId: sp.id,
+      note: sp.tagline + ' Mesmo modelo do jogador; bots usam o LOD. ' +
+        metricsNote(sp.id),
+      animations,
+      variants,
+    },
+    {
+      id: 'ave-' + sp.id + '-lod',
+      name: sp.name + ' (LOD dos bots)',
+      group: 'Aves',
+      origin: 'GLB LOD decimado do original + animação por código',
+      kind: 'bird' as const,
+      sourceId: sp.id,
+      assetId: sp.id + '-lod',
+      lod: true,
+      note: 'Versão leve que os outros pássaros usam no mundo, com ' +
+        'a mesma skin de 9 ossos e as mesmas animações. ' +
+        metricsNote(sp.id + '-lod'),
+      animations,
+      variants,
+    },
+  ];
+});
 
 const glbModels: DebugModel[] = [
   {
@@ -226,6 +259,8 @@ const foodModels: DebugModel[] = Object.keys(FOOD_LABEL).map(kind => ({
     : 'Procedural (primitivas fundidas + anel de destaque)',
   kind: 'food' as const,
   sourceId: kind,
+  assetId: kind === 'pizza' ? 'pizza'
+    : kind === 'fritas' ? 'comida-praia' : undefined,
   note: 'Flutua e gira no mundo pra ser enxergada de longe; radar aponta pra ela. ' +
     (kind === 'pizza' ? metricsNote('pizza')
       : kind === 'fritas' ? metricsNote('comida-praia') : ''),

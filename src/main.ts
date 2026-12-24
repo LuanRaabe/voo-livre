@@ -43,7 +43,9 @@ import { ModelViewer } from './debug/modelViewer';
 import { DEBUG_MODELS } from './debug/catalog';
 import { Hud } from './ui/hud';
 import { TouchControls } from './ui/touchControls';
-import { preloadAssets, assetsError } from './assets/glbAssets';
+import {
+  preloadAssets, assetsError, ASSET_NAMES, assetLoaded,
+} from './assets/glbAssets';
 
 const $ = (id: string) => document.getElementById(id)!;
 window.addEventListener('error', e => {
@@ -171,6 +173,9 @@ const followCam = new FollowCamera(camera);
 let bots: Bots | null = null;
 const assetsReady = preloadAssets().then(() => {
   bots = new Bots(10); scene.add(bots.group);
+  // Debug pode ter sido selecionado antes do preload: troca o
+  // estado "carregando" pelo modelo real (build 31).
+  modelViewer.refreshAfterAssets();
   if (assetsError) hud.toast('Algum modelo não carregou — veja o debug', simTime);
 });
 const food = new FoodSystem(); scene.add(food.group);
@@ -514,6 +519,46 @@ function closeDebug() {
     followCam.orbitYaw = yaw; followCam.orbitPitch = pitch; followCam.zoom = zoom;
     followCam.endDrag(simTime);
   },
+  // Validação instrumentada (build 31): FPS/draw calls/triângulos
+  // do último render, qualidade, chunks, assets e NPCs. Só leitura.
+  performance: () => {
+    let objects = 0, meshes = 0, instancedMeshes = 0, instances = 0;
+    scene.traverse((o: any) => {
+      objects++;
+      if (o.isMesh) meshes++;
+      if (o.isInstancedMesh) {
+        instancedMeshes++;
+        instances += o.count || 0;
+      }
+    });
+    return {
+      build: BUILD_LABEL,
+      screen: state.state, mode,
+      city: currentManifest?.pattern || null,
+      seed: currentManifest?.seed || null,
+      fps,
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      points: renderer.info.render.points,
+      lines: renderer.info.render.lines,
+      pixelRatio: renderer.getPixelRatio(),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      quality: quality.settings,
+      chunksActive: streamer ? streamer.activeCount : 0,
+      chunksData: streamer ? streamer.dataMap.size : 0,
+      position: { x: flight.x, y: flight.y, z: flight.z },
+      heading: flight.heading, speed: flight.speed,
+      scene: { objects, meshes, instancedMeshes, instances },
+      assetsLoaded: ASSET_NAMES.filter(name => assetLoaded(name)),
+      assetsError,
+      fetchFallback,
+    };
+  },
+  npcs: () => ({
+    cars: cars ? cars.snapshot() : [],
+    pedestrians: peds ? peds.snapshot() : [],
+    bots: bots ? bots.positions() : [],
+  }),
   // Menu de debug (build 17): probe abre, troca modelo/animação/
   // vista e lê o estado sem clicar na tela inteira.
   debug: {
@@ -531,7 +576,8 @@ function closeDebug() {
     stepFrame: () => { modelViewer.stepFrame(); return modelViewer.state(); },
     state: () => modelViewer.state(),
     models: () => DEBUG_MODELS.map(m => ({
-      id: m.id, name: m.name, group: m.group,
+      id: m.id, name: m.name, group: m.group, kind: m.kind,
+      source: m.sourceId, asset: m.assetId || null, lod: !!m.lod,
       animations: m.animations.map(a => a.id),
       variants: m.variants.map(v => v.id),
     })),
@@ -1189,7 +1235,7 @@ function render(dt: number, alpha = 1) {
     drawMinimap($('minimap') as HTMLCanvasElement, currentManifest, flight);
   }
   hud.debug(debugOn
-    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls}\nchunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${fetchFallback ? 'fallback memória' : 'JSON'})\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
+    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${fetchFallback ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
     : null);
   renderer.render(scene, camera);
 }

@@ -18,6 +18,7 @@ describe('catálogo do menu de debug (build 17)', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const expected of [
       'ave-pombo', 'ave-corvo', 'ave-gaivota',
+      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
       'barraca', 'palmeira', 'guarda-sol', 'carro', 'pedestre',
       'arvore', 'arbusto', 'banco', 'poste', 'lixeira',
       'guarda-corpo', 'predio', 'pier',
@@ -25,13 +26,15 @@ describe('catálogo do menu de debug (build 17)', () => {
       'comida-peixe', 'comida-resto', 'comida-pipoca',
       'nuvem', 'coco',
     ]) expect(ids).toContain(expected);
-    expect(DEBUG_MODELS.length).toBeGreaterThanOrEqual(24);
+    expect(DEBUG_MODELS.length).toBeGreaterThanOrEqual(27);
   });
 
   test('fonte de cada modelo existe de verdade no jogo', () => {
     for (const m of DEBUG_MODELS) {
       if (m.kind === 'bird')
         expect(SPECIES.some(s => s.id === m.sourceId), m.id).toBe(true);
+      if (m.assetId)
+        expect(ASSET_METRICS[m.assetId], m.id).toBeDefined();
       if (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian')
         expect(ASSET_METRICS[m.sourceId], m.id).toBeDefined();
       if (m.kind === 'food')
@@ -66,12 +69,16 @@ describe('catálogo do menu de debug (build 17)', () => {
       'idle-cocar-asa', 'idle-ciscar', 'idle-pulinho', 'idle-sacudir',
       'sono', 'piscar'];
     for (const sp of SPECIES) {
-      const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id)!;
-      const anims = m.animations.map(a => a.id);
-      for (const r of required) expect(anims, sp.id).toContain(r);
-      expect(anims.includes('nado'), sp.id).toBe(sp.waterLanding);
-      // Variante da ave = trocar de espécie na mesma tela.
-      expect(m.variants.map(v => v.id)).toEqual(SPECIES.map(s => s.id));
+      for (const suffix of ['', '-lod']) {
+        const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id + suffix)!;
+        const anims = m.animations.map(a => a.id);
+        for (const r of required) expect(anims, m.id).toContain(r);
+        expect(anims.includes('nado'), m.id).toBe(sp.waterLanding);
+        // Variante da ave = trocar de espécie na mesma tela.
+        expect(m.variants.map(v => v.id)).toEqual(SPECIES.map(s => s.id));
+        expect(m.assetId).toBe(sp.id + suffix);
+        expect(!!m.lod).toBe(suffix === '-lod');
+      }
     }
   });
 });

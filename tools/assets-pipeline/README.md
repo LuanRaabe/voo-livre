@@ -1,4 +1,4 @@
-# Pipeline de assets (build 30)
+# Pipeline de assets (builds 30-31)
 
 Todos os modelos do jogo são GLBs gerados aqui, no mesmo pipeline
 aprovado no carro piloto (builds 26–29): forma fiel à referência,
@@ -14,7 +14,7 @@ python3 build_assets.py
 ```
 
 Isso reescreve `assets/*.glb`, `src/assets/assetMetrics.ts` e o
-preview comparativo `referencias/preview-build30-assets.png`.
+preview comparativo `referencias/preview-build31-assets.png`.
 O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
 `build_assets.py` só mede o arquivo.
 

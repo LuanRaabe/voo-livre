@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Build 30 — migração de TODOS os assets pro pipeline do carro
-(aprovado pelo Luan: "Ficou perfeito... trabalha nos outros assets
-... a mesma instrução que você deu pra melhorar o carro").
+"""Pipeline de assets do Voo Livre (build 30, corrigido na 31).
+
+Build 30 migrou todos os assets pro pipeline do carro aprovado
+pelo Luan. Build 31 corrige a pintura dos orgânicos (aves por
+face, classes do pedestre sem deslocamento) e registra nas
+métricas os triângulos únicos do arquivo além dos renderizados
+(no carro a malha da roda é reutilizada 4×).
 
 Cada asset: forma fiel à referência (arredondada onde ela é
 arredondada), UV + atlas de paleta 256² compartilhado (1 material),
@@ -10,11 +14,12 @@ variantes por coluna do atlas, orçamento de triângulos declarado,
 métricas antes/depois pro debug. Carro segue em tools/car-pilot/.
 
 Saídas: assets/<nome>.glb + src/assets/assetMetrics.ts +
-referencias/preview-build30-assets.png (conferência visual).
+referencias/preview-build31-assets.png (conferência visual).
 Uso: bun tools/assets-pipeline/extract.ts && python3 tools/assets-pipeline/build_assets.py
 """
 import json
 import math
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +50,29 @@ BEFORE = {
     'pizza': {'tris': 0, 'embeddedChars': 0},
     'comida-praia': {'tris': 0, 'embeddedChars': 0},
 }
+
+
+def glb_unique_counts(path):
+    """Triângulos/primitivas únicos gravados no arquivo.
+
+    Diferem dos renderizados quando uma malha é reutilizada por
+    vários nós (roda do carro ×4). O debug mostra os dois números
+    pra métrica não parecer divergente do GLB.
+    """
+    data = path.read_bytes()
+    json_len = struct.unpack('<I', data[12:16])[0]
+    gltf = json.loads(data[20:20 + json_len])
+    tris = 0
+    primitives = 0
+    for mesh in gltf.get('meshes', []):
+        for prim in mesh.get('primitives', []):
+            primitives += 1
+            if 'indices' in prim:
+                tris += gltf['accessors'][prim['indices']]['count'] // 3
+            else:
+                pos = prim['attributes']['POSITION']
+                tris += gltf['accessors'][pos]['count'] // 3
+    return tris, primitives
 
 
 def render_preview(items, out_path, cols=4, cell=360):
@@ -137,7 +165,7 @@ def main():
         nodes.append(w.add_node(node_name, mesh=mesh_idx,
                                 scale=[0.001] * 3))
     root = w.add_node('pier', children=nodes)
-    w.extras = {'build': 30, 'tris': total_tris, 'drawCalls': 2,
+    w.extras = {'build': 31, 'tris': total_tris, 'drawCalls': 2,
                 'atlas': '256x256 paleta compartilhada',
                 'ao': 'COLOR_0 assado por vértice',
                 'variantBandRows': atlas.band, 'budget': 800}
@@ -168,7 +196,7 @@ def main():
                                 translation=[0, y, 0], scale=[0.001] * 3))
         y += height
     root = w.add_node('predio', children=nodes)
-    w.extras = {'build': 30, 'tris': total_tris, 'drawCalls': 4,
+    w.extras = {'build': 31, 'tris': total_tris, 'drawCalls': 4,
                 'atlas': '256x256 paleta compartilhada',
                 'ao': 'COLOR_0 assado por vértice',
                 'variantBandRows': atlas.band, 'budget': 2400,
@@ -221,13 +249,18 @@ def main():
         base = name.replace('-lod', '')
         info['beforeTris'] = BEFORE.get(base, {}).get('tris', 0)
         info['beforeChars'] = BEFORE.get(base, {}).get('embeddedChars', 0)
+        unique_tris, unique_primitives = glb_unique_counts(
+            ASSETS / f'{name}.glb')
+        info['uniqueTris'] = unique_tris
+        info['uniquePrimitives'] = unique_primitives
 
     ts = ('// Gerado por tools/assets-pipeline/build_assets.py '
-          '(build 30) — não editar na mão.\n'
+          '(build 31) — não editar na mão.\n'
           '// Métricas antes/depois de cada asset migrado pro pipeline\n'
           '// do carro (GLB + atlas de paleta + AO assado), pro debug.\n'
           'export interface AssetMetrics {\n'
           '  tris: number; bytes: number; drawCalls: number;\n'
+          '  uniqueTris: number; uniquePrimitives: number;\n'
           '  budget?: number; variantBandRows: number;\n'
           '  beforeTris: number; beforeChars: number;\n'
           '  verts?: number; before?: number; clips?: string[];\n'
@@ -237,7 +270,7 @@ def main():
     (ROOT / 'src/assets/assetMetrics.ts').write_text(ts)
 
     out = render_preview(previews,
-                         ROOT / 'referencias/preview-build30-assets.png')
+                         ROOT / 'referencias/preview-build31-assets.png')
     print('preview', out)
     print(json.dumps(metrics, indent=1))
 

@@ -1,8 +1,9 @@
-// Gerado por tools/assets-pipeline/build_assets.py (build 30) — não editar na mão.
+// Gerado por tools/assets-pipeline/build_assets.py (build 31) — não editar na mão.
 // Métricas antes/depois de cada asset migrado pro pipeline
 // do carro (GLB + atlas de paleta + AO assado), pro debug.
 export interface AssetMetrics {
   tris: number; bytes: number; drawCalls: number;
+  uniqueTris: number; uniquePrimitives: number;
   budget?: number; variantBandRows: number;
   beforeTris: number; beforeChars: number;
   verts?: number; before?: number; clips?: string[];
@@ -16,7 +17,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 2,
     "budget": 1600,
     "beforeTris": 17086,
-    "beforeChars": 224504
+    "beforeChars": 224504,
+    "uniqueTris": 1594,
+    "uniquePrimitives": 1
   },
   "palmeira": {
     "tris": 748,
@@ -26,7 +29,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 1,
     "budget": 1200,
     "beforeTris": 10000,
-    "beforeChars": 132824
+    "beforeChars": 132824,
+    "uniqueTris": 748,
+    "uniquePrimitives": 1
   },
   "guarda-sol": {
     "tris": 435,
@@ -36,7 +41,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 2,
     "budget": 1200,
     "beforeTris": 10078,
-    "beforeChars": 129240
+    "beforeChars": 129240,
+    "uniqueTris": 435,
+    "uniquePrimitives": 1
   },
   "arvore": {
     "tris": 1076,
@@ -46,7 +53,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 3,
     "budget": 1200,
     "beforeTris": 0,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 1076,
+    "uniquePrimitives": 1
   },
   "banco": {
     "tris": 300,
@@ -56,7 +65,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 2,
     "budget": 800,
     "beforeTris": 0,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 300,
+    "uniquePrimitives": 1
   },
   "poste": {
     "tris": 616,
@@ -66,7 +77,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 1,
     "budget": 800,
     "beforeTris": 0,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 616,
+    "uniquePrimitives": 1
   },
   "pizza": {
     "tris": 1228,
@@ -76,7 +89,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 1,
     "budget": 1300,
     "beforeTris": 0,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 1228,
+    "uniquePrimitives": 1
   },
   "comida-praia": {
     "tris": 484,
@@ -86,7 +101,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "variantBandRows": 1,
     "budget": 800,
     "beforeTris": 0,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 484,
+    "uniquePrimitives": 1
   },
   "pier": {
     "tris": 534,
@@ -95,7 +112,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "budget": 800,
     "variantBandRows": 1,
     "beforeTris": 0,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 534,
+    "uniquePrimitives": 2
   },
   "predio": {
     "tris": 2093,
@@ -104,78 +123,92 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "budget": 2400,
     "variantBandRows": 2,
     "beforeTris": 0,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 2093,
+    "uniquePrimitives": 4
   },
   "pombo": {
-    "tris": 2869,
+    "tris": 2824,
     "before": 10539,
-    "verts": 1210,
+    "verts": 3343,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 58220,
+    "bytes": 122176,
     "budget": 3500,
     "beforeTris": 10539,
-    "beforeChars": 190044
+    "beforeChars": 190044,
+    "uniqueTris": 2824,
+    "uniquePrimitives": 1
   },
   "pombo-lod": {
-    "tris": 911,
+    "tris": 894,
     "before": 10539,
-    "verts": 329,
+    "verts": 1096,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 19880,
+    "bytes": 42940,
     "budget": 1200,
     "beforeTris": 10539,
-    "beforeChars": 190044
+    "beforeChars": 190044,
+    "uniqueTris": 894,
+    "uniquePrimitives": 1
   },
   "corvo": {
-    "tris": 2826,
+    "tris": 2815,
     "before": 10667,
-    "verts": 959,
+    "verts": 2003,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 50084,
+    "bytes": 81408,
     "budget": 3500,
     "beforeTris": 10667,
-    "beforeChars": 183144
+    "beforeChars": 183144,
+    "uniqueTris": 2815,
+    "uniquePrimitives": 1
   },
   "corvo-lod": {
-    "tris": 903,
+    "tris": 910,
     "before": 10667,
-    "verts": 267,
+    "verts": 638,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 17756,
+    "bytes": 28980,
     "budget": 1200,
     "beforeTris": 10667,
-    "beforeChars": 183144
+    "beforeChars": 183144,
+    "uniqueTris": 910,
+    "uniquePrimitives": 1
   },
   "gaivota": {
-    "tris": 2848,
+    "tris": 2835,
     "before": 10541,
-    "verts": 1091,
+    "verts": 2657,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 54432,
+    "bytes": 101480,
     "budget": 3500,
     "beforeTris": 10541,
-    "beforeChars": 194708
+    "beforeChars": 194708,
+    "uniqueTris": 2835,
+    "uniquePrimitives": 1
   },
   "gaivota-lod": {
-    "tris": 875,
+    "tris": 924,
     "before": 10541,
-    "verts": 301,
+    "verts": 1022,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 18768,
+    "bytes": 40896,
     "budget": 1200,
     "beforeTris": 10541,
-    "beforeChars": 194708
+    "beforeChars": 194708,
+    "uniqueTris": 924,
+    "uniquePrimitives": 1
   },
   "pedestre": {
-    "tris": 2338,
+    "tris": 2392,
     "before": 10000,
-    "verts": 2658,
+    "verts": 1611,
     "drawCalls": 1,
     "variantBandRows": 10,
     "clips": [
@@ -188,10 +221,12 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
       "Sitting_Idle",
       "Rest Pose"
     ],
-    "bytes": 210596,
+    "bytes": 179316,
     "budget": 2500,
     "beforeTris": 10000,
-    "beforeChars": 0
+    "beforeChars": 0,
+    "uniqueTris": 2392,
+    "uniquePrimitives": 1
   },
   "carro": {
     "tris": 3464,
@@ -200,6 +235,8 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "budget": 3500,
     "variantBandRows": 2,
     "beforeTris": 10570,
-    "beforeChars": 130216
+    "beforeChars": 130216,
+    "uniqueTris": 2876,
+    "uniquePrimitives": 2
   }
 };

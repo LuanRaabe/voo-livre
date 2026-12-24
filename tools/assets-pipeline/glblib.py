@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Biblioteca do pipeline de assets (build 30) — mesmo caminho do
+"""Biblioteca do pipeline de assets (build 31) — mesmo caminho do
 carro piloto (builds 26-29): forma limpa fiel à referência, UV +
 atlas de paleta 256² compartilhado (1 material), AO assado em
 COLOR_0, .glb real fora do bundle via GLTFLoader, variantes por
@@ -368,7 +368,7 @@ class GlbWriter:
     (posição int16 em mm + escala 0,001 no nó, como o carro) e
     malhas com skin em float (escala no nó quebraria o bind)."""
 
-    def __init__(self, atlas_png, generator='voo-livre assets-pipeline (build 30)'):
+    def __init__(self, atlas_png, generator='voo-livre assets-pipeline (build 31)'):
         self.atlas_png = atlas_png
         self.generator = generator
         self.chunks = []
@@ -533,7 +533,7 @@ def static_glb(path, name, mesh, atlas, extras=None, crease_deg=55):
     w = GlbWriter(atlas.png())
     mesh_idx, tris = w.add_mesh(name, positions, normals, uvs, colors, index)
     node = w.add_node(name, mesh=mesh_idx, scale=[0.001] * 3)
-    w.extras = {'build': 30, 'tris': tris, 'drawCalls': 1,
+    w.extras = {'build': 31, 'tris': tris, 'drawCalls': 1,
                 'atlas': '256x256 paleta compartilhada',
                 'ao': 'COLOR_0 assado por vértice',
                 'variantBandRows': atlas.band}

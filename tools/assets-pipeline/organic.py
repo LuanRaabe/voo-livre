@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Aves e pedestre (build 30): retopologia por decimação controlada
-(cluster de vértices com média de atributos) dos modelos originais
-aprovados, em vez de forma nova — a silhueta, os pesos de skin
-(builds 20/21), os clips do AFK e a pisada corrigida (build 25)
-são os mesmos; só cai a contagem de triângulos e a pintura vira
-UV+atlas. Entrada: JSON em referencias/*.json.gz.b64, exportado
-dos dados embutidos da build 29 (verts/cores/união/pesos das aves;
+"""Aves e pedestre (builds 30-31): retopologia por decimação
+controlada (cluster de vértices com média de atributos) dos
+modelos originais aprovados, em vez de forma nova — a silhueta,
+os pesos de skin (builds 20/21), os clips do AFK e a pisada
+corrigida (build 25) são os mesmos; só cai a contagem de
+triângulos e a pintura vira UV+atlas. Build 31 corrige a pintura
+orgânica: ave usa uma célula do atlas por face (sem interpolar
+UV entre cores distantes), o pedestre mantém o índice da face
+original ao deduplicar triângulos (sem deslocar as classes) e a
+decimação separa clusters por osso dominante (sem diluir os
+pesos da asa direita — a "asa quebrada" vista pelo Luan).
+Entrada: JSON em referencias/*.json.gz.b64, exportado dos dados
+embutidos da build 29 (verts/cores/união/pesos das aves;
 verts/classes/joints/clips do pedestre AFK).
 """
 import base64
@@ -48,17 +54,28 @@ def smooth_normals(verts, tris):
     return acc / np.maximum(ln, 1e-12)
 
 
-def cluster_decimate(verts, tris, cell, attrs):
+def cluster_decimate(verts, tris, cell, attrs, partition=None):
     """Agrupa vértices em células cúbicas; posição/atributos viram a
     média do cluster. Devolve (verts, tris, attrs, mapa orig->novo).
-    Iterar `cell` até a contagem alvo é responsabilidade do chamador."""
+    Iterar `cell` até a contagem alvo é responsabilidade do chamador.
+
+    Build 31 (asa quebrada): `partition` separa clusters por osso
+    dominante. Sem isso, a célula espacial misturava vértices da
+    asa direita com corpo/outras superfícies próximas, diluía os
+    pesos de skin e a asa animava espetada enquanto a esquerda
+    dobrava limpa. Vértices de ossos dominantes diferentes nunca
+    viram o mesmo vértice decimado.
+    """
     keys = np.floor(verts / cell).astype(np.int64)
-    # chave única por célula
+    # chave única por célula (+ partição, quando houver)
     offset = keys.min(axis=0)
     dims = keys.max(axis=0) - offset + 1
     code = ((keys[:, 0] - offset[0]) * dims[1] * dims[2]
             + (keys[:, 1] - offset[1]) * dims[2]
             + (keys[:, 2] - offset[2]))
+    if partition is not None:
+        partition = np.asarray(partition, dtype=np.int64)
+        code = code * (int(partition.max()) + 1) + partition
     uniq, inverse = np.unique(code, return_inverse=True)
     n = len(uniq)
     new_verts = np.zeros((n, 3))
@@ -77,25 +94,33 @@ def cluster_decimate(verts, tris, cell, attrs):
     keep = ((new_tris[:, 0] != new_tris[:, 1])
             & (new_tris[:, 1] != new_tris[:, 2])
             & (new_tris[:, 0] != new_tris[:, 2]))
+    kept_source = np.flatnonzero(keep)
     new_tris = new_tris[keep]
-    # remove triângulos duplicados (mesma orientação)
+    # Remove triângulos duplicados (mesma orientação) guardando o
+    # índice da face original de cada sobrevivente. Sem isso, os
+    # metadados por face (classe de roupa do pedestre) deslocam
+    # depois da primeira duplicata removida.
     seen = set()
     rows = []
-    for t in new_tris:
+    source_rows = []
+    for source_idx, t in zip(kept_source, new_tris):
         key = tuple(t)
         if key in seen:
             continue
         seen.add(key)
         rows.append(t)
-    return new_verts, np.array(rows, dtype=np.int64), new_attrs, inverse, keep
+        source_rows.append(source_idx)
+    return (new_verts, np.array(rows, dtype=np.int64), new_attrs,
+            inverse, np.array(source_rows, dtype=np.int64))
 
 
-def decimate_to(verts, tris, target, attrs, lo=0.004, hi=0.3):
+def decimate_to(verts, tris, target, attrs, lo=0.004, hi=0.3,
+                partition=None):
     """Busca binária do tamanho de célula pra ~target triângulos."""
     best = None
     for _ in range(24):
         cell = (lo + hi) / 2
-        out = cluster_decimate(verts, tris, cell, attrs)
+        out = cluster_decimate(verts, tris, cell, attrs, partition)
         count = len(out[1])
         if best is None or abs(count - target) < abs(len(best[1]) - target):
             best = out
@@ -123,8 +148,11 @@ def top4_weights(full):
 
 
 def color_atlas(colors, max_colors=192):
-    """Quantiza cores por vértice numa paleta do atlas 256²
-    (grade 16×16). Devolve (png_bytes, uv_por_vértice)."""
+    """Quantiza cores numa paleta do atlas 256² (grade 16×16).
+    Devolve (png_bytes, uv_por_item, atribuição, nº de cores).
+    Quem chama decide se o item é vértice ou face; nas aves é a
+    face, pra nenhum triângulo interpolar UV entre células
+    distantes do atlas (build 31)."""
     # histograma em cubos 4 bits/canal + média real por cubo
     q = (colors // 16).astype(np.int64)
     code = q[:, 0] * 256 + q[:, 1] * 16 + q[:, 2]
@@ -160,7 +188,7 @@ def color_atlas(colors, max_colors=192):
     img.save(buf, 'PNG', optimize=True)
     uv = np.stack([((assign % GRID) + 0.5) / GRID,
                    ((assign // GRID) + 0.5) / GRID], axis=1)
-    return buf.getvalue(), uv, len(palette)
+    return buf.getvalue(), uv, assign, len(palette)
 
 
 def mat_inverse_bind(pivots, parents):
@@ -198,14 +226,41 @@ def build_bird(name, target=2800):
     for k in range(4):
         np.add.at(full, (np.arange(len(verts)), widx[:, k]), wval[:, k])
     before = len(tris)
-    nv, nt, attrs, _inv, _keep = decimate_to(
+    nv, nt, attrs, _inv, _source = decimate_to(
         verts, tris, target,
-        {'colors': colors.astype(float), 'weights': full})
-    normals = smooth_normals(nv, nt)
-    png, uv, npal = color_atlas(np.clip(attrs['colors'], 0, 255))
+        {'colors': colors.astype(float), 'weights': full},
+        partition=full.argmax(axis=1))
+    base_normals = smooth_normals(nv, nt)
+    # Pintura por face (build 31): a cor média dos 3 vértices vira
+    # uma célula do atlas e os 3 cantos usam o MESMO UV. Na build
+    # 30 cada vértice tinha sua célula e o triângulo interpolava
+    # UV atravessando o atlas, gerando manchas arco-íris.
+    face_colors = np.clip(attrs['colors'][nt].mean(axis=1), 0, 255)
+    png, face_uv, face_assign, npal = color_atlas(face_colors)
     joints, weights = top4_weights(attrs['weights'])
     # AO assado: parte baixa do corpo/ventre mais escura
-    ao = np.clip(0.78 + 0.22 * (nv[:, 1] + 0.9) / 1.8, 0.7, 1.0)
+    base_ao = np.clip(0.78 + 0.22 * (nv[:, 1] + 0.9) / 1.8, 0.7, 1.0)
+    # Cantos deduplicados por (vértice, célula da face): normais
+    # suaves e pesos de skin continuam os do vértice original.
+    corner_map = {}
+    pos, normals, uv, ao, joint_list, weight_list, index = [], [], [], [], [], [], []
+    for t_i, t in enumerate(nt):
+        for vi in t:
+            key = (int(vi), int(face_assign[t_i]))
+            ci = corner_map.get(key)
+            if ci is None:
+                ci = len(pos)
+                corner_map[key] = ci
+                pos.append(nv[vi])
+                normals.append(base_normals[vi])
+                uv.append(face_uv[t_i])
+                ao.append(base_ao[vi])
+                joint_list.append(joints[vi])
+                weight_list.append(weights[vi])
+            index.append(ci)
+    pos = np.array(pos)
+    normals = np.array(normals)
+    ao = np.array(ao)
     pivots = [data['pivots'][b] for b in bones]
     parents = [BIRD_PARENTS[b] for b in bones]
     # pivôs locais: outer é relativo ao inner (como no código atual)
@@ -219,10 +274,10 @@ def build_bird(name, target=2800):
     ibm, _world = mat_inverse_bind(local, parents)
     w = GlbWriter(png)
     mesh_idx, tris_out = w.add_mesh(
-        name, [tuple(p) for p in nv], [tuple(p) for p in normals],
-        [tuple(p) for p in uv], list(ao), [int(i) for i in nt.flatten()],
-        joints=[tuple(int(j) for j in row) for row in joints],
-        weights=[tuple(float(x) for x in row) for row in weights],
+        name, [tuple(p) for p in pos], [tuple(p) for p in normals],
+        [tuple(p) for p in uv], list(ao), index,
+        joints=[tuple(int(j) for j in row) for row in joint_list],
+        weights=[tuple(float(x) for x in row) for row in weight_list],
         quantized=False)
     # nós: malha + ossos (hierarquia dos pivôs)
     bone_nodes = []
@@ -239,14 +294,15 @@ def build_bird(name, target=2800):
                     'skeleton': bone_nodes[0]})
     mesh_node = w.add_node(name, mesh=mesh_idx, skin=0,
                            children=[bone_nodes[0]])
-    w.extras = {'build': 30, 'tris': tris_out, 'drawCalls': 1,
-                'atlas': f'256x256 paleta quantizada ({npal} cores)',
+    w.extras = {'build': 31, 'tris': tris_out, 'drawCalls': 1,
+                'atlas': f'256x256 paleta por face ({npal} cores)',
                 'ao': 'COLOR_0 assado por vértice',
                 'bones': bones, 'variantBandRows': 0,
                 'route': f'decimação cluster {before} -> {tris_out} tri, '
-                         'pesos de skin originais mediados'}
+                         'pesos de skin originais mediados, '
+                         'pintura por face sem interpolar UV'}
     return w, mesh_node, {'tris': tris_out, 'before': before,
-                          'verts': len(nv), 'drawCalls': 1,
+                          'verts': len(pos), 'drawCalls': 1,
                           'variantBandRows': 0}
 
 
@@ -296,10 +352,14 @@ def build_pedestrian(target=2200):
         np.add.at(full, (np.arange(len(verts)), joints0[:, k]),
                   weights0[:, k])
     before = len(tris)
-    nv, nt, attrs, inverse, keep = decimate_to(
-        verts, tris, target, {'weights': full})
-    # classe da face sobrevivente (a decimação preserva a ordem)
-    kept_classes = classes[keep]
+    nv, nt, attrs, inverse, source_rows = decimate_to(
+        verts, tris, target, {'weights': full},
+        partition=full.argmax(axis=1))
+    # Classe da face original de cada triângulo sobrevivente.
+    # Build 31: usar o índice fonte exato — a máscara de faces
+    # não degeneradas desalinhava depois de remover duplicatas e
+    # pintava pele/cabelo/roupa nas faces erradas.
+    kept_classes = classes[source_rows]
     # deduplica cantos por (vértice, classe) como o runtime antigo
     corner_map = {}
     pos, cls_list, joint_list, weight_list, index = [], [], [], [], []
@@ -519,13 +579,14 @@ def build_pedestrian(target=2200):
                                         'path': 'translation'}})
         w.animations.append({'name': clip['name'], 'samplers': samplers,
                              'channels': channels})
-    w.extras = {'build': 30, 'tris': tris_out, 'drawCalls': 1,
+    w.extras = {'build': 31, 'tris': tris_out, 'drawCalls': 1,
                 'atlas': '256x256 paleta, 12 roupas por coluna',
                 'ao': 'COLOR_0 assado por vértice',
                 'variantBandRows': atlas.band,
                 'clips': [c['name'] for c in data['clips']],
                 'route': f'decimação cluster {before} -> {tris_out} tri, '
-                         'rig/clips AFK preservados'}
+                         'rig/clips AFK preservados, classes por '
+                         'face original sem deslocamento'}
     return w, mesh_node, {'tris': tris_out, 'before': before,
                           'verts': len(pos), 'drawCalls': 1,
                           'variantBandRows': atlas.band,

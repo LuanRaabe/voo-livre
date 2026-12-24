@@ -234,11 +234,14 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     const r = cfg.eyeR;
     eye.position.set(placements[ei][0], placements[ei][1], placements[ei][2]);
     eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
+    // Build 31: olhos com poucos segmentos — são calotas de
+    // poucos centímetros; 14×10 custava 896 tri por ave, quase
+    // um terço do modelo. 7×5/5×4/4×3 mantém a leitura.
     const parts: Part[] = [
-      { geo: ball(14, 10), color: cfg.eyeColor, s: [r * 0.94, r * 1.02, r * 0.30] },
-      { geo: ball(10, 8), color: 0x14161c,
+      { geo: ball(7, 5), color: cfg.eyeColor, s: [r * 0.94, r * 1.02, r * 0.30] },
+      { geo: ball(5, 4), color: 0x14161c,
         p: [0, 0, r * 0.13], s: [r * 0.5, r * 0.56, r * 0.18] },
-      { geo: ball(7, 5), color: 0xffffff,
+      { geo: ball(4, 3), color: 0xffffff,
         p: [r * 0.3, r * 0.38, r * 0.24], s: [r * 0.17, r * 0.17, r * 0.09] },
     ];
     const mesh = new THREE.Mesh(mergeParts(parts), mat);

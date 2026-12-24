@@ -299,9 +299,13 @@ def face_adjacency(F, V=None):
 # Sobreposição de junta mínima (build 16): anéis suficientes pra
 # não abrir buraco ao girar, sem a gola espetada das builds 13-15.
 ALLOWED = {
-    # Corpo expande sob raiz da asa/rabo/pernas (build 16): sem
-    # isso a tampa do flanco virava um leque radial visível.
-    'body': {'wingRInner', 'wingLInner', 'tail', 'legR', 'legL'},
+    # Build 18: o corpo NÃO expande mais sobre asa/rabo/perna. A
+    # sobreposição era uma cópia das faces da parte no corpo: ficava
+    # parada na pose de repouso enquanto a asa/rabo/perna girava, e
+    # virava "escama"/pedaço solto nas costas (o modelo parecia
+    # quebrado em várias partes ao animar). O corpo fecha com as
+    # tampas (ear clipping) e cada parte móvel mantém a sua saia.
+    'body': set(),
     'head': {'body'}, 'tail': {'body'},
     'legR': {'body'}, 'legL': {'body'},
     # Asa NÃO expande sobre o corpo (build 16): a saia de flanco

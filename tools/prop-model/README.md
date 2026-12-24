@@ -6,18 +6,23 @@ próprias `referencias/*-referencia-34.png`).
 
 `python3 tools/prop-model/build_props.py [nome...]`:
 
-1. Simplifica forte com QEM próprio (peso área^0,5, ponto ótimo
+1. Simplifica com QEM próprio (peso área^0,5, ponto ótimo
    preso ao segmento, sem link condition, com checagem de flip) —
    o simplificador das aves trava nessas malhas (copa da
    guarda-sol colapsa, interior da barraca fecha). Barraca
-   simplifica por componente (corpo + 4 banquinhos). Resultado:
-   barraca 994, palmeira 700, guarda-sol 800, carro 1.200 e
-   pedestre 1.200 triângulos, zero arestas de borda.
+   simplifica por componente (corpo + 4 banquinhos). Build 18
+   subiu o orçamento (o corte em ~1.000 tri deixava carro e
+   pedestre facetados): barraca ~3.100, palmeira ~2.600,
+   guarda-sol ~2.400, carro ~4.200 (+ rodas) e pedestre ~4.200
+   triângulos, zero arestas de borda.
 2. Pinta por face em **classes de cor** nas cores das referências
    (toldo listrado, tronco segmentado, vidro escuro, camiseta com
    emblema, copa listrada por setor...). Classes permitem
    repintura em runtime: variantes de listra da barraca/guarda-sol
    e de cor do carro/pedestre sem geometria nova por instância.
+   Sem sorteio por face (build 18): cada classe sai de regra
+   espacial, então faces vizinhas da mesma peça não trocam de tom
+   (era o que dava o visual manchado/"falhado").
 3. Carro: rodas segmentadas por região cilíndrica e exportadas à
    parte (`carro-roda`, 78 tri) — instanciadas e girando no jogo;
    os furos no corpo fecham com tampa recuada escura (caixa de

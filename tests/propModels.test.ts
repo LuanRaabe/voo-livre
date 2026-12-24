@@ -42,14 +42,14 @@ const size = (name: string) => {
 };
 
 describe('estruturas geradas (build 14)', () => {
-  test('orçamento de triângulos: props ≤1.000, carro/pedestre um pouco acima', () => {
-    expect(PROP_MODELS['barraca'].tris).toBeLessThanOrEqual(1000);
-    expect(PROP_MODELS['palmeira'].tris).toBeLessThanOrEqual(750);
-    expect(PROP_MODELS['guarda-sol'].tris).toBeLessThanOrEqual(850);
+  test('orçamento de triângulos: props ~2.400–3.100, carro/pedestre ~4.200 (build 18)', () => {
+    expect(PROP_MODELS['barraca'].tris).toBeLessThanOrEqual(3300);
+    expect(PROP_MODELS['palmeira'].tris).toBeLessThanOrEqual(2800);
+    expect(PROP_MODELS['guarda-sol'].tris).toBeLessThanOrEqual(2600);
     // Carro: corpo com tampas da caixa de roda + 4 rodas segmentadas.
     expect(PROP_MODELS['carro'].tris + 4 * PROP_MODELS['carro-roda'].tris)
-      .toBeLessThanOrEqual(1450);
-    expect(PROP_MODELS['pedestre'].tris).toBeLessThanOrEqual(1300);
+      .toBeLessThanOrEqual(5200);
+    expect(PROP_MODELS['pedestre'].tris).toBeLessThanOrEqual(4400);
     for (const data of Object.values(PROP_MODELS))
       expect(decodeU16(data.indexB64).length).toBe(data.tris * 3);
   });
@@ -58,6 +58,10 @@ describe('estruturas geradas (build 14)', () => {
     for (const name of Object.keys(PROP_MODELS))
       expect(boundaryEdges(name)).toBe(0);
   });
+
+  // Build 18: sem mancha aleatória por face — a pintura é por regra
+  // espacial, então faces vizinhas da mesma peça não trocam de
+  // classe de cor por sorteio (era o que dava o visual "falhado").
 
   test('escala coerente com o mundo e com a colisão', () => {
     const ped = size('pedestre');

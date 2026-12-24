@@ -174,7 +174,6 @@ def paint_barraca(V, F, comp):
            ('goodsWhite', 0xf2ead8), ('stoolSeat', 0x25a79b),
            ('stoolSeatAlt', 0xf7f3e8)]
     K = painter(pal); C, N = face_data(V, F)
-    rng = np.random.default_rng(41); roll = rng.random(len(F))
     goods = [K['goodsTeal'], K['goodsYellow'], K['goodsRed'], K['goodsBlue'], K['goodsWhite']]
     out = np.full(len(F), K['wood'], int)
     for i in range(len(F)):
@@ -183,7 +182,7 @@ def paint_barraca(V, F, comp):
             if y > -0.56 and ny > 0.25:
                 out[i] = K['stoolSeat'] if comp[i] % 2 else K['stoolSeatAlt']
             else:
-                out[i] = K['woodDark'] if roll[i] < 0.4 else K['wood']
+                out[i] = K['woodDark'] if y < -0.60 else K['wood']
             continue
         # telhado listrado (inclui beiral) + toldinho lateral
         if y > 0.55 or (y > 0.12 and ny > 0.05) or (y > 0.02 and ny > 0.35 and abs(z) > 0.55):
@@ -195,23 +194,23 @@ def paint_barraca(V, F, comp):
         if y > 0.14 and ny < -0.15:  # forro do telhado
             out[i] = K['shadow']; continue
         if y > 0.18 and abs(nx) > 0.45:  # empenas
-            out[i] = K['woodDark'] if roll[i] < 0.5 else K['wood']; continue
+            out[i] = K['woodDark'] if ny < -0.4 else K['wood']; continue
         # cachos de coco pendurados nos cantos da frente
         if z > 0.48 and -0.08 < y < 0.22 and abs(x) > 0.52:
-            out[i] = K['coconut'] if roll[i] < 0.65 else K['coconutDark']; continue
+            out[i] = K['coconutDark'] if ny < -0.2 else K['coconut']; continue
         # mercadoria no balcão: cocos à esquerda, garrafas à direita
         if 0.18 < z < 0.62 and -0.36 < y < 0.02:
             if x < -0.18:
-                out[i] = K['coconut'] if roll[i] < 0.6 else K['coconutDark']
-            elif roll[i] < 0.45:
-                out[i] = goods[int(abs(x) * 9 + roll[i] * 3) % len(goods)]
+                out[i] = K['coconutDark'] if ny < -0.2 else K['coconut']
+            elif int(abs(x) * 28 + y * 10) % 3 == 0:
+                out[i] = goods[int(abs(x) * 18) % len(goods)]
             else:
                 out[i] = K['woodLight']
             continue
         # prateleiras do fundo com garrafas
         if -0.82 < z < -0.30 and -0.32 < y < 0.18 and nz > 0.15:
-            if roll[i] < 0.34:
-                out[i] = goods[int((x + 1) * 7 + (y + 0.3) * 11) % len(goods)]
+            if int((x + 1) * 16 + (y + 0.3) * 20) % 3 == 0:
+                out[i] = goods[int((x + 1) * 14 + (y + 0.3) * 22) % len(goods)]
             else:
                 out[i] = K['shadow']
             continue
@@ -230,7 +229,7 @@ def paint_barraca(V, F, comp):
             out[i] = K['woodDark'] if int((x + 1) / 0.16) % 2 == 0 else K['wood']
             continue
         if y < -0.70: out[i] = K['woodDark']; continue
-        out[i] = K['wood'] if roll[i] < 0.6 else K['woodDark']
+        out[i] = K['wood']
     return out, pal
 
 def paint_palmeira(V, F, comp):
@@ -238,7 +237,6 @@ def paint_palmeira(V, F, comp):
            ('leaf', 0x3f9e4d), ('leafLight', 0x5cb84f), ('leafDark', 0x2f8547),
            ('coconut', 0x69a83e), ('coconutDark', 0x4c8430)]
     K = painter(pal); C, N = face_data(V, F)
-    rng = np.random.default_rng(43); roll = rng.random(len(F))
     out = np.full(len(F), K['leaf'], int)
     for i in range(len(F)):
         x, y, z = C[i]; nx, ny, nz = N[i]
@@ -251,10 +249,10 @@ def paint_palmeira(V, F, comp):
             continue
         # cacho de cocos sob a copa
         if -0.04 < y < 0.20 and math.hypot(x + 0.03, z) < 0.27:
-            out[i] = K['coconut'] if roll[i] < 0.6 else K['coconutDark']; continue
-        if ny > 0.35: out[i] = K['leafLight'] if roll[i] < 0.7 else K['leaf']
+            out[i] = K['coconutDark'] if ny < -0.2 else K['coconut']; continue
+        if ny > 0.35: out[i] = K['leafLight']
         elif ny < -0.25: out[i] = K['leafDark']
-        else: out[i] = K['leaf'] if roll[i] < 0.65 else K['leafDark']
+        else: out[i] = K['leaf']
     return out, pal
 
 def paint_carro(V, F, comp):
@@ -263,7 +261,6 @@ def paint_carro(V, F, comp):
            ('headlight', 0xf3ead0), ('taillight', 0xb02a30),
            ('plate', 0xf2f0e8), ('mirror', 0xd63a2f)]
     K = painter(pal); C, N = face_data(V, F)
-    rng = np.random.default_rng(47); roll = rng.random(len(F))
     out = np.full(len(F), K['body'], int)
     for i in range(len(F)):
         x, y, z = C[i]; nx, ny, nz = N[i]
@@ -277,7 +274,7 @@ def paint_carro(V, F, comp):
                                     or abs(x - 0.64) < 0.05):
                 out[i] = K['body']  # colunas A/B/C
             elif abs(nz) > 0.35 or nx < -0.3 or nx > 0.3:
-                out[i] = K['glassLight'] if roll[i] < 0.25 and ny > 0.2 else K['glass']
+                out[i] = K['glassLight'] if ny > 0.3 and y > 0.26 else K['glass']
             else:
                 out[i] = K['body']
             continue
@@ -291,7 +288,7 @@ def paint_carro(V, F, comp):
             out[i] = K['plate']; continue
         if abs(x) > 0.88 and y < -0.33: out[i] = K['dark']; continue
         if y < -0.40 and abs(z) > 0.38: out[i] = K['dark']; continue
-        out[i] = K['bodyDark'] if (y < -0.26 and roll[i] < 0.55) or roll[i] < 0.04 else K['body']
+        out[i] = K['bodyDark'] if y < -0.26 or ny < -0.5 else K['body']
     return out, pal
 
 def paint_roda(V, F, comp):
@@ -313,7 +310,6 @@ def paint_pedestre(V, F, comp):
            ('shorts', 0x2470c8), ('shortsDark', 0x1c5aa4),
            ('flipflop', 0x1f6fd0), ('dark', 0x2b2118), ('teeth', 0xffffff)]
     K = painter(pal); C, N = face_data(V, F)
-    rng = np.random.default_rng(53); roll = rng.random(len(F))
     out = np.full(len(F), K['skin'], int)
     for i in range(len(F)):
         x, y, z = C[i]; nx, ny, nz = N[i]
@@ -328,7 +324,7 @@ def paint_pedestre(V, F, comp):
             elif z > 0.38 and 0.36 < y < 0.54 and abs(x) < 0.08:
                 out[i] = K['skinDark']  # nariz
             else:
-                out[i] = K['skin'] if roll[i] < 0.8 else K['skinDark']
+                out[i] = K['skin']
             continue
         if y > 0.10 and abs(x) < 0.20: out[i] = K['skin']; continue  # pescoço
         # camiseta + mangas, com emblema losango/círculo na frente
@@ -340,7 +336,7 @@ def paint_pedestre(V, F, comp):
                     out[i] = K['emblem']; continue
             if abs(x) > 0.40 and y < -0.14:
                 out[i] = K['skin']; continue  # antebraço/mão
-            out[i] = K['shirt'] if roll[i] < 0.75 else K['shirtDark']; continue
+            out[i] = K['shirtDark'] if ny < -0.35 else K['shirt']; continue
         if abs(x) > 0.38 and y < 0.10: out[i] = K['skin']; continue  # braços
         if -0.70 < y <= -0.38 and abs(x) < 0.42:
             out[i] = K['shortsDark'] if y < -0.62 else K['shorts']; continue
@@ -349,7 +345,7 @@ def paint_pedestre(V, F, comp):
             elif ny > 0.45 and z < -0.02: out[i] = K['skin']
             else: out[i] = K['flipflop']
             continue
-        out[i] = K['skin'] if roll[i] < 0.8 else K['skinDark']  # pernas
+        out[i] = K['skin']  # pernas
     return out, pal
 
 def paint_guarda_sol(V, F, comp):
@@ -358,7 +354,6 @@ def paint_guarda_sol(V, F, comp):
            ('wood', 0xd9a066), ('woodDark', 0xb57f47),
            ('sand', 0xe8cf9e), ('sandDark', 0xd8bc84)]
     K = painter(pal); C, N = face_data(V, F)
-    rng = np.random.default_rng(59); roll = rng.random(len(F))
     out = np.full(len(F), K['sand'], int)
     canopy_c = (-0.11, -0.14)  # centro da copa (x, z)
     pole_a = np.array([0.14, -0.86, 0.02]); pole_b = np.array([-0.11, 0.50, -0.14])
@@ -377,17 +372,17 @@ def paint_guarda_sol(V, F, comp):
         p = np.array([x, y, z]); ab = pole_b - pole_a
         t = min(1.0, max(0.0, np.dot(p - pole_a, ab) / np.dot(ab, ab)))
         if np.linalg.norm(p - (pole_a + ab * t)) < 0.085 and y < 0.42:
-            out[i] = K['wood'] if roll[i] < 0.7 else K['woodDark']; continue
+            out[i] = K['woodDark'] if y < -0.2 else K['wood']; continue
         # cadeira de praia: tecido listrado + armação de madeira
         if x > 0.26 and y > -0.72:
             if y < -0.60 or abs(z - 0.22) > 0.34:
-                out[i] = K['wood'] if roll[i] < 0.7 else K['woodDark']
+                out[i] = K['woodDark'] if y < -0.67 else K['wood']
             else:
                 out[i] = K['stripe'] if int((z + 0.30) / 0.14) % 2 == 0 else K['stripeWhite']
             continue
         if y < -0.58:
-            out[i] = K['sand'] if roll[i] < 0.65 else K['sandDark']; continue
-        out[i] = K['wood'] if roll[i] < 0.6 else K['woodDark']
+            out[i] = K['sandDark'] if ny < 0.15 else K['sand']; continue
+        out[i] = K['wood']
     return out, pal
 
 # ---------------------------------------------------------------- transformações
@@ -464,11 +459,14 @@ def pedestre_extras(pal):
     return np.array(verts, float), np.array(faces, int), np.array(classes, int)
 
 MODELS = {
-    'barraca': dict(target=None, paint=paint_barraca, tf=tf_barraca, components=[820, 45, 45, 45, 45]),
-    'palmeira': dict(target=700, paint=paint_palmeira, tf=tf_palmeira),
-    'carro': dict(target=1200, paint=paint_carro, tf=tf_carro),
-    'pedestre': dict(target=1200, paint=paint_pedestre, tf=tf_pedestre),
-    'guarda-sol': dict(target=800, paint=paint_guarda_sol, tf=tf_guarda_sol),
+    # Orçamento maior (build 18): a malha de ~1.000 tri deixava o
+    # carro/pedestre e a barraca facetados e com o rosto manchado;
+    # o Hunyuan original tem 10.000 tri fechados e limpos.
+    'barraca': dict(target=None, paint=paint_barraca, tf=tf_barraca, components=[2600, 150, 150, 150, 150]),
+    'palmeira': dict(target=2600, paint=paint_palmeira, tf=tf_palmeira),
+    'carro': dict(target=4200, paint=paint_carro, tf=tf_carro),
+    'pedestre': dict(target=4200, paint=paint_pedestre, tf=tf_pedestre),
+    'guarda-sol': dict(target=2400, paint=paint_guarda_sol, tf=tf_guarda_sol),
 }
 
 def build_model(name):
@@ -505,7 +503,7 @@ def build_model(name):
                      (((C[:, 0] - sx * 0.62) / 0.185) ** 2 +
                       ((C[:, 1] + 0.32) / 0.185) ** 2 < 1)
         body_idx = np.where(~wheel)[0]
-        centers, cap_tris = cap_faces(V, F, body_idx, (0, -0.1, 0))
+        centers, cap_tris, _loops = cap_faces(V, F, body_idx, (0, -0.1, 0))
         K = painter(pal)
         Vbody = np.vstack([Vg, cfg['tf'](np.array(centers))]) if centers else Vg
         Fbody = [tuple(int(x) for x in F[i]) for i in body_idx]
@@ -517,7 +515,7 @@ def build_model(name):
               f"rodas {int(wheel.sum())} tri nas 4")
         # uma roda (dianteira, lado +z do modelo) como modelo próprio
         one = np.where(wheel & (C[:, 0] < 0) & (C[:, 2] > 0))[0]
-        centers_w, cap_w = cap_faces(V, F, one, (-0.62, -0.32, 0.0))
+        centers_w, cap_w, _loops_w = cap_faces(V, F, one, (-0.62, -0.32, 0.0))
         Vw = np.vstack([V, np.array(centers_w)]) if centers_w else V
         Fw = [tuple(int(x) for x in F[i]) for i in one] + \
              [tuple(int(x) for x in f) for f in cap_w]

@@ -26,11 +26,15 @@ olhos-esfera colados). O atual:
    o runtime assume isso (`mirrored=true` nos quats `q*R` em
    `src/birds/generatedModel.ts`) — se o pipeline trocar de lado,
    sincronizar lá.
-3. **Sobreposições mínimas**: corpo expande 2 anéis sob raiz da
-   asa/rabo/pernas; asa não expande sobre o corpo (a saia de
-   flanco girava junto e abria leque espetado). Adjacência por
-   proximidade de vértices faz a expansão funcionar também no
-   lado espelhado, que não compartilha vértices com o corpo.
+3. **Sobreposições mínimas**: cada parte móvel (cabeça, rabo,
+   pernas) ganha 1–2 anéis do corpo e gira junto com a sua saia;
+   asa e asa-ponta se sobrepõem no cotovelo. O corpo **não** copia
+   mais faces de asa/rabo/perna (build 18): essa cópia ficava parada
+   na pose de repouso enquanto a parte girava, virando escamas e
+   pedaços soltos nas costas quando a ave animava. O corpo fecha
+   com as tampas (ear clipping). Adjacência por proximidade de
+   vértices faz a expansão funcionar também no lado espelhado,
+   que não compartilha vértices com o corpo.
 4. **Tampas por ear clipping** do loop de borda (sem vértice
    central: tampa em leque denunciava um "sol" radial no flanco).
    Asa **sem tampa** — raiz fica dentro do corpo e cotovelo

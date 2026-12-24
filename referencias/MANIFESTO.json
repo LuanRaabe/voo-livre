@@ -1,5 +1,15 @@
 [
  {
+  "arquivo": "afk/pedestre-afk.glb",
+  "bytes": 13358264,
+  "sha256": "0dc846b56e81d549659ca4f6376c7d25f4ac170dc3187bfb447e35e75857d80f"
+ },
+ {
+  "arquivo": "afk/pombo-afk.glb",
+  "bytes": 1285436,
+  "sha256": "51e86c14482f3286d32aa3a3f2ce3aeaa57fa4d1b6eb5da2b3458aa906f0b6e3"
+ },
+ {
   "arquivo": "arvore-referencia-34.png",
   "bytes": 848484,
   "sha256": "83a2bf889b274f96ccedc45ba0e0851c83bfeb2938f50e0fad5dbc70bc30b337"
@@ -313,5 +323,135 @@
   "arquivo": "predio-referencia-34.png",
   "bytes": 1608574,
   "sha256": "2cc78546f2f847f747bc4318efeafdcbb09a24b4793bce6d1aac71f460dc2c80"
+ },
+ {
+  "arquivo": "preview-build21-angulos.png",
+  "bytes": 840331,
+  "sha256": "e7b7e4e812579847c659f1b723afd2f1fd58eaf5bbc893f298c326d8c250c379"
+ },
+ {
+  "arquivo": "preview-build21-poses.png",
+  "bytes": 616727,
+  "sha256": "f9f131e419219c5a16594003a48aaa10f35eec8e7f3800379a6632931d0942f2"
+ },
+ {
+  "arquivo": "preview-build22-angulos.png",
+  "bytes": 862415,
+  "sha256": "615bcd0b7b1db9985058822f03fed6a2416dfb832f7a73ffa721328a80401856"
+ },
+ {
+  "arquivo": "preview-build22-poses.png",
+  "bytes": 630100,
+  "sha256": "65ae84a1f877dd926f61fd91c46476370cbebd4668f47de296c21fcbca4f0af7"
+ },
+ {
+  "arquivo": "preview-build22-props.png",
+  "bytes": 736730,
+  "sha256": "a04313857bb6fc84f19110abb79b4c46ff4be95f1291f0c8ff3e5424e829c1df"
+ },
+ {
+  "arquivo": "preview-build23-corvo-afk.png",
+  "bytes": 351668,
+  "sha256": "0f9455c6987cd138709d6ab649b29d5eb69242621a17b1a459c1f2ed4ebb7d52"
+ },
+ {
+  "arquivo": "preview-build23-gaivota-afk.png",
+  "bytes": 350157,
+  "sha256": "59c5df8166e84f8c3886ac185e9acb6e3a798aea47abfbb35b1c8f8cdb8981d1"
+ },
+ {
+  "arquivo": "preview-build23-pedestre-afk-walk.png",
+  "bytes": 385372,
+  "sha256": "6458a3829910e222e493e7939ea5bb1e2c1089960ad218ebf9f1a6f4e528c93c"
+ },
+ {
+  "arquivo": "preview-build23-pombo-afk-flap-original.png",
+  "bytes": 406676,
+  "sha256": "7fea7ad8faa3a1ab5f3e25c7e3634497d649667a5b4596ccc56717e75e897020"
+ },
+ {
+  "arquivo": "preview-build23-pombo-afk-flap-reparado.png",
+  "bytes": 346617,
+  "sha256": "3075d2ac84c1280867b873b4dca6275c6d9edf4158b2a2052c3940a02e0e2c60"
+ },
+ {
+  "arquivo": "preview-build23-pombo-afk-glide.png",
+  "bytes": 395379,
+  "sha256": "c8edfc198167824f306559ee016e524e9909213f11b41c4c132f733817454a0c"
+ },
+ {
+  "arquivo": "preview-build23-pombo-afk-peck.png",
+  "bytes": 395506,
+  "sha256": "f852b62435f3f57eb37b3d5ae2b6f929b7befa426c79c44487811ff625bfc995"
+ },
+ {
+  "arquivo": "preview-build23-pombo-afk-sleep.png",
+  "bytes": 394123,
+  "sha256": "6f572e138cd716bd8fab4796332d06562004cf6f4190023ba2cc7a8f48f5f72a"
+ },
+ {
+  "arquivo": "preview-build24-barraca.png",
+  "bytes": 491856,
+  "sha256": "17a43537cb287dd236a99299a50315aab1c9f33ab1f11223e21effc64403d51b"
+ },
+ {
+  "arquivo": "preview-build24-carro.png",
+  "bytes": 174634,
+  "sha256": "0c57f17916725076986985622ad752ce9d8e5a78f8d13a905073ca274e78a825"
+ },
+ {
+  "arquivo": "preview-build24-corvo.png",
+  "bytes": 295058,
+  "sha256": "25de8fa3480cdb789dd0cc82c9f0239cfd14481db57b9bb253e5ada6512adbcf"
+ },
+ {
+  "arquivo": "preview-build24-gaivota.png",
+  "bytes": 253071,
+  "sha256": "28bde20cd4ac1d90277f7aece533ded6f7a713d149882ec47d34c73db16ea74c"
+ },
+ {
+  "arquivo": "preview-build24-geral.png",
+  "bytes": 352874,
+  "sha256": "6e7a9e0fda0fef3f213dede76969879b506e71886b8f3b1da61964c5d76afc8b"
+ },
+ {
+  "arquivo": "preview-build24-guarda-sol.png",
+  "bytes": 202853,
+  "sha256": "5a1358b8a4d70aa8d6a1fa0275570b4d9f7911d492b7d394204e331dfb3f88e8"
+ },
+ {
+  "arquivo": "preview-build24-palmeira.png",
+  "bytes": 258373,
+  "sha256": "bcf0f385f06d52630c17e92d6b21c6d13bb02cb986696a75f8811d1474e27aba"
+ },
+ {
+  "arquivo": "preview-build24-pedestre.png",
+  "bytes": 286105,
+  "sha256": "eda5853ae9bfb02e31f54cc9d941672b355bfc7a0bdd1af0aeb1ed421cea5275"
+ },
+ {
+  "arquivo": "preview-build24-pombo.png",
+  "bytes": 301157,
+  "sha256": "f6bb7ddde991832e5e3894f9cdef3d971bb3717616855b2a876da6227343ab3c"
+ },
+ {
+  "arquivo": "preview-build25-pedestre-pisada.png",
+  "bytes": 401403,
+  "sha256": "2c824e91373ded79990e7f8d6d9e13f76bf0ac8e1cf86a3c4bc1967d8e9cf0c8"
+ },
+ {
+  "arquivo": "preview-skin-pescoco-34.png",
+  "bytes": 90467,
+  "sha256": "0e7fd39c645826c6014eddf5e01b4c0636ff3eab83fc99bb0971164d9e58338a"
+ },
+ {
+  "arquivo": "preview-skin-pescoco-frente.png",
+  "bytes": 100303,
+  "sha256": "f591a2b2ed969bf703284f8388e4519fc4d63f67d83a819b3adf1051a1065038"
+ },
+ {
+  "arquivo": "preview-skin-poses.png",
+  "bytes": 660262,
+  "sha256": "e796fac3511bcfd1c997ce2a889c2b2ba80a78eb921b6f74d33deb9187318e1b"
  }
 ]

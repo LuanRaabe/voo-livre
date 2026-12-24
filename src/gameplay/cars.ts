@@ -8,13 +8,55 @@ import type { Collision } from '../world/collision';
 import { propMesh, propGeometry, propMaterial, shade } from '../world/propModels';
 import { CarState, spawnCar, stepCar, CAR_HEIGHT, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
-const COLORS = [0xc24b42, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
+export const CAR_COLORS = [0xc24b42, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
 interface Car {
   group: any; state: CarState; splatUntil: number; brakeUntil: number;
   spin: number; px: number; pz: number; // giro acumulado das rodas
 }
 // Rodas do modelo gerado: centros locais e raio (build 14).
-const WHEEL_X = 0.80, WHEEL_Y = 0.35, WHEEL_Z = 1.34, WHEEL_R = 0.34;
+// Build 17 (menu de debug expôs): a 0,80 a roda ficava toda
+// escondida atrás da lateral da carroceria (máx. 0,948 embaixo);
+// 0,95 deixa a face externa ~0,10 pra fora, visível de lado.
+export const WHEEL_X = 0.95, WHEEL_Y = 0.37, WHEEL_Z = 1.34, WHEEL_R = 0.34;
+
+// Modelo do carro (corpo gerado repintado + rodas segmentadas
+// opcionais). No jogo as rodas são instanciadas à parte (1 draw
+// call pra todos); no menu de debug entram como meshes girando
+// pela mesma conta (spin = distância / raio).
+export function createCarModel(color: number, opts: { wheels?: boolean } = {}): any {
+  const mesh = propMesh('carro', {
+    body: color, bodyDark: shade(color, 0.82), mirror: color,
+  });
+  mesh.name = 'carroceria';
+  const g = new THREE.Group(); g.add(mesh);
+  if (opts.wheels) {
+    for (const ox of [-WHEEL_X, WHEEL_X]) for (const oz of [-WHEEL_Z, WHEEL_Z]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(ox, WHEEL_Y, oz);
+      pivot.rotation.order = 'YXZ';
+      if (ox < 0) pivot.rotation.y = Math.PI; // esquerda espelhada
+      pivot.userData.wheelSide = ox > 0 ? 1 : -1;
+      // Geometria clonada: a compartilhada vive no InstancedMesh
+      // do jogo e a roda avulsa não renderizava no palco de debug.
+      const wheel = new THREE.Mesh(propGeometry('carro-roda').clone(), propMaterial());
+      wheel.name = 'roda';
+      wheel.castShadow = true;
+      wheel.frustumCulled = false;
+      pivot.add(wheel);
+      g.add(pivot);
+    }
+  }
+  return g;
+}
+// Giro das rodas do modelo avulso (debug): esquerda espelhada gira
+// ao contrário no referencial dela, igual às instanciadas do jogo.
+export function spinCarWheels(group: any, spin: number) {
+  for (const child of group.children) {
+    if (!child.userData || !child.userData.wheelSide) continue;
+    const side = child.userData.wheelSide;
+    child.rotation.set(side > 0 ? spin : -spin, side > 0 ? 0 : Math.PI, 0);
+  }
+}
 export interface BirdNear { x: number; y: number; z: number; landed: boolean; }
 export class Cars {
   cars: Car[] = [];
@@ -36,12 +78,8 @@ export class Cars {
   private makeCar(): any {
     // Corpo gerado (build 14) repintado por variante; rodas são
     // instanciadas à parte e giram (ver update).
-    const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-    const mesh = propMesh('carro', {
-      body: color, bodyDark: shade(color, 0.82), mirror: color,
-    });
-    const g = new THREE.Group(); g.add(mesh);
-    return g;
+    const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+    return createCarModel(color);
   }
   update(dt: number, t: number, px: number, pz: number, bird?: BirdNear, crossingPeds: CrossingPedestrian[] = []) {
     let tries = 0;

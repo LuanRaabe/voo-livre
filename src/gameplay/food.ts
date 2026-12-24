@@ -9,7 +9,7 @@ export const FOOD_LABEL: Record<string, string> = {
 export const FOOD_COLOR: Record<string, number> = {
   pizza: 0xe3b34c, fritas: 0xf0c75e, fruta: 0xc94f42, peixe: 0x8ecae6, resto: 0xe08a4c, pipoca: 0xfff3d6,
 };
-function foodMesh(kind: string): any {
+export function createFoodModel(kind: string): any {
   const g = new THREE.Group();
   const parts: Part[] = [];
   if (kind === 'pizza') {
@@ -58,14 +58,21 @@ function foodMesh(kind: string): any {
       p: [0.16, 0.72, 0], r: [0, 0, -0.35] });
   }
   const mesh = new THREE.Mesh(mergeParts(parts), vertexMat({ flatShading: true, roughness: 0.7 }));
+  mesh.name = 'comida';
   mesh.castShadow = true;
   g.add(mesh);
   // Anel de destaque pra enxergar de longe
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 24),
     new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+  ring.name = 'anel';
   ring.rotation.x = -Math.PI / 2; ring.position.y = -0.25; g.add(ring);
   g.scale.setScalar(0.95); // proporcional ao pássaro novo, ainda visível de longe
   return g;
+}
+// Animação da comida no mundo: flutua e gira devagar (jogo e
+// menu de debug usam a mesma conta).
+export function foodAnimTransform(t: number, seedX: number, seedZ: number) {
+  return { yOff: Math.sin(t * 2.4 + seedX) * 0.22, rotY: t * 0.9 + seedZ };
 }
 export interface FoodItem { kind: string; x: number; y: number; z: number; mesh: any; eaten: boolean; respawnAt: number; }
 export class FoodSystem {
@@ -78,7 +85,7 @@ export class FoodSystem {
       this.builtFor.add(key);
       const ox = (data.chunk[0] * CH - N / 2) * CS, oz = (data.chunk[1] * CH - N / 2) * CS;
       for (const f of data.food) {
-        const mesh = foodMesh(f.kind);
+        const mesh = createFoodModel(f.kind);
         const x = ox + f.x * CS, z = oz + f.z * CS;
         mesh.position.set(x, f.y + 0.5, z);
         this.group.add(mesh);
@@ -100,8 +107,9 @@ export class FoodSystem {
         if (t > it.respawnAt) { it.eaten = false; it.mesh.visible = true; }
         continue;
       }
-      it.mesh.position.y = it.y + Math.sin(t * 2.4 + it.x) * 0.22;
-      it.mesh.rotation.y = t * 0.9 + it.z;
+      const tr = foodAnimTransform(t, it.x, it.z);
+      it.mesh.position.y = it.y + tr.yOff;
+      it.mesh.rotation.y = tr.rotY;
     }
   }
   nearest(x: number, z: number, max: number, count: number): FoodItem[] {

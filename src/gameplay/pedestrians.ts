@@ -14,7 +14,7 @@ export const PEDESTRIAN_HEIGHT = 1.73;
 export const PEDESTRIAN_RADIUS = 0.38;
 // Combos fechados de repintura (cache de geometria limitado).
 // O primeiro é a referência: camiseta verde com emblema, bermuda azul.
-const VARIANTS: { shirt: number; shorts: number; skin: number; hair: number; flipflop: number }[] = [
+export const PEDESTRIAN_VARIANTS: { shirt: number; shorts: number; skin: number; hair: number; flipflop: number }[] = [
   { shirt: 0x2ea84f, shorts: 0x2470c8, skin: 0xe0a878, hair: 0x3a2618, flipflop: 0x1f6fd0 },
   { shirt: 0xd95f4b, shorts: 0x3a465e, skin: 0xf1c27d, hair: 0x111111, flipflop: 0xd95f4b },
   { shirt: 0x5b7fa6, shorts: 0xe8e2d4, skin: 0x8d5524, hair: 0x111111, flipflop: 0x5b7fa6 },
@@ -28,27 +28,62 @@ const VARIANTS: { shirt: number; shorts: number; skin: number; hair: number; fli
   { shirt: 0x4aa88f, shorts: 0x3a465e, skin: 0xffdbac, hair: 0x2b2118, flipflop: 0x4aa88f },
   { shirt: 0xdd7a52, shorts: 0x3f8f83, skin: 0x8d5524, hair: 0x111111, flipflop: 0xdd7a52 },
 ];
+// Modelo do pedestre repintado pela variante (jogo e debug usam
+// o mesmo; a animação é por código, ver pedestrianWalkPose).
+export function createPedestrianModel(variantIndex: number): any {
+  const v = PEDESTRIAN_VARIANTS[((variantIndex % PEDESTRIAN_VARIANTS.length) +
+    PEDESTRIAN_VARIANTS.length) % PEDESTRIAN_VARIANTS.length];
+  const green = v.shirt === 0x2ea84f;
+  const mesh = propMesh('pedestre', {
+    shirt: v.shirt, shirtDark: shade(v.shirt, 0.82),
+    shorts: v.shorts, shortsDark: shade(v.shorts, 0.82),
+    skin: v.skin, skinDark: shade(v.skin, 0.85),
+    hair: v.hair, flipflop: v.flipflop,
+    // Emblema losango/círculo só na camiseta verde da referência;
+    // nas outras vira estampa clara da própria cor.
+    emblem: green ? 0xf7d117 : shade(v.shirt, 1.35),
+    emblemCore: green ? 0x2456a6 : 0xf7f3e8,
+  });
+  const g = new THREE.Group(); g.add(mesh);
+  g.rotation.order = 'YXZ'; // yaw, depois inclinação/balanço locais
+  return g;
+}
+
+export type PedestrianAnimMode = 'walk' | 'scared' | 'splat' | 'idle';
+// Balanço de andar por código (modelo estático): rola pro lado do
+// pé no chão, inclina pra frente e gira um tico a cada passo;
+// assustado exagera; com cocô para e pula balançando (squash).
+// Lógica pura: jogo e menu de debug tocam a mesma pose.
+export function pedestrianWalkPose(t: number, phase: number, mode: PedestrianAnimMode) {
+  if (mode === 'idle') return { y: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1 };
+  if (mode === 'splat') {
+    const squash = 1 - Math.abs(Math.sin(t * 9)) * 0.12;
+    return {
+      y: Math.abs(Math.sin(t * 9)) * 0.35,
+      rx: 0, ry: Math.sin(t * 9) * 0.4, rz: Math.sin(t * 9) * 0.18,
+      sx: 1 + (1 - squash), sy: squash,
+    };
+  }
+  const scared = mode === 'scared';
+  const freq = scared ? 11 : 6.2;
+  const step = t * freq + phase;
+  return {
+    y: Math.abs(Math.sin(step)) * (scared ? 0.20 : 0.055),
+    rx: scared ? 0.16 : 0.05 + Math.sin(step * 2) * 0.02,
+    ry: Math.sin(step) * (scared ? 0.14 : 0.06),
+    rz: Math.sin(step) * (scared ? 0.20 : 0.11),
+    sx: 1, sy: 1,
+  };
+}
+
 interface Ped { group: any; walker: PedestrianWalker; phase: number; }
 export class Pedestrians {
   peds: Ped[] = [];
   group = new THREE.Group();
   constructor(private collision: Collision, private count = 22) {}
   private makePed(): any {
-    const v = VARIANTS[Math.floor(Math.random() * VARIANTS.length)];
-    const green = v.shirt === 0x2ea84f;
-    const mesh = propMesh('pedestre', {
-      shirt: v.shirt, shirtDark: shade(v.shirt, 0.82),
-      shorts: v.shorts, shortsDark: shade(v.shorts, 0.82),
-      skin: v.skin, skinDark: shade(v.skin, 0.85),
-      hair: v.hair, flipflop: v.flipflop,
-      // Emblema losango/círculo só na camiseta verde da referência;
-      // nas outras vira estampa clara da própria cor.
-      emblem: green ? 0xf7d117 : shade(v.shirt, 1.35),
-      emblemCore: green ? 0x2456a6 : 0xf7f3e8,
-    });
-    const g = new THREE.Group(); g.add(mesh);
-    g.rotation.order = 'YXZ'; // yaw, depois inclinação/balanço locais
-    return g;
+    return createPedestrianModel(
+      Math.floor(Math.random() * PEDESTRIAN_VARIANTS.length));
   }
   update(dt: number, t: number, px: number, pz: number) {
     // Spawn só em célula andável da grid (S/P/A/I/E), perto do jogador.
@@ -67,25 +102,11 @@ export class Pedestrians {
       }
       const result = w.step(dt, t);
       const deckY = this.collision.cellAt(w.x, w.z) === 'I' ? 1.2 : 0;
-      if (result === 'splat') { // levou cocô: para e pula balançando
-        p.group.position.set(w.x, deckY + Math.abs(Math.sin(t * 9)) * 0.35, w.z);
-        p.group.rotation.set(0, w.heading + Math.sin(t * 9) * 0.4, Math.sin(t * 9) * 0.18);
-        const squash = 1 - Math.abs(Math.sin(t * 9)) * 0.12;
-        p.group.scale.set(1 + (1 - squash), squash, 1);
-        continue;
-      }
-      const scared = t < w.scareUntil;
-      const freq = scared ? 11 : 6.2;
-      const step = t * freq + p.phase;
-      p.group.position.set(w.x,
-        deckY + Math.abs(Math.sin(step)) * (scared ? 0.20 : 0.055), w.z);
-      // Balanço de passo: rola pro lado do pé no chão, inclina pra
-      // frente e gira um tico a cada passo; assustado, exagera.
-      p.group.rotation.set(
-        scared ? 0.16 : 0.05 + Math.sin(step * 2) * 0.02,
-        w.heading + Math.sin(step) * (scared ? 0.14 : 0.06),
-        Math.sin(step) * (scared ? 0.20 : 0.11));
-      p.group.scale.set(1, 1, 1);
+      const pose = pedestrianWalkPose(t, p.phase,
+        result === 'splat' ? 'splat' : t < w.scareUntil ? 'scared' : 'walk');
+      p.group.position.set(w.x, deckY + pose.y, w.z);
+      p.group.rotation.set(pose.rx, w.heading + pose.ry, pose.rz);
+      p.group.scale.set(pose.sx, pose.sy, 1);
     }
   }
   // Quem está sobre a zebra agora (pro carro frear).

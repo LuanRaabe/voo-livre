@@ -14,14 +14,11 @@ import {
   propGeometry, propMaterial, stripeOverrides,
   BARRACA_STRIPE_VARIANTS, GUARDA_SOL_STRIPE_VARIANTS,
 } from './propModels';
+import {
+  LEAF_COLORS, PALM_TINTS, STALL_COLORS, ROOF_COLORS, SHOP_TINTS, BENCH_COLORS,
+} from './proceduralModels';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
-const LEAF_COLORS = [0x4e8f52, 0x5da05e, 0x3f7f4c, 0x6fae63, 0x7fae57, 0x35704a];
-const PALM_TINTS = [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6];
-const STALL_COLORS = [0xd95f4b, 0xe3b34c, 0x3f8f83, 0xdd7a52, 0x8a7bb8, 0x4aa88f];
-const ROOF_COLORS = [0xb08968, 0x9c8a7a, 0xc4a484, 0x8a8d93, 0xa3a380, 0xb5654d];
-const SHOP_TINTS = [0xf6d8c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3, 0xe2d8f0];
-const BENCH_COLORS = [0x9c6644, 0x3f8f83, 0xdd7a52, 0x5b7fa6];
 
 // ---------- tiles de chão por tipo de célula ----------
 let tiles: Record<string, HTMLCanvasElement> | null = null;

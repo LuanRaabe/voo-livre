@@ -93,9 +93,64 @@ export function propMaterial(): any {
 
 export function propMesh(name: string, overrides: Record<string, number> = {}): any {
   const mesh = new THREE.Mesh(propGeometry(name, overrides), propMaterial());
+  mesh.name = name;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+// Faces por classe de cor (menu de debug: lista de "partes" dos
+// props de malha única — toldo, madeira, vidro, camiseta...).
+export function propClassFaceCounts(name: string): { name: string; color: number; faces: number }[] {
+  const data = PROP_MODELS[name];
+  if (!data) throw new Error('modelo de prop desconhecido: ' + name);
+  const classes = decodeU8(data.classB64);
+  const counts = new Array(data.palette.length).fill(0);
+  for (const c of classes) if (c < counts.length) counts[c]++;
+  return data.palette
+    .map((p, i) => ({ name: p.name, color: p.color, faces: counts[i] }))
+    .filter(p => p.faces > 0);
+}
+
+// Geometria só das faces de uma classe, pra destacar a parte no
+// menu de debug (overlay amarelo por cima da malha real).
+export function propClassGeometry(name: string, className: string,
+                                  overrides: Record<string, number> = {}): any {
+  const data = PROP_MODELS[name];
+  if (!data) throw new Error('modelo de prop desconhecido: ' + name);
+  const ci = data.palette.findIndex(p => p.name === className);
+  if (ci < 0) throw new Error('classe desconhecida: ' + name + '/' + className);
+  const verts = decodeI16(data.vertsB64);
+  const index = decodeU16(data.indexB64);
+  const classes = decodeU8(data.classB64);
+  const palette = data.palette.map(p => overrides[p.name] ?? p.color);
+  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  const c = new THREE.Color();
+  for (let t = 0; t < classes.length; t++) {
+    if (classes[t] !== ci) continue;
+    const pts: number[][] = [];
+    for (let k = 0; k < 3; k++) {
+      const vi = index[t * 3 + k] * 3;
+      pts.push([verts[vi] / 1000, verts[vi + 1] / 1000, verts[vi + 2] / 1000]);
+    }
+    const [a, b, d] = pts;
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const ln = Math.hypot(nx, ny, nz) || 1;
+    nx /= ln; ny /= ln; nz /= ln;
+    c.setHex(palette[ci]);
+    for (const p of pts) {
+      pos.push(p[0], p[1], p[2]);
+      nor.push(nx, ny, nz);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
 }
 
 // Variantes de listra (repintura da classe 'stripe'): a referência é

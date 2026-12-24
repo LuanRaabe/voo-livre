@@ -41,8 +41,9 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   background: #ffd23f; border: none; border-radius: 14px; padding: 14px;
   box-shadow: 0 6px 0 #d9a90f, 0 12px 22px rgba(10,40,60,.35); }
 #btn-fly:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9a90f; }
-#btn-new-city { background: rgba(255,255,255,.16); color: #fff; border: 2px solid rgba(255,255,255,.55);
+#btn-new-city, #btn-debug { background: rgba(255,255,255,.16); color: #fff; border: 2px solid rgba(255,255,255,.55);
   border-radius: 14px; padding: 12px 16px; font-weight: 700; }
+#btn-debug { font-family: ui-monospace, monospace; font-size: .85rem; opacity: .85; }
 .menu-controls { color: #cfe9f7; font-size: .84rem; line-height: 1.45; margin-top: 14px; }
 @media (max-width: 640px) {
   #bird-cards { grid-template-columns: 1fr; }
@@ -136,3 +137,76 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   #hud-buttons button { width: 40px; height: 40px; }
 }
 .build-tag { color: rgba(207,233,247,.75); font-size: .78rem; font-family: ui-monospace, monospace; margin: 6px 0 0; }
+
+/* ---------- menu de debug: modelos e animações (build 17) ----------
+   Palco livre: nenhum controle por cima do modelo. Desktop: todos
+   os controles no painel à direita. Mobile: palco em cima e todos
+   os controles abaixo, roláveis (arrastar no palco gira a câmera,
+   arrastar no painel rola os controles — touch-action separa). */
+#debug-viewer { position: fixed; inset: 0; z-index: 45; display: grid;
+  grid-template-areas: "stage panel";
+  grid-template-columns: 1fr 402px; grid-template-rows: 1fr;
+  color: #173042; }
+#dbg-stage { grid-area: stage; position: relative; touch-action: none;
+  overflow: hidden; cursor: grab; }
+#dbg-stage:active { cursor: grabbing; }
+#dbg-panel { grid-area: panel; background: rgba(255,255,255,.97);
+  overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
+  padding: 0 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
+  box-shadow: -8px 0 24px rgba(10,40,60,.18); }
+#dbg-top { position: sticky; top: 0; z-index: 2; display: flex;
+  align-items: center; gap: 12px; background: #173042; color: #fff;
+  margin: 0 -16px; padding: max(env(safe-area-inset-top, 0px), 10px) 16px 10px; }
+#dbg-back { background: #ffd23f; color: #173042; border: none; border-radius: 10px;
+  padding: 8px 14px; font-weight: 800; flex: none; }
+#dbg-title { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+#dbg-title span { font-size: .74rem; color: #b9d6e8; font-family: ui-monospace, monospace; }
+#dbg-panel section { margin-top: 16px; }
+#dbg-panel h3 { margin: 0 0 8px; font-size: 1.35rem; }
+#dbg-panel h4 { margin: 0 0 7px; font-size: .78rem; text-transform: uppercase;
+  letter-spacing: .12em; color: #5a7185; }
+#dbg-panel .dbg-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+#dbg-select-row { display: none; }
+#dbg-search { width: 100%; border: 2px solid #d5e2ec; border-radius: 9px;
+  padding: 8px 11px; font: inherit; margin-bottom: 8px; background: #f2f7fa; }
+#dbg-model-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#dbg-model-list h4 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: .7rem;
+  text-transform: uppercase; letter-spacing: .12em; color: #8fb8d4; }
+#dbg-model-list h4:first-child { margin-top: 0; }
+.dbg-model-btn { text-align: left; border: 2px solid transparent;
+  background: #eef4f8; color: #173042; border-radius: 9px; padding: 6px 10px;
+  font-size: .88rem; min-height: 2.1rem; }
+.dbg-model-btn:hover { background: #dde9f1; }
+.dbg-model-btn.selected { background: #ffd23f; border-color: #d9a90f; font-weight: 800; }
+#dbg-views button.selected, #dbg-playback button.selected {
+  background: #173042; color: #ffd23f; border-color: #173042; }
+#dbg-speeds { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+#dbg-time { background: rgba(23,48,66,.85); color: #fff; border-radius: 999px;
+  padding: 6px 11px; font-size: .8rem; font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; }
+#dbg-stage-hint { font-size: .78rem; color: #5a7185; margin: 8px 0 0; }
+#dbg-info > div { display: flex; justify-content: space-between; gap: 14px;
+  padding: 4px 0; border-bottom: 1px solid #e3ecf2; font-size: .88rem; }
+#dbg-info span { color: #5a7185; }
+#dbg-info strong { text-align: right; }
+#dbg-info p, #dbg-anim-desc { font-size: .86rem; line-height: 1.45; color: #40586b; }
+.dbg-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dbg-chips button { border: 2px solid #d5e2ec; background: #f2f7fa; color: #173042;
+  border-radius: 999px; padding: 5px 11px; font-size: .84rem; font-weight: 600;
+  min-height: 2.1rem; display: inline-flex; align-items: center; gap: 6px; }
+.dbg-chips button.selected { background: #ffd23f; border-color: #d9a90f; font-weight: 800; }
+.dbg-dot { width: 14px; height: 14px; border-radius: 50%; flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+@media (max-width: 860px) {
+  #debug-viewer { grid-template-areas: "stage" "panel";
+    grid-template-columns: 1fr; grid-template-rows: 46dvh 1fr; }
+  #dbg-panel { box-shadow: 0 -8px 24px rgba(10,40,60,.18); }
+  #dbg-top { padding-top: 10px; }
+  #dbg-title span { display: none; }
+  #dbg-search, #dbg-model-list { display: none; }
+  #dbg-select-row { display: flex; align-items: center; gap: 10px; }
+  #dbg-select-row label { font-weight: 700; color: #40586b; }
+  #dbg-select-row select { flex: 1; min-width: 0; font: inherit;
+    border: 2px solid #d5e2ec; border-radius: 9px; padding: 9px 10px;
+    background: #f2f7fa; color: #173042; }
+}

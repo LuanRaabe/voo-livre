@@ -828,3 +828,63 @@ porco." + regra nova de voo. Mudanças:
   suíte 119/119.
 - Ressalvas: pés da gaivota ainda leem como placas rosas de trás no
   planeio; rabo do corvo segue bem emplumado (traço da malha gerada).
+
+## Build 17 — menu de debug: modelos e animações (2026-12-24)
+
+Pedido do Luan: "Consegue gerar um menu de debug que dê pra gente ver cada
+modelo usado e suas animações?" Tela de inspeção acessível pelo botão
+"Debug · modelos" do menu, pelo botão na pausa e pela tecla F2 (no voo,
+pausa primeiro; Esc/F2 volta pra tela de origem sem quebrar a partida).
+Atalho de URL: `?debug&model=carro&anim=rodas&view=lado`.
+
+- **Catálogo único** (`src/debug/catalog.ts`): os 24 modelos em uso —
+  pombo, corvo, gaivota; barraca, palmeira, guarda-sol, carro e pedestre
+  gerados; árvore, arbusto, banco, poste, lixeira, guarda-corpo,
+  prédio/fachada e píer procedurais; as 6 comidas; nuvem e cocô
+  (gota + splash). Nada de cópia paralela: o palco monta cada modelo com
+  as MESMAS fábricas do jogo (`createBirdModel`, `propMesh`,
+  `createCarModel`, `createPedestrianModel`, `createFoodModel`,
+  `createPoopDropMesh/SplashMesh` e os construtores procedurais de
+  `src/world/proceduralModels.ts`, extraídos do chunkBuilder com as
+  mesmas geometrias/materiais/dimensões do instancing).
+- **Animações reais em loop**: aves dirigidas pelas máquinas de estado
+  do jogo (`src/debug/birdAnimations.ts` sobre `playerPose`,
+  `stepFlapGlide`, decolagem/susto/bonk, `stepIdle`, sono com Zzz,
+  piscar, caminhada, nado da gaivota com ondinhas, flare/pouso, queda/
+  resgate, asa dobrada e os gestos idle um a um); carro com as 4 rodas
+  segmentadas girando na conta do tráfego; pedestre andando/assustado/
+  cocô/parado pela pose pura `pedestrianWalkPose`; comida flutuando/
+  girando pela `foodAnimTransform`; nuvem à deriva; cocô caindo e
+  esparramando. Props estáticos mostram pose + variantes.
+- **Palco**: fundo neutro, grade de 1 m, disco de chão, seta da frente
+  (+z), sombra, água no nado, esteira (grade desliza) em caminhada/
+  rodas/andar. Câmera orbital arrastar/pinça/roda, vistas frente/lado/
+  costas/cima/3/4, girar automático. Play/pause, reiniciar, frame a
+  frame pausado, velocidades 0,25×/0,5×/1×/2×, relógio do loop.
+- **Info e partes**: origem (Hunyuan/procedural), triângulos medidos na
+  malha montada, dimensões em metros, envergadura/batida das aves,
+  variante atual e lista de partes segmentadas com destaque ao passar
+  o mouse ou tocar (fixa com clique/toque). Nos props de malha única,
+  as "partes" são as classes de cor da paleta, destacadas com geometria
+  real das faces da classe. Variantes trocáveis na tela: espécie,
+  listras da barraca/guarda-sol, tom da palmeira, cor do carro, roupa
+  do pedestre, folhagem, banco, direção do poste, prédio (comércio/
+  residencial, telhado, andares) e píer.
+- **Layout (ajuste do Luan)**: visão do modelo livre, nenhum controle
+  por cima do palco. Desktop: todos os controles (lista buscável de
+  modelos, câmera, reprodução, info, animações, variantes, partes) no
+  painel à direita. Mobile: palco em cima e todos os controles abaixo,
+  roláveis; `touch-action` separa girar a câmera (palco) de rolar o
+  painel.
+  Um modelo por vez, cena própria renderizada por viewport/scissor na
+  área do palco — o voo não anda nem perde estado atrás.
+- **Testes**: `tests/debugViewer.test.ts` (catálogo completo, fonte de
+  cada modelo existe, toda animação de ave simula 3 loops com pose
+  finita e eventos certos, ciclo automático alterna e botão bate
+  sempre); suíte 125/125. Probe no navegador abrindo o debug e
+  trocando modelo/animação/vista sem erro de console.
+- Ressalvas: a nuvem aparece em escala de palco (no jogo é ~10× maior,
+  dito no painel); o prédio é um lote representativo 4×3 (no jogo a
+  pegada varia); destacar parte de prop gerado é por classe de cor,
+  não por peça física; gestos idle no palco são forçados um a um (no
+  jogo o sorteio decide).

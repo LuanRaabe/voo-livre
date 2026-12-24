@@ -13,7 +13,8 @@ export class Menu {
   selection: MenuSelection = { birdId: 'pombo', patternId: 'orla', seed: PATTERNS.orla.officialSeed, generated: false };
   private manifests: Record<string, CityManifest> = {};
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
-              private onNewCity: (patternId: string) => CityManifest) {
+              private onNewCity: (patternId: string) => CityManifest,
+              private onDebug: () => void = () => {}) {
     this.el = document.createElement('div');
     this.el.id = 'menu';
     this.el.innerHTML = `
@@ -26,6 +27,7 @@ export class Menu {
         <div id="city-cards"></div>
         <div id="menu-actions">
           <button id="btn-new-city">Nova cidade (outra seed)</button>
+          <button id="btn-debug" title="Ver cada modelo do jogo e suas animações">Debug · modelos</button>
           <button id="btn-fly">Voar</button>
         </div>
         <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa sem parar; soltar plana (sem apertar, ele alterna bater/planar sozinho, só animação de vida) · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro (pinça/roda = zoom, toque duplo reseta). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
@@ -34,6 +36,7 @@ export class Menu {
     parent.appendChild(this.el);
     this.renderBirds(); this.renderCities();
     (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => this.onFly({ ...this.selection }));
+    (this.el.querySelector('#btn-debug') as HTMLElement).addEventListener('click', () => this.onDebug());
     (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
       const manifest = this.onNewCity(this.selection.patternId);
       this.manifests[this.selection.patternId] = manifest;

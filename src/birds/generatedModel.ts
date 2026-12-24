@@ -204,6 +204,7 @@ function partGeometries(cfg: GeneratedBirdConfig): Record<string, any> {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.userData.shared = true; // cache entre jogador/bots/debug
     geos[name] = geo;
   }
   geoCache.set(cfg.kind, geos);
@@ -271,6 +272,7 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     const [px, py, pz] = cfg.parts[name].pivot;
     if (parent === meshScale) pivot.position.set(px, py, pz);
     const mesh = new THREE.Mesh(geos[name], mat);
+    mesh.name = name; // parte segmentada (menu de debug destaca)
     mesh.castShadow = shadow;
     pivot.add(mesh);
     parent.add(pivot);
@@ -322,6 +324,7 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
         p: [r * 0.3, r * 0.38, r * 0.5], s: [r * 0.17, r * 0.17, r * 0.12] },
     ];
     const mesh = new THREE.Mesh(mergeParts(parts), mat);
+    mesh.name = 'olhos';
     mesh.castShadow = false;
     eye.add(mesh);
     head.add(eye);

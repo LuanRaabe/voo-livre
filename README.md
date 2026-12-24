@@ -3,6 +3,21 @@
 Jogo de voo de pássaro no navegador, inspirado em Fly Like a Bird 3, com
 arte e código próprios. Sempre singleplayer (outros pássaros são bots locais).
 
+**Build 17:** menu de debug de modelos e animações (botão "Debug ·
+modelos" no menu, botão na pausa ou tecla F2; `?debug` também abre).
+Lista os 24 modelos em uso — aves, estruturas geradas, procedurais do
+mundo, comidas, nuvem e cocô — montados no palco pelas mesmas fábricas
+e máquinas de animação do jogo, sem cópia paralela. Câmera orbital com
+vistas prontas, play/pause, frame a frame, velocidades, variantes,
+info (origem, triângulos, dimensões) e partes destacáveis. Detalhes
+no PLANO.md.
+
+**Build 16:** botão de bater asa manda: segurado bate sempre, sem o
+ciclo interromper pra planar; sem apertar, bater/planar é só animação
+de vida. Aves reconstruídas dos GLBs originais com pipeline novo
+(~6.000 tri, asa/perna espelhadas, pintura em gradiente, olhos
+embutidos).
+
 **Build 15:** correção das aves pelo teste no aparelho — plano da
 asa em voo estava vertical (normal pra frente; agora dorsal, asa
 deitada), olhos embutidos na cabeça, pescoço endireitado com
@@ -101,7 +116,8 @@ cidades oficiais em `data/cities/`, testes em `tests/`. O espaço final é
 
 Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa ·
 Shift mergulho rápido · E pousa/decola · F cocô · Esc/P pausa · M som ·
-` ou F9 debug. Pousado: W anda, S ré. Arrastar na área livre gira a
+` ou F9 overlay de debug · F2 menu de debug (modelos e animações).
+Pousado: W anda, S ré. Arrastar na área livre gira a
 câmera ao redor do pássaro (pinça/roda = zoom, toque duplo reseta).
 Celular: joystick virtual + botões Asa/Cocô/Pouso/Mergulho. Parado por
 2 minutos, o pássaro dorme (sai Zzz); qualquer comando acorda.

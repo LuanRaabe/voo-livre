@@ -1,5 +1,5 @@
 // Estados explícitos do jogo (roubado da proposta do ChatGPT).
-export type GameState = 'menu' | 'loading' | 'flying' | 'paused';
+export type GameState = 'menu' | 'loading' | 'flying' | 'paused' | 'debug';
 export class StateMachine {
   state: GameState = 'menu';
   private listeners: ((s: GameState) => void)[] = [];

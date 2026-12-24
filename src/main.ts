@@ -39,6 +39,8 @@ import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/
 import { FollowCamera } from './camera/followCamera';
 import { Sound } from './audio/sound';
 import { Menu, MenuSelection } from './ui/menu';
+import { ModelViewer } from './debug/modelViewer';
+import { DEBUG_MODELS } from './debug/catalog';
 import { Hud } from './ui/hud';
 import { TouchControls } from './ui/touchControls';
 
@@ -394,8 +396,35 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   generatedCache.set(patternId + ':' + seed,
     { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
   return manifest;
-});
+}, () => openDebug('menu'));
 for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setManifest(id, m));
+
+// Menu de debug (build 17): palco de modelos/animações por cima
+// do menu ou da pausa, sem tocar no estado da partida. Voltar
+// devolve pra tela de onde abriu (menu ou pausa, voo intacto).
+let debugReturnTo: 'menu' | 'paused' = 'menu';
+const modelViewer = new ModelViewer(document.body, mats, arch, () => closeDebug());
+function openDebug(returnTo: 'menu' | 'paused') {
+  if (state.state === 'debug') return;
+  debugReturnTo = returnTo;
+  menu.setVisible(false);
+  $('pause').style.display = 'none';
+  state.set('debug');
+  modelViewer.open();
+  input.clearPressed();
+}
+function closeDebug() {
+  if (state.state !== 'debug') return;
+  modelViewer.close();
+  if (debugReturnTo === 'menu') {
+    state.set('menu');
+    menu.setVisible(true);
+  } else {
+    state.set('paused');
+    $('pause').style.display = 'flex';
+  }
+  input.clearPressed();
+}
 
 // Câmera orbital (build 8): arrastar na área livre gira ao redor do
 // pássaro; pinça/roda = zoom; toque duplo reseta. Joystick, botões,
@@ -477,6 +506,28 @@ for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setMani
     followCam.orbitYaw = yaw; followCam.orbitPitch = pitch; followCam.zoom = zoom;
     followCam.endDrag(simTime);
   },
+  // Menu de debug (build 17): probe abre, troca modelo/animação/
+  // vista e lê o estado sem clicar na tela inteira.
+  debug: {
+    open: (model?: string, animation?: string) => {
+      openDebug(state.state === 'paused' || state.state === 'flying' ? 'paused' : 'menu');
+      if (model) modelViewer.select(model, animation);
+      return modelViewer.state();
+    },
+    close: () => { closeDebug(); return modelViewer.state(); },
+    select: (model: string, animation?: string, variant?: string) =>
+      modelViewer.select(model, animation, variant),
+    setView: (name: string) => modelViewer.setView(name),
+    setPlaying: (p: boolean) => { modelViewer.setPlaying(p); return modelViewer.state(); },
+    setSpeed: (s: number) => { modelViewer.setSpeed(s); return modelViewer.state(); },
+    stepFrame: () => { modelViewer.stepFrame(); return modelViewer.state(); },
+    state: () => modelViewer.state(),
+    models: () => DEBUG_MODELS.map(m => ({
+      id: m.id, name: m.name, group: m.group,
+      animations: m.animations.map(a => a.id),
+      variants: m.variants.map(v => v.id),
+    })),
+  },
 };
 
 // Pausa
@@ -491,6 +542,7 @@ function pauseGame() {
 }
 function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
 $('btn-resume').addEventListener('click', resumeGame);
+$('btn-debug-pause').addEventListener('click', () => openDebug('paused'));
 $('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; if (currentSel) startGame(currentSel); });
 $('btn-menu').addEventListener('click', () => {
   pauseEl.style.display = 'none';
@@ -661,7 +713,19 @@ function onPoopHit(points: number, label: string, x: number, y: number, z: numbe
 }
 
 function update(dt: number) {
+  if (state.state === 'debug') {
+    // No palco de debug o voo não anda: Esc/F2 volta pra tela
+    // de onde abriu (menu ou pausa), partida intacta.
+    if (input.pressed('Escape') || input.pressed('F2')) closeDebug();
+    return;
+  }
   simTime += dt;
+  if (input.pressed('F2')) {
+    if (state.state === 'menu') openDebug('menu');
+    else if (state.state === 'paused') openDebug('paused');
+    else if (state.state === 'flying') { pauseGame(); openDebug('paused'); }
+    return;
+  }
   if (input.pressed('Escape') || input.pressed('KeyP')) {
     if (state.state === 'flying') pauseGame(); else if (state.state === 'paused') resumeGame();
   }
@@ -1017,6 +1081,18 @@ function render(dt: number, alpha = 1) {
   fpsCount++; fpsTime += dt;
   if (fpsTime >= 0.5) { fps = Math.round(fpsCount / fpsTime); fpsCount = 0; fpsTime = 0; }
   quality.sample(dt, applyQuality);
+  if (state.state === 'debug') {
+    // Palco de debug: renderiza só na área livre entre os painéis.
+    modelViewer.update(dt);
+    const rect = modelViewer.stageRect();
+    renderer.setScissorTest(true);
+    renderer.setViewport(rect.left, window.innerHeight - rect.bottom, rect.width, rect.height);
+    renderer.setScissor(rect.left, window.innerHeight - rect.bottom, rect.width, rect.height);
+    renderer.render(modelViewer.scene, modelViewer.camera);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    return;
+  }
   envTime += dt;
   mats.setTime(envTime);
   cloudInst.position.x = ((envTime * 2.4 + 1200) % 2400) - 1200;
@@ -1101,6 +1177,20 @@ function render(dt: number, alpha = 1) {
     ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls}\nchunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${fetchFallback ? 'fallback memória' : 'JSON'})\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
     : null);
   renderer.render(scene, camera);
+}
+
+// Atalho de inspeção: ?debug (ou #debug) abre o palco direto,
+// ?debug&model=carro&anim=rodas já entra no modelo/animação.
+{
+  const params = new URLSearchParams(location.search);
+  if (params.has('debug') || location.hash === '#debug') {
+    openDebug('menu');
+    const model = params.get('model');
+    if (model) modelViewer.select(model, params.get('anim') || undefined,
+      params.get('variant') || undefined);
+    const view = params.get('view');
+    if (view) modelViewer.setView(view);
+  }
 }
 
 new Loop(CONFIG.fixedStep, update, render).start();

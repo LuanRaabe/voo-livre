@@ -1,55 +1,45 @@
 // Carros andando pelas ruas perto do jogador (pool/despawn).
 // A lógica de tráfego (faixa, virada, retorno) é pura em
 // carTraffic.ts; aqui só modelo, spawn/despawn e freio pro pássaro.
+// Modelo gerado (build 14): hatch 4,30 m, teto 1,55 m, variantes
+// por repintura e rodas segmentadas girando instanciadas.
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
-import { mergeParts, vertexMat, Part } from '../world/mergeGeo';
+import { propMesh, propGeometry, propMaterial, shade } from '../world/propModels';
 import { CarState, spawnCar, stepCar, CAR_HEIGHT, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
 const COLORS = [0xc24b42, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
-interface Car { group: any; state: CarState; splatUntil: number; brakeUntil: number; }
+interface Car {
+  group: any; state: CarState; splatUntil: number; brakeUntil: number;
+  spin: number; px: number; pz: number; // giro acumulado das rodas
+}
+// Rodas do modelo gerado: centros locais e raio (build 14).
+const WHEEL_X = 0.80, WHEEL_Y = 0.35, WHEEL_Z = 1.34, WHEEL_R = 0.34;
 export interface BirdNear { x: number; y: number; z: number; landed: boolean; }
 export class Cars {
   cars: Car[] = [];
   group = new THREE.Group();
-  constructor(private collision: Collision, private count = 13) {}
+  private wheels: any;
+  private dummy = new THREE.Object3D();
+  constructor(private collision: Collision, private count = 13) {
+    // Todas as rodas de todos os carros numa InstancedMesh só
+    // (1 draw call): matriz por roda a cada frame, giro pela
+    // distância percorrida.
+    this.wheels = new THREE.InstancedMesh(
+      propGeometry('carro-roda'), propMaterial(), count * 4);
+    this.wheels.castShadow = true;
+    this.wheels.frustumCulled = false;
+    this.wheels.count = 0;
+    this.dummy.rotation.order = 'YXZ';
+    this.group.add(this.wheels);
+  }
   private makeCar(): any {
+    // Corpo gerado (build 14) repintado por variante; rodas são
+    // instanciadas à parte e giram (ver update).
     const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-    const dark = 0x2b2e33;
-    const parts: Part[] = [
-      { geo: new THREE.BoxGeometry(1.9, 0.62, 4.3), color, p: [0, 0.62, 0] },
-      { geo: new THREE.BoxGeometry(1.94, 0.22, 1.1), color, p: [0, 0.48, 1.85] }, // capô
-      { geo: new THREE.BoxGeometry(1.7, 0.58, 2.1), color: 0x33485e, p: [0, 1.18, -0.15] }, // cabine/vidro
-      { geo: new THREE.BoxGeometry(1.74, 0.1, 2.14), color, p: [0, 1.5, -0.15] }, // teto
-      { geo: new THREE.BoxGeometry(0.62, 0.18, 0.08), color: 0xfff2c4, p: [-0.55, 0.68, 2.16] }, // farol esq
-      { geo: new THREE.BoxGeometry(0.62, 0.18, 0.08), color: 0xfff2c4, p: [0.55, 0.68, 2.16] }, // farol dir
-      { geo: new THREE.BoxGeometry(0.55, 0.16, 0.08), color: 0xc24b42, p: [-0.58, 0.72, -2.16] },
-      { geo: new THREE.BoxGeometry(0.55, 0.16, 0.08), color: 0xc24b42, p: [0.58, 0.72, -2.16] },
-      { geo: new THREE.BoxGeometry(0.9, 0.2, 0.07), color: dark, p: [0, 0.5, 2.16] }, // grade
-      { geo: new THREE.BoxGeometry(0.52, 0.16, 0.05), color: 0xf2f0e8, p: [0, 0.42, -2.17] }, // placa
-      { geo: new THREE.BoxGeometry(1.96, 0.2, 0.24), color: dark, p: [0, 0.34, 2.12] }, // para-choque
-      { geo: new THREE.BoxGeometry(1.96, 0.2, 0.24), color: dark, p: [0, 0.34, -2.12] },
-      { geo: new THREE.BoxGeometry(0.08, 0.1, 2.0), color: dark, p: [-0.72, 1.58, -0.15] }, // rack
-      { geo: new THREE.BoxGeometry(0.08, 0.1, 2.0), color: dark, p: [0.72, 1.58, -0.15] },
-    ];
-    for (const side of [-1, 1]) {
-      parts.push({ geo: new THREE.BoxGeometry(0.1, 0.16, 0.3), color, // retrovisor
-        p: [side * 1.02, 1.12, 0.72] });
-      parts.push({ geo: new THREE.BoxGeometry(0.06, 0.58, 0.12), color, // coluna B
-        p: [side * 0.86, 1.18, -0.15] });
-      parts.push({ geo: new THREE.BoxGeometry(0.05, 0.06, 0.34), color: dark, // maçanetas
-        p: [side * 0.96, 0.88, 0.35] });
-      parts.push({ geo: new THREE.BoxGeometry(0.05, 0.06, 0.34), color: dark,
-        p: [side * 0.96, 0.88, -0.55] });
-    }
-    for (const [wx, wz] of [[-0.92, 1.45], [0.92, 1.45], [-0.92, -1.45], [0.92, -1.45]]) {
-      parts.push({ geo: new THREE.CylinderGeometry(0.36, 0.36, 0.28, 10), color: 0x1d1f24,
-        p: [wx, 0.36, wz], r: [0, 0, Math.PI / 2] });
-      parts.push({ geo: new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8), color: 0xb9c0c7, // calota
-        p: [wx, 0.36, wz], r: [0, 0, Math.PI / 2] });
-    }
-    const mesh = new THREE.Mesh(mergeParts(parts), vertexMat({ flatShading: true, roughness: 0.45, metalness: 0.15 }));
-    mesh.castShadow = true;
+    const mesh = propMesh('carro', {
+      body: color, bodyDark: shade(color, 0.82), mirror: color,
+    });
     const g = new THREE.Group(); g.add(mesh);
     return g;
   }
@@ -65,7 +55,7 @@ export class Cars {
       const group = this.makeCar(); this.group.add(group);
       group.position.set(state.x, 0, state.z);
       group.rotation.y = state.heading;
-      this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0 });
+      this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0, spin: 0, px: state.x, pz: state.z });
     }
     for (const c of [...this.cars]) {
       const s = c.state;
@@ -92,7 +82,25 @@ export class Cars {
       }
       c.group.position.set(s.x, 0, s.z);
       c.group.rotation.y = s.heading;
+      c.spin += Math.hypot(s.x - c.px, s.z - c.pz) / WHEEL_R;
+      c.px = s.x; c.pz = s.z;
     }
+    // Matrizes das rodas (esquerda espelhada gira ao contrário no
+    // referencial dela pra rolar pra frente dos dois lados).
+    let wi = 0;
+    for (const c of this.cars) {
+      const s = c.state, cos = Math.cos(s.heading), sin = Math.sin(s.heading);
+      for (const ox of [-WHEEL_X, WHEEL_X]) for (const oz of [-WHEEL_Z, WHEEL_Z]) {
+        this.dummy.position.set(
+          s.x + ox * cos + oz * sin, WHEEL_Y, s.z - ox * sin + oz * cos);
+        this.dummy.rotation.set(ox > 0 ? c.spin : -c.spin,
+          s.heading + (ox > 0 ? 0 : Math.PI), 0);
+        this.dummy.updateMatrix();
+        this.wheels.setMatrixAt(wi++, this.dummy.matrix);
+      }
+    }
+    this.wheels.count = wi;
+    this.wheels.instanceMatrix.needsUpdate = true;
   }
   // Corpos dinâmicos pro pássaro bater / pousar no teto.
   bodies(t: number) {
@@ -110,5 +118,5 @@ export class Cars {
     return this.cars.map(c => ({ x: c.state.x, y: CAR_HEIGHT, z: c.state.z, r: 2.4, points: 30, label: 'carro',
       onHit: () => { c.splatUntil = t + 2.5; } }));
   }
-  clear() { this.cars.forEach(c => this.group.remove(c.group)); this.cars = []; }
+  clear() { this.cars.forEach(c => this.group.remove(c.group)); this.cars = []; this.wheels.count = 0; }
 }

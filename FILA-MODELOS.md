@@ -2,7 +2,9 @@
 
 Ordem dele: integrar o pombo → gerar as outras aves → integrar elas → gerar todas as estruturas usadas com o software 3D pra ficar no mesmo tema.
 
-**Item 1 concluído na build 11** (2026-12-24), corrigido na build 12 (saias/tampas, zero arestas de borda, cabeça endireitada, pouso em telhado). **Itens 2–3 concluídos na build 13**: corvo e gaivota gerados (`referencias/corvo-hunyuan-34.glb`, `gaivota-hunyuan-34.glb`) e integrados pelo mesmo pipeline corrigido; modelo procedural removido. Pipeline em `tools/bird-model/` (o do pombo segue em `tools/pombo-model/`). Resta o item 4: estruturas.
+**Item 1 concluído na build 11** (2026-12-24), corrigido na build 12 (saias/tampas, zero arestas de borda, cabeça endireitada, pouso em telhado). **Itens 2–3 concluídos na build 13**: corvo e gaivota gerados (`referencias/corvo-hunyuan-34.glb`, `gaivota-hunyuan-34.glb`) e integrados pelo mesmo pipeline corrigido; modelo procedural removido. Pipeline em `tools/bird-model/` (o do pombo segue em `tools/pombo-model/`).
+
+**Item 4 parcial na build 14** (2026-12-24): barraca, palmeira, carro, pedestre e guarda-sol gerados (`referencias/*-hunyuan-34.glb`, só-forma 10.000 tri) e integrados — simplificados p/ 700–1.200 tri, pintados por classe de cor, instanciados/repintados, colisão casada. Pipeline em `tools/prop-model/`, preview em `referencias/estruturas-integradas-preview.png`. **Faltam** (cota ZeroGPU acabou antes de gerar; referências prontas em `referencias/*-referencia-34.png`): árvore, banco, poste (lote 2) e prédio da orla, píer, pizza, comida de praia (lote 3). Retomar quando a cota voltar — só grátis, sem trocar por modelo pago. Enquanto isso, esses seguem procedurais.
 
 ## Pipeline que funcionou (pombo)
 1. Imagem de referência 3/4, asas levantadas em V, rabo separado, fundo branco (`referencias/pombo-referencia-34.png`).
@@ -17,12 +19,12 @@ Ordem dele: integrar o pombo → gerar as outras aves → integrar elas → gera
 
 ## Estruturas (mesmo tema facetado fofo)
 Inventário do jogo a gerar/integrar, otimizadas e instanciadas (performance celular inegociável, draw calls na faixa atual ~140–195):
-- Prédios (variantes de fachada/varanda/AC/térreo comercial — cuidado: altura variável, modelo não pode distorcer; pode ser kit de peças)
-- Barraca de praia/orla, guarda-sol
-- Palmeira, árvore
-- Banco, poste de luz
-- Píer (deck/guarda-corpo)
-- Carro
-- Pedestre
-- Comidas (pizza, batata frita, peixe, restos de praia)
+- Prédios (variantes de fachada/varanda/AC/térreo comercial — cuidado: altura variável, modelo não pode distorcer; pode ser kit de peças) — **pendente (lote 3)**
+- Barraca de praia/orla, guarda-sol — **integrados build 14**
+- Palmeira — **integrada build 14**; árvore — **pendente (lote 2)**
+- Banco, poste de luz — **pendentes (lote 2)**
+- Píer (deck/guarda-corpo) — **pendente (lote 3)**
+- Carro — **integrado build 14** (rodas segmentadas girando)
+- Pedestre — **integrado build 14** (balanço por código)
+- Comidas (pizza, batata frita, peixe, restos de praia) — **pendentes (lote 3)**
 Cada uma: referência 3/4 fundo branco → Hunyuan só-forma → simplificar forte (props pequenos ≤500–1.000 tri) → pintar por vértice na paleta → instanciar nos chunks. Colisão/gameplay existentes preservados. Se cota do Hunyuan acabar, registrar onde parou e retomar depois — não trocar por modelo pago (Luan: só grátis).

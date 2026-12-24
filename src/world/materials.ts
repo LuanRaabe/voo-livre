@@ -232,9 +232,9 @@ const std = (opts: any) => {
 
 export class Materials {
   building: any[][]; shop: any[]; roof: any; trim: any;
-  trunk: any; leaf: any; palmLeaf: any; bush: any;
-  umbrella: any; umbrellaPole: any; lamp: any; lampHead: any;
-  stall: any; stallRoof: any; waterTank: any; bench: any;
+  trunk: any; leaf: any; bush: any;
+  lamp: any; lampHead: any;
+  stallRoof: any; waterTank: any; bench: any;
   trash: any; rail: any; deck: any;
   water: any; foam: any;
   constructor() {
@@ -250,13 +250,9 @@ export class Materials {
     this.trim = std({ color: 0xffffff, roughness: 0.95 });
     this.trunk = std({ color: 0x7d5a3c, flatShading: true });
     this.leaf = std({ color: 0xffffff, flatShading: true, roughness: 1 });
-    this.palmLeaf = std({ color: 0xffffff, flatShading: true, roughness: 1, side: THREE.DoubleSide });
     this.bush = std({ color: 0xffffff, flatShading: true, roughness: 1 });
-    this.umbrella = std({ color: 0xffffff, flatShading: true, side: THREE.DoubleSide });
-    this.umbrellaPole = std({ color: 0xf2ead8 });
     this.lamp = std({ color: 0x46525e, roughness: 0.6, metalness: 0.35 });
     this.lampHead = std({ color: 0xfff6d8, emissive: 0xffedb5, emissiveIntensity: 0.55 });
-    this.stall = std({ color: 0xffffff, roughness: 0.9 });
     this.stallRoof = std({ color: 0xffffff, flatShading: true, side: THREE.DoubleSide });
     this.waterTank = std({ color: 0x3a7ca8, roughness: 0.55 });
     this.bench = std({ color: 0xffffff, roughness: 0.9 });

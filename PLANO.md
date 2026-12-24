@@ -655,3 +655,71 @@ animador é o sistema de poses/clips por código.
   (harness temporário, removido depois) e probe na Orla voando:
   152–169 draw calls conforme os chunks ativos (faixa da build 9).
   Sensação fina da animação e FPS seguem pra julgar no aparelho.
+
+### Builds 11–13 (24/12): aves geradas
+
+Fila pedida pelo Luan: integrar o pombo gerado → gerar as outras
+aves → integrar elas → gerar todas as estruturas no mesmo tema.
+Build 11 integrou o pombo do Hunyuan3D (referência própria,
+só-forma 10.000 tri, simplificado p/ 2.500, segmentado do próprio
+modelo); build 12 corrigiu a segmentação (saias/tampas, zero
+arestas de borda, cabeça endireitada, pouso em telhado); build 13
+gerou e integrou corvo e gaivota pelo mesmo pipeline, removendo o
+modelo procedural das três espécies. Detalhes em `FILA-MODELOS.md`
+e no README. Veredito do Luan no aparelho sobre a build 13 ainda
+pendente na build 14 — aves/animações/pouso não foram tocados.
+
+### Build 14 (24/12): estruturas geradas (lote 1 + guarda-sol)
+
+Regra do Luan aplicada: Hunyuan travou na cota ZeroGPU, integra o
+que já tem. Gerados e integrados: barraca, palmeira, carro,
+pedestre (lote 1) e guarda-sol (lote 2). Árvore/banco/poste e
+lote 3 (prédio/píer/comidas) não gerados — seguem procedurais,
+referências prontas aguardando cota (só grátis).
+
+- **Pipeline** (`tools/prop-model/`): GLB só-forma 10.000 tri →
+  QEM próprio (peso área^0,5, ponto ótimo preso ao segmento, sem
+  link condition — o simplificador das aves colapsava a copa da
+  guarda-sol e fechava o interior da barraca) → barraca 994,
+  palmeira 700, guarda-sol 800, carro 1.200, pedestre 1.200 tri,
+  zero arestas de borda. Barraca simplifica por componente
+  (corpo + 4 banquinhos). Pintura por face em classes de cor das
+  referências (toldo listrado verde-azulado/branco + madeira +
+  cocos; tronco marrom segmentado/folhas verdes/cocos; hatch
+  vermelho vidros escuros; camiseta verde com emblema losango/
+  círculo, bermuda azul, chinelos; copa coral/branco + cadeira
+  listrada + areia). Dados embutidos em
+  `src/world/propModelData.ts`, runtime/cache em `propModels.ts`.
+- **Variantes por repintura de classe**: listra da barraca (hash
+  da célula, seed é sempre 0 na fileira) e do guarda-sol (seed),
+  cor do carro, combo fechado do pedestre (camiseta/bermuda/pele/
+  cabelo/chinelo; emblema só na verde). Palmeira com tint sutil.
+- **Carro**: rodas segmentadas por região cilíndrica, exportadas
+  à parte e instanciadas numa malha só p/ todos os carros,
+  girando pela distância percorrida; furos fechados com tampa
+  escura (caixa de roda). Escala 4,30 m, teto 1,55 m — freio,
+  pouso no teto, tráfego e zebra inalterados.
+- **Pedestre**: 1,73 m, estático animado por código (balanço
+  lateral + quique + inclinação sincronizados ao passo; susto
+  exagera, cocô pula com squash). Segmentar braços/pernas
+  custaria +88 draw calls no pool de 22 — não valeu. Rotas
+  S/P/A/I/E, travessia só na zebra, susto e cocô inalterados.
+- **Colisão casada** (`props.ts`): barraca mantém a caixa (visual
+  dentro dela); palmeira com duas caixas de tronco seguindo a
+  curva + copa pousável a 7,65 m; guarda-sol com copa em dois
+  degraus (borda 2,15 m, topo 3,11 m — pouso não flutua), haste
+  inclinada e cadeira sólida, offsets girados pelo seed junto
+  com o visual. Grid v2 e placement intactos.
+- **Draw calls**: cada prop gerado substitui 4 meshes instanciadas
+  procedurais por 1 (barraca/guarda-sol: até 4 variantes por
+  chunk no pior caso, igual ao antes); rodas dos carros +1 no
+  total. Faixa da build 13 (~140–195) não sobe; no Centro
+  (palmeira no canteiro) cai ~3 por chunk detalhado.
+- **Verificação**: preview pintado frente/lado/3-4/cima das cinco
+  estruturas (`referencias/estruturas-integradas-preview.png`),
+  testes 102/102 (novos: orçamento/escala/zero-borda/classes/
+  colisão casada; guarda-sol e palmeira sólidos), probe na Orla
+  e no Centro sem erros de console, etiqueta `build 14 · hash`
+  no menu/pausa/debug, bundle com hash na URL. Sensação fina
+  (balanço do pedestre, giro da roda, pouso na copa) é no
+  aparelho, junto com o veredito pendente da build 13.

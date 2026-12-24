@@ -93,6 +93,7 @@ describe('props sólidos', () => {
       { kind: 'arvore', x: 20, z: 4, seed: 3 },       // mundo (80,16)
       { kind: 'poste', x: 4, z: 16, seed: 2 },        // mundo (16,64)
       { kind: 'banco', x: 8, z: 8, seed: 0 },         // mundo (32,32)
+      { kind: 'palmeira', x: 20, z: 16, seed: 0 },   // mundo (80,64), inclina pra -x
     ],
     food: [], perches: [],
   };
@@ -115,14 +116,29 @@ describe('props sólidos', () => {
     expect(s.x).toBeLessThan(13.7);
     expect(s.y).toBeCloseTo(STAND_HEIGHT, 5);
   });
-  test('guarda-sol: anda por baixo, bate na copa e pousa em cima', () => {
-    expect(collision.surfaceAt(49.6, 16, 0)).toBe(0);        // por baixo da copa: chão
-    expect(collision.surfaceAt(48, 16, 4)).toBeCloseTo(2.78, 5); // em cima: copa
-    const under = newFlight(49.6, STAND_HEIGHT, 16, 0);      // sob a copa, fora da haste
+  test('guarda-sol gerado: anda por baixo, bate na copa, pousa no topo e na borda', () => {
+    // Modelo build 14: copa Ø~3,2 m, borda ~1,6 m, topo 3,11 m,
+    // haste inclinada e cadeira ao lado (seed 1 gira os offsets).
+    expect(collision.surfaceAt(46.8, 16, 0)).toBe(0);         // por baixo da copa: chão
+    expect(collision.surfaceAt(48, 16, 4)).toBeCloseTo(3.11, 5); // centro: topo da copa
+    expect(collision.surfaceAt(49.5, 16, 4)).toBeCloseTo(2.15, 5); // borda: degrau baixo
+    const under = newFlight(46.8, STAND_HEIGHT, 16, 0);       // sob a copa, fora da haste
     expect(collision.resolve(under, 0.34)).toBe(false);
-    const canopy = newFlight(46.2, 2.45, 16, Math.PI / 2);   // voando na altura da copa
+    const canopy = newFlight(46.2, 1.9, 16, Math.PI / 2);     // voando na altura da borda
     expect(collision.resolve(canopy, 0.34)).toBe(true);
-    expect(canopy.x).toBeLessThan(45.9);
+    expect(canopy.x).toBeLessThan(46.0);
+    const chair = newFlight(49.35, STAND_HEIGHT, 15.26, 0);   // cadeira bloqueia andando
+    expect(collision.resolve(chair, 0.34)).toBe(true);
+  });
+  test('palmeira gerada: tronco curvo sólido e copa pousável', () => {
+    // Seed 0 inclina pra -x: base em (80,64), meio do tronco ~79,58.
+    const base = newFlight(79.4, 1.5, 64, Math.PI / 2);
+    expect(collision.resolve(base, 0.34)).toBe(true);
+    const mid = newFlight(79.58, 4, 64, Math.PI / 2);
+    expect(collision.resolve(mid, 0.34)).toBe(true);
+    expect(collision.surfaceAt(79.75, 64, 9)).toBeCloseTo(7.65, 5); // copa
+    const under = newFlight(81.5, STAND_HEIGHT, 64, 0);       // sob a copa, longe do tronco
+    expect(collision.resolve(under, 0.34)).toBe(false);
   });
   test('árvore e poste têm tronco sólido; banco também', () => {
     const trunk = newFlight(79.4, 1.5, 16, Math.PI / 2);

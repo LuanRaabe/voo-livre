@@ -3,6 +3,19 @@
 Jogo de voo de pássaro no navegador, inspirado em Fly Like a Bird 3, com
 arte e código próprios. Sempre singleplayer (outros pássaros são bots locais).
 
+**Build 14:** item 4 da fila (parcial) — barraca, palmeira, carro,
+pedestre e guarda-sol gerados no Hunyuan3D integrados no mesmo tema
+facetado das aves: simplificados forte (700–1.200 tri), pintados por
+face em classes de cor das referências (toldo/copa listrados,
+tronco segmentado, hatch com vidro escuro e rodas segmentadas
+girando instanciadas, pedestre de camiseta verde com emblema
+andando por balanço de código), variantes por repintura, colisão
+casada com os modelos (copa do guarda-sol em dois degraus, tronco
+curvo da palmeira, cadeira sólida). Árvore, banco, poste e lote 3
+(prédio/píer/comidas) seguem procedurais: a cota do Hunyuan acabou
+antes de gerar — fila em `FILA-MODELOS.md`, pipeline em
+`tools/prop-model/`. Aves e cidade inalteradas.
+
 **Build 13:** item 3 da fila — corvo e gaivota gerados no
 Hunyuan3D integrados pelo mesmo pipeline corrigido da build 12
 (simplificados p/ 2.500 tri com QEM pesado por área², segmentados

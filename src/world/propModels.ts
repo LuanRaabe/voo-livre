@@ -1,0 +1,109 @@
+// Estruturas geradas (build 14): decodifica propModelData.ts e monta
+// geometria com cor por face (flat shading), cacheada por variante
+// de repintura. Uma geometria compartilhada por modelo/variante —
+// chunks instanciam, carros/pedestres reusam entre spawns, e o
+// dispose do chunk não mata geometria compartilhada (userData.shared).
+import { PROP_MODELS } from './propModelData';
+
+function decodeI16(b64: string): Int16Array {
+  const bin = atob(b64);
+  const out = new Int16Array(bin.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    const v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8);
+    out[i] = v > 32767 ? v - 65536 : v;
+  }
+  return out;
+}
+function decodeU16(b64: string): Uint16Array {
+  const bin = atob(b64);
+  const out = new Uint16Array(bin.length / 2);
+  for (let i = 0; i < out.length; i++)
+    out[i] = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8);
+  return out;
+}
+function decodeU8(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < out.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// Escurece/clareia um hex pra classe-sombra da variante (bodyDark etc).
+export function shade(hex: number, f: number): number {
+  const r = Math.min(255, Math.round(((hex >> 16) & 255) * f));
+  const g = Math.min(255, Math.round(((hex >> 8) & 255) * f));
+  const b = Math.min(255, Math.round((hex & 255) * f));
+  return (r << 16) | (g << 8) | b;
+}
+
+const geoCache = new Map<string, any>();
+export function propGeometry(name: string, overrides: Record<string, number> = {}): any {
+  const key = name + '|' + Object.entries(overrides).sort().map(([k, v]) => k + '=' + v).join(',');
+  const cached = geoCache.get(key);
+  if (cached) return cached;
+  const data = PROP_MODELS[name];
+  if (!data) throw new Error('modelo de prop desconhecido: ' + name);
+  const verts = decodeI16(data.vertsB64);
+  const index = decodeU16(data.indexB64);
+  const classes = decodeU8(data.classB64);
+  const palette = data.palette.map(p => overrides[p.name] ?? p.color);
+  const tris = index.length / 3;
+  const pos = new Float32Array(tris * 9);
+  const nor = new Float32Array(tris * 9);
+  const col = new Float32Array(tris * 9);
+  const c = new THREE.Color();
+  for (let t = 0; t < tris; t++) {
+    const pts: number[][] = [];
+    for (let k = 0; k < 3; k++) {
+      const vi = index[t * 3 + k] * 3;
+      pts.push([verts[vi] / 1000, verts[vi + 1] / 1000, verts[vi + 2] / 1000]);
+    }
+    const [a, b, d] = pts;
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const ln = Math.hypot(nx, ny, nz) || 1;
+    nx /= ln; ny /= ln; nz /= ln;
+    c.setHex(palette[classes[t]] ?? 0xffffff);
+    for (let k = 0; k < 3; k++) {
+      const o = t * 9 + k * 3;
+      pos[o] = pts[k][0]; pos[o + 1] = pts[k][1]; pos[o + 2] = pts[k][2];
+      nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz;
+      col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.userData.shared = true;
+  geoCache.set(key, geo);
+  return geo;
+}
+
+let material: any = null;
+export function propMaterial(): any {
+  // DoubleSide: interior da barraca e tecido da cadeira/copa são
+  // superfícies finas do modelo gerado; custo pequeno nos counts atuais.
+  if (!material) material = new THREE.MeshLambertMaterial({
+    vertexColors: true, flatShading: true, side: THREE.DoubleSide,
+  });
+  return material;
+}
+
+export function propMesh(name: string, overrides: Record<string, number> = {}): any {
+  const mesh = new THREE.Mesh(propGeometry(name, overrides), propMaterial());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Variantes de listra (repintura da classe 'stripe'): a referência é
+// a primeira (barraca verde-azulada, guarda-sol coral); as outras
+// quebram a fileira idêntica sem custo de geometria nova por chunk
+// além do cache por variante.
+export const BARRACA_STRIPE_VARIANTS = [0x25a79b, 0xd95f4b, 0xe3b34c, 0x5b7fa6];
+export const GUARDA_SOL_STRIPE_VARIANTS = [0xf27059, 0x25a79b, 0xe3b34c, 0xc96f8a];
+export function stripeOverrides(color: number): Record<string, number> {
+  return { stripe: color, stripeShade: shade(color, 0.85), stoolSeat: color };
+}

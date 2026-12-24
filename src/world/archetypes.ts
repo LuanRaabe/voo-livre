@@ -1,23 +1,16 @@
 // Geometrias compartilhadas: prédio, árvore, poste, barraca...
 // Instanciadas por chunk — centenas de objetos, poucas chamadas de desenho.
 export class Archetypes {
-  box: any; trunk: any; canopy: any; palmTop: any; umbrella: any; pole: any; stall: any; tank: any;
-  frond: any; lampHead: any; bench: any; stallRoof: any; sphere: any;
+  box: any; trunk: any; canopy: any; pole: any; tank: any;
+  lampHead: any; bench: any; stallRoof: any;
   constructor() {
     this.box = new THREE.BoxGeometry(1, 1, 1); this.box.translate(0, 0.5, 0);
     this.trunk = new THREE.CylinderGeometry(0.13, 0.24, 1, 6); this.trunk.translate(0, 0.5, 0);
     this.canopy = new THREE.IcosahedronGeometry(1, 0);
-    this.palmTop = new THREE.ConeGeometry(1, 0.45, 7);
-    this.umbrella = new THREE.ConeGeometry(1, 0.42, 9);
     this.pole = new THREE.CylinderGeometry(0.06, 0.09, 1, 6); this.pole.translate(0, 0.5, 0);
-    this.stall = new THREE.BoxGeometry(1, 1, 1); this.stall.translate(0, 0.5, 0);
     const tankBody = new THREE.CylinderGeometry(0.5, 0.5, 0.88, 10); tankBody.translate(0, 0.44, 0);
     const tankLid = new THREE.ConeGeometry(0.54, 0.22, 10); tankLid.translate(0, 0.99, 0);
     this.tank = mergeBoxes([tankBody, tankLid]);
-    // Folha de palmeira: cone achatado e comprido, pivô na base pra
-    // abrir em leque ao redor do topo do tronco.
-    this.frond = new THREE.ConeGeometry(0.34, 1, 5);
-    this.frond.translate(0, 0.5, 0); this.frond.scale(1, 1, 0.22);
     this.lampHead = new THREE.SphereGeometry(0.32, 8, 6);
     // Banco: assento em réguas, encosto vazado, braços e pernas —
     // detalhe modelado fundido numa geometria só (1 draw call).
@@ -37,11 +30,11 @@ export class Archetypes {
       benchParts.push(leg, post, arm);
     }
     this.bench = mergeBoxes(benchParts);
+    // Toldo de loja dos prédios (a barraca virou modelo gerado).
     this.stallRoof = new THREE.ConeGeometry(0.78, 0.42, 4);
     this.stallRoof.rotateY(Math.PI / 4);
-    this.sphere = new THREE.IcosahedronGeometry(1, 1);
-    for (const g of [this.box, this.trunk, this.canopy, this.palmTop, this.umbrella, this.pole,
-      this.stall, this.tank, this.frond, this.lampHead, this.bench, this.stallRoof, this.sphere])
+    for (const g of [this.box, this.trunk, this.canopy, this.pole,
+      this.tank, this.lampHead, this.bench, this.stallRoof])
       g.userData.shared = true;
   }
 }

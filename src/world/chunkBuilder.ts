@@ -8,13 +8,16 @@ import type { ChunkData, CityManifest } from './cityTypes';
 import { Materials } from './materials';
 import { Archetypes } from './archetypes';
 import { PATTERNS } from './generator';
-import { hash2, benchPlacements } from './props';
+import { hash2, benchPlacements, propRotation } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
+import {
+  propGeometry, propMaterial, stripeOverrides,
+  BARRACA_STRIPE_VARIANTS, GUARDA_SOL_STRIPE_VARIANTS,
+} from './propModels';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
 const LEAF_COLORS = [0x4e8f52, 0x5da05e, 0x3f7f4c, 0x6fae63, 0x7fae57, 0x35704a];
-const PALM_COLORS = [0x44965e, 0x3c9468, 0x5cab6a, 0x34855a];
-const UMBRELLA_COLORS = [0xd95f4b, 0xe3b34c, 0x3f8f83, 0x5b7fa6, 0xe08a4c, 0xc96f8a];
+const PALM_TINTS = [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6];
 const STALL_COLORS = [0xd95f4b, 0xe3b34c, 0x3f8f83, 0xdd7a52, 0x8a7bb8, 0x4aa88f];
 const ROOF_COLORS = [0xb08968, 0x9c8a7a, 0xc4a484, 0x8a8d93, 0xa3a380, 0xb5654d];
 const SHOP_TINTS = [0xf6d8c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3, 0xe2d8f0];
@@ -388,66 +391,23 @@ export class ChunkBuilder {
             0, p.seed * 5, 0, LEAF_COLORS[(p.seed + 1) % LEAF_COLORS.length]);
         }
       });
-      addInst(this.arch.trunk, this.mats.trunk, palms.length * 3, set => {
-        for (const p of palms) {
-          const lean = 0.1 + (p.seed % 7) * 0.02, dir = p.seed % 6.28;
-          for (let k = 0; k < 3; k++) {
-            const off = lean * k * k * 1.1;
-            set(p.x * CS + Math.cos(dir) * off, k * 2.3, p.z * CS + Math.sin(dir) * off,
-              0.85 - k * 0.12, 2.5, 0.85 - k * 0.12, Math.sin(dir) * lean * (k + 1), 0, -Math.cos(dir) * lean * (k + 1));
-          }
-        }
+      // Palmeira gerada (build 14): 1 instanced mesh no lugar de
+      // tronco+folhas+cocos procedurais; rotação pelo seed casa com
+      // a colisão (props.ts), tint sutil varia o verde.
+      addInst(propGeometry('palmeira'), propMaterial(), palms.length, set => {
+        for (const p of palms)
+          set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0,
+            PALM_TINTS[p.seed % PALM_TINTS.length]);
       });
-      addInst(this.arch.frond, this.mats.palmLeaf, palms.length * 8, set => {
-        for (const p of palms) {
-          const lean = 0.1 + (p.seed % 7) * 0.02, dir = p.seed % 6.28;
-          const tx = p.x * CS + Math.cos(dir) * lean * 4.4, tz = p.z * CS + Math.sin(dir) * lean * 4.4;
-          for (let k = 0; k < 8; k++) {
-            const a = (k / 8) * Math.PI * 2 + (p.seed % 10) * 0.1;
-            const droop = 0.62 + (k % 3) * 0.2;
-            set(tx, 7.1, tz, 2.7, 3.3, 2.7,
-              Math.cos(a) * droop, -a, Math.sin(a) * droop,
-              PALM_COLORS[(p.seed + k) % PALM_COLORS.length]);
-          }
-        }
-      });
-      addInst(this.arch.frond, this.mats.palmLeaf, palms.length * 4, set => {
-        for (const p of palms) {
-          const lean = 0.1 + (p.seed % 7) * 0.02, dir = p.seed % 6.28;
-          const tx = p.x * CS + Math.cos(dir) * lean * 4.4, tz = p.z * CS + Math.sin(dir) * lean * 4.4;
-          for (let k = 0; k < 4; k++) {
-            const a = (k / 4) * Math.PI * 2 + 0.4 + (p.seed % 10) * 0.1;
-            set(tx, 7.45, tz, 1.9, 2.4, 1.9,
-              Math.cos(a) * 0.34, -a, Math.sin(a) * 0.34,
-              PALM_COLORS[(p.seed + k + 1) % PALM_COLORS.length]);
-          }
-        }
-      });
-      addInst(this.arch.sphere, this.mats.trunk, palms.length * 3, set => {
-        for (const p of palms) {
-          const lean = 0.1 + (p.seed % 7) * 0.02, dir = p.seed % 6.28;
-          const tx = p.x * CS + Math.cos(dir) * lean * 4.4, tz = p.z * CS + Math.sin(dir) * lean * 4.4;
-          for (let k = 0; k < 3; k++) {
-            const a = k * 2.1 + p.seed;
-            set(tx + Math.cos(a) * 0.34, 6.95, tz + Math.sin(a) * 0.34, 0.24, 0.24, 0.24);
-          }
-        }
-      });
-      addInst(this.arch.umbrella, this.mats.umbrella, umbs.length, set => {
-        for (const p of umbs)
-          set(p.x * CS, 2.45, p.z * CS, 2.6, 1.5, 2.6, 0.08, p.seed, 0.05,
-            UMBRELLA_COLORS[p.seed % UMBRELLA_COLORS.length]);
-      });
-      addInst(this.arch.umbrella, this.mats.umbrella, umbs.length, set => {
-        for (const p of umbs)
-          set(p.x * CS, 3.02, p.z * CS, 1.45, 0.95, 1.45, 0.08, p.seed + 0.35, 0.05,
-            UMBRELLA_COLORS[(p.seed + 3) % UMBRELLA_COLORS.length]);
-      });
-      addInst(this.arch.sphere, this.mats.umbrellaPole, umbs.length, set => {
-        for (const p of umbs) set(p.x * CS, 3.62, p.z * CS, 0.13, 0.13, 0.13);
-      });
-      addInst(this.arch.pole, this.mats.umbrellaPole, umbs.length, set => {
-        for (const p of umbs) set(p.x * CS, 0, p.z * CS, 0.8, 2.5, 0.8, 0.05, 0, 0.03);
+      // Guarda-sol gerado (copa+haste+cadeira+areia numa malha só),
+      // variante de listra por seed.
+      GUARDA_SOL_STRIPE_VARIANTS.forEach((color, vi) => {
+        const list = umbs.filter(p => p.seed % GUARDA_SOL_STRIPE_VARIANTS.length === vi);
+        addInst(propGeometry('guarda-sol', stripeOverrides(color)), propMaterial(),
+          list.length, set => {
+            for (const p of list)
+              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0, 0xffffff);
+          });
       });
       // Postes (no píer, sobre o deck).
       const lampBase = (p: { x: number; z: number }) =>
@@ -468,39 +428,21 @@ export class ChunkBuilder {
           set(p.x * CS + Math.sin(a) * 1.5, lampBase(p) + 6.1, p.z * CS + Math.cos(a) * 1.5, 1, 0.8, 1);
         }
       }, false);
-      // Barracas alinhadas (E / calçadão): caixa + teto piramidal.
-      addInst(this.arch.stall, this.mats.stall, stalls.length, set => {
-        for (const p of stalls)
-          set(p.x * CS, 0, p.z * CS, 3.7, 2.7, 3.1, 0, (p.seed % 4) * Math.PI / 2, 0,
-            [0xf3ead8, 0xe8dcc3, 0xf7f3e8][p.seed % 3]);
-      });
-      addInst(this.arch.stallRoof, this.mats.stallRoof, stalls.length, set => {
-        for (const p of stalls)
-          set(p.x * CS, 3.05, p.z * CS, 4.3, 1.3, 3.7, 0, (p.seed % 4) * Math.PI / 2, 0,
-            STALL_COLORS[p.seed % STALL_COLORS.length]);
-      });
-      addInst(this.arch.box, this.mats.stall, stalls.length * 3, set => {
-        for (const p of stalls) {
-          const ry = (p.seed % 4) * Math.PI / 2;
-          const fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry);
-          // balcão na frente
-          set(p.x * CS + fx * 1.85, 0, p.z * CS + fz * 1.85, 3.3, 1.0, 0.6, 0, ry, 0,
-            STALL_COLORS[p.seed % STALL_COLORS.length]);
-          // caixotes dos lados (mercadoria)
-          set(p.x * CS + sx * 2.1 + fx * 1.1, 0, p.z * CS + sz * 2.1 + fz * 1.1,
-            0.75, 0.75, 0.75, 0, ry + 0.3, 0, 0xb08968);
-          set(p.x * CS - sx * 2.1 + fx * 1.3, 0, p.z * CS - sz * 2.1 + fz * 1.3,
-            0.65, 0.65, 0.65, 0, ry - 0.2, 0, [0xd95f4b, 0xe3b34c, 0x5da75f][p.seed % 3]);
-        }
-      });
-      addInst(this.arch.box, this.mats.stallRoof, stalls.length, set => {
-        for (const p of stalls) {
-          const ry = (p.seed % 4) * Math.PI / 2;
-          const fx = Math.sin(ry), fz = Math.cos(ry);
-          set(p.x * CS + fx * 2.0, 2.62, p.z * CS + fz * 2.0, 3.9, 0.1, 1.5,
-            0.34 * Math.cos(ry), ry, -0.34 * Math.sin(ry),
-            STALL_COLORS[(p.seed + 2) % STALL_COLORS.length]);
-        }
+      // Barraca gerada (build 14): balcão, banquinhos, mercadoria e
+      // telhado listrado numa malha só. Seed da barraca é sempre 0
+      // (fileira alinhada), então a variante de listra vem do hash
+      // da célula global — fileira não fica toda igual.
+      BARRACA_STRIPE_VARIANTS.forEach((color, vi) => {
+        const list = stalls.filter(p => {
+          const gx = data.chunk[0] * CH + Math.floor(p.x);
+          const gz = data.chunk[1] * CH + Math.floor(p.z);
+          return Math.floor(hash2(gx, gz, 17) * BARRACA_STRIPE_VARIANTS.length) === vi;
+        });
+        addInst(propGeometry('barraca', stripeOverrides(color)), propMaterial(),
+          list.length, set => {
+            for (const p of list)
+              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, (p.seed % 4) * Math.PI / 2, 0, 0xffffff);
+          });
       });
       // Bancos do JSON (calçada/praça) + bancos derivados do parque.
       const benches = benchPlacements(data);

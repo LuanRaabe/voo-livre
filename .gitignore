@@ -1,5 +1,6 @@
 node_modules/
 dist-space/
 assets/
+.vercel/
 __pycache__/
 *.pyc

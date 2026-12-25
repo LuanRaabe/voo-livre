@@ -136,7 +136,7 @@ describe('props sólidos', () => {
     expect(collision.resolve(base, 0.34)).toBe(true);
     const mid = newFlight(79.58, 4, 64, Math.PI / 2);
     expect(collision.resolve(mid, 0.34)).toBe(true);
-    expect(collision.surfaceAt(79.75, 64, 9)).toBeCloseTo(7.65, 5); // copa
+    expect(collision.surfaceAt(79.75, 64, 9)).toBeCloseTo(6.25, 5); // copa
     const under = newFlight(81.5, STAND_HEIGHT, 64, 0);       // sob a copa, longe do tronco
     expect(collision.resolve(under, 0.34)).toBe(false);
   });
@@ -206,7 +206,7 @@ describe('pouso em telhado (build 12)', () => {
   };
   const chunk: ChunkData = {
     chunk: [6, 6], cells: 'S'.repeat(1024),
-    // Prédio 24x24 m, h 30, centrado em (52, 52); telhado em 30,5.
+    // Prédio 24x24 m, h 30, centrado em (52, 52); laje em 30,055 e parapeito do kit em 30,665 (build 32).
     buildings: [{ x: 10, z: 10, w: 6, d: 6, h: 30, type: 'predio', palette: 0, roof: 'laje' }],
     // Barraca (poleiro) centrada em (16, 16), topo em 3,5.
     props: [{ kind: 'barraca', x: 4, z: 4, seed: 0 }],
@@ -230,7 +230,7 @@ describe('pouso em telhado (build 12)', () => {
   test('descendo sobre o centro do telhado pousa, sem empurrão lateral nem snap', () => {
     const { p, contact, surface, hit } = descend(52, 52, 38);
     expect(contact).toBe('land');
-    expect(surface).toBeCloseTo(30.5, 5);
+    expect(surface).toBeCloseTo(30.055, 5);
     expect(hit).toBe(false);
     expect(p.x).toBe(52); // não foi expulso da footprint
     expect(p.z).toBe(52);
@@ -239,7 +239,7 @@ describe('pouso em telhado (build 12)', () => {
   });
 
   test('pousado no telhado, anda sobre ele sem cair nem atravessar', () => {
-    const s = newFlight(52, 30.5 + STAND_HEIGHT, 52, Math.PI / 2);
+    const s = newFlight(52, 30.055 + STAND_HEIGHT, 52, Math.PI / 2);
     let mode: 'landed' | 'falling' = 'landed';
     for (let i = 0; i < 120; i++) {
       mode = stepGround(s, mode, 0, 1, collision, 1 / 60);
@@ -247,7 +247,30 @@ describe('pouso em telhado (build 12)', () => {
     }
     expect(mode).toBe('landed');
     expect(s.x).toBeGreaterThan(53); // andou
-    expect(s.y).toBeCloseTo(30.5 + STAND_HEIGHT, 5); // continua no telhado
+    expect(s.y).toBeCloseTo(30.055 + STAND_HEIGHT, 5); // continua na laje, sem flutuar
+  });
+
+  test('parapeito barra andando na laje, aceita pouso em cima e desce pra laje (builds 19/32)', () => {
+    // Andando da laje em direção à borda leste (parapeito em x≈62,8):
+    // para antes dele, não sobe andando nem cai pra fora.
+    const s = newFlight(58, 30.055 + STAND_HEIGHT, 52, Math.PI / 2);
+    let mode: 'landed' | 'falling' = 'landed';
+    for (let i = 0; i < 60 * 6; i++) mode = stepGround(s, mode, 0, 1, collision, 1 / 60);
+    expect(mode).toBe('landed');
+    expect(s.x).toBeGreaterThan(60);       // andou até perto da borda
+    expect(s.x).toBeLessThan(62.64);       // parou no parapeito
+    expect(s.y).toBeCloseTo(30.055 + STAND_HEIGHT, 5);
+    // Descendo do voo sobre o parapeito: pousa no topo dele.
+    const top = descend(62.8, 52, 38);
+    expect(top.contact).toBe('land');
+    expect(top.surface).toBeCloseTo(30.665, 5);
+    // Do topo do parapeito andando pra dentro: desce pra laje.
+    const t = newFlight(62.8, 30.665 + STAND_HEIGHT, 52, -Math.PI / 2);
+    let m2: 'landed' | 'falling' = 'landed';
+    for (let i = 0; i < 60 * 3; i++) m2 = stepGround(t, m2, 0, 1, collision, 1 / 60);
+    expect(m2).toBe('landed');
+    expect(t.x).toBeLessThan(61);
+    expect(t.y).toBeCloseTo(30.055 + STAND_HEIGHT, 5);
   });
 
   test('chão e topo de prop (barraca) também pousam descendo de cima', () => {
@@ -280,7 +303,7 @@ describe('pouso em telhado (build 12)', () => {
       expect(sp.scale, id).toBeGreaterThan(0);
       const roof = descend(52, 52, 38);
       expect(roof.contact, id).toBe('land');
-      expect(roof.surface, id).toBeCloseTo(30.5, 5);
+      expect(roof.surface, id).toBeCloseTo(30.055, 5);
       expect(roof.p.x, id).toBe(52);
       const ground = descend(-40, -40, 6);
       expect(ground.contact, id).toBe('land');
@@ -289,14 +312,14 @@ describe('pouso em telhado (build 12)', () => {
       expect(stall.contact, id).toBe('land');
       expect(stall.surface, id).toBeCloseTo(3.5, 5);
       // Caminhada no telhado sem cair, por espécie.
-      const s = newFlight(52, 30.5 + STAND_HEIGHT, 52, Math.PI / 2);
+      const s = newFlight(52, 30.055 + STAND_HEIGHT, 52, Math.PI / 2);
       let mode: 'landed' | 'falling' = 'landed';
       for (let i = 0; i < 120; i++) {
         mode = stepGround(s, mode, 0, 1, collision, 1 / 60);
         if (mode === 'falling') collision.resolve(s, 0.34);
       }
       expect(mode, id).toBe('landed');
-      expect(s.y, id).toBeCloseTo(30.5 + STAND_HEIGHT, 5);
+      expect(s.y, id).toBeCloseTo(30.055 + STAND_HEIGHT, 5);
     }
   });
 

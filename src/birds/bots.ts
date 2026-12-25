@@ -7,7 +7,6 @@ import { createBirdModel } from './birdModel';
 import { flightPose, playerPose, createFlapGlide, stepFlapGlide, FlapGlideState } from './animation';
 import { createIdleState, stepIdle, IdleState } from './idle';
 import { SPECIES } from './species';
-import { Rng } from '../core/rng';
 interface Bot {
   model: BirdModel; cx: number; cz: number; r: number; h: number;
   a: number; speed: number; dir: number;
@@ -19,7 +18,6 @@ interface Bot {
   flapCycle: FlapGlideState;          // ciclo bater/planar (build 15)
   spIndex: number;
   yOff: number; yVel: number;         // sobe na rajada, desce no planeio
-  rng: Rng;                           // RNG com seed própria do bot
 }
 export interface BotGround {
   surfaceAt(x: number, z: number, refY?: number): number;
@@ -31,21 +29,18 @@ export class Bots {
   constructor(count = 10) {
     for (let i = 0; i < count; i++) {
       const sp = SPECIES[i % SPECIES.length];
-      // RNG com seed única por bot: fase de batida, seed do modelo,
-      // idle e reposicionamento saem da mesma sequência reproduzível.
-      const rng = new Rng('bot:' + i + ':' + sp.id);
       // Mesmo modelo fofo do jogador; bots voando longe não projetam
       // sombra (draw calls), os três de chão projetam.
-      const model = createBirdModel(sp, { shadow: i >= count - 3, rng });
+      const model = createBirdModel(sp, { shadow: i >= count - 3, lod: i < count - 3 });
       this.group.add(model.group);
       this.bots.push({
         model, cx: 0, cz: 0, r: 40 + (i % 5) * 26, h: 34 + (i % 4) * 13,
         a: (i / count) * Math.PI * 2, speed: 0.16 + (i % 3) * 0.035, dir: i % 2 ? 1 : -1,
         ox: 0, oy: 0, oz: 0,
         ground: i >= count - 3, gx: 0, gz: 0, heading: i * 2.1,
-        idle: createIdleState(() => rng.next()), cycleT: 14 + i * 9, swimming: false,
+        idle: createIdleState(), cycleT: 14 + i * 9, swimming: false,
         flapCycle: createFlapGlide(i * 13 + 3), spIndex: i % SPECIES.length,
-        yOff: 0, yVel: 0, rng,
+        yOff: 0, yVel: 0,
       });
     }
   }
@@ -85,15 +80,15 @@ export class Bots {
     if (Math.hypot(b.gx - px, b.gz - pz) > 70 || (b.gx === 0 && b.gz === 0)) {
       const a = b.heading * 3.7;
       b.gx = px + Math.cos(a) * 14; b.gz = pz + Math.sin(a) * 14;
-      b.idle = createIdleState(() => b.rng.next());
-      b.cycleT = 25 + b.rng.next() * 40;
+      b.idle = createIdleState();
+      b.cycleT = 25 + Math.random() * 40;
     }
     if (b.cycleT <= 0) { // troca de lugar: pulinho e novo ponto perto
-      const a = b.rng.next() * Math.PI * 2;
-      b.gx = px + Math.cos(a) * (9 + b.rng.next() * 12);
-      b.gz = pz + Math.sin(a) * (9 + b.rng.next() * 12);
-      b.heading = b.rng.next() * Math.PI * 2;
-      b.cycleT = 25 + b.rng.next() * 55;
+      const a = Math.random() * Math.PI * 2;
+      b.gx = px + Math.cos(a) * (9 + Math.random() * 12);
+      b.gz = pz + Math.sin(a) * (9 + Math.random() * 12);
+      b.heading = Math.random() * Math.PI * 2;
+      b.cycleT = 25 + Math.random() * 55;
       b.idle.idleTime = 0; b.idle.sleeping = false; b.idle.wakeHop = 1;
     }
     const surf = ground.surfaceAt(b.gx, b.gz, 2);

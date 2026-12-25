@@ -1,15 +1,15 @@
 // Pedestres perto do jogador (pool + despawn por distância). A rota
 // é o grafo da grid v2 (pedestrianRoutes.ts): calçada S, parque P,
 // areia A, píer I, especial E e travessia só sobre X.
-// Modelo gerado (build 14, Hunyuan3D simplificado/pintado em
-// propModels.ts): 1,73 m, variantes por repintura de classes
-// (camiseta/bermuda/pele/cabelo/chinelo). É estático, então anda
-// por código: balanço lateral + quique + inclinação sincronizados
-// (segmentar braços/pernas custaria +88 draw calls no pool).
+// Modelo gerado (Hunyuan3D) refeito na build 39, ossos refeitos na build 40: textura
+// pintada, rig próprio de 19 ossos e clips autorais de marcha
+// humana assados no GLB (pedestrianModel.ts); o balanço
+// por código (pedestrianWalkPose) ficou só pro pulinho do
+// "levou cocô".
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
-import { propMesh, shade } from '../world/propModels';
 import { PedestrianWalker, CrossingPosition } from './pedestrianRoutes';
+import { createPedestrianGlb, pedestrianClipRate, type PedestrianModel } from './pedestrianModel';
 export const PEDESTRIAN_HEIGHT = 1.73;
 export const PEDESTRIAN_RADIUS = 0.38;
 // Combos fechados de repintura (cache de geometria limitado).
@@ -28,27 +28,8 @@ export const PEDESTRIAN_VARIANTS: { shirt: number; shorts: number; skin: number;
   { shirt: 0x4aa88f, shorts: 0x3a465e, skin: 0xffdbac, hair: 0x2b2118, flipflop: 0x4aa88f },
   { shirt: 0xdd7a52, shorts: 0x3f8f83, skin: 0x8d5524, hair: 0x111111, flipflop: 0xdd7a52 },
 ];
-// Modelo do pedestre repintado pela variante (jogo e debug usam
-// o mesmo; a animação é por código, ver pedestrianWalkPose).
-export function createPedestrianModel(variantIndex: number): any {
-  const v = PEDESTRIAN_VARIANTS[((variantIndex % PEDESTRIAN_VARIANTS.length) +
-    PEDESTRIAN_VARIANTS.length) % PEDESTRIAN_VARIANTS.length];
-  const green = v.shirt === 0x2ea84f;
-  const mesh = propMesh('pedestre', {
-    shirt: v.shirt, shirtDark: shade(v.shirt, 0.82),
-    shorts: v.shorts, shortsDark: shade(v.shorts, 0.82),
-    skin: v.skin, skinDark: shade(v.skin, 0.85),
-    hair: v.hair, flipflop: v.flipflop,
-    // Emblema losango/círculo só na camiseta verde da referência;
-    // nas outras vira estampa clara da própria cor.
-    emblem: green ? 0xf7d117 : shade(v.shirt, 1.35),
-    emblemCore: green ? 0x2456a6 : 0xf7f3e8,
-  });
-  const g = new THREE.Group(); g.add(mesh);
-  g.rotation.order = 'YXZ'; // yaw, depois inclinação/balanço locais
-  return g;
-}
-
+// Build 39: as 12 roupas são tiles 512² da textura pintada do
+// pedestre (grade 4×3; camiseta/bermuda/pele/cabelo/chinelo).
 export type PedestrianAnimMode = 'walk' | 'scared' | 'splat' | 'idle';
 // Balanço de andar por código (modelo estático): rola pro lado do
 // pé no chão, inclina pra frente e gira um tico a cada passo;
@@ -76,38 +57,93 @@ export function pedestrianWalkPose(t: number, phase: number, mode: PedestrianAni
   };
 }
 
-interface Ped { group: any; walker: PedestrianWalker; phase: number; }
+interface Ped {
+  group: any; walker: PedestrianWalker; phase: number;
+  afk: PedestrianModel; walkClip: string; mode: string; animAcc: number;
+  variant: number;
+}
 export class Pedestrians {
   peds: Ped[] = [];
   group = new THREE.Group();
   constructor(private collision: Collision, private count = 22) {}
-  private makePed(): any {
-    return createPedestrianModel(
-      Math.floor(Math.random() * PEDESTRIAN_VARIANTS.length));
+  private makePed(walker: PedestrianWalker): Ped {
+    const variant = Math.floor(Math.random() * PEDESTRIAN_VARIANTS.length);
+    const afk = createPedestrianGlb(variant);
+    // Metade anda de Walk, metade de Walk_Female.
+    const walkClip = Math.random() < 0.5 ? 'Walk' : 'Walk_Female';
+    afk.player.setClip(walkClip, 0);
+    afk.player.seek(Math.random() * afk.player.duration);
+    return {
+      group: afk.group, walker, phase: Math.random() * 6,
+      afk, walkClip, mode: 'walk', animAcc: Math.random() * 0.1,
+      variant,
+    };
   }
-  update(dt: number, t: number, px: number, pz: number) {
+  // tier = qualidade automática (core/quality.ts): tier alto
+  // encurta a distância de animação plena/sombra.
+  update(dt: number, t: number, px: number, pz: number, tier = 1) {
     // Spawn só em célula andável da grid (S/P/A/I/E), perto do jogador.
     let tries = 0;
     while (this.peds.length < this.count && tries++ < 6) {
       const walker = new PedestrianWalker(this.collision.street);
       if (!walker.spawnNear(px, pz, 45, 155)) break;
-      const group = this.makePed();
-      this.group.add(group);
-      this.peds.push({ group, walker, phase: Math.random() * 6 });
+      const ped = this.makePed(walker);
+      this.group.add(ped.group);
+      this.peds.push(ped);
     }
+    const fullDist = tier >= 4 ? 42 : tier >= 2 ? 60 : 85;
     for (const p of [...this.peds]) {
       const w = p.walker;
-      if (Math.hypot(w.x - px, w.z - pz) > CONFIG.npcRadius) {
+      const dist = Math.hypot(w.x - px, w.z - pz);
+      if (dist > CONFIG.npcRadius) {
         this.group.remove(p.group); this.peds = this.peds.filter(o => o !== p); continue;
       }
       const result = w.step(dt, t);
       const deckY = this.collision.cellAt(w.x, w.z) === 'I' ? 1.2 : 0;
-      const pose = pedestrianWalkPose(t, p.phase,
-        result === 'splat' ? 'splat' : t < w.scareUntil ? 'scared' : 'walk');
+      const mode = result === 'splat' ? 'splat'
+        : t < w.scareUntil ? 'scared' : 'walk';
+      if (mode !== p.mode) {
+        p.mode = mode;
+        p.afk.player.setClip(
+          mode === 'splat' ? 'Idle_A'
+            : mode === 'scared' ? 'Jog' : p.walkClip, 0.22);
+      }
+      // Cadência casada com a velocidade da rota pela velocidade
+      // natural do clip: o pé em contato não patina.
+      const streetSpeed = w.speed * (mode === 'scared' ? 3
+        : w.crossing ? 1.25 : 1);
+      p.afk.player.rate = mode === 'splat' ? 1
+        : pedestrianClipRate(p.afk.player.clipName, streetSpeed);
+      // LOD de animação: perto todo frame, longe em passos
+      // acumulados (pose pula um tico, mas ninguém vê a 100 m).
+      p.animAcc += dt;
+      const interval = dist < fullDist ? 0 : dist < 130 ? 1 / 20 : 1 / 8;
+      if (p.animAcc >= interval) {
+        p.afk.player.update(p.animAcc);
+        p.animAcc = 0;
+      }
+      // Sombra só de perto (22 pedestres); longe nem desenha
+      // (build 32: skinned com frustumCulled=false desenhava os
+      // 22 sempre, mesmo atrás da câmera).
+      p.afk.mesh.castShadow = dist < fullDist + 25;
+      p.group.visible = dist < 160;
+      // Levou cocô: idle + pulinho/squash do grupo.
+      const pose = mode === 'splat'
+        ? pedestrianWalkPose(t, p.phase, 'splat')
+        : { y: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1 };
       p.group.position.set(w.x, deckY + pose.y, w.z);
       p.group.rotation.set(pose.rx, w.heading + pose.ry, pose.rz);
       p.group.scale.set(pose.sx, pose.sy, 1);
     }
+  }
+  // Estado pra validação/probe: posição, roupa, clip e tempo.
+  snapshot() {
+    return this.peds.map(p => ({
+      x: p.walker.x, z: p.walker.z, heading: p.walker.heading,
+      speed: p.walker.speed, mode: p.mode, variant: p.variant,
+      clip: p.afk.player.clipName, clipTime: p.afk.player.time,
+      walkClip: p.walkClip,
+    }));
   }
   // Quem está sobre a zebra agora (pro carro frear).
   crossingPositions(): CrossingPosition[] {

@@ -1,9 +1,14 @@
 // Câmera de acompanhamento com suavização, FOV por velocidade e
 // órbita livre (build 8): arrastar na área livre gira ao redor do
-// pássaro, pinça/roda dá zoom, toque duplo reseta. Voando, o
-// offset volta sozinho pra trás alguns segundos depois de soltar;
-// pousado/nadando fica onde o jogador deixou. Limites puros e
-// testáveis abaixo; o gesto (pointer) é ligado no main.
+// pássaro, pinça/roda dá zoom, toque duplo reseta. Build 41: voando,
+// o ângulo manual PERMANECE onde o jogador deixou — analógico/teclas
+// de voo não puxam a câmera de volta pra trás. Build 42: pousado e
+// ANDANDO no chão, a câmera realinha suavemente pras costas do
+// pássaro (yaw/pitch padrão de chão, zoom preservado), acompanhando
+// a direção dele; parado no chão, o ângulo arrastado vale até ele
+// voltar a andar. Arrastar (mesmo andando) sempre vence enquanto o
+// dedo está na tela. Toque duplo reseta tudo, sempre. Limites puros
+// e testáveis abaixo; o gesto (pointer) é ligado no main.
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export const ORBIT_PITCH_MIN = -0.34; // não entra no chão
@@ -12,12 +17,11 @@ export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2.3;
 export const clampOrbitPitch = (v: number) => clamp(v, ORBIT_PITCH_MIN, ORBIT_PITCH_MAX);
 export const clampZoom = (v: number) => clamp(v, ZOOM_MIN, ZOOM_MAX);
-// Menor caminho angular de volta pra trás do pássaro (offset 0).
-export function decayOrbitYaw(yaw: number, dt: number, rate = 0.55): number {
-  const wrapped = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-  const next = wrapped * Math.exp(-rate * dt);
-  return Math.abs(next) < 0.02 ? 0 : next;
-}
+// Realinhamento no chão (build 42): decaimento exponencial com esta
+// constante de tempo — ~95% do caminho em 0,75 s, sem tranco nem
+// overshoot, independente de FPS.
+export const GROUND_REALIGN_TAU = 0.25;
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class FollowCamera {
   private pos = new THREE.Vector3(0, 40, -30);
@@ -27,7 +31,6 @@ export class FollowCamera {
   orbitPitch = 0;  // offset de elevação
   zoom = 1;        // fator de distância
   dragging = false;
-  private releasedAt = -Infinity;
   constructor(private camera: any) {}
   snap(x: number, y: number, z: number, heading: number) {
     this.pos.set(x - Math.sin(heading) * 5.2, y + 2.1, z - Math.cos(heading) * 5.2);
@@ -40,22 +43,26 @@ export class FollowCamera {
     this.orbitPitch = clampOrbitPitch(this.orbitPitch + dyPx * 0.0042);
     this.dragging = true;
   }
-  endDrag(now: number) { this.dragging = false; this.releasedAt = now; }
+  endDrag() { this.dragging = false; }
   zoomBy(factor: number) { this.zoom = clampZoom(this.zoom * factor); }
 
   update(dt: number, p: { x: number; y: number; z: number }, heading: number,
          pitch: number, speed: number, landed: boolean,
-         opts: { now?: number; strongFlap?: boolean; groundAt?: (x: number, z: number) => number } = {}) {
-    // Voando: volta pra trás ~2,5 s depois de soltar (ou já, se
-    // bater asa forte). Pousado/nadando: fica onde deixou.
-    const now = opts.now ?? 0;
-    if (!landed && !this.dragging &&
-        (opts.strongFlap || now - this.releasedAt > 2.5)) {
-      const rate = opts.strongFlap ? 1.6 : 0.55;
-      this.orbitYaw = decayOrbitYaw(this.orbitYaw, dt, rate);
-      this.orbitPitch *= Math.exp(-rate * dt);
-      this.zoom += (1 - this.zoom) * (1 - Math.exp(-rate * 0.7 * dt));
+         opts: { now?: number; walking?: boolean;
+                 groundAt?: (x: number, z: number) => number } = {}) {
+    // Voando, sem auto-retorno (build 41): orbitYaw/orbitPitch/zoom
+    // só mudam por gesto do jogador. Pousado e andando (build 42),
+    // yaw/pitch decaem pras costas do pássaro pelo caminho angular
+    // mais curto; zoom fica. Parado no chão não força nada, e
+    // arrastar suspende o realinhamento enquanto o gesto dura.
+    if (landed && opts.walking && !this.dragging) {
+      const decay = Math.exp(-dt / GROUND_REALIGN_TAU);
+      this.orbitYaw = wrapAngle(this.orbitYaw) * decay;
+      this.orbitPitch *= decay;
+      if (Math.abs(this.orbitYaw) < 0.001) this.orbitYaw = 0;
+      if (Math.abs(this.orbitPitch) < 0.001) this.orbitPitch = 0;
     }
+    const now = opts.now ?? 0;
     const baseDist = landed ? 3.4 : 5.2;
     const dist = baseDist * this.zoom;
     const azimuth = heading + Math.PI + this.orbitYaw;

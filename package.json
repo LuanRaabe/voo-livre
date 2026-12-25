@@ -4,11 +4,21 @@
   "version": "0.1.0",
   "description": "Jogo de voo de pássaro no navegador (Three.js, singleplayer, cidade em grid JSON por chunks)",
   "scripts": {
-    "dev": "bun tools/build.ts && bunx serve dist-space",
+    "dev": "bun tools/build.ts && bun tools/serve.ts",
     "typecheck": "tsc --noEmit",
     "build": "bun tools/build.ts",
     "generate": "bun tools/generate-city.ts",
     "validate": "bun tools/validate-city.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "serve": "bun tools/serve.ts",
+    "restore-assets": "bun tools/restore-assets.ts"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "typescript": "~5.8.3"
   }
 }

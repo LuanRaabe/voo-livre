@@ -2,12 +2,19 @@
 // código de animação (build 15 unificou o pombo, que tinha uma
 // cópia própria em pigeonModel.ts; agora lá só mora a config).
 // Build 16 reconstruiu as três do GLB original (veredito do Luan:
-// o ajuste da build 15 ficou "bem porco"): ~6.000 tri com peso de
-// importância por região, Taubin, asa/perna espelhadas, pintura
-// por vértice em gradiente e sombreamento SUAVE (flat shading era
-// metade do visual estilhaçado). Segmentação com sobreposição
-// mínima e tampas em todas as juntas (zero arestas de borda),
-// cabeça endireitada, asas em dois segmentos (ombro + ponta).
+// o ajuste da build 15 ficou "bem porco"). Build 22 (pedido dele:
+// "fique pesado o que for, troque os modelos pros originais... sem
+// reduzir os polígonos"): malha ORIGINAL completa (~10.000 tri,
+// sem decimação/remesh; só soldar/despike/Taubin leve), mantendo
+// asa/perna espelhadas, pintura por vértice em gradiente,
+// sombreamento SUAVE, segmentação com sobreposição e tampas
+// (zero arestas de borda), cabeça endireitada, asas em dois
+// segmentos (ombro + ponta) e a skin das builds 20/21.
+//
+// Build 30: a malha saiu do bundle — GLB decimado do original
+// (~10,5k -> ~2,8k tri, LOD ~900 pros bots) com skin de 9 ossos,
+// pesos e pintura (atlas de paleta) assados pelo pipeline em
+// tools/assets-pipeline/. Animação por código intacta.
 //
 // Build 15 (feedback do Luan no aparelho: penas espetando, olhos
 // fora do corpo, pescoço torto, voo flickando):
@@ -30,19 +37,14 @@ import type { Species } from './species';
 import type { BirdPose } from './animation';
 import { foldCurves, blinkAmount, wingFlapAngles } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
-import { Rng } from '../core/rng';
-import { mergeParts, Part } from '../world/mergeGeo';
-import { CROW_VERTS_B64, CROW_COLORS_B64, CROW_VERT_SCALE, CROW_PARTS } from './crowData';
-import { GULL_VERTS_B64, GULL_COLORS_B64, GULL_VERT_SCALE, GULL_PARTS } from './gullData';
+import { cloneAsset, assetMesh } from '../assets/glbAssets';
 
-export interface GeneratedPartData {
-  pivot: [number, number, number]; tris: number;
-  indexB64: string;
-}
 export interface GeneratedBirdConfig {
   kind: string;
-  vertsB64: string; colorsB64: string; vertScale: number;
-  parts: Record<string, GeneratedPartData>;
+  asset: string; // GLB em assets/ (build 30: decimado do original,
+  // skin de 9 ossos e atlas de paleta; LOD = asset + '-lod')
+  pivots: Record<string, [number, number, number]>;
+  eyePlacements: [number, number, number][]; // assados da build 21
   meshScale: number;
   meshOffset: [number, number, number];
   headPivot: [number, number, number];
@@ -54,7 +56,8 @@ export interface GeneratedBirdConfig {
   legTuck: number; // recolhimento extra das pernas em voo (pés grandes)
   wingRestU: [number, number, number]; // envergadura na pose da referência (V)
   eyes: { center: [number, number, number]; dir: [number, number, number] }[];
-  eyeR: number; eyeColor: number;
+  eyeR: number; eyeColor: number; eyeVariant: number; // coluna do atlas de olhos.glb
+  eyeDepth?: number; // profundidade do centro do olho sob a superfície (×r)
   roughness: number; metalness: number;
   openSpan: number; // envergadura aberta em unidades da malha
 }
@@ -65,38 +68,38 @@ export interface GeneratedBirdConfig {
 // até o centro da cabeça e raio menor — antes a esfera inteira
 // ficava pra fora da silhueta, "olho fora do corpo").
 export const CROW_CONFIG: GeneratedBirdConfig = {
-  kind: 'corvo-hunyuan',
-  vertsB64: CROW_VERTS_B64, colorsB64: CROW_COLORS_B64,
-  vertScale: CROW_VERT_SCALE, parts: CROW_PARTS,
+  kind: 'corvo-hunyuan', asset: 'corvo',
+  pivots: { body: [0, 0, 0], head: [0, 0.2, 0.44], wingRInner: [0.3, 0.02, 0.28], wingROuter: [0.624, 0.427, 0.29], wingLInner: [-0.3, 0.02, 0.28], wingLOuter: [-0.624, 0.427, 0.29], tail: [0, -0.5, -0.24], legR: [0.13, -0.6, 0.14], legL: [-0.13, -0.6, 0.14] },
+  eyePlacements: [[-0.0927, 0.2788, 0.2456], [-0.3307, 0.3188, 0.1117]],
   // Envergadura final ~1,12 m (sp.scale 0,57); offset sobe a malha
   // p/ os pés encostarem na superfície com STAND_HEIGHT fixo.
-  meshScale: 0.76, meshOffset: [0, 0.15, -0.05],
+  meshScale: 0.76, meshOffset: [0, 0.157, -0.05],
   headPivot: [0, 0.20, 0.44], headStraighten: 0.68, headBaseX: 0.066,
   headRoll: 0.16, headAxisX: -0.13,
   legPivotY: -0.60, legTuck: 0.58, wingRestU: [0.62, 0.78, 0.02],
   eyes: [
-    { center: [-0.082, 0.302, 0.190], dir: [0.408, 0.099, 0.908] },
-    { center: [-0.314, 0.315, 0.040], dir: [-0.971, 0.099, -0.218] },
+    { center: [-0.094, 0.284, 0.295], dir: [-0.019, 0.108, 0.994] },
+    { center: [-0.321, 0.318, 0.109], dir: [-0.946, 0.217, 0.241] },
   ],
-  eyeR: 0.082, eyeColor: 0x3a2415,
+  eyeR: 0.086, eyeColor: 0x14100c, eyeVariant: 1, eyeDepth: 0.27, // bico estreito: olho distante vazava da silhueta
   roughness: 0.62, metalness: 0.18, // brilho azul/roxo do corvo
   openSpan: 2.58,
 };
 export const GULL_CONFIG: GeneratedBirdConfig = {
-  kind: 'gaivota-hunyuan',
-  vertsB64: GULL_VERTS_B64, colorsB64: GULL_COLORS_B64,
-  vertScale: GULL_VERT_SCALE, parts: GULL_PARTS,
+  kind: 'gaivota-hunyuan', asset: 'gaivota',
+  pivots: { body: [0, 0, 0], head: [0, 0.16, 0.42], wingRInner: [0.28, 0, 0.28], wingROuter: [0.61, 0.44, 0.291], wingLInner: [-0.28, 0, 0.28], wingLOuter: [-0.61, 0.44, 0.291], tail: [0, -0.44, -0.22], legR: [0.12, -0.55, 0.14], legL: [-0.12, -0.55, 0.14] },
+  eyePlacements: [[-0.1443, 0.2935, 0.2267], [-0.3119, 0.2841, 0.0425]],
   // Envergadura final ~1,34 m (sp.scale 0,64): asas mais longas
   // que as do corvo/pombo, corpo esguio mas fofo.
-  meshScale: 0.82, meshOffset: [0, 0.21, -0.04],
+  meshScale: 0.82, meshOffset: [0, 0.221, -0.04],
   headPivot: [0, 0.16, 0.42], headStraighten: 0.88, headBaseX: 0.025,
   headRoll: -0.04, headAxisX: -0.11,
   legPivotY: -0.55, legTuck: 0.75, wingRestU: [0.60, 0.80, 0.02],
   eyes: [
-    { center: [-0.095, 0.302, 0.193], dir: [0.219, 0.099, 0.971] },
-    { center: [-0.269, 0.302, 0.004], dir: [-0.908, 0.099, -0.407] },
+    { center: [-0.149, 0.295, 0.247], dir: [-0.237, 0.093, 0.967] },
+    { center: [-0.317, 0.285, 0.043], dir: [-0.999, 0.012, 0.044] },
   ],
-  eyeR: 0.082, eyeColor: 0x241611,
+  eyeR: 0.082, eyeColor: 0x241611, eyeVariant: 2,
   roughness: 0.8, metalness: 0.02,
   openSpan: 2.56,
 };
@@ -104,132 +107,14 @@ export const GENERATED_CONFIGS: Record<string, GeneratedBirdConfig> = {
   corvo: CROW_CONFIG, gaivota: GULL_CONFIG,
 };
 
-function decodeB64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const smooth01 = (v: number) => { const x = clamp01(v); return x * x * (3 - 2 * x); };
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const smooth01 = (x: number) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
 
-// Recolhe as saias de sobreposição pra dentro do corpo (build 15).
-// A saia é superfície duplicada do corpo colada na parte móvel:
-// ao girar, ela espetava pra fora da silhueta (gola do pescoço,
-// raiz da asa) e, parada, brigava no z-buffer com o corpo
-// (flicker). Recolher a parte baixa da cabeça em direção ao eixo
-// do pescoço e a raiz da asa em direção ao pivô esconde a saia
-// dentro do corpo sem abrir buraco (a tampa continua fechando).
-function tuckSkirt(cfg: GeneratedBirdConfig, name: string, pos: Float32Array) {
-  if (name === 'head') {
-    for (let i = 0; i < pos.length; i += 3) {
-      const t = smooth01((0.08 - pos[i + 1]) / 0.34);
-      if (t <= 0) continue;
-      const k = 1 - 0.55 * t;
-      pos[i] = cfg.headAxisX + (pos[i] - cfg.headAxisX) * k;
-      pos[i + 2] *= k;
-    }
-  } else if (name.startsWith('wing')) {
-    const side = name.includes('R') ? 1 : -1;
-    const outer = name.includes('Outer');
-    const u = [side * cfg.wingRestU[0], cfg.wingRestU[1], cfg.wingRestU[2]];
-    const ul = Math.hypot(u[0], u[1], u[2]);
-    const thresh = outer ? 0.05 : 0.24;
-    const amount = outer ? 0.3 : 0.52;
-    for (let i = 0; i < pos.length; i += 3) {
-      const s = (pos[i] * u[0] + pos[i + 1] * u[1] + pos[i + 2] * u[2]) / ul;
-      const t = smooth01((thresh - s) / 0.4);
-      if (t <= 0) continue;
-      const k = 1 - amount * t;
-      pos[i] *= k; pos[i + 1] *= k; pos[i + 2] *= k;
-    }
-  }
-}
-
-// Geometrias e material compartilhados entre jogador e bots (clone
-// barato: cada instância só cria Groups/Meshes sobre a mesma malha).
-const geoCache = new Map<string, Record<string, any>>();
-const matCache = new Map<string, any>();
-function partGeometries(cfg: GeneratedBirdConfig): Record<string, any> {
-  const cached = geoCache.get(cfg.kind);
-  if (cached) return cached;
-  const raw = decodeB64(cfg.vertsB64);
-  const q = new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
-  const verts = new Float32Array(q.length);
-  for (let i = 0; i < q.length; i++) verts[i] = q[i] / cfg.vertScale;
-  const geos: Record<string, any> = {};
-  const srgb = new THREE.Color();
-  const vertCols = decodeB64(cfg.colorsB64);
-  // Cor por vértice convertida uma vez (sRGB -> linear).
-  const linCols = new Float32Array((verts.length / 3) * 3);
-  for (let v = 0; v < verts.length / 3; v++) {
-    srgb.setRGB(vertCols[v * 3] / 255, vertCols[v * 3 + 1] / 255,
-      vertCols[v * 3 + 2] / 255, THREE.SRGBColorSpace);
-    linCols[v * 3] = srgb.r; linCols[v * 3 + 1] = srgb.g; linCols[v * 3 + 2] = srgb.b;
-  }
-  for (const [name, part] of Object.entries(cfg.parts)) {
-    const iraw = decodeB64(part.indexB64);
-    const idx = new Uint16Array(iraw.buffer, iraw.byteOffset, iraw.byteLength / 2);
-    const pos = new Float32Array(idx.length * 3);
-    const col = new Float32Array(idx.length * 3);
-    const [px, py, pz] = part.pivot;
-    for (let c = 0; c < idx.length; c++) {
-      const v = idx[c] * 3;
-      pos[c * 3] = verts[v] - px;
-      pos[c * 3 + 1] = verts[v + 1] - py;
-      pos[c * 3 + 2] = verts[v + 2] - pz;
-      col[c * 3] = linCols[v]; col[c * 3 + 1] = linCols[v + 1]; col[c * 3 + 2] = linCols[v + 2];
-    }
-    // Build 16: a malha nova já vem com sobreposição mínima e
-    // tampas recuadas; o recolhimento da build 15 deformava a raiz
-    // da asa e a base da cabeça a cada frame (modelo "quebrado").
-    // tuckSkirt(cfg, name, pos);
-    // Normais SUAVES (build 16): acumuladas por vértice da malha
-    // indexada antes de expandir — a superfície lê como pelúcia
-    // facetada leve, não como vidro quebrado do flat shading.
-    const acc = new Float32Array(verts.length);
-    for (let c = 0; c + 2 < idx.length; c += 3) {
-      const a = c * 3, b = (c + 1) * 3, d = (c + 2) * 3;
-      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
-      const vx = pos[d] - pos[a], vy = pos[d + 1] - pos[a + 1], vz = pos[d + 2] - pos[a + 2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      for (const k of [c, c + 1, c + 2]) {
-        const v = idx[k] * 3;
-        acc[v] += nx; acc[v + 1] += ny; acc[v + 2] += nz;
-      }
-    }
-    const nor = new Float32Array(idx.length * 3);
-    for (let c = 0; c < idx.length; c++) {
-      const v = idx[c] * 3;
-      const l = Math.hypot(acc[v], acc[v + 1], acc[v + 2]) || 1;
-      nor[c * 3] = acc[v] / l; nor[c * 3 + 1] = acc[v + 1] / l; nor[c * 3 + 2] = acc[v + 2] / l;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.userData.shared = true; // cache entre jogador/bots/debug
-    geos[name] = geo;
-  }
-  geoCache.set(cfg.kind, geos);
-  return geos;
-}
-function generatedMaterial(cfg: GeneratedBirdConfig): any {
-  let mat = matCache.get(cfg.kind);
-  if (!mat) {
-    mat = new THREE.MeshStandardMaterial({
-      vertexColors: true, flatShading: false,
-      roughness: cfg.roughness, metalness: cfg.metalness,
-      transparent: false, opacity: 1, depthWrite: true,
-      // As asas são lâminas abertas (sem tampa, build 16): com
-      // FrontSide o verso sumia e virava "buraco" ao bater/planejar
-      // inclinado; DoubleSide mostra a face de baixo.
-      side: THREE.DoubleSide,
-    });
-    matCache.set(cfg.kind, mat);
-  }
-  return mat;
-}
+export const SKIN_BONES = ['body', 'head', 'wingRInner', 'wingROuter',
+  'wingLInner', 'wingLOuter', 'tail', 'legR', 'legL'];
 
 // Orientação da asa por base: u = envergadura, v = corda (borda de
 // ataque), n = normal da asa. Repouso é a pose da referência (V
@@ -251,7 +136,16 @@ function wingQuat(side: number, restU: number[], uT: number[], nT: number[],
   if (mirrored) v0.negate();
   const nn0 = new THREE.Vector3().crossVectors(u0, v0).normalize();
   const u = mir(uT).normalize();
-  const v = new THREE.Vector3().crossVectors(mir(nT).normalize(), u).normalize();
+  // Build 19 (asa fora de eixo): espelhar só a base de repouso não
+  // basta — a geometria espelhada tem quiralidade invertida, então
+  // a base-alvo também precisa inverter corda e normal. Sem isto a
+  // envergadura apontava certo, mas o painel direito voava com a
+  // corda de cabeça pra baixo (normal ventral, bordo de ataque
+  // trocado): centroide da asa direita ~8-16 cm atrás da esquerda
+  // e ponta mais baixa no planeio, nas 3 espécies. Com a normal
+  // negada, qR = M·qL·M exato (pose espelhada de verdade).
+  const nEff = mirrored ? mir(nT).multiplyScalar(-1) : mir(nT);
+  const v = new THREE.Vector3().crossVectors(nEff.normalize(), u).normalize();
   const n = new THREE.Vector3().crossVectors(u, v).normalize();
   const target = new THREE.Matrix4().makeBasis(u, v, n);
   const restInv = new THREE.Matrix4().makeBasis(u0, v0, nn0).transpose();
@@ -261,8 +155,6 @@ function wingQuat(side: number, restU: number[], uT: number[], nT: number[],
 export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
                                     opts: BirdModelOptions = {}): BirdModel {
   const shadow = opts.shadow !== false;
-  const geos = partGeometries(cfg);
-  const mat = generatedMaterial(cfg);
   const group = new THREE.Group();
   const body = new THREE.Group(); group.add(body);
   // pitchGroup inclina a malha (em pé -> voo horizontal) em torno do
@@ -275,69 +167,78 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   meshScale.position.set(cfg.meshOffset[0], cfg.meshOffset[1], cfg.meshOffset[2]);
   pitchGroup.add(meshScale);
 
-  const mkPart = (name: string, parent: any = meshScale) => {
-    const pivot = new THREE.Group();
-    const [px, py, pz] = cfg.parts[name].pivot;
-    if (parent === meshScale) pivot.position.set(px, py, pz);
-    const mesh = new THREE.Mesh(geos[name], mat);
-    mesh.name = name; // parte segmentada (menu de debug destaca)
-    mesh.castShadow = shadow;
-    pivot.add(mesh);
-    parent.add(pivot);
-    return pivot;
-  };
-  mkPart('body');
-  const head = mkPart('head');
-  const tail = mkPart('tail');
-  const legR = mkPart('legR');
-  const legL = mkPart('legL');
-  // Asa em dois segmentos: ombro (inner) + ponta (outer) filha do
-  // ombro, com pivô no cotovelo. A sobreposição entre os segmentos
-  // e as tampas fecham a junta em qualquer pose.
+  // Build 30: malha única com skin vem do GLB (decimada do original
+  // ~10,5k -> ~2,8k tri; LOD ~900 pros bots), com os mesmos 9 ossos
+  // e pesos das builds 20/21 assados no arquivo. A animação por
+  // código abaixo é a mesma de sempre — só muda a fonte da malha.
+  const scene = cloneAsset(opts.lod ? cfg.asset + '-lod' : cfg.asset);
+  let skinMesh: any = null;
+  const bonesByName: Record<string, any> = {};
+  scene.traverse((o: any) => {
+    if (o.isSkinnedMesh) skinMesh = o;
+    if (o.isBone) bonesByName[o.name] = o;
+  });
+  if (!skinMesh) { // GLB falhou: placeholder do cloneAsset
+    meshScale.add(scene);
+    skinMesh = scene.children[0];
+    for (const name of SKIN_BONES) {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      bone.position.set(...cfg.pivots[name]);
+      bonesByName[name] = bone;
+    }
+  } else {
+    skinMesh.name = 'skin';
+    skinMesh.castShadow = shadow;
+    skinMesh.frustumCulled = false; // asa dobrada/batendo sai do bbox
+    if (skinMesh.material) {
+      skinMesh.material.roughness = cfg.roughness;
+      skinMesh.material.metalness = cfg.metalness;
+    }
+    meshScale.add(scene);
+  }
+  const head = bonesByName.head;
+  const tail = bonesByName.tail;
+  const legR = bonesByName.legR;
+  const legL = bonesByName.legL;
   const mkWing = (sideName: 'R' | 'L') => {
-    const inner = mkPart(`wing${sideName}Inner`);
-    const outer = mkPart(`wing${sideName}Outer`, inner);
-    const ip = cfg.parts[`wing${sideName}Inner`].pivot;
-    const op = cfg.parts[`wing${sideName}Outer`].pivot;
-    outer.position.set(op[0] - ip[0], op[1] - ip[1], op[2] - ip[2]);
+    const inner = bonesByName[`wing${sideName}Inner`];
+    const outer = bonesByName[`wing${sideName}Outer`];
     return { inner, outer, base: inner.position.clone() };
   };
   const wingR = mkWing('R');
   const wingL = mkWing('L');
 
-  // Olhos achatados e embutidos (build 16): calota sobre a
-  // superfície da cabeça, não esfera colada pra fora da silhueta
-  // (o "olho fora do corpo" das builds 14/15). O grupo é orientado
-  // pela direção do olhar; pupila e brilho são calotas menores na
-  // frente. Piscar/dormir achata em Y sem deslocar o olho.
-  const ball = (w = 14, h = 10) => new THREE.SphereGeometry(1, w, h);
+  // Olhos embutidos na silhueta (build 21, "olhos pra fora"): o
+  // avanço fixo de 0,45r da build 16 não servia — medido por
+  // raycast, o centro do olho direito já nasce FORA da malha
+  // (~0,4r além da superfície, cabeça virada na referência) e o
+  // esquerdo dentro (~0,4-0,85r): um flutuava fora da silhueta,
+  // o outro saltava. Agora cada olho é posicionado pela
+  // superfície real: centro 0,20r para dentro, calota achatada
+  // (0,30r de profundidade) saltando só ~0,10r — rente à cabeça,
+  // sem lasca do olho distante fora da silhueta de perfil.
+  // Com a cabeça rígida (pesos build 21) o olho acompanha a
+  // superfície sem flutuar nem afundar ao animar.
+  // Build 34: olho é o GLB olhos.glb (calota+pupila+brilho,
+  // variante = cor da íris), escalado pelo eyeR — apagadas as
+  // esferas fundidas com vertexColors. Mesmo asset no jogador,
+  // nos bots (LOD) e no debug.
   const eyeGroups: any[] = [];
-  for (const e of cfg.eyes) {
+  const placements = cfg.eyePlacements;
+  cfg.eyes.forEach((e, ei) => {
     const eye = new THREE.Group();
     const d = new THREE.Vector3(e.dir[0], e.dir[1], e.dir[2]).normalize();
-    const r = cfg.eyeR;
-    // Centro medido na malha fica ~0,5r dentro da superfície;
-    // avançar 0,45r põe a calota rente à cabeça, sem enterrar
-    // (build 16, medido na malha nova) nem saltar pra fora.
-    eye.position.set(
-      e.center[0] + d.x * r * 0.45,
-      e.center[1] + d.y * r * 0.45,
-      e.center[2] + d.z * r * 0.45);
+    eye.position.set(placements[ei][0], placements[ei][1], placements[ei][2]);
     eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
-    const parts: Part[] = [
-      { geo: ball(14, 10), color: cfg.eyeColor, s: [r, r * 1.08, r * 0.52] },
-      { geo: ball(10, 8), color: 0x14161c,
-        p: [0, 0, r * 0.34], s: [r * 0.5, r * 0.56, r * 0.3] },
-      { geo: ball(7, 5), color: 0xffffff,
-        p: [r * 0.3, r * 0.38, r * 0.5], s: [r * 0.17, r * 0.17, r * 0.12] },
-    ];
-    const mesh = new THREE.Mesh(mergeParts(parts), mat);
+    const mesh = assetMesh('olhos', cfg.eyeVariant);
     mesh.name = 'olhos';
-    mesh.castShadow = false;
+    mesh.scale.setScalar(cfg.eyeR);
+    mesh.traverse((o: any) => { if (o.isMesh) o.castShadow = false; });
     eye.add(mesh);
     head.add(eye);
     eyeGroups.push(eye);
-  }
+  });
 
   // Orientações-alvo dos segmentos (referencial da malha).
   const DORSAL = [0, 0.69, -0.72];
@@ -359,13 +260,8 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   const qFlap = new THREE.Quaternion(), qInnerInv = new THREE.Quaternion();
 
   group.scale.setScalar(sp.scale);
-  // RNG com seed da ave: mesma distribuição do Math.random, mas
-  // reproduzível. Cada ave recebe uma seed única (opts.rng), então
-  // a fase de batida e as micro-oscilações seguem diferentes entre
-  // aves — sem sincronizar o bando.
-  const rng = opts.rng ?? new Rng('bird:' + cfg.kind);
-  const seed = rng.next() * 100;
-  let flapPhase = rng.next() * 6;
+  const seed = Math.random() * 100;
+  let flapPhase = Math.random() * 6;
   // Estado suavizado de TODOS os campos da pose (build 15).
   const sm = {
     flap: 0, rate: 1, fold: 0, spread: 0.3, pitch: 0,

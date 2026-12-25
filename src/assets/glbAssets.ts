@@ -1,0 +1,318 @@
+// Assets GLB (build 30): todos os modelos migrados pro pipeline
+// do carro — .glb real fora do bundle, atlas de paleta 256² com
+// 1 material, AO assado em COLOR_0, variantes por coluna do atlas.
+// Carregados uma vez no boot (preloadAssets) via GLTFLoader; o
+// jogo/debug só constroem modelos depois do preload, então as
+// fábricas seguem síncronas como antes.
+import { ASSET_METRICS } from './assetMetrics';
+export { ASSET_METRICS };
+
+export const ASSET_NAMES = [
+  'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
+  'predio', 'pier', 'pizza', 'comida-praia',
+  'pombo', 'corvo', 'gaivota', 'pombo-lod', 'corvo-lod', 'gaivota-lod',
+  'pedestre', 'carro',
+  // Build 32: LODs do mundo (anel externo dos chunks) — mesmo
+  // builder/atlas dos originais, detalhe cortado (props.py lod=True).
+  'barraca-lod', 'palmeira-lod', 'guarda-sol-lod', 'arvore-lod',
+  'banco-lod', 'poste-lod', 'predio-lod',
+  // Build 34: últimos procedurais viram GLB (fonte única).
+  'lixeira', 'arbusto', 'peixe', 'fruta', 'pipoca', 'resto',
+  'nuvem', 'olhos',
+] as const;
+export type AssetName = typeof ASSET_NAMES[number];
+
+const FILES: Record<string, string> =
+  typeof __ASSET_FILES__ !== 'undefined' ? __ASSET_FILES__ : {};
+
+interface LoadedAsset { scene: any; animations: any[]; }
+const cache = new Map<string, LoadedAsset>();
+let preloadPromise: Promise<void> | null = null;
+export let assetsReady = false;
+export let assetsError = '';
+
+function loadOne(name: string): Promise<void> {
+  const file = FILES[name] || (name + '.glb');
+  return fetch('assets/' + file)
+    .then(r => {
+      if (!r.ok) throw new Error(name + ': HTTP ' + r.status);
+      return r.arrayBuffer();
+    })
+    .then(buf => new Promise<void>((resolve, reject) => {
+      new THREE.GLTFLoader().parse(buf, '', (gltf: any) => {
+        gltf.scene.traverse((o: any) => {
+          if (!o.isMesh) return;
+          o.castShadow = true;
+          o.receiveShadow = true;
+          // Paridade de cor debug × jogo (build 33): o UV de cada
+          // face é um ponto no centro da célula do atlas-paleta.
+          // Com mipmaps, só os quads de borda entre faces pedem
+          // mip alto (derivada enorme) e amostram a média das
+          // células vizinhas — toda borda de face sujava de cor
+          // errada, e de longe/no celular a face tem poucos px,
+          // então a borda dominava e "a textura não parecia a
+          // mesma" do debug de perto. Sem mip, a cor da célula
+          // sai pura em qualquer distância. (Os GLBs já declaram
+          // minFilter Linear desde a build 33; aqui é garantia
+          // pra qualquer GLB antigo/regenerado.)
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mat of mats) {
+            if (!mat || !mat.map) continue;
+            // Pedestre (builds 39-40) tem textura pintada contínua:
+            // mip é o certo pra ele, não o ponto de paleta dos
+            // outros assets.
+            if (name === 'pedestre') continue;
+            mat.map.minFilter = THREE.LinearFilter;
+            mat.map.generateMipmaps = false;
+            mat.map.needsUpdate = true;
+          }
+          // Geometria/material do cache: dispose de chunk/palco
+          // não pode matar o que a próxima instância reusa.
+          o.geometry.userData.shared = true;
+          if (o.material) o.material.userData.shared = true;
+        });
+        cache.set(name, { scene: gltf.scene, animations: gltf.animations || [] });
+        resolve();
+      }, reject);
+    }));
+}
+
+// Preload de todos os GLBs em paralelo. Falha de um asset não
+// trava o jogo: o erro fica registrado e a fábrica daquele modelo
+// cai num placeholder visível (nunca tela preta).
+export function preloadAssets(): Promise<void> {
+  if (!preloadPromise) {
+    preloadPromise = Promise.all(ASSET_NAMES.map(name =>
+      loadOne(name).catch(err => {
+        assetsError += name + ' ';
+        console.error('asset GLB falhou:', name, err);
+      }))).then(() => { assetsReady = true; });
+  }
+  return preloadPromise;
+}
+
+export function assetLoaded(name: string): boolean {
+  return cache.has(name);
+}
+export function assetAnimations(name: string): any[] {
+  return cache.get(name)?.animations || [];
+}
+
+function placeholder(name: string): any {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xd95f4b, roughness: 1 }));
+  mesh.name = name + '-placeholder';
+  mesh.position.y = 0.5;
+  const g = new THREE.Group();
+  g.add(mesh);
+  return g;
+}
+
+// Clone de cena (props estáticos, comida, prédio...). SkeletonUtils
+// quando há skin (pedestre/aves), clone comum no resto.
+export function cloneAsset(name: string): any {
+  const loaded = cache.get(name);
+  if (!loaded) return placeholder(name);
+  let hasSkin = false;
+  loaded.scene.traverse((o: any) => { if (o.isSkinnedMesh) hasSkin = true; });
+  const clone = hasSkin && THREE.SkeletonUtils
+    ? THREE.SkeletonUtils.clone(loaded.scene)
+    : loaded.scene.clone(true);
+  return clone;
+}
+
+// Variante de cor = deslocar o UV no atlas. Dois esquemas:
+// faixa de variantes (linhas 0..band-1, grade 16×16; carro tem
+// grade própria de 8 colunas — ver applyCarColor em cars.ts) e
+// grade de tiles (variantGrid: pedestre builds 39-40, 12 texturas
+// pintadas 512² em grade 4×3; o UV nasce no tile 0 e desloca
+// inteiro pro tile da variante).
+// A geometria clonada é própria da instância (não compartilhada).
+export function applyVariantUV(root: any, name: string, variant: number) {
+  if (!variant) return;
+  const grid = ASSET_METRICS[name]?.variantGrid;
+  const band = ASSET_METRICS[name]?.variantBandRows || 0;
+  if (!grid && !band) return;
+  const vLimit = band / 16;
+  root.traverse((o: any) => {
+    if (!o.isMesh || o.userData.variantApplied) return;
+    o.geometry = o.geometry.clone();
+    o.geometry.userData.shared = false;
+    const uv = o.geometry.attributes.uv;
+    if (!uv) return;
+    const arr = uv.array;
+    const isU16 = arr instanceof Uint16Array;
+    const scale = isU16 ? 65535 : 1;
+    if (grid) {
+      const du = Math.round((variant % grid[0]) / grid[0] * scale);
+      const dv = Math.round(Math.floor(variant / grid[0]) / grid[1] * scale);
+      for (let i = 0; i < uv.count; i++) {
+        arr[i * 2] += du;
+        arr[i * 2 + 1] += dv;
+      }
+    } else {
+      const shift = Math.round(variant / 16 * scale);
+      const limit = vLimit * scale;
+      for (let i = 0; i < uv.count; i++)
+        if (arr[i * 2 + 1] < limit) arr[i * 2] += shift;
+    }
+    uv.needsUpdate = true;
+    o.userData.variantApplied = variant;
+  });
+}
+
+// Build 35 — causa raiz do "píer bugado" (e de todo prop
+// instanciado): a geometria quantizada do GLB guarda posição em
+// Int16 (mm) e normal em Int8 normalizado. Assar a escala 0,001
+// do nó com applyMatrix4 escreve de volta no MESMO typed array:
+// 2,07 m vira 2, 1,83 vira 1, -0,85 vira 0 — o deck virava
+// tábuas de 1 m em escada e o guarda-corpo uma parede de 1 m
+// dentro do deck. No debug o clone preserva a escala do nó e
+// renderiza certo; por isso debug lindo × jogo deformado.
+// Antes de assar, posição/normal viram Float32 (desquantizando
+// o normalizado); UV/COLOR seguem quantizados (shader lê).
+export function dequantizedFloatArray(array: ArrayLike<number>,
+                                      normalized: boolean): Float32Array {
+  const out = new Float32Array(array.length);
+  let div = 1;
+  if (normalized) {
+    if (array instanceof Int8Array) div = 127;
+    else if (array instanceof Uint8Array) div = 255;
+    else if (array instanceof Int16Array) div = 32767;
+    else if (array instanceof Uint16Array) div = 65535;
+  }
+  for (let i = 0; i < array.length; i++) out[i] = array[i] / div;
+  return out;
+}
+
+const geoCache = new Map<string, any>();
+// Geometria instanciável de um asset estático (chunks): extrai a
+// malha principal já com a escala do nó (0,001) assada e a variante
+// aplicada. Cacheada e compartilhada entre chunks.
+export function assetGeometry(name: string, variant = 0, meshName = ''): any {
+  const key = name + '|' + variant + '|' + meshName;
+  const cached = geoCache.get(key);
+  if (cached) return cached;
+  const loaded = cache.get(name);
+  if (!loaded) {
+    // Sem cachear: se chamarem antes do preload terminar, o
+    // placeholder não pode ficar grudado pra sessão inteira
+    // (build 36: roda do carro usa este caminho).
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geo.translate(0, 0.5, 0);
+    geo.userData.shared = true;
+    return geo;
+  }
+  let mesh: any = null;
+  loaded.scene.traverse((o: any) => {
+    if (o.isMesh && (!meshName || o.name === meshName) && !mesh) mesh = o;
+  });
+  if (!mesh) { // nó inexistente: placeholder visível, nunca crash
+    console.error('assetGeometry: nó não encontrado', name, meshName);
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geo.translate(0, 0.5, 0);
+    geo.userData.shared = true;
+    geoCache.set(key, geo);
+    return geo;
+  }
+  const geo = mesh.geometry.clone();
+  for (const attrName of ['position', 'normal']) {
+    const attr = geo.attributes[attrName];
+    if (attr && !(attr.array instanceof Float32Array))
+      geo.setAttribute(attrName, new THREE.BufferAttribute(
+        dequantizedFloatArray(attr.array, !!attr.normalized),
+        attr.itemSize));
+  }
+  loaded.scene.updateMatrixWorld(true);
+  // Assa escala/rotação do nó, NÃO a translação: módulo de kit
+  // (terreo/andar/topo do prédio) tem origem própria — a posição
+  // no kit montado do debug (andar a 3,6 m, topo a 10 m) não pode
+  // vazar pra instância do mundo (build 32: topo flutuando).
+  const pos = new THREE.Vector3(), quat = new THREE.Quaternion(),
+    scl = new THREE.Vector3();
+  mesh.matrixWorld.decompose(pos, quat, scl);
+  geo.applyMatrix4(new THREE.Matrix4().compose(
+    new THREE.Vector3(0, 0, 0), quat, scl));
+  geo.userData.shared = true;
+  if (variant) {
+    const holder = new THREE.Mesh(geo);
+    const g = new THREE.Group(); g.add(holder);
+    applyVariantUV(g, name, variant);
+    holder.geometry.userData.shared = true;
+    geoCache.set(key, holder.geometry);
+    return holder.geometry;
+  }
+  geoCache.set(key, geo);
+  return geo;
+}
+
+export function assetMaterial(name: string): any {
+  const loaded = cache.get(name);
+  let mat: any = null;
+  if (loaded) loaded.scene.traverse((o: any) => {
+    if (!mat && o.isMesh) mat = o.material;
+  });
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({ color: 0x9fb2bf, roughness: 1 });
+    mat.userData.shared = true;
+  }
+  return mat;
+}
+
+// Instância pronta de prop estático com variante (debug/comida).
+export function assetMesh(name: string, variant = 0): any {
+  const group = cloneAsset(name);
+  applyVariantUV(group, name, variant);
+  group.name = name;
+  return group;
+}
+
+// ---------- variante por instância (build 32) ----------
+// O mundo instancia cada asset 1× por chunk (1 draw call) com a
+// variante de cada instância num atributo aVariant: o shader
+// desloca o U dos vértices da faixa de variantes do atlas, igual
+// ao applyVariantUV, sem geometria separada por variante.
+const variantMatCache = new Map<string, any>();
+export function variantInstancedMaterial(name: string): any {
+  const cached = variantMatCache.get(name);
+  if (cached) return cached;
+  const band = (ASSET_METRICS[name]?.variantBandRows || 0) / 16;
+  const mat = assetMaterial(name).clone();
+  mat.userData.shared = true;
+  mat.onBeforeCompile = (shader: any) => {
+    shader.vertexShader = 'attribute float aVariant;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>',
+        '#include <uv_vertex>\n' +
+        '#ifdef USE_MAP\n' +
+        `  if (uv.y < ${band.toFixed(4)}) vMapUv.x += aVariant * 0.0625;\n` +
+        '#endif');
+  };
+  mat.customProgramCacheKey = () => 'voo-variant-' + band;
+  variantMatCache.set(name, mat);
+  return mat;
+}
+
+// InstancedMesh de asset com variante por instância. A geometria é
+// clonada (o atributo aVariant é da instância/chunk; dispose do
+// chunk libera). Quem chama preenche matrizes/cores/variantes e
+// fecha com finishInstanced().
+export function instancedAssetMesh(name: string, count: number,
+                                   meshName = ''): any {
+  const geo = assetGeometry(name, 0, meshName).clone();
+  geo.userData.shared = false;
+  const mesh = new THREE.InstancedMesh(
+    geo, variantInstancedMaterial(name), count);
+  mesh.name = meshName ? `${name}:${meshName}` : name;
+  return mesh;
+}
+
+export function finishInstanced(mesh: any, variants: number[]) {
+  mesh.geometry.setAttribute('aVariant',
+    new THREE.InstancedBufferAttribute(new Float32Array(variants), 1));
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  // Esfera envolvente das instâncias: frustum culling certo por
+  // chunk (sem isto o three usa a esfera da geometria na origem).
+  if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
+}

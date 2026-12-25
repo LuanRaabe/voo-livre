@@ -30,7 +30,7 @@ export class Menu {
           <button id="btn-debug" title="Ver cada modelo do jogo e suas animações">Debug · modelos</button>
           <button id="btn-fly">Voar</button>
         </div>
-        <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa sem parar; soltar plana (sem apertar, ele alterna bater/planar sozinho, só animação de vida) · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro (pinça/roda = zoom, toque duplo reseta). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
+        <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa sem parar; soltar plana (sem apertar, ele alterna bater/planar sozinho, só animação de vida) · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro e ela fica no ângulo que tu deixar voando; pousado, ao voltar a andar ela retorna pras costas dele (pinça/roda = zoom, toque duplo volta pra trás). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
         <p class="build-tag">${BUILD_LABEL}</p>
       </div>`;
     parent.appendChild(this.el);

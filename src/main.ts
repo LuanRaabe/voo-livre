@@ -78,15 +78,29 @@ function resize() {
 }
 window.addEventListener('resize', resize); resize();
 
-const hemi = new THREE.HemisphereLight(0xd8f0ff, 0xa08a68, 0.95); scene.add(hemi);
+// Luz do jogo = luz do debug (build 33, paridade de cor): mesmo
+// hemisférico 1,0 e uma fill fria sem sombra levantando o lado
+// oposto ao sol (debug usa 0,55; aqui 0,45 pra não achatar a
+// cena). Sem a fill, costas de ave/prédio liam azul-marinho
+// dessaturado no jogo e coloridas no palco.
+const hemi = new THREE.HemisphereLight(0xd8f0ff, 0xa08a68, 1.0); scene.add(hemi);
 const SUN_DIR = new THREE.Vector3(0.46, 0.8, 0.38).normalize();
 const sun = new THREE.DirectionalLight(0xfff3d6, 2.7);
 sun.castShadow = true;
-sun.shadow.camera.left = -160; sun.shadow.camera.right = 160;
-sun.shadow.camera.top = 160; sun.shadow.camera.bottom = -160;
-sun.shadow.camera.near = 120; sun.shadow.camera.far = 980;
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.6;
+// Shadow camera apertada (build 33): 280 m de vão e faixa de
+// profundidade 340–780 (antes 320 m e 120–980). O texel cai de
+// 31 pra 27 cm a 1024 e a precisão de profundidade dobra — era
+// isso que desenhava as faixas onduladas de shadow acne nas
+// fachadas e sujava as janelas no jogo. normalBias de 1,6 m
+// (5 texels, sombra deslocada/vazando) pra 0,55 (~2 texels).
+sun.shadow.camera.left = -140; sun.shadow.camera.right = 140;
+sun.shadow.camera.top = 140; sun.shadow.camera.bottom = -140;
+sun.shadow.camera.near = 340; sun.shadow.camera.far = 780;
+sun.shadow.bias = -0.00015; sun.shadow.normalBias = 0.55;
 scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xbfe0f5, 0.45);
+fill.position.set(-55, 38, -45);
+scene.add(fill); scene.add(fill.target);
 
 // Céu: dome com gradiente + brilho ao redor do sol (shader simples).
 const skyUniforms = {
@@ -1186,7 +1200,7 @@ function render(dt: number, alpha = 1) {
   { // shadow camera acompanha o foco, com snap em texel pra não tremer
     const fx = state.state === 'menu' || state.state === 'loading' ? 0 : flight.x;
     const fz = state.state === 'menu' || state.state === 'loading' ? 0 : flight.z;
-    const step = 320 / Math.max(512, sun.shadow.mapSize.x);
+    const step = 280 / Math.max(512, sun.shadow.mapSize.x);
     const tx = Math.round(fx / step) * step, tz = Math.round(fz / step) * step;
     sun.target.position.set(tx, 0, tz);
     sun.position.set(tx + SUN_DIR.x * 560, SUN_DIR.y * 560, tz + SUN_DIR.z * 560);
@@ -1266,8 +1280,31 @@ function render(dt: number, alpha = 1) {
 
 // Atalho de inspeção: ?debug (ou #debug) abre o palco direto,
 // ?debug&model=carro&anim=rodas já entra no modelo/animação.
+// ?cena=orla|centro&x=&y=&z=&heading= entra voando na cidade e
+// teleporta pra cena de captura (build 33: conferir cor do mundo
+// sem dirigir o pássaro na mão); &pausa=1 congela a simulação
+// (o streaming de chunks continua no render).
 {
   const params = new URLSearchParams(location.search);
+  if (params.has('cena')) {
+    const patternId = params.get('cena') === 'centro' ? 'centro' : 'orla';
+    startGame({
+      birdId: params.get('ave') || 'pombo', patternId,
+      seed: PATTERNS[patternId].officialSeed, generated: false,
+    }).then(() => {
+      const num = (k: string, dflt: number) => {
+        const v = parseFloat(params.get(k) || '');
+        return Number.isFinite(v) ? v : dflt;
+      };
+      flight.x = num('x', flight.x); flight.y = num('y', flight.y);
+      flight.z = num('z', flight.z);
+      flight.heading = num('heading', flight.heading);
+      prevFlight = { ...flight };
+      followCam.resetOrbit();
+      followCam.snap(flight.x, flight.y, flight.z, flight.heading);
+      if (params.has('pausa')) pauseGame();
+    });
+  }
   if (params.has('debug') || location.hash === '#debug') {
     openDebug('menu');
     const model = params.get('model');

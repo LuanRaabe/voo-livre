@@ -118,7 +118,7 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
   },
   "predio": {
     "tris": 2093,
-    "bytes": 79152,
+    "bytes": 79156,
     "drawCalls": 4,
     "budget": 2400,
     "variantBandRows": 2,
@@ -313,7 +313,7 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
   },
   "predio-lod": {
     "tris": 514,
-    "bytes": 24420,
+    "bytes": 24424,
     "drawCalls": 4,
     "budget": 1100,
     "variantBandRows": 2,

@@ -91,6 +91,19 @@ describe('GLBs das builds 30-31', () => {
     }
   });
 
+  test('sampler sem mipmaps: cor da paleta pura em qualquer distância', () => {
+    // Build 33 (paridade debug × jogo): UV pontual no centro da
+    // célula + mipmap = média das células vizinhas nas bordas
+    // das faces. minFilter tem que ser Linear (9729), nunca
+    // LinearMipmapLinear (9987).
+    for (const name of ASSET_NAMES) {
+      const { gltf } = parseGlb(name);
+      expect(gltf.samplers?.length, name).toBeGreaterThan(0);
+      for (const s of gltf.samplers)
+        expect(s.minFilter, name).toBe(9729);
+    }
+  });
+
   test('antes/depois: migrados bem mais leves que os originais', () => {
     for (const name of ['barraca', 'palmeira', 'guarda-sol', 'carro',
                         'pombo', 'corvo', 'gaivota', 'pedestre']) {

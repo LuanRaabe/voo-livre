@@ -502,7 +502,15 @@ class GlbWriter:
             'textures': [{'source': 0, 'sampler': 0}],
             'images': [{'name': 'atlas-paleta-256', 'mimeType': 'image/png',
                         'bufferView': image_view}],
-            'samplers': [{'magFilter': 9729, 'minFilter': 9987,
+            # minFilter Linear SEM mipmaps (build 33): o UV de
+            # cada face é um ponto no centro da célula da paleta,
+            # então a derivada dentro da face é zero (mip 0) e só
+            # os quads de borda pedem mip alto — amostravam a
+            # média das células vizinhas e sujavam toda borda de
+            # face no jogo (de longe/no celular, a face tem poucos
+            # px e a borda domina). Sem mip, a cor da célula sai
+            # pura em qualquer distância, igual ao debug de perto.
+            'samplers': [{'magFilter': 9729, 'minFilter': 9729,
                           'wrapS': 33071, 'wrapT': 33071}],
             'bufferViews': self.buffer_views,
             'accessors': self.accessors,

@@ -393,13 +393,15 @@ def build_predio(lod=False):
     topo com caixa-d'água. Nós separados no GLB (terreo/andar/topo)
     pra empilhar andares sem distorcer a fachada. Footprint 8×8,
     andar de 3,2 m, frente +z com varandas."""
-    atlas = Atlas([[0xf6d9c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3,
-                    0xe2d8f0],
-                   [shade(c, 0.88) for c in
-                    (0xf6d9c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3,
-                     0xe2d8f0)]])
-    for name, color in [('trim', 0xf7f3e8), ('glass', 0x7fb6c9),
-                        ('glassDark', 0x4a7d94), ('rail', 0x9fd4d9),
+    # Build 33: fachadas pastel demais lavavam no jogo (ACES +
+    # ambiente azul do céu) e liam bege/cinza, diferente do debug
+    # de perto no fundo neutro. Saturação ~1,75× mantendo o matiz
+    # e o valor — prédio da orla é colorido mesmo.
+    facade = [0xf1bb92, 0xb5ded2, 0xeed482, 0xbbcfeb, 0xf1a4af,
+              0xcfbbeb]
+    atlas = Atlas([facade, [shade(c, 0.88) for c in facade]])
+    for name, color in [('trim', 0xf7f3e8), ('glass', 0x5da9c4),
+                        ('glassDark', 0x2f7494), ('rail', 0x9fd4d9),
                         ('ac', 0xdfe5ea), ('plant', 0x4e8f52),
                         ('plantDark', 0x35704a), ('tank', 0x4a7fa5),
                         ('tankDark', 0x38617f), ('roof', 0xc4a484),

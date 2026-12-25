@@ -41,6 +41,24 @@ function loadOne(name: string): Promise<void> {
           if (!o.isMesh) return;
           o.castShadow = true;
           o.receiveShadow = true;
+          // Paridade de cor debug × jogo (build 33): o UV de cada
+          // face é um ponto no centro da célula do atlas-paleta.
+          // Com mipmaps, só os quads de borda entre faces pedem
+          // mip alto (derivada enorme) e amostram a média das
+          // células vizinhas — toda borda de face sujava de cor
+          // errada, e de longe/no celular a face tem poucos px,
+          // então a borda dominava e "a textura não parecia a
+          // mesma" do debug de perto. Sem mip, a cor da célula
+          // sai pura em qualquer distância. (Os GLBs já declaram
+          // minFilter Linear desde a build 33; aqui é garantia
+          // pra qualquer GLB antigo/regenerado.)
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mat of mats) {
+            if (!mat || !mat.map) continue;
+            mat.map.minFilter = THREE.LinearFilter;
+            mat.map.generateMipmaps = false;
+            mat.map.needsUpdate = true;
+          }
           // Geometria/material do cache: dispose de chunk/palco
           // não pode matar o que a próxima instância reusa.
           o.geometry.userData.shared = true;

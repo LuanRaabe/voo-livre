@@ -688,5 +688,135 @@
     "arquivo": "preview-build31-assets.png",
     "bytes": 120365,
     "sha256": "725837328e1b0df6b22c149fcfd22ba9ace27ce43d55b19b17c639dd662114d8"
+  },
+  {
+    "arquivo": "build33/arvore-lod.glb",
+    "bytes": 11996,
+    "sha256": "83d2e4614044ed39823c7e502497ca1feb39ab1f223d072a3cfc379bafefb924"
+  },
+  {
+    "arquivo": "build33/arvore.glb",
+    "bytes": 22172,
+    "sha256": "0a145d719d50307edeaa5c89dd0d9fff93a21d6c63960496ab4e99240d49e237"
+  },
+  {
+    "arquivo": "build33/banco-lod.glb",
+    "bytes": 8408,
+    "sha256": "32f8d03a411f0612d3a4e522bdc1c4492125ee35e96e718c38ded911ba4f46e4"
+  },
+  {
+    "arquivo": "build33/banco.glb",
+    "bytes": 13548,
+    "sha256": "8153338e39fe435d8878a053040c6f2cc4fcd394a02384c9ec8446aa03af24fc"
+  },
+  {
+    "arquivo": "build33/barraca-lod.glb",
+    "bytes": 19680,
+    "sha256": "77124ca89bafc9fe31736357d20106224b59b116c6efb599f3c472ab47637945"
+  },
+  {
+    "arquivo": "build33/barraca.glb",
+    "bytes": 58856,
+    "sha256": "7d4952cb2fc805b96e5b133d31fcecf35d34104e856f54d4b17b7e113b759786"
+  },
+  {
+    "arquivo": "build33/carro.glb",
+    "bytes": 64008,
+    "sha256": "69bb17d82748a6ee020f638a18f1be611e8c1194b490feca800cff49d3ce2134"
+  },
+  {
+    "arquivo": "build33/comida-praia.glb",
+    "bytes": 17932,
+    "sha256": "03e01280f17f808c4bffa08fd700b5015f906b6338bcedf978dc3655e7c23853"
+  },
+  {
+    "arquivo": "build33/corvo-lod.glb",
+    "bytes": 28980,
+    "sha256": "f60aa0df09e86e9b615611e133eab7bd2d52172683e8469e3e900fd101df0f93"
+  },
+  {
+    "arquivo": "build33/corvo.glb",
+    "bytes": 81408,
+    "sha256": "903248a9dbbb4d64f9fd3c89880a3ab5fdabb92e25acbc2724c17901536315c5"
+  },
+  {
+    "arquivo": "build33/gaivota-lod.glb",
+    "bytes": 40896,
+    "sha256": "839592e1ffd4c9d8b3212d4b960fd579b726d8dffa3a9fe84519c51950cfc96f"
+  },
+  {
+    "arquivo": "build33/gaivota.glb",
+    "bytes": 101480,
+    "sha256": "dc62858b3bfc2a7e7c2a170869c0cfd1c78fbff41dca19de04f8e14888964835"
+  },
+  {
+    "arquivo": "build33/guarda-sol-lod.glb",
+    "bytes": 9308,
+    "sha256": "0f924f3a52088807917cc0a0879fdc7403fa14c3bb01a4ff25f126283ae9272c"
+  },
+  {
+    "arquivo": "build33/guarda-sol.glb",
+    "bytes": 14820,
+    "sha256": "ee7b294de0ef83a97aea1c5e2d19f4d34ee882efdca1cdfada32497664c5a4fc"
+  },
+  {
+    "arquivo": "build33/palmeira-lod.glb",
+    "bytes": 10616,
+    "sha256": "df800ac0a9b501e735f68737155f02838172caee7661abdcc459a9d73bc0128e"
+  },
+  {
+    "arquivo": "build33/palmeira.glb",
+    "bytes": 19436,
+    "sha256": "533ef408b155fc96ab6327a6c489c58db7907f28493b5c57fdcaadcb5f21b4b4"
+  },
+  {
+    "arquivo": "build33/pedestre.glb",
+    "bytes": 179316,
+    "sha256": "fab7c016babe6ed2c7ea95be932a3f9d36f50e70974b5c0566c51e27b7f9be20"
+  },
+  {
+    "arquivo": "build33/pier.glb",
+    "bytes": 20812,
+    "sha256": "f62cb90dc86c624241b850f0ecb65bb4eb6b5c81458d6379c1bc93e3146b8954"
+  },
+  {
+    "arquivo": "build33/pizza.glb",
+    "bytes": 32796,
+    "sha256": "206b31190007c2877e8c9ef165b5f3c3e184cf24d1fca540f2e10b0344886222"
+  },
+  {
+    "arquivo": "build33/pombo-lod.glb",
+    "bytes": 42940,
+    "sha256": "eabac4f11e91dd2410da3b02bdf6d95def32f522cb699d07f3ff22d83c4401b6"
+  },
+  {
+    "arquivo": "build33/pombo.glb",
+    "bytes": 122176,
+    "sha256": "0ad55ce917a2459a27a08ed4c0d69157355326c67f2c23b52c2d1147e7baa838"
+  },
+  {
+    "arquivo": "build33/poste-lod.glb",
+    "bytes": 10448,
+    "sha256": "eb5f8f116fa372fa89cc52296f62a66cd677a29e1bb36bea30cd7575442243b7"
+  },
+  {
+    "arquivo": "build33/poste.glb",
+    "bytes": 15984,
+    "sha256": "7bc07dcc73b749d79197578cdc485b0b2af3ed994f886c66fc9a5dc913e88d08"
+  },
+  {
+    "arquivo": "build33/predio-lod.glb",
+    "bytes": 24424,
+    "sha256": "aa164d5282a3715e86e43f11d90013bf8721310dbe5131edc09964cce214418f"
+  },
+  {
+    "arquivo": "build33/predio.glb",
+    "bytes": 79156,
+    "sha256": "588ce4c748ca6d07af24680f079d5f49df9a2699b35709987dbcd0a0f844175b"
+  },
+  {
+    "arquivo": "preview-build33-cores.png",
+    "bytes": 79156,
+    "sha256": "588ce4c748ca6d07af24680f079d5f49df9a2699b35709987dbcd0a0f844175b"
   }
 ]

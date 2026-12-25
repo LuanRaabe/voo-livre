@@ -3,6 +3,21 @@
 Jogo de voo de pássaro no navegador, inspirado em Fly Like a Bird 3, com
 arte e código próprios. Sempre singleplayer (outros pássaros são bots locais).
 
+**Build 33:** paridade de cor/textura debug × jogo. As cores do
+atlas já renderizavam (listra teal da barraca saturava igual nos
+dois); o que divergia era o caminho do mundo: UV pontual de paleta
++ mipmaps sujava toda borda de face com a média das células
+vizinhas (sampler agora Linear sem mip nos 25 GLBs, no runtime e
+nos writers), shadow acne desenhava faixas nas fachadas (shadow
+camera 320→280 m, profundidade 120–980→340–780, normalBias
+1,6→0,55), faltava a fill fria do palco (jogo ganha fill 0,45 +
+hemisférico 1,0 igual ao debug) e as fachadas pastel lavavam no
+ACES (saturação ~1,75×, vidro mais azul). Medido em captura:
+saturação das fachadas quentes 0,37→0,53, janelas teal
+0,64→0,86, cena da Orla 0,231→0,259. Folha comparativa em
+`referencias/preview-build33-cores.png`; `?cena=orla|centro`
+teleporta pra cena de captura.
+
 **Build 32:** o mundo usa os assets do debug. Prédios viram o kit GLB
 (térreo comercial + andares empilhados + topo com caixa-d'água, tiles
 na largura sem distorcer, variante do atlas por prédio, varanda e

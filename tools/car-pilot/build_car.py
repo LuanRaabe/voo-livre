@@ -1054,7 +1054,10 @@ def write_glb(path, atlas_png, body, wheel):
         'textures': [{'source': 0, 'sampler': 0}],
         'images': [{'name': 'atlas-paleta-256', 'mimeType': 'image/png',
                     'bufferView': image_view}],
-        'samplers': [{'magFilter': 9729, 'minFilter': 9987,
+        # minFilter Linear sem mipmaps (build 33): UV pontual de
+        # paleta + mip = média das células vizinhas nas bordas
+        # das faces; sem mip a cor sai pura (ver glblib.py).
+        'samplers': [{'magFilter': 9729, 'minFilter': 9729,
                       'wrapS': 33071, 'wrapT': 33071}],
         'bufferViews': buffer_views,
         'accessors': accessors,

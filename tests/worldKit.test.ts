@@ -4,7 +4,7 @@
 // mesma conta do desenho (chunkBuilder).
 import { describe, expect, test } from 'bun:test';
 import { generateCity } from '../src/world/generator';
-import { buildingLayout } from '../src/world/props';
+import { buildingLayout, propBoxesForChunk } from '../src/world/props';
 import { Collision } from '../src/world/collision';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 import type { ChunkData } from '../src/world/cityTypes';
@@ -104,5 +104,27 @@ describe('LODs do mundo no catálogo (build 32)', () => {
       expect(lod.lod).toBe(true);
       expect(lod.variants).toEqual(full.variants);
     }
+  });
+});
+
+describe('colisão de props do mundo (migrado de propModels.test.ts)', () => {
+  test('caixas de colisão casam com os modelos atuais', () => {
+    const chunk: ChunkData = {
+      chunk: [6, 6], cells: 'P'.repeat(1024), buildings: [],
+      props: [
+        { kind: 'barraca', x: 4, z: 4, seed: 0 },
+        { kind: 'guarda-sol', x: 12, z: 4, seed: 3 },
+        { kind: 'palmeira', x: 20, z: 4, seed: 5 },
+      ],
+      food: [], perches: [],
+    };
+    const boxes = propBoxesForChunk(chunk);
+    const byKind = (k: string) => boxes.filter(b => b.kind === k);
+    expect(byKind('barraca')[0].h).toBeCloseTo(3.5, 5);
+    expect(byKind('guarda-sol-topo')[0].surfaceY).toBeCloseTo(3.11, 5);
+    expect(byKind('guarda-sol')[0].baseY).toBeGreaterThan(1); // anda por baixo
+    expect(byKind('guarda-sol-cadeira').length).toBe(1);
+    expect(byKind('palmeira-copa')[0].surfaceY).toBeCloseTo(6.25, 5);
+    expect(byKind('palmeira-tronco').length).toBe(2); // segue a curva
   });
 });

@@ -120,7 +120,7 @@ describe('faixa de pedestre e píer', () => {
         pierCells++;
         for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
           const n = nx >= 0 && nz >= 0 && nx < manifest.size && nz < manifest.size ? cellAt(manifest, nx, nz) : undefined;
-          expect('MASI').toContain(n);
+          expect('MASI').toContain(n ?? '');
           if (n === 'S') touchesPromenade = true;
         }
       }

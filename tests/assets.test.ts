@@ -86,7 +86,7 @@ describe('GLBs das builds 30-31', () => {
         expect(m.tris, name).toBe(m.uniqueTris);
         expect(m.drawCalls, name).toBe(m.uniquePrimitives);
       }
-      expect(m.tris, name).toBeLessThanOrEqual(m.budget);
+      expect(m.tris, name).toBeLessThanOrEqual(m.budget!);
       expect(gltf.extras.tris, name).toBe(m.tris);
     }
   });
@@ -177,7 +177,7 @@ describe('GLBs das builds 30-31', () => {
     expect(nor[1]).toBeCloseTo(-1, 5);
     // E o caminho de extração usa a conversão antes do bake.
     const src = readFileSync('src/assets/glbAssets.ts', 'utf8');
-    expect(src.indexOf('dequantizedFloatArray(attr.array'))
+    expect(src.indexOf('dequantizedFloatArray(attr.array')
       .toBeLessThan(src.indexOf('geo.applyMatrix4'));
   });
 

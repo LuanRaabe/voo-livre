@@ -1,0 +1,5 @@
+node_modules/
+dist-space/
+assets/
+__pycache__/
+*.pyc

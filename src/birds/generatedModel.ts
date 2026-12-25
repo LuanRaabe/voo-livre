@@ -37,8 +37,7 @@ import type { Species } from './species';
 import type { BirdPose } from './animation';
 import { foldCurves, blinkAmount, wingFlapAngles } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
-import { mergeParts, Part } from '../world/mergeGeo';
-import { cloneAsset } from '../assets/glbAssets';
+import { cloneAsset, assetMesh } from '../assets/glbAssets';
 
 export interface GeneratedBirdConfig {
   kind: string;
@@ -57,7 +56,7 @@ export interface GeneratedBirdConfig {
   legTuck: number; // recolhimento extra das pernas em voo (pés grandes)
   wingRestU: [number, number, number]; // envergadura na pose da referência (V)
   eyes: { center: [number, number, number]; dir: [number, number, number] }[];
-  eyeR: number; eyeColor: number;
+  eyeR: number; eyeColor: number; eyeVariant: number; // coluna do atlas de olhos.glb
   eyeDepth?: number; // profundidade do centro do olho sob a superfície (×r)
   roughness: number; metalness: number;
   openSpan: number; // envergadura aberta em unidades da malha
@@ -82,7 +81,7 @@ export const CROW_CONFIG: GeneratedBirdConfig = {
     { center: [-0.094, 0.284, 0.295], dir: [-0.019, 0.108, 0.994] },
     { center: [-0.321, 0.318, 0.109], dir: [-0.946, 0.217, 0.241] },
   ],
-  eyeR: 0.086, eyeColor: 0x14100c, eyeDepth: 0.27, // bico estreito: olho distante vazava da silhueta
+  eyeR: 0.086, eyeColor: 0x14100c, eyeVariant: 1, eyeDepth: 0.27, // bico estreito: olho distante vazava da silhueta
   roughness: 0.62, metalness: 0.18, // brilho azul/roxo do corvo
   openSpan: 2.58,
 };
@@ -100,7 +99,7 @@ export const GULL_CONFIG: GeneratedBirdConfig = {
     { center: [-0.149, 0.295, 0.247], dir: [-0.237, 0.093, 0.967] },
     { center: [-0.317, 0.285, 0.043], dir: [-0.999, 0.012, 0.044] },
   ],
-  eyeR: 0.082, eyeColor: 0x241611,
+  eyeR: 0.082, eyeColor: 0x241611, eyeVariant: 2,
   roughness: 0.8, metalness: 0.02,
   openSpan: 2.56,
 };
@@ -209,10 +208,6 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   };
   const wingR = mkWing('R');
   const wingL = mkWing('L');
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true, flatShading: false,
-    roughness: cfg.roughness, metalness: cfg.metalness,
-  });
 
   // Olhos embutidos na silhueta (build 21, "olhos pra fora"): o
   // avanço fixo de 0,45r da build 16 não servia — medido por
@@ -225,28 +220,21 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   // sem lasca do olho distante fora da silhueta de perfil.
   // Com a cabeça rígida (pesos build 21) o olho acompanha a
   // superfície sem flutuar nem afundar ao animar.
-  const ball = (w = 14, h = 10) => new THREE.SphereGeometry(1, w, h);
+  // Build 34: olho é o GLB olhos.glb (calota+pupila+brilho,
+  // variante = cor da íris), escalado pelo eyeR — apagadas as
+  // esferas fundidas com vertexColors. Mesmo asset no jogador,
+  // nos bots (LOD) e no debug.
   const eyeGroups: any[] = [];
   const placements = cfg.eyePlacements;
   cfg.eyes.forEach((e, ei) => {
     const eye = new THREE.Group();
     const d = new THREE.Vector3(e.dir[0], e.dir[1], e.dir[2]).normalize();
-    const r = cfg.eyeR;
     eye.position.set(placements[ei][0], placements[ei][1], placements[ei][2]);
     eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
-    // Build 31: olhos com poucos segmentos — são calotas de
-    // poucos centímetros; 14×10 custava 896 tri por ave, quase
-    // um terço do modelo. 7×5/5×4/4×3 mantém a leitura.
-    const parts: Part[] = [
-      { geo: ball(7, 5), color: cfg.eyeColor, s: [r * 0.94, r * 1.02, r * 0.30] },
-      { geo: ball(5, 4), color: 0x14161c,
-        p: [0, 0, r * 0.13], s: [r * 0.5, r * 0.56, r * 0.18] },
-      { geo: ball(4, 3), color: 0xffffff,
-        p: [r * 0.3, r * 0.38, r * 0.24], s: [r * 0.17, r * 0.17, r * 0.09] },
-    ];
-    const mesh = new THREE.Mesh(mergeParts(parts), mat);
+    const mesh = assetMesh('olhos', cfg.eyeVariant);
     mesh.name = 'olhos';
-    mesh.castShadow = false;
+    mesh.scale.setScalar(cfg.eyeR);
+    mesh.traverse((o: any) => { if (o.isMesh) o.castShadow = false; });
     eye.add(mesh);
     head.add(eye);
     eyeGroups.push(eye);

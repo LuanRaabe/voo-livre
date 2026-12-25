@@ -40,7 +40,7 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
     center: [...e.center] as [number, number, number],
     dir: [...e.dir] as [number, number, number],
   })),
-  eyeR: 0.086, eyeColor: 0xf06a12, // olho laranja do pombo
+  eyeR: 0.086, eyeColor: 0xf06a12, eyeVariant: 0, // olho laranja do pombo
   roughness: 0.72, metalness: 0.02,
   openSpan: 2.57,
 };

@@ -33,10 +33,6 @@ export const PEDESTRIAN_VARIANTS: { shirt: number; shorts: number; skin: number;
 ];
 // Build 30: as 12 roupas são colunas do atlas do GLB do pedestre
 // (camiseta/bermuda/pele/cabelo/chinelo/emblema por linha).
-export function createPedestrianModel(variantIndex: number): any {
-  return createPedestrianGlb(variantIndex).group;
-}
-
 export type PedestrianAnimMode = 'walk' | 'scared' | 'splat' | 'idle';
 // Balanço de andar por código (modelo estático): rola pro lado do
 // pé no chão, inclina pra frente e gira um tico a cada passo;

@@ -5,19 +5,15 @@
 // do debug — kit de prédio (térreo/andar/topo) e props instanciados
 // 1 draw call por asset/chunk, variante por instância (aVariant).
 // Nível de detalhe por anel: 2 centro (GLB completo + sombra),
-// 1 anel vizinho (GLB LOD), 0 externo (LOD de silhueta + prédio
-// caixa com fachada, declarado como LOD distante).
+// 1 anel vizinho (GLB LOD), 0 externo (LOD de silhueta; prédio
+// também é o kit LOD — build 34 apagou a caixa com fachada
+// pintada em canvas, fonte única GLB em todos os anéis).
 import { CONFIG, CHUNK_SIZE } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { Materials } from './materials';
-import { Archetypes } from './archetypes';
-import { PATTERNS } from './generator';
 import { hash2, benchPlacements, propRotation, buildingLayout } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
-import {
-  LEAF_COLORS, ROOF_COLORS, SHOP_TINTS,
-} from './proceduralModels';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
 
@@ -54,19 +50,17 @@ interface Place {
   x: number; y: number; z: number;
   sx: number; sy: number; sz: number;
   rx?: number; ry?: number; rz?: number;
-  color?: number; variant?: number;
+  variant?: number;
 }
 
 export class ChunkBuilder {
-  constructor(private mats: Materials, private arch: Archetypes) {}
+  constructor(private mats: Materials) {}
   build(data: ChunkData, manifest: CityManifest, level: ChunkDetail): BuiltChunk {
     const group = new THREE.Group();
     const ox = (data.chunk[0] * CH - N / 2) * CS;
     const oz = (data.chunk[1] * CH - N / 2) * CS;
     group.position.set(ox, 0, oz);
-    const palette = (PATTERNS[manifest.pattern] || PATTERNS.orla).palette;
-    const variant = (data.chunk[0] + data.chunk[1]) % 2;
-    const d = new THREE.Object3D(); const col = new THREE.Color();
+    const d = new THREE.Object3D();
     const net = streetNetworkFor(manifest);
     // Vizinhos do grid GLOBAL (não só do chunk): cruzamento/zebra na
     // borda do chunk desenha igual ao meio.
@@ -271,20 +265,17 @@ export class ChunkBuilder {
     // ---------- instâncias (1 draw call por asset/chunk) ----------
     const fillPlaces = (mesh: any, places: Place[], variants: boolean) => {
       const vars: number[] = [];
-      const hasColor = places.some(p => p.color !== undefined);
       places.forEach((p, i) => {
         d.position.set(p.x, p.y, p.z);
         d.scale.set(p.sx, p.sy, p.sz);
         d.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0);
         d.updateMatrix();
         mesh.setMatrixAt(i, d.matrix);
-        if (hasColor) mesh.setColorAt(i, col.setHex(p.color ?? 0xffffff));
         vars.push(p.variant || 0);
       });
       if (variants) finishInstanced(mesh, vars);
       else {
         mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
       }
       mesh.receiveShadow = true;
@@ -297,14 +288,6 @@ export class ChunkBuilder {
       if (label) mesh.name = label;
       mesh.castShadow = shadow;
       fillPlaces(mesh, places, true);
-    };
-    const addGeo = (geo: any, mat: any, places: Place[],
-                    shadow: boolean, name: string) => {
-      if (!places.length) return;
-      const mesh = new THREE.InstancedMesh(geo, mat, places.length);
-      mesh.name = name;
-      mesh.castShadow = shadow;
-      fillPlaces(mesh, places, false);
     };
 
     // Deck do píer GLB: módulo de tábuas+estacas 4×4, topo a 1,2 m
@@ -320,7 +303,7 @@ export class ChunkBuilder {
       cx: (b.x + b.w / 2) * CS, cz: (b.z + b.d / 2) * CS,
       w: b.w * CS - 2.4, d: b.d * CS - 2.4,
     });
-    if (level >= 1 && data.buildings.length) {
+    if (data.buildings.length) {
       // Kit do debug no mundo: térreo comercial + andares
       // empilhados + topo, tiles na largura, variante do atlas por
       // prédio. Centro usa o kit completo, anel vizinho o LOD.
@@ -356,49 +339,14 @@ export class ChunkBuilder {
           });
         }
       }
-      addAsset(asset, terreo, true, 'terreo');
-      addAsset(asset, andar, true, 'andar');
+      addAsset(asset, terreo, level >= 1, 'terreo');
+      addAsset(asset, andar, level >= 1, 'andar');
       // Andares altos: sem sombra; no centro, módulo LOD (o
       // detalhe do completo não se lê lá de cima).
       const altoAsset = level === 2 ? 'predio-lod' : asset;
       addAsset(altoAsset, andarAlto, false, 'andar',
         altoAsset + ':andar-alto');
       addAsset(asset, topo, false, 'topo');
-    } else if (data.buildings.length) {
-      // Anel externo (192 m+): caixa com fachada texturizada +
-      // loja/laje/parapeito em 2 draw calls — LOD distante
-      // declarado; ao aproximar, o chunk remonta com o kit GLB.
-      const facade: Place[] = [], trim: Place[] = [];
-      for (const b of data.buildings) {
-        const f = footprint(b);
-        facade.push({
-          x: f.cx, y: 0, z: f.cz, sx: f.w, sy: b.h, sz: f.d,
-          color: palette[b.palette % palette.length],
-        });
-        trim.push({
-          x: f.cx, y: 0, z: f.cz,
-          sx: f.w + 0.35, sy: Math.min(3.6, b.h * 0.4), sz: f.d + 0.35,
-          color: SHOP_TINTS[(b.palette + b.x + b.z) % SHOP_TINTS.length],
-        });
-        trim.push({
-          x: f.cx, y: b.h - 0.12, z: f.cz,
-          sx: f.w + 0.3, sy: 0.35, sz: f.d + 0.3,
-          color: ROOF_COLORS[(b.palette + b.x) % ROOF_COLORS.length],
-        });
-        const parColor = new THREE.Color(
-          palette[b.palette % palette.length]).multiplyScalar(0.92).getHex();
-        const par = (x: number, z: number, sx: number, sz: number) =>
-          trim.push({
-            x, y: b.h + 0.055, z, sx, sy: 0.61, sz, color: parColor,
-          });
-        par(f.cx, f.cz - f.d / 2, f.w + 0.3, 0.32);
-        par(f.cx, f.cz + f.d / 2, f.w + 0.3, 0.32);
-        par(f.cx - f.w / 2, f.cz, 0.32, f.d + 0.3);
-        par(f.cx + f.w / 2, f.cz, 0.32, f.d + 0.3);
-      }
-      addGeo(this.arch.box, this.mats.building[1][variant], facade,
-        false, 'predio-caixa-lod');
-      addGeo(this.arch.box, this.mats.trim, trim, false, 'predio-trim-lod');
     }
 
     // ---------- props GLB por anel ----------
@@ -424,12 +372,11 @@ export class ChunkBuilder {
             ry: p.seed, variant: p.seed % 6,
           };
         }), propShadow);
-    // Palmeira: rotação pelo seed casa com a colisão (props.ts),
-    // tint sutil varia o verde (variante do atlas é o próprio tint).
+    // Palmeira: rotação pelo seed casa com a colisão (props.ts);
+    // verde varia pela coluna do atlas (build 34, sem tint).
     addAsset(assetFor('palmeira'), byKind('palmeira').map(p => ({
       x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
-      ry: propRotation(p.seed),
-      color: [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6][p.seed % 4],
+      ry: propRotation(p.seed), variant: p.seed % 4,
     })), propShadow);
     // Guarda-sol (copa+haste+cadeira+areia), listra por seed.
     addAsset(assetFor('guarda-sol'), byKind('guarda-sol').map(p => ({
@@ -467,14 +414,10 @@ export class ChunkBuilder {
           ry: b.rotation, variant: b.colorIndex % 4,
         })),
       ], propShadow);
-      // Lixeira procedural (sem GLB — declarado no debug).
-      const trash = byKind('lixeira');
-      addGeo(this.arch.box, this.mats.trash, trash.map(p => ({
-        x: p.x * CS, y: 0, z: p.z * CS, sx: 0.7, sy: 0.9, sz: 0.7,
-      })), propShadow, 'lixeira');
-      addGeo(this.arch.box, this.mats.lamp, trash.map(p => ({
-        x: p.x * CS, y: 0.9, z: p.z * CS, sx: 0.8, sy: 0.12, sz: 0.8,
-      })), propShadow, 'lixeira-tampa');
+      // Lixeira GLB (build 34: era caixa+tampa procedural).
+      addAsset('lixeira', byKind('lixeira').map(p => ({
+        x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+      })), propShadow);
       // Guarda-corpo do píer GLB: trecho de madeira de 4 m nas
       // bordas; seed 1 = ao longo de Z. O módulo tem trilhos nos
       // dois lados (±x): desloca pra borda do prop e gira.
@@ -485,7 +428,7 @@ export class ChunkBuilder {
           ? { x: x - 1.92, y: 0, z, sx: 1, sy: 1, sz: 1 }
           : { x, y: 0, z: z - 1.92, sx: 1, sy: 1, sz: 1, ry: Math.PI / 2 };
       }), propShadow, 'guarda-corpo');
-      // Arbustos esparsos no parque (procedural, sem colisão).
+      // Arbustos esparsos no parque (GLB, variante do atlas).
       const parkCells: [number, number][] = [];
       for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++)
         if (localCell(x, z) === 'P') parkCells.push([x, z]);
@@ -495,12 +438,12 @@ export class ChunkBuilder {
         if (hash2(gx, gz, 14) > 0.18) continue;
         const s = 0.7 + hash2(gx, gz, 16) * 0.7;
         bushes.push({
-          x: (x + 0.5) * CS, y: s * 0.55, z: (z + 0.5) * CS,
-          sx: s, sy: s * 0.7, sz: s, ry: hash2(gx, gz, 22) * 6,
-          color: LEAF_COLORS[Math.floor(hash2(gx, gz, 24) * LEAF_COLORS.length)],
+          x: (x + 0.5) * CS, y: 0, z: (z + 0.5) * CS,
+          sx: s, sy: s, sz: s, ry: hash2(gx, gz, 22) * 6,
+          variant: Math.floor(hash2(gx, gz, 24) * 6),
         });
       }
-      addGeo(this.arch.canopy, this.mats.bush, bushes, propShadow, 'arbusto');
+      addAsset('arbusto', bushes, propShadow);
     }
     return { group, foodMeshes: [] };
   }

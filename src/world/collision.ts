@@ -48,7 +48,7 @@ export class Collision {
           baseY: 0, h: b.h, surfaceY: b.h + ROOF_SLAB_TOP, kind: 'predio',
         });
         // Parapeito: 4 caixas finas nas bordas, mesma geometria do
-        // desenho (chunkBuilder/proceduralModels). Pousa em cima
+        // desenho (chunkBuilder (kit GLB)). Pousa em cima
         // dele vindo do voo; andando na laje, ele barra (blockedAt).
         const par = (minX: number, maxX: number, minZ: number, maxZ: number) =>
           this.parapetBoxes.push({

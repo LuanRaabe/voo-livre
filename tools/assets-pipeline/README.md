@@ -1,4 +1,4 @@
-# Pipeline de assets (builds 30-31)
+# Pipeline de assets (builds 30-34)
 
 Todos os modelos do jogo são GLBs gerados aqui, no mesmo pipeline
 aprovado no carro piloto (builds 26–29): forma fiel à referência,
@@ -27,8 +27,13 @@ O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
   skin saem em float pra não quebrar o bind.
 - `props.py` — barraca, palmeira, guarda-sol, árvore, banco,
   poste, kit de prédio (térreo/andar/topo), píer (deck +
-  guarda-corpo separados), pizza e comida de praia, construídos
-  limpos a partir das referências `referencias/*-referencia-34.png`.
+  guarda-corpo separados), pizza, comida de praia e (build 34)
+  lixeira, arbusto, peixe, fruta, pipoca, resto, nuvem e olhos
+  das aves, construídos limpos a partir das referências
+  `referencias/*-referencia-34.png`. É o único pipeline de props:
+  os antigos (`pombo-model`, `bird-model`, `prop-model`,
+  `afk-model`, `meshclean`, `pose-preview`) foram apagados na
+  build 34 — não geravam mais nenhum GLB atual.
 - `organic.py` — aves e pedestre por decimação controlada
   (cluster de vértices com média de atributos) dos originais
   aprovados, preservando pesos de skin, clips do AFK e a pisada

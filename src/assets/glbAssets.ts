@@ -16,6 +16,9 @@ export const ASSET_NAMES = [
   // builder/atlas dos originais, detalhe cortado (props.py lod=True).
   'barraca-lod', 'palmeira-lod', 'guarda-sol-lod', 'arvore-lod',
   'banco-lod', 'poste-lod', 'predio-lod',
+  // Build 34: últimos procedurais viram GLB (fonte única).
+  'lixeira', 'arbusto', 'peixe', 'fruta', 'pipoca', 'resto',
+  'nuvem', 'olhos',
 ] as const;
 export type AssetName = typeof ASSET_NAMES[number];
 

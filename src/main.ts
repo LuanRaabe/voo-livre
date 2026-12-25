@@ -9,7 +9,6 @@ import { Quality } from './core/quality';
 import { generateCity, PATTERNS } from './world/generator';
 import { manifestSchemaError, type ChunkData, type CityData, type CityManifest } from './world/cityTypes';
 import { Materials } from './world/materials';
-import { Archetypes } from './world/archetypes';
 import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
@@ -45,6 +44,7 @@ import { Hud } from './ui/hud';
 import { TouchControls } from './ui/touchControls';
 import {
   preloadAssets, assetsError, ASSET_NAMES, assetLoaded,
+  instancedAssetMesh, finishInstanced,
 } from './assets/glbAssets';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -132,33 +132,36 @@ const skyDome = new THREE.Mesh(
 skyDome.renderOrder = -10; skyDome.frustumCulled = false;
 scene.add(skyDome);
 
-// Nuvens low-poly: grupos de esferas achatadas instanciadas, derivando.
-const CLOUD_PUFFS = 192;
-const cloudInst = (() => {
-  const geo = new THREE.IcosahedronGeometry(1, 1);
-  const mat = new THREE.MeshLambertMaterial({
-    color: 0xffffff, flatShading: true,
-    emissive: 0xcfe2ee, transparent: true, opacity: 0.94,
-  });
-  const inst = new THREE.InstancedMesh(geo, mat, CLOUD_PUFFS);
-  const d = new THREE.Object3D(); const col = new THREE.Color();
-  let i = 0;
-  for (let cIdx = 0; cIdx < CLOUD_PUFFS / 3; cIdx++) {
-    const cx = (Math.random() - 0.5) * 2300, cz = (Math.random() - 0.5) * 2300;
-    const cy = 155 + Math.random() * 95, base = 20 + Math.random() * 30;
-    for (let k = 0; k < 3; k++) {
-      d.position.set(cx + (k - 1) * base * 0.85, cy + (k === 1 ? base * 0.22 : 0), cz + (Math.random() - 0.5) * base * 0.5);
-      d.scale.set(base * (k === 1 ? 1.15 : 0.8), base * 0.34, base * 0.62);
-      d.rotation.y = Math.random() * 3; d.updateMatrix();
-      inst.setMatrixAt(i, d.matrix);
-      inst.setColorAt(i, col.setHSL(0.58, 0.18, 0.94 + Math.random() * 0.05));
-      i++;
-    }
+// Nuvens: 64 instâncias do GLB nuvem.glb (build 34 — era
+// icosaedro procedural; mesmo modelo do debug), derivando.
+// Nasce depois do preload dos assets.
+const CLOUD_GROUPS = 64;
+let cloudInst: any = null;
+let cloudCount = CLOUD_GROUPS;
+function buildClouds() {
+  const inst = instancedAssetMesh('nuvem', CLOUD_GROUPS);
+  inst.material.transparent = true;
+  inst.material.opacity = 0.94;
+  if (inst.material.emissive) {
+    inst.material.emissive.setHex(0xcfe2ee);
+    inst.material.emissiveIntensity = 0.35;
   }
+  const d = new THREE.Object3D();
+  for (let i = 0; i < CLOUD_GROUPS; i++) {
+    const base = 20 + Math.random() * 30;
+    d.position.set((Math.random() - 0.5) * 2300,
+      155 + Math.random() * 95, (Math.random() - 0.5) * 2300);
+    d.scale.setScalar(base);
+    d.rotation.y = Math.random() * 3;
+    d.updateMatrix();
+    inst.setMatrixAt(i, d.matrix);
+  }
+  finishInstanced(inst, new Array(CLOUD_GROUPS).fill(0));
   inst.frustumCulled = false;
+  inst.count = cloudCount;
   scene.add(inst);
-  return inst;
-})();
+  cloudInst = inst;
+}
 
 // Qualidade automática aplicada: pixelRatio, shadow map e nuvens.
 function applyQuality(q: { pixelRatio: number; shadowSize: number; cloudScale: number }) {
@@ -171,7 +174,8 @@ function applyQuality(q: { pixelRatio: number; shadowSize: number; cloudScale: n
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     }
   }
-  cloudInst.count = Math.max(24, Math.floor(CLOUD_PUFFS * q.cloudScale / 3) * 3);
+  cloudCount = Math.max(8, Math.floor(CLOUD_GROUPS * q.cloudScale));
+  if (cloudInst) cloudInst.count = cloudCount;
 }
 
 const state = new StateMachine();
@@ -179,14 +183,14 @@ const input = new Input();
 const save = new Save();
 const sound = new Sound();
 const mats = new Materials();
-const arch = new Archetypes();
-const builder = new ChunkBuilder(mats, arch);
+const builder = new ChunkBuilder(mats);
 const followCam = new FollowCamera(camera);
 // Build 30: modelos são GLBs externos — preload no boot; bots só
 // nascem com os GLBs prontos (menu aparece antes, sem travar).
 let bots: Bots | null = null;
 const assetsReady = preloadAssets().then(() => {
   bots = new Bots(10); scene.add(bots.group);
+  buildClouds();
   // Debug pode ter sido selecionado antes do preload: troca o
   // estado "carregando" pelo modelo real (build 31).
   modelViewer.refreshAfterAssets();
@@ -429,7 +433,7 @@ for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setMani
 // do menu ou da pausa, sem tocar no estado da partida. Voltar
 // devolve pra tela de onde abriu (menu ou pausa, voo intacto).
 let debugReturnTo: 'menu' | 'paused' = 'menu';
-const modelViewer = new ModelViewer(document.body, mats, arch, () => closeDebug());
+const modelViewer = new ModelViewer(document.body, () => closeDebug());
 async function openDebug(returnTo: 'menu' | 'paused') {
   if (state.state === 'debug') return;
   await assetsReady;
@@ -647,7 +651,7 @@ $('btn-menu').addEventListener('click', () => {
 function buildEnvironment(manifest: CityManifest) {
   if (envGroup) {
     scene.remove(envGroup);
-    envGroup.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== mats.water) o.material.dispose(); });
+    envGroup.traverse((o: any) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.material && o.material !== mats.water && !o.material.userData.shared) o.material.dispose(); });
   }
   envGroup = new THREE.Group();
   const fogColor = new THREE.Color(manifest.fog);
@@ -666,27 +670,31 @@ function buildEnvironment(manifest: CityManifest) {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(4600, 2500), mats.water);
     sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.28, -576 - 1220); envGroup.add(sea);
   }
-  // Skyline distante pra fechar o horizonte (silhueta na névoa).
+  // Skyline distante pra fechar o horizonte: módulo "andar" do
+  // kit predio-lod instanciado (build 34 — era caixa colorida por
+  // instância, segunda implementação de prédio).
   {
     const count = 110;
-    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
-    const inst = new THREE.InstancedMesh(geo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }), count);
-    const d = new THREE.Object3D(); const col = new THREE.Color();
+    const inst = instancedAssetMesh('predio-lod', count, 'andar');
+    const d = new THREE.Object3D();
+    const variants: number[] = [];
     let placed = 0, guard = 0;
     while (placed < count && guard++ < 800) {
       const a = Math.random() * Math.PI * 2;
       const x = Math.cos(a), z = Math.sin(a);
       if (manifest.pattern === 'orla' && z < -0.32) continue; // lado do mar fica aberto
       const r = 1000 + Math.random() * 260;
+      const w = 46 + Math.random() * 70, h = 42 + Math.random() * 105;
       d.position.set(x * r, 0, z * r);
-      d.scale.set(46 + Math.random() * 70, 42 + Math.random() * 105, 46 + Math.random() * 70);
+      // módulo andar: 8,24 × 3,2 × 8,6 m nominais
+      d.scale.set(w / 8.24, h / 3.2, w / 8.6);
       d.rotation.y = a; d.updateMatrix();
       inst.setMatrixAt(placed, d.matrix);
-      inst.setColorAt(placed, col.setHSL(0.58, 0.22, 0.52 + Math.random() * 0.2));
+      variants.push(Math.floor(Math.random() * 6));
       placed++;
     }
     inst.count = placed;
+    finishInstanced(inst, variants);
     envGroup.add(inst);
   }
   scene.add(envGroup);
@@ -1194,7 +1202,7 @@ function render(dt: number, alpha = 1) {
   }
   envTime += dt;
   mats.setTime(envTime);
-  cloudInst.position.x = ((envTime * 2.4 + 1200) % 2400) - 1200;
+  if (cloudInst) cloudInst.position.x = ((envTime * 2.4 + 1200) % 2400) - 1200;
   skyDome.position.copy(camera.position);
 
   { // shadow camera acompanha o foco, com snap em texel pra não tremer

@@ -141,11 +141,14 @@ def build_barraca(lod=False):
 
 
 def build_palmeira(lod=False):
-    tints = [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6]
-    atlas = Atlas([tints])
+    # Build 34: variante = coluna do atlas (tons de folha), não
+    # tint multiplicado por instância no runtime.
+    leaf_rows = [[0x3f9e4d, 0x4fae57, 0x55a83f, 0x379e63],
+                 [0x63c15e, 0x74cc6b, 0x7cc24e, 0x57c47a],
+                 [0x2c7a3a, 0x357f42, 0x3d7a30, 0x267a4c]]
+    atlas = Atlas(leaf_rows)
     for name, color in [('trunk', 0xc9a06b), ('trunkDark', 0xa87f4e),
-                        ('leaf', 0x3f9e4d), ('leafLight', 0x63c15e),
-                        ('leafDark', 0x2c7a3a), ('coconut', 0x6fae3f),
+                        ('coconut', 0x6fae3f),
                         ('coconutDark', 0x4e7d2c)]:
         atlas.color(name, color)
     m = Mesh(ao_base=0.6, ao_top=4.5)
@@ -172,7 +175,7 @@ def build_palmeira(lod=False):
                  atlas.uv_fixed('coconut' if i % 2 else 'coconutDark'),
                  seg=6 if lod else 8, rings=3 if lod else 5)
     # Folhas: painéis curvos afunilados em leque (copa Ø~5, topo 6,19).
-    leaf_uvs = [atlas.uv_fixed(n) for n in ('leaf', 'leafLight', 'leafDark')]
+    leaf_uvs = [atlas.uv_variant(r) for r in range(3)]
     fronds = 9 if lod else 11
     for f in range(fronds):
         ang = f / fronds * 2 * math.pi + 0.35
@@ -658,4 +661,154 @@ def build_comida_praia():
               rot=rot_matrix(ry=-18, rz=12))
     m.sphere((fx + 0.38, -0.08, fz - 0.12), (0.045, 0.045, 0.045),
              atlas.uv_fixed('eye'), seg=6, rings=3)
+    return m, atlas
+
+
+# ---------- build 34: fim dos procedurais de runtime ----------
+# Lixeira, arbusto, comidas restantes, nuvem e olhos das aves
+# viram GLB do mesmo pipeline (atlas de paleta, 1 material).
+# Antes eram primitivas fundidas/pintadas por código no runtime
+# (mergeParts/vertexColors) — segunda implementação do modelo.
+
+def build_lixeira():
+    atlas = Atlas([[]])
+    for name, color in [('body', 0x3f8f83), ('bodyDark', 0x2f6f66),
+                        ('lid', 0x46525e), ('band', 0xe3b34c),
+                        ('slot', 0x22303a)]:
+        atlas.color(name, color)
+    m = Mesh(ao_base=0.55, ao_top=1.0)
+    m.box((0, 0.45, 0), (0.7, 0.9, 0.7), atlas.uv_fixed('body'))
+    m.box((0, 0.12, 0), (0.74, 0.12, 0.74), atlas.uv_fixed('bodyDark'))
+    m.box((0, 0.78, 0), (0.74, 0.1, 0.74), atlas.uv_fixed('band'))
+    m.box((0, 0.96, 0), (0.8, 0.12, 0.8), atlas.uv_fixed('lid'))
+    m.box((0, 0.62, 0.36), (0.42, 0.16, 0.04), atlas.uv_fixed('slot'))
+    return m, atlas
+
+
+def build_arbusto():
+    leafs = [0x4e8f52, 0x5da05e, 0x3f7f4c, 0x6fae63, 0x7fae57, 0x35704a]
+    atlas = Atlas([leafs, [shade(c, 0.78) for c in leafs],
+                   [shade(c, 1.18) for c in leafs]])
+    m = Mesh(ao_base=0.6, ao_top=1.2)
+    # Unidade ~1 m de raio; runtime escala 0,7-1,4 (mesma silhueta
+    # da copa facetada antiga, agora com bolhas como a árvore).
+    blobs = [((0, 0.55, 0), 0.95), ((0.62, 0.42, 0.25), 0.62),
+             ((-0.6, 0.48, -0.2), 0.66), ((0.1, 0.9, -0.15), 0.6),
+             ((-0.15, 0.4, 0.55), 0.55)]
+    for i, (c, r) in enumerate(blobs):
+        m.sphere(c, (r, r * 0.72, r), atlas.uv_variant(i % 3),
+                 seg=7, rings=4, ao_extra=0.92 + 0.08 * (i % 2))
+    return m, atlas
+
+
+def build_peixe():
+    atlas = Atlas([[]])
+    for name, color in [('body', 0x8ecae6), ('fin', 0x5aa9cf),
+                        ('belly', 0xd9eef7), ('eye', 0x14202b)]:
+        atlas.color(name, color)
+    m = Mesh(ao_base=0.75, ao_top=0.6)
+    m.sphere((0, 0, 0), (0.25, 0.28, 0.72), atlas.uv_fixed('body'),
+             seg=11, rings=7)
+    m.sphere((0, -0.12, 0.05), (0.2, 0.18, 0.6),
+             atlas.uv_fixed('belly'), seg=9, rings=5)
+    m.cone((0, 0, -0.95), 0.34, 0.6, atlas.uv_fixed('fin'), seg=4,
+           rot=rot_matrix(rx=-90))
+    m.cone((0, 0.34, -0.1), 0.2, 0.42, atlas.uv_fixed('fin'), seg=4)
+    for side in (-1, 1):
+        m.box((side * 0.23, 0.02, 0.05), (0.04, 0.3, 0.12),
+              atlas.uv_fixed('fin'), rot=rot_matrix(rx=17))
+        m.sphere((side * 0.16, 0.12, 0.5), (0.07, 0.07, 0.07),
+                 atlas.uv_fixed('eye'), seg=7, rings=5)
+    return m, atlas
+
+
+def build_fruta():
+    atlas = Atlas([[]])
+    for name, color in [('apple', 0xe63946), ('appleDark', 0xc22e3c),
+                        ('leaf', 0x3e9e5f), ('stem', 0x7a5a3d)]:
+        atlas.color(name, color)
+    m = Mesh(ao_base=0.7, ao_top=0.7)
+    m.sphere((0, 0, 0), (0.5, 0.48, 0.5), atlas.uv_fixed('apple'),
+             seg=11, rings=8)
+    m.cylinder((0, 0.52, 0), 0.05, 0.04, 0.3, atlas.uv_fixed('stem'),
+               seg=6)
+    m.cone((0.16, 0.58, 0), 0.2, 0.42, atlas.uv_fixed('leaf'), seg=6,
+           rot=rot_matrix(rz=-55))
+    return m, atlas
+
+
+def build_pipoca():
+    atlas = Atlas([[]])
+    for name, color in [('bucket', 0xf2ead8), ('stripe', 0xc94f42),
+                        ('pop', 0xfff3d6), ('popDark', 0xf0dcae)]:
+        atlas.color(name, color)
+    m = Mesh(ao_base=0.65, ao_top=0.8)
+    m.cylinder((0, -0.05, 0), 0.38, 0.52, 0.75,
+               atlas.uv_fixed('bucket'), seg=12, cap_bottom=True)
+    for i in range(6):
+        a = i / 6 * 2 * math.pi
+        m.box((math.sin(a) * 0.44, -0.02, math.cos(a) * 0.44),
+              (0.16, 0.64, 0.05), atlas.uv_fixed('stripe'),
+              rot=rot_matrix(ry=math.degrees(a)))
+    for i in range(9):
+        a = i * 2.4
+        m.sphere((math.sin(a) * 0.32, 0.4 + (i % 3) * 0.15,
+                  math.cos(a) * 0.32), (0.21, 0.19, 0.21),
+                 atlas.uv_fixed('pop' if i % 2 else 'popDark'),
+                 seg=6, rings=4)
+    m.sphere((0, 0.62, 0), (0.24, 0.2, 0.24), atlas.uv_fixed('pop'),
+             seg=6, rings=4)
+    return m, atlas
+
+
+def build_resto():
+    """Coco aberto com canudo (resto de praia)."""
+    atlas = Atlas([[]])
+    for name, color in [('coco', 0x5da75f), ('cocoDark', 0x4a8a4c),
+                        ('flesh', 0xf7f3e8), ('straw', 0xd95f4b)]:
+        atlas.color(name, color)
+    m = Mesh(ao_base=0.7, ao_top=0.7)
+    m.sphere((0, 0, 0), (0.52, 0.48, 0.52), atlas.uv_fixed('coco'),
+             seg=11, rings=8)
+    m.sphere((0.2, -0.2, 0.32), (0.2, 0.18, 0.2),
+             atlas.uv_fixed('cocoDark'), seg=7, rings=5)
+    m.cylinder((0, 0.44, 0), 0.3, 0.3, 0.1, atlas.uv_fixed('flesh'),
+               seg=10)
+    m.cylinder((0.16, 0.72, 0), 0.045, 0.045, 0.7,
+               atlas.uv_fixed('straw'), seg=6,
+               rot=rot_matrix(rz=-20))
+    return m, atlas
+
+
+def build_nuvem():
+    """Grupo de 3 puffs (unidade: base 1; runtime escala 20-50 m e
+    instancia 64 grupos). Mesmas proporções do procedural antigo."""
+    atlas = Atlas([[]])
+    for name, color in [('puff', 0xffffff), ('puffShade', 0xdcebf4)]:
+        atlas.color(name, color)
+    m = Mesh(ao_base=0.92, ao_top=1.0)
+    puffs = [(-0.85, 0, 0, 0.8), (0, 0.22, 0, 1.15), (0.85, 0, 0.2, 0.8)]
+    for i, (x, y, z, s) in enumerate(puffs):
+        m.sphere((x, y, z), (s, s * 0.34, s * 0.62),
+                 atlas.uv_fixed('puff' if i == 1 else 'puffShade'),
+                 seg=9, rings=6)
+    return m, atlas
+
+
+def build_olhos():
+    """Olho unitário (raio 1) das aves: calota + pupila + brilho.
+    Variante = cor da íris (pombo laranja, corvo escuro, gaivota
+    marrom). Runtime escala pelo eyeR da espécie e prende no osso
+    da cabeça — mesmo GLB no jogo, nos bots e no debug."""
+    iris = [0xf06a12, 0x14100c, 0x241611]
+    atlas = Atlas([iris])
+    for name, color in [('pupil', 0x14161c), ('glint', 0xffffff)]:
+        atlas.color(name, color)
+    m = Mesh(ao_base=1.0, ao_top=1.0)
+    m.sphere((0, 0, 0), (0.94, 1.02, 0.30), atlas.uv_variant(0),
+             seg=9, rings=7)
+    m.sphere((0, 0, 0.2), (0.5, 0.56, 0.18), atlas.uv_fixed('pupil'),
+             seg=7, rings=5)
+    m.sphere((0.3, 0.38, 0.32), (0.17, 0.17, 0.09),
+             atlas.uv_fixed('glint'), seg=6, rings=4)
     return m, atlas

@@ -18,11 +18,6 @@ import {
 } from '../assets/glbAssets';
 import { createFoodModel, foodAnimTransform } from '../gameplay/food';
 import { createPoopDropMesh, createPoopSplashMesh } from '../gameplay/poop';
-import {
-  buildBushModel, buildTrashModel, buildCloudModel,
-} from '../world/proceduralModels';
-import type { Materials } from '../world/materials';
-import type { Archetypes } from '../world/archetypes';
 import { BUILD_LABEL } from '../core/version';
 
 interface PartInfo {
@@ -117,8 +112,7 @@ export class ModelViewer {
   private zzzPool: any[] = [];
   private ripples: any[] = [];
 
-  constructor(parent: HTMLElement, private mats: Materials,
-              private arch: Archetypes, private onClose: () => void) {
+  constructor(parent: HTMLElement, private onClose: () => void) {
     this.el = document.createElement('div');
     this.el.id = 'debug-viewer';
     this.el.style.display = 'none';
@@ -329,8 +323,8 @@ export class ModelViewer {
     const requiredAsset = m.assetId ||
       (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian'
         ? m.sourceId
-        : m.kind === 'procedural' && m.sourceId === 'guarda-corpo'
-          ? 'pier' : null);
+        : m.kind === 'effect' && m.sourceId === 'nuvem'
+          ? 'nuvem' : null);
     if (requiredAsset && !assetLoaded(requiredAsset)) {
       // GLB ainda carregando: palco vazio com estado explícito,
       // nunca placeholder disfarçado de modelo.
@@ -353,18 +347,18 @@ export class ModelViewer {
         // LOD do mundo (build 32): monta o GLB do assetId, não o
         // completo da fonte.
         this.obj = assetMesh(m.assetId || m.sourceId, vi);
-        if (m.sourceId === 'palmeira') {
-          // tint sutil por variante (material clonado só no palco)
-          const tints = [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6];
-          this.obj.traverse((o: any) => {
-            if (!o.isMesh) return;
-            o.material = o.material.clone();
-            o.material.color.setHex(tints[vi % tints.length]);
-            o.material.userData.debugClone = true;
-          });
-        }
         if (m.sourceId === 'poste')
           this.obj.rotation.y = vi * Math.PI / 2;
+        if (m.sourceId === 'guarda-corpo') {
+          // só o trecho de guarda-corpo do GLB do píer
+          this.obj.traverse((o: any) => {
+            if (o.isMesh && o.name === 'deck') o.visible = false;
+          });
+          this.obj.position.x = -1.92;
+          const wrap = new THREE.Group();
+          wrap.add(this.obj);
+          this.obj = wrap;
+        }
         if (m.sourceId === 'pier') {
           // mostra os dois lados do guarda-corpo
           const rail = cloneAsset('pier');
@@ -390,7 +384,10 @@ export class ModelViewer {
         this.obj = createFoodModel(m.sourceId);
         break;
       case 'effect': {
-        if (m.sourceId === 'nuvem') this.obj = buildCloudModel();
+        if (m.sourceId === 'nuvem') {
+          this.obj = assetMesh('nuvem');
+          this.obj.scale.setScalar(3.2); // escala de palco
+        }
         else {
           this.obj = new THREE.Group();
           this.poopDrop = createPoopDropMesh();
@@ -399,23 +396,6 @@ export class ModelViewer {
           this.obj.add(this.poopDrop, this.poopSplash);
         }
         break;
-      }
-      default: {
-        const builders: Record<string, () => any> = {
-          arbusto: () => buildBushModel(this.arch, this.mats, vi),
-          lixeira: () => buildTrashModel(this.arch, this.mats),
-          'guarda-corpo': () => {
-            const g = cloneAsset('pier');
-            g.traverse((o: any) => {
-              if (o.isMesh && o.name === 'deck') o.visible = false;
-            });
-            g.position.x = -1.92;
-            const wrap = new THREE.Group();
-            wrap.add(g);
-            return wrap;
-          },
-        };
-        this.obj = builders[m.sourceId]();
       }
     }
     this.finishBuild(frame);

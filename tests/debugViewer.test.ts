@@ -24,7 +24,7 @@ describe('catálogo do menu de debug (build 17)', () => {
       'guarda-corpo', 'predio', 'pier',
       'comida-pizza', 'comida-fritas', 'comida-fruta',
       'comida-peixe', 'comida-resto', 'comida-pipoca',
-      'nuvem', 'coco',
+      'nuvem', 'coco', 'olhos',
     ]) expect(ids).toContain(expected);
     expect(DEBUG_MODELS.length).toBeGreaterThanOrEqual(27);
   });
@@ -35,7 +35,8 @@ describe('catálogo do menu de debug (build 17)', () => {
         expect(SPECIES.some(s => s.id === m.sourceId), m.id).toBe(true);
       if (m.assetId)
         expect(ASSET_METRICS[m.assetId], m.id).toBeDefined();
-      if (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian')
+      if ((m.kind === 'glb' || m.kind === 'car' ||
+           m.kind === 'pedestrian') && !m.assetId)
         expect(ASSET_METRICS[m.sourceId], m.id).toBeDefined();
       if (m.kind === 'food')
         expect(FOOD_LABEL[m.sourceId], m.id).toBeDefined();

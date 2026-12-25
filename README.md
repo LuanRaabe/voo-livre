@@ -3,6 +3,26 @@
 Jogo de voo de pássaro no navegador, inspirado em Fly Like a Bird 3, com
 arte e código próprios. Sempre singleplayer (outros pássaros são bots locais).
 
+**Build 34:** fonte única GLB + faxina (pedido do Luan: "está
+misturando os modelos do debug e os do jogo; apagar a coloração
+feita com if/else e substituir pelas padrão com GLB do debug;
+apagar o que não está mais sendo usado", um item por vez).
+Últimos caminhos duplicados migrados pro GLB do debug: prédio do
+anel externo (era caixa com fachada/loja/telhado pintados em
+CanvasTexture) agora é o kit predio-lod em todos os anéis;
+lixeira, arbusto, peixe, fruta, pipoca, resto, nuvem e olhos das
+aves viraram GLB do pipeline (variante = coluna do atlas; a
+palmeira trocou o tint por instância por tons de folha no atlas;
+o skyline distante virou módulo "andar" do predio-lod). Apagados:
+`src/world/proceduralModels.ts`, `archetypes.ts`, `mergeGeo.ts`
+(vertexColors), materiais canvas de fachada/loja/telhado e os
+pipelines antigos que não geram mais os GLBs atuais
+(`tools/pombo-model`, `bird-model`, `prop-model`, `afk-model`,
+`meshclean`, `pose-preview` + `__pycache__`). Restam procedurais
+só efeitos: cocô (gota/splash), anel da comida, penas/Zzz, céu,
+água/espuma e o chão em canvas por célula (terreno, não modelo).
+Debug e jogo consomem exatamente os mesmos 33 GLBs/atlas.
+
 **Build 33:** paridade de cor/textura debug × jogo. As cores do
 atlas já renderizavam (listra teal da barraca saturava igual nos
 dois); o que divergia era o caminho do mundo: UV pontual de paleta

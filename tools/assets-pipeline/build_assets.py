@@ -15,7 +15,7 @@ métricas antes/depois pro debug. Carro segue em tools/car-pilot/.
 
 Saídas: assets/<nome>.glb + src/assets/assetMetrics.ts +
 referencias/preview-build31-assets.png (conferência visual).
-Uso: bun tools/assets-pipeline/extract.ts && python3 tools/assets-pipeline/build_assets.py
+Uso: python3 tools/assets-pipeline/build_assets.py
 """
 import json
 import math
@@ -185,6 +185,15 @@ def main():
         ('poste', props.build_poste, 800, False),
         ('pizza', props.build_pizza, 1300, False),
         ('comida-praia', props.build_comida_praia, 800, False),
+        # build 34: fim dos procedurais de runtime (fonte única GLB)
+        ('lixeira', props.build_lixeira, 200, False),
+        ('arbusto', props.build_arbusto, 400, False),
+        ('peixe', props.build_peixe, 600, False),
+        ('fruta', props.build_fruta, 400, False),
+        ('pipoca', props.build_pipoca, 700, False),
+        ('resto', props.build_resto, 400, False),
+        ('nuvem', props.build_nuvem, 400, False),
+        ('olhos', props.build_olhos, 300, False),
         # build 32: LODs do anel externo (mesmo builder, lod=True)
         ('barraca-lod', props.build_barraca, 600, True),
         ('palmeira-lod', props.build_palmeira, 400, True),

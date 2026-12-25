@@ -12,12 +12,13 @@ import { BIRD_ANIMATION_DEFS } from './birdAnimations';
 import { CAR_COLORS } from '../gameplay/cars';
 import { PEDESTRIAN_VARIANTS } from '../gameplay/pedestrians';
 import { PED_CLIPS } from '../gameplay/pedestrianModel';
-import { FOOD_LABEL } from '../gameplay/food';
-import { LEAF_COLORS } from '../world/proceduralModels';
+import { FOOD_LABEL, FOOD_ASSET } from '../gameplay/food';
+// Tons de folha (variantes do atlas de arvore/arbusto GLB).
+const LEAF_COLORS = [0x4e8f52, 0x5da05e, 0x3f7f4c, 0x6fae63, 0x7fae57, 0x35704a];
 import { ASSET_METRICS } from '../assets/glbAssets';
 
 export type DebugModelKind =
-  'bird' | 'glb' | 'car' | 'pedestrian' | 'procedural' | 'food' | 'effect';
+  'bird' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
 }
@@ -115,10 +116,10 @@ const glbModels: DebugModel[] = [
     id: 'palmeira', name: 'Palmeira', group: 'Estruturas (GLB)',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'palmeira',
-    note: 'Tronco curvo, copa pousável a ~6,2 m. Variantes são o tint sutil do jogo. ' +
+    note: 'Tronco curvo, copa pousável a ~6,2 m. Variantes são os tons de folha do atlas. ' +
       metricsNote('palmeira'),
     animations: staticAnim,
-    variants: colorVariants([0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6],
+    variants: colorVariants([0x3f9e4d, 0x4fae57, 0x55a83f, 0x379e63],
       ['Natural', 'Verde-claro', 'Ensolarado', 'Azulado']),
   },
   {
@@ -168,11 +169,11 @@ const glbModels: DebugModel[] = [
     origin: 'Kit GLB (térreo + andar repetível + topo) (build 30)',
     kind: 'glb', sourceId: 'predio',
     note: 'Kit empilhável sem distorcer a fachada: térreo comercial, ' +
-      'andar de 3,2 m com varandas e topo com caixa-d\'água. Build 32: ' +
-      'é o prédio do mundo no chunk do jogador (tiles na largura, ' +
-      'andares empilhados, variante por prédio, varanda/toldo ' +
-      'pousáveis); anel vizinho usa o LOD e o externo, caixa com ' +
-      'fachada. ' + metricsNote('predio'),
+      'andar de 3,2 m com varandas e topo com caixa-d\'água. É o ' +
+      'prédio do mundo em todos os anéis (tiles na largura, andares ' +
+      'empilhados, variante por prédio, varanda/toldo pousáveis); ' +
+      'fora do chunk do jogador entra o kit LOD do mesmo builder. ' +
+      metricsNote('predio'),
     animations: staticAnim,
     variants: colorVariants(
       [0xf6d9c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3, 0xe2d8f0],
@@ -246,31 +247,44 @@ const lodModels: DebugModel[] = [
   };
 });
 
-const proceduralModels: DebugModel[] = [
+// Build 34: arbusto, lixeira e guarda-corpo também são GLB —
+// não resta modelo procedural no catálogo (só cocô, efeito).
+const extraGlbModels: DebugModel[] = [
   {
-    id: 'arbusto', name: 'Arbusto', group: 'Procedurais do mundo',
-    origin: 'Procedural (copa facetada instanciada)',
-    kind: 'procedural', sourceId: 'arbusto',
-    note: 'Espalhado nos parques, sem colisão.',
+    id: 'arbusto', name: 'Arbusto', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo + atlas de paleta (build 34)',
+    kind: 'glb', sourceId: 'arbusto',
+    note: 'Espalhado nos parques, sem colisão; variante = verde do atlas. ' +
+      metricsNote('arbusto'),
     animations: staticAnim,
     variants: colorVariants(LEAF_COLORS,
       ['Verde 1', 'Verde 2', 'Verde 3', 'Verde 4', 'Verde 5', 'Verde 6']),
   },
   {
-    id: 'lixeira', name: 'Lixeira', group: 'Procedurais do mundo',
-    origin: 'Procedural (caixa + tampa)',
-    kind: 'procedural', sourceId: 'lixeira',
-    note: 'Nas calçadas e praças, sólida.',
+    id: 'lixeira', name: 'Lixeira', group: 'Estruturas (GLB)',
+    origin: 'GLB limpo + atlas de paleta (build 34)',
+    kind: 'glb', sourceId: 'lixeira',
+    note: 'Nas calçadas e praças, sólida. ' + metricsNote('lixeira'),
     animations: staticAnim,
     variants: [{ id: '0', name: 'Padrão' }],
   },
   {
-    id: 'guarda-corpo', name: 'Guarda-corpo do píer', group: 'Procedurais do mundo',
+    id: 'guarda-corpo', name: 'Guarda-corpo do píer', group: 'Estruturas (GLB)',
     origin: 'GLB do píer (trecho de madeira)',
-    kind: 'procedural', sourceId: 'guarda-corpo',
+    kind: 'glb', sourceId: 'guarda-corpo', assetId: 'pier',
     note: 'Trecho de 4 m da borda do píer; dá pra pousar no trilho.',
     animations: staticAnim,
     variants: [{ id: '0', name: 'Trecho de 4 m' }],
+  },
+  {
+    id: 'olhos', name: 'Olhos das aves', group: 'Aves',
+    origin: 'GLB limpo + atlas de paleta (build 34)',
+    kind: 'glb', sourceId: 'olhos',
+    note: 'Calota + pupila + brilho presos no osso da cabeça; ' +
+      'variante = íris de cada espécie. ' + metricsNote('olhos'),
+    animations: staticAnim,
+    variants: colorVariants([0xf06a12, 0x14100c, 0x241611],
+      ['Pombo (laranja)', 'Corvo (escuro)', 'Gaivota (marrom)']),
   },
 ];
 
@@ -278,16 +292,12 @@ const foodModels: DebugModel[] = Object.keys(FOOD_LABEL).map(kind => ({
   id: 'comida-' + kind,
   name: 'Comida: ' + FOOD_LABEL[kind],
   group: 'Comidas',
-  origin: kind === 'pizza' || kind === 'fritas'
-    ? 'GLB limpo da referência + atlas (build 30)'
-    : 'Procedural (primitivas fundidas + anel de destaque)',
+  origin: 'GLB limpo + atlas de paleta (builds 30/34)',
   kind: 'food' as const,
   sourceId: kind,
-  assetId: kind === 'pizza' ? 'pizza'
-    : kind === 'fritas' ? 'comida-praia' : undefined,
+  assetId: FOOD_ASSET[kind],
   note: 'Flutua e gira no mundo pra ser enxergada de longe; radar aponta pra ela. ' +
-    (kind === 'pizza' ? metricsNote('pizza')
-      : kind === 'fritas' ? metricsNote('comida-praia') : ''),
+    metricsNote(FOOD_ASSET[kind]),
   animations: [
     { id: 'girando', name: 'Flutuando e girando', duration: 4,
       description: 'A animação real da comida no mundo (sobe-desce + giro).' },
@@ -300,9 +310,10 @@ const foodModels: DebugModel[] = Object.keys(FOOD_LABEL).map(kind => ({
 const effectModels: DebugModel[] = [
   {
     id: 'nuvem', name: 'Nuvem', group: 'Cena e efeitos',
-    origin: 'Procedural (3 puffs facetados instanciados)',
-    kind: 'effect', sourceId: 'nuvem',
-    note: 'Um grupo de puffs em escala de palco; no jogo são 64 grupos derivando (base 20–50 m).',
+    origin: 'GLB limpo + atlas de paleta (build 34)',
+    kind: 'effect', sourceId: 'nuvem', assetId: 'nuvem',
+    note: 'Grupo de 3 puffs; no jogo são 64 instâncias do mesmo GLB derivando (base 20–50 m). ' +
+      metricsNote('nuvem'),
     animations: [
       { id: 'derivando', name: 'Derivando', duration: 6,
         description: 'Deriva devagar com o vento, como no céu do jogo.' },
@@ -326,7 +337,7 @@ const effectModels: DebugModel[] = [
 ];
 
 export const DEBUG_MODELS: DebugModel[] = [
-  ...birdModels, ...glbModels, ...lodModels, ...proceduralModels,
+  ...birdModels, ...glbModels, ...lodModels, ...extraGlbModels,
   ...foodModels, ...effectModels,
 ];
 export const debugModelById = (id: string) =>

@@ -258,3 +258,20 @@ describe('GLBs das builds 30-31', () => {
     expect([...covered].sort()).toEqual([...ASSET_NAMES].sort());
   });
 });
+
+describe('fonte única GLB (build 34)', () => {
+  test('últimos procedurais viraram GLB e estão no preload', () => {
+    for (const name of ['lixeira', 'arbusto', 'peixe', 'fruta',
+      'pipoca', 'resto', 'nuvem', 'olhos'])
+      expect(ASSET_NAMES as readonly string[], name).toContain(name);
+  });
+  test('catálogo do debug sem modelo procedural (só cocô, efeito)', () => {
+    for (const m of DEBUG_MODELS) {
+      expect(m.kind as string, m.id).not.toBe('procedural');
+      if (m.kind === 'food' || m.id === 'nuvem' || m.id === 'olhos' ||
+          m.id === 'lixeira' || m.id === 'arbusto')
+        expect(ASSET_METRICS[m.assetId || m.sourceId], m.id)
+          .toBeDefined();
+    }
+  });
+});

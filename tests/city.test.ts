@@ -153,6 +153,32 @@ describe('avenidas largas e em S, rotatórias e ruas em V (etapa 2)', () => {
       expect(diag).toBeGreaterThanOrEqual(80);
     }
   });
+  test('geometria suave: diagonais e rotatórias registradas no manifest', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(p, seed);
+      const f = manifest.features!;
+      expect(f).toBeTruthy();
+      const { c, N } = streetsOf(p, seed);
+      const net = new StreetNetwork(c, p, false);
+      expect(f.roundabouts.length).toBe(roundabouts(c, N).length);
+      expect(f.diagonals.length).toBeGreaterThanOrEqual(2);
+      let diag = 0;
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+        const info = net.infoAtCell(x, z);
+        if (!info || info.char !== 'V' || info.vertical || info.horizontal) continue;
+        diag++;
+        let best = Infinity;
+        for (const [x0, z0, x1, z1] of f.diagonals) {
+          const px = x + 0.5, pz = z + 0.5;
+          const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((px - x0) * dx + (pz - z0) * dz) / l2));
+          best = Math.min(best, Math.hypot(px - x0 - dx * t, pz - z0 - dz * t));
+        }
+        expect(best).toBeLessThanOrEqual(1.16);
+      }
+      expect(diag).toBeGreaterThan(0);
+    }
+  });
   test('elementos novos são sorteados pela seed (mudam de uma seed para outra)', () => {
     for (const [p, a, b] of [['orla', 'fortaleza-01', 'fortaleza-02'], ['centro', 'centro-01', 'centro-02']] as const) {
       const A = streetsOf(p, a), B = streetsOf(p, b);

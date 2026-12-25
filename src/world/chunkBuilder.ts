@@ -193,6 +193,113 @@ export class ChunkBuilder {
         g.strokeRect(px + 0.5, pz + 0.5, S - 1, S - 1);
       }
     }
+    // ---------- geometria suave: ruas diagonais e rotatórias ----------
+    // A grid continua em células de 4 m (colisão, carro, pedestre), mas o
+    // chão desenha pista e calçada no formato real: faixa reta ao longo
+    // da diagonal e anel circular na rotatória, sem escada.
+    const feat = manifest.features;
+    if (feat && (feat.diagonals.length || feat.roundabouts.length)) {
+      const patOf = (tile: HTMLCanvasElement) => {
+        const p = g.createPattern(tile, 'repeat')!;
+        const k = S / 64;
+        const set = (p as any).setTransform;
+        if (set) {
+          try { set.call(p, new DOMMatrix([k, 0, 0, k, 0, 0])); }
+          catch { set.call(p, { a: k, b: 0, c: 0, d: k, e: 0, f: 0 }); }
+        }
+        return p;
+      };
+      const patRoad = patOf(tiles.V), patWalk = patOf(tiles.S), patGrass = patOf(tiles.P);
+      // Fura a pista das ruas de eixo (V/X com corrida longa) fora das
+      // rotatórias: a calçada suave não pode cobrir a boca da rua.
+      const noStreet = new Path2D();
+      noStreet.rect(0, 0, CH * S, CH * S);
+      for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) {
+        const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
+        const info = net.infoAtCell(gx, gz);
+        if (!info || !'VX'.includes(info.char)) continue;
+        if (!(info.vertical || info.horizontal)) continue;
+        if (feat.roundabouts.some(([rx, rz]) =>
+          Math.abs(gx + 0.5 - rx) <= 6 && Math.abs(gz + 0.5 - rz) <= 6)) continue;
+        noStreet.rect(x * S, z * S, S, S);
+      }
+      const cx0 = data.chunk[0] * CH, cz0 = data.chunk[1] * CH;
+      const px = (v: number) => (v - cx0) * S;
+      const pz = (v: number) => (v - cz0) * S;
+      const curb = 'rgba(20,24,30,.55)', edge = 'rgba(245,240,220,.75)';
+      g.lineJoin = 'round';
+      for (const [x0, z0, x1, z1] of feat.diagonals) {
+        const ax = px(x0), az = pz(z0), bx = px(x1), bz = pz(z1);
+        if (Math.max(ax, bx) < -4 * S || Math.min(ax, bx) > (CH + 4) * S ||
+            Math.max(az, bz) < -4 * S || Math.min(az, bz) > (CH + 4) * S) continue;
+        // Calçada em cápsula: meia-largura 3,12 células cobre até a
+        // ponta das células S do contorno (centro até 2,4 + meia
+        // diagonal 0,71), então a borda externa também não fica em
+        // escada. Depois a pista por cima, com meio-fio.
+        g.save(); g.clip(noStreet, 'evenodd');
+        g.strokeStyle = patWalk; g.lineCap = 'round';
+        g.lineWidth = 2 * 3.12 * S;
+        g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke();
+        g.restore();
+        const half = 1.15 * S;
+        g.lineCap = 'round';
+        g.strokeStyle = curb; g.lineWidth = half * 2 + 3;
+        g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke();
+        g.strokeStyle = patRoad; g.lineWidth = half * 2;
+        g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke();
+        const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+        const ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
+        const off = (1.15 - 0.18) * S;
+        g.strokeStyle = edge; g.lineWidth = 1.2;
+        for (const s of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(ax + nx * off * s + ux * 0.5, az + nz * off * s + uz * 0.5);
+          g.lineTo(bx + nx * off * s - ux * 0.5, bz + nz * off * s - uz * 0.5);
+          g.stroke();
+        }
+        g.save(); g.clip(noStreet, 'evenodd');
+        g.strokeStyle = 'rgba(250,200,60,.9)'; g.lineWidth = 2;
+        g.setLineDash([3 * pxPerM, 3 * pxPerM]);
+        g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke();
+        g.setLineDash([]);
+        g.restore();
+      }
+      for (const [rcx, rcz] of feat.roundabouts) {
+        const cx = px(rcx), cz = pz(rcz);
+        if (cx < -8 * S || cx > (CH + 8) * S || cz < -8 * S || cz > (CH + 8) * S) continue;
+        // Praça de calçada 14x14 da halo, sem cobrir as bocas das ruas.
+        g.save(); g.clip(noStreet, 'evenodd');
+        g.fillStyle = patWalk;
+        g.fillRect(cx - 7 * S, cz - 7 * S, 14 * S, 14 * S);
+        g.restore();
+        // Anel de asfalto circular com meio-fio externo e interno.
+        g.beginPath(); g.arc(cx, cz, 5.9 * S, 0, Math.PI * 2);
+        g.strokeStyle = curb; g.lineWidth = 3; g.stroke();
+        g.fillStyle = patRoad; g.fill();
+        g.beginPath(); g.arc(cx, cz, 3.7 * S, 0, Math.PI * 2);
+        g.strokeStyle = curb; g.lineWidth = 3; g.stroke();
+        g.fillStyle = patWalk; g.fill();
+        // Faixa tracejada circular no meio da pista.
+        g.strokeStyle = 'rgba(250,200,60,.9)'; g.lineWidth = 2;
+        g.setLineDash([3 * pxPerM, 3 * pxPerM]);
+        g.beginPath(); g.arc(cx, cz, 4.8 * S, 0, Math.PI * 2); g.stroke();
+        g.setLineDash([]);
+        // Ilha: aro de calçada e gramado no centro.
+        g.fillStyle = patWalk;
+        g.beginPath(); g.arc(cx, cz, 3.7 * S, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(250,246,232,.9)'; g.lineWidth = 1.4;
+        g.beginPath(); g.arc(cx, cz, 3.15 * S, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = patGrass;
+        g.beginPath(); g.arc(cx, cz, 3.15 * S, 0, Math.PI * 2); g.fill();
+        for (let i = 0; i < 10; i++) {
+          const a = hash2(Math.round(rcx), Math.round(rcz), 60 + i) * Math.PI * 2;
+          const rr = Math.sqrt(hash2(Math.round(rcx), Math.round(rcz), 80 + i)) * 2.4 * S;
+          g.fillStyle = ['#c96f8a', '#e3b34c', '#ffffff'][i % 3];
+          g.fillRect(cx + Math.cos(a) * rr - 1, cz + Math.sin(a) * rr - 1, 2.2, 2.2);
+        }
+      }
+      g.lineJoin = 'miter';
+    }
     // Zebras e linhas de retenção: retângulos globais das células X,
     // desenhados por cima (listras grandes, legíveis de cima).
     const chunkRect = { minX: ox, maxX: ox + CHUNK_SIZE, minZ: oz, maxZ: oz + CHUNK_SIZE };

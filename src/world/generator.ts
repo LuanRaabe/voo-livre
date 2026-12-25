@@ -322,6 +322,8 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // 4 bocas são interseções 2x2 com as ruas: o carro entra, contorna
   // as esquinas e sai numa boca pelas regras de virada existentes.
   const rbRects: [number, number, number, number][] = [];
+  const rbCenters: [number, number][] = [];
+  const diagLines: [number, number, number, number][] = [];
   const paintRoundabout = (vx: number, hz: number) => {
     for (let z = hz - 5; z <= hz + 6; z++) for (let x = vx - 5; x <= vx + 6; x++) {
       if (x < 0 || z < 0 || x >= N || z >= N) continue;
@@ -341,6 +343,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       cells[i] = 'S';
     }
     rbRects.push([vx - 6, hz - 6, 14, 14]);
+    rbCenters.push([vx + 1, hz + 1]);
   };
   const rbCands: { vx: number; hz: number }[] = [];
   for (const v of vRoads) for (const h of hRoads) {
@@ -470,7 +473,10 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (!ok) break;
       }
       if (!ok) continue;
-      for (const [ex, ez] of ends) paintRoadSegment(apex[0], apex[1], ex, ez);
+      for (const [ex, ez] of ends) {
+        paintRoadSegment(apex[0], apex[1], ex, ez);
+        diagLines.push([apex[0], apex[1], ex, ez]);
+      }
       return true;
     }
     return false;
@@ -784,6 +790,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     id: patternId, pattern: patternId, name: pat.name, seed,
     cellSize: CS, size: N, chunkCells: CH, spawn,
     cells: grid, pois,
+    features: { diagonals: diagLines, roundabouts: rbCenters },
     sky: pat.sky, fog: pat.fog, sun: pat.sun, ground: pat.ground,
   };
   return { manifest, chunks };

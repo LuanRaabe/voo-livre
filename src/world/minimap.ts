@@ -16,6 +16,25 @@ function baseMap(manifest: CityManifest): HTMLCanvasElement {
     g.fillStyle = CELL_COLORS[manifest.cells[z * N + x]] || '#999';
     g.fillRect(x, z, 1, 1);
   }
+  // Geometria suave das ruas especiais: diagonal vira faixa reta e
+  // rotatória vira anel circular (a grid segue por baixo).
+  const feat = manifest.features;
+  if (feat) {
+    for (const [x0, z0, x1, z1] of feat.diagonals) {
+      g.strokeStyle = CELL_COLORS.V; g.lineCap = 'round'; g.lineWidth = 2.3;
+      g.beginPath(); g.moveTo(x0, z0); g.lineTo(x1, z1); g.stroke();
+    }
+    for (const [cx, cz] of feat.roundabouts) {
+      g.fillStyle = CELL_COLORS.S;
+      g.beginPath(); g.arc(cx, cz, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = CELL_COLORS.V;
+      g.beginPath(); g.arc(cx, cz, 5.9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = CELL_COLORS.S;
+      g.beginPath(); g.arc(cx, cz, 3.7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = CELL_COLORS.P;
+      g.beginPath(); g.arc(cx, cz, 3.15, 0, Math.PI * 2); g.fill();
+    }
+  }
   baseCache.set(manifest, base);
   return base;
 }

@@ -25,6 +25,43 @@ const STREET_SECTION = ['S', 'V', 'V', 'S'];
 const AVENUE_SECTION = ['S', 'V', 'V', 'P', 'V', 'V', 'S'];
 const BEACH_AVENUE_SECTION = ['S', 'S', 'V', 'V', 'P', 'V', 'V', 'S']; // calçadão largo
 
+// Ruas em níveis (etapa 1): as posições continuam na grade de pitch
+// (alinhadas aos chunks), mas cada linha pode ser avenida, rua comum
+// ou omitida. Linha omitida junta dois quarteirões (superquadra 1x2,
+// 2x2, 3x3). Linha comum que termina numa avenida vira T.
+interface RoadLine { start: number; kind: 'avenue' | 'street'; }
+const lineWidth = (k: RoadLine['kind']) => k === 'avenue' ? AVENUE_SECTION.length : STREET_SECTION.length;
+const blockRanges = (roads: RoadLine[], lo: number): [number, number][] => {
+  const out: [number, number][] = [];
+  let cur = lo;
+  for (const r of roads) {
+    if (r.start > cur) out.push([cur, r.start]);
+    cur = Math.max(cur, r.start + lineWidth(r.kind));
+  }
+  if (cur < N) out.push([cur, N]);
+  return out;
+};
+
+// Ruído de valor suave (2 oitavas) preso só à seed da cidade: a costa
+// ondula em enseadas de ~50 células (200 m) e nunca fica reta.
+function coastNoise(seedText: string): (x: number) => number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedText.length; i++) h = Math.imul(h ^ seedText.charCodeAt(i), 16777619);
+  const seed = h >>> 0;
+  const lat = (i: number) => {
+    let v = Math.imul(i ^ seed, 0x27d4eb2d) >>> 0;
+    v = Math.imul(v ^ (v >>> 15), 0x85ebca6b) >>> 0;
+    v = (v ^ (v >>> 13)) >>> 0;
+    return (v / 4294967296) * 2 - 1;
+  };
+  const smooth = (scale: number, x: number) => {
+    const p = x / scale, i = Math.floor(p), t = p - i;
+    const s = t * t * (3 - 2 * t);
+    return lat(i) * (1 - s) + lat(i + 1) * s;
+  };
+  return (x: number) => Math.max(-1, Math.min(1, smooth(52, x) * 0.75 + smooth(19, x + 7) * 0.35));
+}
+
 export function generateCity(patternId: string, seed: string): { manifest: CityManifest; chunks: ChunkData[] } {
   const pat = PATTERNS[patternId] || ORLA;
   const rng = new Rng(patternId + ':' + seed);
@@ -33,11 +70,16 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const pois: PoiData[] = [];
   const pitch = pat.pitch;
 
-  // Base da Orla em faixas: mar -> areia -> calçadão/avenida -> cidade.
+  // Costa orgânica da Orla: mar -> areia (10 a 22 células de largura)
+  // -> calçadão/avenida beira-mar, que continua reta para o trânsito.
   if (patternId === 'orla') {
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      if (z < 48) cells[idx(x, z)] = 'M';
-      else if (z < 64) cells[idx(x, z)] = 'A';
+    const noise = coastNoise(seed);
+    for (let x = 0; x < N; x++) {
+      const shore = Math.round(48 + noise(x) * 6); // 42..54
+      for (let z = 0; z < N; z++) {
+        if (z < shore) cells[idx(x, z)] = 'M';
+        else if (z < 64) cells[idx(x, z)] = 'A';
+      }
     }
   }
 
@@ -60,23 +102,48 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     });
   };
 
-  const verticalBands: number[] = [];
-  for (let start = pitch - 4; start < N; start += pitch) verticalBands.push(start);
-  const horizontalBands: number[] = [];
-  for (let start = pitch - 4; start < N; start += pitch) horizontalBands.push(start);
+  // Escolhe cada linha da grade: avenida a cada `avenueEvery`
+  // quarteirões; rua comum pode ser omitida (skipChance) para juntar
+  // quarteirões. Linhas `keep` nunca são omitidas.
+  const makeLines = (lo: number, avenueEvery: number, skipChance: number,
+    keep: (k: number) => boolean): RoadLine[] => {
+    const roads: RoadLine[] = [];
+    for (let k = 0; ; k++) {
+      const start = pitch - 4 + k * pitch;
+      if (start >= N) break;
+      if (start < lo) continue;
+      if (avenueEvery > 0 && k % avenueEvery === 0) roads.push({ start, kind: 'avenue' });
+      else if (keep(k)) roads.push({ start, kind: 'street' });
+      else if (!rng.chance(skipChance)) roads.push({ start, kind: 'street' });
+    }
+    return roads;
+  };
+  const skipChance = pat.streetSkip;
+  // Orla: a única avenida é a beira-mar; as ruas verticais nascem
+  // nela (T) e a rua do píer (k=5) fica sempre. Centro: avenidas k%4 e
+  // as ruas em k%4==3 (alinhadas às bordas de chunk) nunca são omitidas.
+  const vRoads = patternId === 'orla'
+    ? makeLines(0, 0, skipChance, k => k === 5)
+    : makeLines(0, 4, skipChance, k => k % 4 === 3);
+  const hRoads = patternId === 'orla'
+    ? [{ start: 64, kind: 'avenue' as const }, ...makeLines(72, 0, skipChance, () => false)]
+    : makeLines(0, 4, skipChance, k => k % 4 === 3);
+  const blocksX = blockRanges(vRoads, 0);
+  const blocksZ = blockRanges(hRoads, patternId === 'orla' ? 72 : 0);
 
+  const paintLine = (r: RoadLine, vertical: boolean) => {
+    const section = r.kind === 'avenue' ? AVENUE_SECTION : STREET_SECTION;
+    if (vertical) paintVertical(r.start, section, patternId === 'orla' ? 71 : 0, N - 1);
+    else paintHorizontal(r.start, r.start === 64 ? BEACH_AVENUE_SECTION : section, 0, N - 1);
+  };
   if (patternId === 'orla') {
     // Avenida beira-mar com calçadão; ruas verticais nascem nela (T) e
     // ruas horizontais só ao sul dela.
-    paintHorizontal(64, BEACH_AVENUE_SECTION, 0, N - 1);
-    for (const start of verticalBands) paintVertical(start, STREET_SECTION, 71, N - 1);
-    for (const start of horizontalBands) if (start >= 72) paintHorizontal(start, STREET_SECTION, 0, N - 1);
+    for (const r of hRoads) paintLine(r, false);
+    for (const r of vRoads) paintLine(r, true);
   } else {
-    for (const start of verticalBands) paintVertical(start, STREET_SECTION, 0, N - 1);
-    for (const start of horizontalBands) paintHorizontal(start, STREET_SECTION, 0, N - 1);
-    // Avenidas largas com canteiro cruzando o centro.
-    paintVertical(186, AVENUE_SECTION, 0, N - 1);
-    paintHorizontal(186, AVENUE_SECTION, 0, N - 1);
+    for (const r of vRoads) paintLine(r, true);
+    for (const r of hRoads) paintLine(r, false);
   }
 
   const resolve = (v: string | null, h: string | null): string | null => {
@@ -101,7 +168,10 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // atravessando a avenida alinhada com as calçadas da rua e zebra
   // atravessando a rua alinhada com a calçada sul da avenida.
   if (patternId === 'orla') {
-    for (const start of verticalBands) {
+    // Boca T das ruas verticais na avenida beira-mar.
+    for (const r of vRoads) {
+      if (r.kind !== 'street') continue;
+      const start = r.start;
       for (const x of [start, start + 3])
         for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'X';
       for (const x of [start + 1, start + 2]) {
@@ -117,18 +187,29 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   }
 
   // Pontos de interesse sobre os quarteirões (nunca sobre a rua).
+  // O retângulo pedido é encaixado dentro do quarteirão real: com
+  // quarteirões de tamanhos diferentes, o POI não pode cair na rua.
+  const clampToBlock = (blocks: [number, number][], c: number, len: number): [number, number] | null => {
+    const blk = blocks.find(([a, b]) => c >= a && c < b);
+    if (!blk) return null;
+    const a = Math.max(c, blk[0]), b = Math.min(c + len, blk[1]);
+    return b - a >= 6 ? [a, b] : null;
+  };
   const stamp = (cx: number, cz: number, w: number, d: number, ch: string, poi?: PoiData) => {
-    for (let z = cz; z < cz + d; z++) for (let x = cx; x < cx + w; x++)
-      if (x >= 0 && z >= 0 && x < N && z < N && cells[idx(x, z)] === 'C')
-        cells[idx(x, z)] = ch;
-    if (poi) pois.push(poi);
+    const bx = clampToBlock(blocksX, cx, w), bz = clampToBlock(blocksZ, cz, d);
+    if (!bx || !bz) return;
+    for (let z = bz[0]; z < bz[1]; z++) for (let x = bx[0]; x < bx[1]; x++)
+      if (cells[idx(x, z)] === 'C') cells[idx(x, z)] = ch;
+    if (poi) pois.push({ ...poi, x: cellToWorld((bx[0] + bx[1]) / 2), z: cellToWorld((bz[0] + bz[1]) / 2) });
   };
   const stampPark = (cx: number, cz: number, w: number, d: number, poi: PoiData) => {
-    stamp(cx, cz, w, d, 'P', poi);
+    const bx = clampToBlock(blocksX, cx, w), bz = clampToBlock(blocksZ, cz, d);
+    if (!bx || !bz) return;
+    stamp(bx[0], bz[0], bx[1] - bx[0], bz[1] - bz[0], 'P', poi);
     // Caminho de calçada em cruz pelo parque.
-    const midX = cx + Math.floor(w / 2), midZ = cz + Math.floor(d / 2);
-    for (let x = cx; x < cx + w; x++) if (cells[idx(x, midZ)] === 'P') cells[idx(x, midZ)] = 'S';
-    for (let z = cz; z < cz + d; z++) if (cells[idx(midX, z)] === 'P') cells[idx(midX, z)] = 'S';
+    const midX = Math.floor((bx[0] + bx[1]) / 2), midZ = Math.floor((bz[0] + bz[1]) / 2);
+    for (let x = bx[0]; x < bx[1]; x++) if (cells[idx(x, midZ)] === 'P') cells[idx(x, midZ)] = 'S';
+    for (let z = bz[0]; z < bz[1]; z++) if (cells[idx(midX, z)] === 'P') cells[idx(midX, z)] = 'S';
   };
   if (patternId === 'orla') {
     // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
@@ -154,8 +235,10 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     for (let z = lz; z < Math.min(N, lz + 6) && allC; z++)
       for (let x = lx; x < Math.min(N, lx + 6); x++) {
         if (cells[idx(x, z)] !== 'C') { allC = false; break; }
-        if (cells[idx(x - 1, z)] === 'S' || cells[idx(x + 1, z)] === 'S' ||
-            cells[idx(x, z - 1)] === 'S' || cells[idx(x, z + 1)] === 'S')
+        const isSidewalk = (nx: number, nz: number) =>
+          nx >= 0 && nz >= 0 && nx < N && nz < N && cells[idx(nx, nz)] === 'S';
+        if (isSidewalk(x - 1, z) || isSidewalk(x + 1, z) ||
+            isSidewalk(x, z - 1) || isSidewalk(x, z + 1))
           touchesSidewalk = true;
       }
     if (!allC || !touchesSidewalk) continue;

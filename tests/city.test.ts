@@ -34,6 +34,44 @@ describe('gerador de cidade', () => {
     expect(centro).not.toContain('I');
   });
 });
+describe('ruas em níveis e costa orgânica (etapa 1)', () => {
+  const blockWidths = (cells: string, N: number, z: number): Set<number> => {
+    const out = new Set<number>();
+    let lastEnd = -1, x = 0;
+    while (x < N) {
+      if ('VXP'.includes(cells[z * N + x])) {
+        let x2 = x;
+        while (x2 < N && 'VXP'.includes(cells[z * N + x2])) x2++;
+        if (lastEnd >= 0) out.add(x - lastEnd);
+        lastEnd = x2; x = x2;
+      } else x++;
+    }
+    return out;
+  };
+  test('quarteirões têm larguras variadas (não é mais xadrez uniforme)', () => {
+    for (const p of ['orla', 'centro']) {
+      const { manifest } = generateCity(p, p === 'orla' ? 'fortaleza-01' : 'centro-01');
+      const widths = new Set<number>();
+      for (const z of [10, 150, 300])
+        for (const w of blockWidths(manifest.cells, manifest.size, z)) widths.add(w);
+      expect(widths.size).toBeGreaterThanOrEqual(3);
+    }
+  });
+  test('costa da Orla ondula em enseadas (mar/areia, fora do píer)', () => {
+    const { manifest } = generateCity('orla', 'fortaleza-01');
+    const N = manifest.size, shores: number[] = [];
+    for (let x = 0; x < N; x++) {
+      if (x >= 188 && x <= 192) continue; // píer cruza a linha da costa
+      let z = 0;
+      while (z < N && manifest.cells[z * N + x] === 'M') z++;
+      shores.push(z);
+    }
+    const min = Math.min(...shores), max = Math.max(...shores);
+    expect(max - min).toBeGreaterThanOrEqual(8);
+    expect(min).toBeGreaterThanOrEqual(42);
+    expect(max).toBeLessThanOrEqual(54);
+  });
+});
 describe('streamer', () => {
   test('raio 2 = no máximo 25 chunks', () => {
     expect(chunksInRadius(6, 6, 2).length).toBe(25);

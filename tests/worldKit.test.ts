@@ -128,3 +128,4 @@ describe('colisão de props do mundo (migrado de propModels.test.ts)', () => {
     expect(byKind('palmeira-tronco').length).toBe(2); // segue a curva
   });
 });
+

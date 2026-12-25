@@ -12,6 +12,10 @@ export const ASSET_NAMES = [
   'predio', 'pier', 'pizza', 'comida-praia',
   'pombo', 'corvo', 'gaivota', 'pombo-lod', 'corvo-lod', 'gaivota-lod',
   'pedestre', 'carro',
+  // Build 32: LODs do mundo (anel externo dos chunks) — mesmo
+  // builder/atlas dos originais, detalhe cortado (props.py lod=True).
+  'barraca-lod', 'palmeira-lod', 'guarda-sol-lod', 'arvore-lod',
+  'banco-lod', 'poste-lod', 'predio-lod',
 ] as const;
 export type AssetName = typeof ASSET_NAMES[number];
 
@@ -139,9 +143,25 @@ export function assetGeometry(name: string, variant = 0, meshName = ''): any {
   loaded.scene.traverse((o: any) => {
     if (o.isMesh && (!meshName || o.name === meshName) && !mesh) mesh = o;
   });
+  if (!mesh) { // nó inexistente: placeholder visível, nunca crash
+    console.error('assetGeometry: nó não encontrado', name, meshName);
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geo.translate(0, 0.5, 0);
+    geo.userData.shared = true;
+    geoCache.set(key, geo);
+    return geo;
+  }
   const geo = mesh.geometry.clone();
   loaded.scene.updateMatrixWorld(true);
-  geo.applyMatrix4(mesh.matrixWorld);
+  // Assa escala/rotação do nó, NÃO a translação: módulo de kit
+  // (terreo/andar/topo do prédio) tem origem própria — a posição
+  // no kit montado do debug (andar a 3,6 m, topo a 10 m) não pode
+  // vazar pra instância do mundo (build 32: topo flutuando).
+  const pos = new THREE.Vector3(), quat = new THREE.Quaternion(),
+    scl = new THREE.Vector3();
+  mesh.matrixWorld.decompose(pos, quat, scl);
+  geo.applyMatrix4(new THREE.Matrix4().compose(
+    new THREE.Vector3(0, 0, 0), quat, scl));
   geo.userData.shared = true;
   if (variant) {
     const holder = new THREE.Mesh(geo);
@@ -174,4 +194,53 @@ export function assetMesh(name: string, variant = 0): any {
   applyVariantUV(group, name, variant);
   group.name = name;
   return group;
+}
+
+// ---------- variante por instância (build 32) ----------
+// O mundo instancia cada asset 1× por chunk (1 draw call) com a
+// variante de cada instância num atributo aVariant: o shader
+// desloca o U dos vértices da faixa de variantes do atlas, igual
+// ao applyVariantUV, sem geometria separada por variante.
+const variantMatCache = new Map<string, any>();
+export function variantInstancedMaterial(name: string): any {
+  const cached = variantMatCache.get(name);
+  if (cached) return cached;
+  const band = (ASSET_METRICS[name]?.variantBandRows || 0) / 16;
+  const mat = assetMaterial(name).clone();
+  mat.userData.shared = true;
+  mat.onBeforeCompile = (shader: any) => {
+    shader.vertexShader = 'attribute float aVariant;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>',
+        '#include <uv_vertex>\n' +
+        '#ifdef USE_MAP\n' +
+        `  if (uv.y < ${band.toFixed(4)}) vMapUv.x += aVariant * 0.0625;\n` +
+        '#endif');
+  };
+  mat.customProgramCacheKey = () => 'voo-variant-' + band;
+  variantMatCache.set(name, mat);
+  return mat;
+}
+
+// InstancedMesh de asset com variante por instância. A geometria é
+// clonada (o atributo aVariant é da instância/chunk; dispose do
+// chunk libera). Quem chama preenche matrizes/cores/variantes e
+// fecha com finishInstanced().
+export function instancedAssetMesh(name: string, count: number,
+                                   meshName = ''): any {
+  const geo = assetGeometry(name, 0, meshName).clone();
+  geo.userData.shared = false;
+  const mesh = new THREE.InstancedMesh(
+    geo, variantInstancedMaterial(name), count);
+  mesh.name = meshName ? `${name}:${meshName}` : name;
+  return mesh;
+}
+
+export function finishInstanced(mesh: any, variants: number[]) {
+  mesh.geometry.setAttribute('aVariant',
+    new THREE.InstancedBufferAttribute(new Float32Array(variants), 1));
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  // Esfera envolvente das instâncias: frustum culling certo por
+  // chunk (sem isto o three usa a esfera da geometria na origem).
+  if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
 }

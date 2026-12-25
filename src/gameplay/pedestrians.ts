@@ -133,8 +133,11 @@ export class Pedestrians {
         p.afk.player.update(p.animAcc);
         p.animAcc = 0;
       }
-      // Sombra só de perto (22 pedestres).
+      // Sombra só de perto (22 pedestres); longe nem desenha
+      // (build 32: skinned com frustumCulled=false desenhava os
+      // 22 sempre, mesmo atrás da câmera).
       p.afk.mesh.castShadow = dist < fullDist + 25;
+      p.group.visible = dist < 160;
       // Levou cocô: idle do AFK + pulinho/squash do grupo.
       const pose = mode === 'splat'
         ? pedestrianWalkPose(t, p.phase, 'splat')

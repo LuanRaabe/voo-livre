@@ -1,11 +1,12 @@
-// Catálogo do menu de debug (builds 30-31): TODOS os modelos
+// Catálogo do menu de debug (builds 30-32): TODOS os modelos
 // usados no jogo e suas animações/variantes, numa lista só que
 // alimenta a tela do viewer e os testes. Build 30 migrou todos
 // os assets pro pipeline do carro (GLB + atlas de paleta + AO
-// assado); build 31 inclui também os 3 GLBs LOD das aves, pra
-// os 18 arquivos serem inspecionáveis um a um. Cada modelo GLB
-// mostra as métricas antes/depois na nota. Só metadados — a
-// construção usa as fábricas reais do jogo.
+// assado); build 31 inclui os GLBs LOD das aves; build 32 liga
+// o kit de prédio e os props GLB no mundo (anel interno) com
+// LODs próprios no anel externo — todos inspecionáveis um a um.
+// Cada modelo GLB mostra as métricas antes/depois na nota. Só
+// metadados — a construção usa as fábricas reais do jogo.
 import { SPECIES } from '../birds/species';
 import { BIRD_ANIMATION_DEFS } from './birdAnimations';
 import { CAR_COLORS } from '../gameplay/cars';
@@ -167,9 +168,11 @@ const glbModels: DebugModel[] = [
     origin: 'Kit GLB (térreo + andar repetível + topo) (build 30)',
     kind: 'glb', sourceId: 'predio',
     note: 'Kit empilhável sem distorcer a fachada: térreo comercial, ' +
-      'andar de 3,2 m com varandas e topo com caixa-d\'água. No jogo os ' +
-      'prédios seguem caixa instanciada com fachada texturizada por ' +
-      'performance; o kit completo vive aqui. ' + metricsNote('predio'),
+      'andar de 3,2 m com varandas e topo com caixa-d\'água. Build 32: ' +
+      'é o prédio do mundo no chunk do jogador (tiles na largura, ' +
+      'andares empilhados, variante por prédio, varanda/toldo ' +
+      'pousáveis); anel vizinho usa o LOD e o externo, caixa com ' +
+      'fachada. ' + metricsNote('predio'),
     animations: staticAnim,
     variants: colorVariants(
       [0xf6d9c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3, 0xe2d8f0],
@@ -221,6 +224,27 @@ const glbModels: DebugModel[] = [
     })),
   },
 ];
+
+// Build 32: LODs do mundo (anel vizinho/externo dos chunks),
+// mesmo builder/atlas/variantes do modelo completo.
+const lodModels: DebugModel[] = [
+  'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
+  'predio',
+].map(baseId => {
+  const base = glbModels.find(m => m.id === baseId)!;
+  return {
+    ...base,
+    id: baseId + '-lod',
+    name: base.name + ' (LOD do mundo)',
+    origin: 'GLB LOD do mesmo builder (build 32, lod=True)',
+    sourceId: baseId,
+    assetId: baseId + '-lod',
+    lod: true,
+    note: 'Versão leve que o mundo usa fora do chunk do jogador ' +
+      '(anel vizinho; silhuetas também no externo), mesma ' +
+      'silhueta, atlas e variantes. ' + metricsNote(baseId + '-lod'),
+  };
+});
 
 const proceduralModels: DebugModel[] = [
   {
@@ -302,7 +326,7 @@ const effectModels: DebugModel[] = [
 ];
 
 export const DEBUG_MODELS: DebugModel[] = [
-  ...birdModels, ...glbModels, ...proceduralModels,
+  ...birdModels, ...glbModels, ...lodModels, ...proceduralModels,
   ...foodModels, ...effectModels,
 ];
 export const debugModelById = (id: string) =>

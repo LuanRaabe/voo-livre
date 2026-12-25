@@ -3,9 +3,9 @@
 // o que sai do raio é desmontado (dispose) e reaproveitado.
 import { CONFIG, CHUNKS_PER_SIDE } from '../config';
 import type { ChunkData, CityData } from './cityTypes';
-import { ChunkBuilder, BuiltChunk } from './chunkBuilder';
+import { ChunkBuilder, BuiltChunk, ChunkDetail } from './chunkBuilder';
 
-interface Entry { key: string; cx: number; cz: number; data?: ChunkData; built?: BuiltChunk; detailed: boolean; }
+interface Entry { key: string; cx: number; cz: number; data?: ChunkData; built?: BuiltChunk; level: ChunkDetail; }
 export class ChunkStreamer {
   entries = new Map<string, Entry>();
   dataMap = new Map<string, ChunkData>();
@@ -27,12 +27,14 @@ export class ChunkStreamer {
     for (let cz = ccz - R; cz <= ccz + R; cz++) for (let cx = ccx - R; cx <= ccx + R; cx++) {
       if (cx < 0 || cz < 0 || cx >= CHUNKS_PER_SIDE || cz >= CHUNKS_PER_SIDE) continue;
       const key = cx + ',' + cz; desired.add(key);
-      const detailed = Math.max(Math.abs(cx - ccx), Math.abs(cz - ccz)) <= 1;
+      // Nível por anel (build 32): 2 centro, 1 vizinho, 0 externo.
+      const ring = Math.max(Math.abs(cx - ccx), Math.abs(cz - ccz));
+      const level = (ring === 0 ? 2 : ring === 1 ? 1 : 0) as ChunkDetail;
       let e = this.entries.get(key);
-      if (!e) { e = { key, cx, cz, detailed }; this.entries.set(key, e); this.fetch(e); }
-      else if (e.detailed !== detailed && e.built) { // anel mudou: remonta com/sem detalhe
-        this.unbuild(e); e.detailed = detailed; this.queue.push(e);
-      } else e.detailed = detailed;
+      if (!e) { e = { key, cx, cz, level }; this.entries.set(key, e); this.fetch(e); }
+      else if (e.level !== level && e.built) { // anel mudou: remonta no nível novo
+        this.unbuild(e); e.level = level; this.queue.push(e);
+      } else e.level = level;
     }
     // Desmonta o que saiu do raio
     for (const [key, e] of [...this.entries]) {
@@ -60,7 +62,7 @@ export class ChunkStreamer {
       builtThisFrame++; this.buildsAttempted++;
       if (!this.entries.has(e.key) || !e.data || e.built) continue;
       try {
-        e.built = this.builder.build(e.data, this.city.manifest, e.detailed);
+        e.built = this.builder.build(e.data, this.city.manifest, e.level);
       } catch (err: any) {
         this.lastError = String(err && err.message || err);
         console.error('chunk build falhou', e.key, err);

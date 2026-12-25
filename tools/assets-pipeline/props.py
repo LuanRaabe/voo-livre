@@ -41,7 +41,7 @@ def _striped_roof(m, atlas, cx, cy, cz, width, depth, rise, stripes,
           atlas.uv_fixed('woodDark'))
 
 
-def build_barraca():
+def build_barraca(lod=False):
     stripes = [0x25a79b, 0xd95f4b, 0xe3b34c, 0x5b7fa6]
     atlas = Atlas([stripes, [shade(c, 0.82) for c in stripes]])
     for name, color in [('stripeWhite', 0xf6f1e4), ('wood', WOOD),
@@ -72,50 +72,54 @@ def build_barraca():
     m.box((-0.4, 1.42, -1.35), (2.6, 0.08, 0.36), wood)
     bottle_uvs = [atlas.uv_fixed(n) for n in
                   ('bottle', 'bottleRed', 'bottleYellow', 'glass')]
-    for i in range(9):
+    for i in range(0 if lod else 9):
         x = -1.35 + i * 0.3
         m.cylinder((x, 1.98, -1.38), 0.055, 0.045, 0.32,
                    bottle_uvs[i % 4], seg=5)
-    for i in range(6):  # garrafinhas no balcão
+    for i in range(0 if lod else 6):  # garrafinhas no balcão
         m.cylinder((0.55 + i * 0.17, 1.36, 0.52), 0.045, 0.038, 0.26,
                    bottle_uvs[(i + 1) % 4], seg=5)
     # Cocos: pilha no balcão + cachos pendurados nos pilares.
     coco, coco_d = atlas.uv_fixed('coconut'), atlas.uv_fixed('coconutDark')
-    for i, (x, y, z) in enumerate([(-1.25, 1.34, 0.5), (-1.02, 1.34, 0.62),
-                                   (-1.14, 1.34, 0.34), (-1.13, 1.55, 0.48),
-                                   (-0.82, 1.34, 0.45), (-1.45, 1.34, 0.42)]):
+    cocos = [] if lod else [(-1.25, 1.34, 0.5), (-1.02, 1.34, 0.62),
+                            (-1.14, 1.34, 0.34), (-1.13, 1.55, 0.48),
+                            (-0.82, 1.34, 0.45), (-1.45, 1.34, 0.42)]
+    for i, (x, y, z) in enumerate(cocos):
         m.sphere((x, y, z), (0.13, 0.12, 0.13), coco if i % 2 else coco_d,
                  seg=6, rings=3)
-    for sx in (-1, 1):
+    for sx in (() if lod else (-1, 1)):
         for i, (dx, dy) in enumerate([(0, 0), (0.16, -0.14), (-0.14, -0.18)]):
             m.sphere((sx * 1.82 + dx, 2.62 + dy, 0.78), (0.12, 0.13, 0.12),
                      coco if i % 2 else coco_d, seg=6, rings=3)
     # Bananas penduradas à esquerda, quadro-negro e cooler à direita.
-    for i in range(4):
+    for i in range(0 if lod else 4):
         m.cylinder((-1.62 + i * 0.09, 2.28, 0.72), 0.035, 0.02, 0.34,
                    atlas.uv_fixed("banana"), seg=5,
                    rot=rot_matrix(rz=18 - i * 10))
-    m.box((1.18, 1.72, -0.2), (0.62, 0.85, 0.06), atlas.uv_fixed('board'),
-          rot=rot_matrix(rx=-8))
-    m.box((1.18, 1.72, -0.24), (0.7, 0.93, 0.04), wood_d,
-          rot=rot_matrix(rx=-8))
-    m.box((0.62, 1.42, -0.55), (0.66, 0.42, 0.44), atlas.uv_fixed('cooler'))
-    m.box((0.62, 1.66, -0.55), (0.7, 0.08, 0.48),
-          atlas.uv_fixed('stripeWhite'))
+    if not lod:
+        m.box((1.18, 1.72, -0.2), (0.62, 0.85, 0.06),
+              atlas.uv_fixed('board'), rot=rot_matrix(rx=-8))
+        m.box((1.18, 1.72, -0.24), (0.7, 0.93, 0.04), wood_d,
+              rot=rot_matrix(rx=-8))
+        m.box((0.62, 1.42, -0.55), (0.66, 0.42, 0.44),
+              atlas.uv_fixed('cooler'))
+        m.box((0.62, 1.66, -0.55), (0.7, 0.08, 0.48),
+              atlas.uv_fixed('stripeWhite'))
     # Bandeirinhas sob o beiral.
     flag_uvs = [atlas.uv_variant(0), atlas.uv_fixed('bottleYellow'),
                 atlas.uv_fixed('stripeWhite')]
-    for i in range(11):
+    for i in range(0 if lod else 11):
         x = -1.6 + i * 0.32
         y = 2.52 - 0.1 * math.sin(i / 10 * math.pi)
         m.panel([(x - 0.11, y, 0.86), (x + 0.11, y, 0.86), (x, y - 0.24, 0.86)],
                 flag_uvs[i % 3], (0, 0, 1))
     # Telhado listrado (topo ~3,48) + toldinho lateral.
-    _striped_roof(m, atlas, 0, 2.62, -0.45, 3.85, 2.9, 0.82, 10)
+    _striped_roof(m, atlas, 0, 2.62, -0.45, 3.85, 2.9, 0.82,
+                  6 if lod else 10)
     for sx in (-1, 1):  # empenas triangulares
         m.panel([(sx * 1.86, 2.62, -1.9), (sx * 1.86, 2.62, 1.0),
                  (sx * 1.86, 3.44, -0.45)], wood_l, (sx, 0, 0))
-    for i in range(4):
+    for i in range(0 if lod else 4):
         z = -1.5 + i * 0.42
         uv = atlas.uv_variant(0) if i % 2 == 0 else atlas.uv_fixed('stripeWhite')
         m.box((-2.02, 2.28, z), (0.55, 0.06, 0.44), uv,
@@ -123,15 +127,20 @@ def build_barraca():
     # Banquinhos na frente (assento acompanha a variante).
     for i, x in enumerate([-1.35, -0.45, 0.45, 1.35]):
         seat = atlas.uv_variant(0) if i % 2 == 0 else atlas.uv_fixed('stoolWhite')
-        m.cylinder((x, 0.62, 1.42), 0.24, 0.26, 0.09, seat, seg=8)
-        for dx, dz in [(-0.15, -0.15), (0.15, -0.15), (-0.15, 0.15), (0.15, 0.15)]:
+        m.cylinder((x, 0.62, 1.42), 0.24, 0.26, 0.09, seat,
+                   seg=6 if lod else 8)
+        if lod:
+            m.box((x, 0.29, 1.42), (0.34, 0.58, 0.34), wood)
+        for dx, dz in ([] if lod else
+                       [(-0.15, -0.15), (0.15, -0.15),
+                        (-0.15, 0.15), (0.15, 0.15)]):
             m.cylinder((x + dx * 1.25, 0.29, 1.42 + dz * 1.25), 0.032, 0.028,
                        0.6, wood, seg=5,
                        rot=rot_matrix(rx=dz * 55, rz=-dx * 55))
     return m, atlas
 
 
-def build_palmeira():
+def build_palmeira(lod=False):
     tints = [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6]
     atlas = Atlas([tints])
     for name, color in [('trunk', 0xc9a06b), ('trunkDark', 0xa87f4e),
@@ -142,31 +151,34 @@ def build_palmeira():
     m = Mesh(ao_base=0.6, ao_top=4.5)
     # Tronco curvo pendendo pra -x (colisão segue a curva).
     pts, radii = [], []
-    for i in range(9):
-        t = i / 8
+    n_pts = 5 if lod else 9
+    for i in range(n_pts):
+        t = i / (n_pts - 1)
         pts.append((-1.05 * t * t, 4.55 * t, 0.12 * math.sin(t * 2.2)))
         radii.append(0.34 - 0.15 * t + (0.1 if i == 0 else 0))
     # anéis do tronco: alterna tom por segmento via tubos curtos
     for i in range(len(pts) - 1):
         uv = atlas.uv_fixed('trunk' if i % 2 == 0 else 'trunkDark')
-        m.tube([pts[i], pts[i + 1]], [radii[i], radii[i + 1]], uv, seg=8,
+        m.tube([pts[i], pts[i + 1]], [radii[i], radii[i + 1]], uv,
+               seg=6 if lod else 8,
                cap_end=False)
     top = pts[-1]
     # Cocos sob a copa.
-    for i, (dx, dy, dz) in enumerate([(0.22, -0.28, 0.1), (-0.2, -0.3, 0.16),
-                                      (0.05, -0.34, -0.2), (-0.26, -0.22, -0.08),
-                                      (0.28, -0.2, -0.14)]):
+    coco_pts = [(0.22, -0.28, 0.1), (-0.2, -0.3, 0.16),
+                (0.05, -0.34, -0.2), (-0.26, -0.22, -0.08),
+                (0.28, -0.2, -0.14)]
+    for i, (dx, dy, dz) in enumerate(coco_pts[:3] if lod else coco_pts):
         m.sphere((top[0] + dx, top[1] + dy, top[2] + dz), (0.19, 0.2, 0.19),
                  atlas.uv_fixed('coconut' if i % 2 else 'coconutDark'),
-                 seg=8, rings=5)
+                 seg=6 if lod else 8, rings=3 if lod else 5)
     # Folhas: painéis curvos afunilados em leque (copa Ø~5, topo 6,19).
     leaf_uvs = [atlas.uv_fixed(n) for n in ('leaf', 'leafLight', 'leafDark')]
-    fronds = 11
+    fronds = 9 if lod else 11
     for f in range(fronds):
         ang = f / fronds * 2 * math.pi + 0.35
         tilt = 0.5 + 0.38 * math.sin(f * 2.7)     # inclinação variada
         length = 2.45 + 0.3 * math.cos(f * 1.9)
-        segs = 5
+        segs = 3 if lod else 5
         spine = []
         for s in range(segs + 1):
             t = s / segs
@@ -190,6 +202,8 @@ def build_palmeira():
             ]
             uv = leaf_uvs[(f + s) % 3]
             m.quad(quad, [uv] * 4, (0, 1, 0))
+            if lod:
+                continue
             # nervura central levantada (dá volume à folha)
             rib = [(p0[0], p0[1] + 0.05, p0[2]), quad[1], quad[2],
                    (p1[0], p1[1] + 0.04, p1[2])]
@@ -197,7 +211,7 @@ def build_palmeira():
     return m, atlas
 
 
-def build_guarda_sol():
+def build_guarda_sol(lod=False):
     stripes = [0xf27059, 0x25a79b, 0xe3b34c, 0xc96f8a]
     atlas = Atlas([stripes, [shade(c, 0.85) for c in stripes]])
     for name, color in [('stripeWhite', 0xf8f3e8), ('wood', 0xd9a86c),
@@ -207,16 +221,17 @@ def build_guarda_sol():
     m = Mesh(ao_base=0.66, ao_top=2.2)
     # Monte de areia.
     m.sphere((0.1, -0.32, 0.1), (1.05, 0.55, 0.95), atlas.uv_fixed('sand'),
-             seg=10, rings=5)
-    m.sphere((0.75, -0.4, 0.55), (0.6, 0.42, 0.55),
-             atlas.uv_fixed('sandDark'), seg=8, rings=4)
+             seg=8 if lod else 10, rings=4 if lod else 5)
+    if not lod:
+        m.sphere((0.75, -0.4, 0.55), (0.6, 0.42, 0.55),
+                 atlas.uv_fixed('sandDark'), seg=8, rings=4)
     # Haste inclinada: base em (0,25;0,14), copa centrada na origem.
     base = (0.25, 0.05, 0.14)
     hub = (0.0, 2.62, 0.0)
     m.tube([base, (0.13, 1.35, 0.07), hub], [0.045, 0.04, 0.035],
-           atlas.uv_fixed('wood'), seg=7)
+           atlas.uv_fixed('wood'), seg=5 if lod else 7)
     # Copa listrada Ø3,2 em dois anéis (borda ~2,15, topo 3,11).
-    seg = 16
+    seg = 12 if lod else 16
     for ring, (r0, y0, r1, y1) in enumerate([(0.12, 3.02, 0.95, 2.72),
                                              (0.95, 2.72, 1.62, 2.18)]):
         for i in range(seg):
@@ -233,9 +248,11 @@ def build_guarda_sol():
             mid = (a0 + a1) / 2
             m.quad(pts, [uv] * 4,
                    (math.cos(mid) * 0.5, 1, math.sin(mid) * 0.5))
-    m.cone((0, 3.08, 0), 0.09, 0.16, atlas.uv_variant(0), seg=8)
-    m.sphere((0, 2.6, 0), (0.07, 0.07, 0.07), atlas.uv_fixed('woodDark'),
-             seg=6, rings=3)
+    m.cone((0, 3.08, 0), 0.09, 0.16, atlas.uv_variant(0),
+           seg=6 if lod else 8)
+    if not lod:
+        m.sphere((0, 2.6, 0), (0.07, 0.07, 0.07),
+                 atlas.uv_fixed('woodDark'), seg=6, rings=3)
     # Cadeira de praia listrada em (1,35;0,74), tecido na variante.
     cx, cz = 1.35, 0.74
     yaw = rot_matrix(ry=-32)
@@ -245,25 +262,26 @@ def build_guarda_sol():
         q = yaw(p)
         return (cx + q[0], q[1], cz + q[2])
     # tecido: faixas ao longo do assento+encosto inclinado
-    for i in range(6):
-        x0 = -0.3 + i * 0.1
+    n_stripes = 4 if lod else 6
+    for i in range(n_stripes):
+        x0 = -0.3 + i * (0.6 / n_stripes)
         uv = atlas.uv_variant(0) if i % 2 == 0 else atlas.uv_fixed('stripeWhite')
-        seat = [local((x0, 0.42, 0.42)), local((x0 + 0.1, 0.42, 0.42)),
-                local((x0 + 0.1, 0.34, -0.18)), local((x0, 0.34, -0.18))]
+        seat = [local((x0, 0.42, 0.42)), local((x0 + 0.6 / n_stripes, 0.42, 0.42)),
+                local((x0 + 0.6 / n_stripes, 0.34, -0.18)), local((x0, 0.34, -0.18))]
         m.quad(seat, [uv] * 4, (0, 1, 0))
-        back = [local((x0, 0.34, -0.18)), local((x0 + 0.1, 0.34, -0.18)),
-                local((x0 + 0.1, 0.92, -0.52)), local((x0, 0.92, -0.52))]
+        back = [local((x0, 0.34, -0.18)), local((x0 + 0.6 / n_stripes, 0.34, -0.18)),
+                local((x0 + 0.6 / n_stripes, 0.92, -0.52)), local((x0, 0.92, -0.52))]
         m.quad(back, [uv] * 4, (0, 0.6, 1))
     for sx in (-0.34, 0.34):  # estrutura de madeira
         m.tube([local((sx, 0.02, 0.48)), local((sx, 0.44, 0.4)),
                 local((sx, 0.36, -0.2)), local((sx, 0.96, -0.55))],
-               [0.035] * 4, wood, seg=6, cap_end=False)
+               [0.035] * 4, wood, seg=5 if lod else 6, cap_end=False)
         m.tube([local((sx, 0.02, -0.42)), local((sx, 0.5, -0.3))],
-               [0.032, 0.032], wood, seg=6, cap_end=False)
+               [0.032, 0.032], wood, seg=5 if lod else 6, cap_end=False)
     return m, atlas
 
 
-def build_arvore():
+def build_arvore(lod=False):
     leafs = [0x4e8f52, 0x5da05e, 0x3f7f4c, 0x6fae63, 0x7fae57, 0x35704a]
     atlas = Atlas([leafs, [shade(c, 0.78) for c in leafs],
                    [shade(c, 1.18) for c in leafs]])
@@ -272,29 +290,34 @@ def build_arvore():
     m = Mesh(ao_base=0.58, ao_top=4.0)
     # Tronco com raízes e galhos (copa pousável ~4,9-6,5 na escala s).
     m.tube([(0, -0.1, 0), (0.06, 1.4, 0.02), (-0.04, 2.9, -0.03)],
-           [0.42, 0.3, 0.2], atlas.uv_fixed('trunk'), seg=8, cap_end=False)
-    for i in range(5):
+           [0.42, 0.3, 0.2], atlas.uv_fixed('trunk'),
+           seg=6 if lod else 8, cap_end=False)
+    for i in range(0 if lod else 5):
         a = i / 5 * 2 * math.pi
         m.tube([(0, 0.25, 0), (math.cos(a) * 0.55, 0.02, math.sin(a) * 0.55)],
                [0.16, 0.05], atlas.uv_fixed('trunkDark'), seg=6)
     branches = [((0, 2.6, 0), (1.15, 3.9, 0.4)), ((0, 2.8, 0), (-1.25, 4.1, -0.3)),
                 ((0, 3.0, 0), (0.3, 4.4, -1.0)), ((0, 2.7, 0), (-0.5, 4.2, 0.95)),
                 ((0, 3.1, 0), (0.15, 4.8, 0.1))]
-    for a, b in branches:
-        m.tube([a, b], [0.15, 0.06], atlas.uv_fixed('trunk'), seg=6)
+    for a, b in (branches[::2] if lod else branches):
+        m.tube([a, b], [0.15, 0.06], atlas.uv_fixed('trunk'),
+               seg=5 if lod else 6)
     # Copa: bolhas facetadas (referência), tons por variante.
     blobs = [((0, 5.15, 0), 1.65), ((1.25, 4.55, 0.45), 1.15),
              ((-1.3, 4.7, -0.35), 1.2), ((0.35, 4.6, -1.15), 1.05),
              ((-0.55, 4.85, 1.05), 1.0), ((0.1, 6.15, -0.1), 1.15),
              ((1.05, 5.6, -0.7), 0.85), ((-1.1, 5.75, 0.6), 0.9)]
-    for i, (c, r) in enumerate(blobs):
+    for i, (c, r) in enumerate(blobs[:5] if lod else blobs):
         row = i % 3
-        m.sphere(c, (r, r * 0.88, r), atlas.uv_variant(row), seg=9, rings=6,
+        m.sphere(c, (r * 1.12 if lod else r, r * 0.98 if lod else r * 0.88,
+                    r * 1.12 if lod else r),
+                 atlas.uv_variant(row), seg=6 if lod else 9,
+                 rings=4 if lod else 6,
                  ao_extra=0.92 + 0.08 * (i % 2))
     return m, atlas
 
 
-def build_banco():
+def build_banco(lod=False):
     slats = [0xd98e4a, 0x3f8f83, 0xdd7a52, 0x5b7fa6]
     atlas = Atlas([slats, [shade(c, 0.8) for c in slats]])
     for name, color in [('iron', 0x1e5c46), ('ironDark', 0x14402f),
@@ -303,11 +326,11 @@ def build_banco():
     m = Mesh(ao_base=0.6, ao_top=1.0)
     iron = atlas.uv_fixed('iron')
     # Réguas do assento e encosto (variante), topo 1,05.
-    for i in range(4):
-        z = 0.26 - i * 0.17
+    for i in range(3 if lod else 4):
+        z = 0.26 - i * (0.26 if lod else 0.17)
         m.box((0, 0.46, z), (1.92, 0.055, 0.14), atlas.uv_variant(0))
-    for i in range(3):
-        y = 0.72 + i * 0.17
+    for i in range(2 if lod else 3):
+        y = 0.72 + i * (0.3 if lod else 0.17)
         z = -0.3 - i * 0.045
         m.box((0, y, z), (1.92, 0.14, 0.05), atlas.uv_variant(0),
               rot=rot_matrix(rx=-14))
@@ -317,17 +340,19 @@ def build_banco():
               rot=rot_matrix(rx=10))
         m.box((sx, 0.24, -0.3), (0.09, 0.48, 0.14), iron,
               rot=rot_matrix(rx=-8))
-        m.box((sx, 0.05, 0), (0.1, 0.1, 0.78), atlas.uv_fixed('ironDark'))
+        if not lod:
+            m.box((sx, 0.05, 0), (0.1, 0.1, 0.78),
+                  atlas.uv_fixed('ironDark'))
+            m.box((sx, 0.56, 0.3), (0.08, 0.22, 0.1), iron)  # suporte
+            m.sphere((sx, 1.06, -0.44), (0.07, 0.07, 0.07), iron,
+                     seg=6, rings=3)
         m.box((sx, 0.66, 0.02), (0.09, 0.07, 0.72), iron)          # braço
-        m.box((sx, 0.56, 0.3), (0.08, 0.22, 0.1), iron)            # suporte braço
         m.box((sx, 0.82, -0.36), (0.09, 0.62, 0.12), iron,
               rot=rot_matrix(rx=-14))                              # encosto
-        m.sphere((sx, 1.06, -0.44), (0.07, 0.07, 0.07), iron,
-                 seg=6, rings=3)
     return m, atlas
 
 
-def build_poste():
+def build_poste(lod=False):
     atlas = Atlas([[]])
     for name, color in [('green', 0x14532d), ('greenLight', 0x1e6b3e),
                         ('globe', 0xffd9a0), ('globeDark', 0xf2b56b)]:
@@ -335,28 +360,35 @@ def build_poste():
     m = Mesh(ao_base=0.62, ao_top=3.5)
     green, green_l = atlas.uv_fixed('green'), atlas.uv_fixed('greenLight')
     # Base escalonada + fuste com anéis (topo 6,4 com a ponta).
-    m.cylinder((0, 0.14, 0), 0.42, 0.34, 0.28, green, seg=10)
-    m.cylinder((0, 0.42, 0), 0.26, 0.2, 0.3, green_l, seg=10)
-    m.cylinder((0, 0.72, 0), 0.17, 0.13, 0.32, green, seg=9)
+    seg_b = 8 if lod else 10
+    m.cylinder((0, 0.14, 0), 0.42, 0.34, 0.28, green, seg=seg_b)
+    m.cylinder((0, 0.42, 0), 0.26, 0.2, 0.3, green_l, seg=seg_b)
+    if not lod:
+        m.cylinder((0, 0.72, 0), 0.17, 0.13, 0.32, green, seg=9)
     m.tube([(0, 0.8, 0), (0, 3.2, 0), (0, 5.55, 0)], [0.085, 0.07, 0.055],
-           green, seg=8, cap_end=False)
-    for y in (1.5, 3.1, 4.6):
+           green, seg=6 if lod else 8, cap_end=False)
+    for y in (() if lod else (1.5, 3.1, 4.6)):
         m.cylinder((0, y, 0), 0.115, 0.115, 0.14, green_l, seg=9)
-    m.cone((0, 5.82, 0), 0.11, 0.42, green_l, seg=8)
-    m.sphere((0, 6.12, 0), (0.055, 0.09, 0.055), green, seg=6, rings=3)
+    m.cone((0, 5.82, 0), 0.11, 0.42, green_l, seg=6 if lod else 8)
+    if not lod:
+        m.sphere((0, 6.12, 0), (0.055, 0.09, 0.055), green,
+                 seg=6, rings=3)
     # Dois braços curvos com globos (referência), ao longo de ±x.
     for sx in (-1, 1):
         pts = [(0, 5.35, 0), (sx * 0.34, 5.62, 0), (sx * 0.72, 5.66, 0),
                (sx * 0.95, 5.42, 0), (sx * 0.98, 5.18, 0)]
-        m.tube(pts, [0.045, 0.04, 0.036, 0.032, 0.03], green, seg=7,
+        m.tube(pts, [0.045, 0.04, 0.036, 0.032, 0.03], green,
+               seg=5 if lod else 7,
                cap_end=False)
-        m.cone((sx * 0.98, 5.08, 0), 0.24, 0.2, green_l, seg=9)
+        m.cone((sx * 0.98, 5.08, 0), 0.24, 0.2, green_l,
+               seg=7 if lod else 9)
         m.sphere((sx * 0.98, 4.78, 0), (0.21, 0.23, 0.21),
-                 atlas.uv_fixed('globe'), seg=9, rings=6, ao_extra=1.0)
+                 atlas.uv_fixed('globe'), seg=6 if lod else 9,
+                 rings=3 if lod else 6, ao_extra=1.0)
     return m, atlas
 
 
-def build_predio():
+def build_predio(lod=False):
     """Kit de prédio da orla: térreo comercial + andar repetível +
     topo com caixa-d'água. Nós separados no GLB (terreo/andar/topo)
     pra empilhar andares sem distorcer a fachada. Footprint 8×8,
@@ -390,27 +422,39 @@ def build_predio():
             q = rot(p)
             return q
         for i, x in enumerate((-2.6, 0, 2.6)):
-            # janela/porta da varanda na face
-            c = place((x, 1.75, 4.03))
-            size = (1.5, 2.1, 0.08) if face % 2 == 0 else (0.08, 2.1, 1.5)
-            m.box(c, size, glass if i != 1 else glass_d)
-            c2 = place((x, 2.86, 4.05))
-            size2 = (1.62, 0.1, 0.1) if face % 2 == 0 else (0.1, 0.1, 1.62)
-            m.box(c2, size2, atlas.uv_fixed('trim'))
+            # janela/porta da varanda na face (LOD: painel plano,
+            # o andar é a instância mais repetida do mundo)
+            if lod:
+                pts = [place((x - 0.75, 0.7, 4.06)),
+                       place((x + 0.75, 0.7, 4.06)),
+                       place((x + 0.75, 2.8, 4.06)),
+                       place((x - 0.75, 2.8, 4.06))]
+                m.panel(pts, glass if i != 1 else glass_d,
+                        place((0, 0, 1)))
+            else:
+                c = place((x, 1.75, 4.03))
+                size = ((1.5, 2.1, 0.08) if face % 2 == 0
+                        else (0.08, 2.1, 1.5))
+                m.box(c, size, glass if i != 1 else glass_d)
+            if not lod:
+                c2 = place((x, 2.86, 4.05))
+                size2 = ((1.62, 0.1, 0.1) if face % 2 == 0
+                         else (0.1, 0.1, 1.62))
+                m.box(c2, size2, atlas.uv_fixed('trim'))
             if face == 0:  # varandas só na frente (+z)
                 m.box((x, 0.62, 4.5), (2.1, 0.14, 1.0),
                       atlas.uv_fixed('trim'))
                 m.box((x, 1.12, 4.96), (2.1, 0.85, 0.06),
                       atlas.uv_fixed('rail'), ao_extra=0.95)
-                for sx in (-1, 1):
+                for sx in (() if lod else (-1, 1)):
                     m.box((x + sx * 1.02, 1.12, 4.5), (0.06, 0.85, 0.95),
                           atlas.uv_fixed('rail'))
-                if i != 1:  # plantinhas na varanda
+                if i != 1 and not lod:  # plantinhas na varanda
                     m.sphere((x + 0.7, 0.95, 4.75), (0.24, 0.2, 0.24),
                              atlas.uv_fixed('plant'), seg=6, rings=3)
                     m.cylinder((x + 0.7, 0.76, 4.75), 0.13, 0.16, 0.2,
                                atlas.uv_fixed('door'), seg=7)
-            if (face + i) % 2 == 0:  # ar-condicionado
+            if (face + i) % 2 == 0 and not lod:  # ar-condicionado
                 c3 = place((x + 1.15, 1.1, 4.22))
                 size3 = (0.8, 0.58, 0.42) if face % 2 == 0 else (0.42, 0.58, 0.8)
                 m.box(c3, size3, atlas.uv_fixed('ac'))
@@ -421,17 +465,26 @@ def build_predio():
     m.box((0, 1.8, 0), (8.3, 3.6, 8.3), wall_d)
     m.box((0, 3.52, 0), (8.6, 0.18, 8.6), atlas.uv_fixed('trim'))
     for i, x in enumerate((-2.7, 0, 2.7)):
-        m.box((x, 1.35, 4.18), (2.2, 2.5, 0.1),
-              atlas.uv_fixed('shopGlass'))
-        m.box((x, 2.68, 4.2), (2.34, 0.14, 0.12), atlas.uv_fixed('trim'))
-        # toldo listrado inclinado
-        for s in range(5):
+        if lod:
+            m.panel([(x - 1.1, 0.1, 4.24), (x + 1.1, 0.1, 4.24),
+                     (x + 1.1, 2.6, 4.24), (x - 1.1, 2.6, 4.24)],
+                    atlas.uv_fixed('shopGlass'), (0, 0, 1))
+        else:
+            m.box((x, 1.35, 4.18), (2.2, 2.5, 0.1),
+                  atlas.uv_fixed('shopGlass'))
+            m.box((x, 2.68, 4.2), (2.34, 0.14, 0.12),
+                  atlas.uv_fixed('trim'))
+        # toldo listrado inclinado (LOD: painel sólido na variante)
+        if lod:
+            m.box((x, 3.0, 4.75), (2.65, 0.06, 1.25),
+                  atlas.uv_variant(0), rot=rot_matrix(rx=26))
+        for s in range(0 if lod else 5):
             uv = (atlas.uv_fixed('trim') if s % 2
                   else atlas.uv_variant(0))
             m.box((x - 1.05 + s * 0.53, 3.0, 4.75), (0.54, 0.06, 1.25), uv,
                   rot=rot_matrix(rx=26))
     m.box((0, 1.05, 4.22), (0.95, 2.1, 0.1), atlas.uv_fixed('door'))
-    for sx in (-3.6, 3.6):  # arbustos da calçada
+    for sx in (() if lod else (-3.6, 3.6)):  # arbustos da calçada
         m.sphere((sx, 0.42, 4.6), (0.48, 0.42, 0.48),
                  atlas.uv_fixed('plantDark'), seg=8, rings=5)
         m.sphere((sx * 0.82, 0.32, 4.85), (0.34, 0.3, 0.34),
@@ -445,19 +498,20 @@ def build_predio():
                          (-4.05, 0, 0.24, 8.3), (4.05, 0, 0.24, 8.3)]:
         m.box((sx, 0.5, sz), (w, 0.62, d), wall)
     m.cylinder((-2.2, 1.15, -1.6), 1.35, 1.15, 1.7,
-               atlas.uv_fixed('tank'), seg=10)
+               atlas.uv_fixed('tank'), seg=8 if lod else 10)
     m.cone((-2.2, 2.25, -1.6), 1.3, 0.55, atlas.uv_fixed('tankDark'),
-           seg=10)
+           seg=8 if lod else 10)
     m.box((2.0, 0.95, -1.8), (2.6, 1.55, 2.2), wall_d)       # casinha
     m.box((2.0, 1.8, -1.8), (2.85, 0.14, 2.45), atlas.uv_fixed('trim'))
     m.box((2.0, 0.8, -0.66), (0.8, 1.4, 0.08), atlas.uv_fixed('door'))
     m.tube([(3.3, 0.2, 2.6), (3.3, 3.4, 2.6)], [0.035, 0.02],
-           atlas.uv_fixed('ac'), seg=5)
+           atlas.uv_fixed('ac'), seg=4 if lod else 5)
     for i, y in enumerate((2.9, 3.2)):
         m.box((3.3, y, 2.6), (1.1 - i * 0.3, 0.04, 0.04),
               atlas.uv_fixed('ac'))
-    m.sphere((2.9, 0.55, 1.2), (0.55, 0.45, 0.55),
-             atlas.uv_fixed('plant'), seg=8, rings=5)
+    if not lod:
+        m.sphere((2.9, 0.55, 1.2), (0.55, 0.45, 0.55),
+                 atlas.uv_fixed('plant'), seg=8, rings=5)
     meshes['topo'] = m
     return meshes, atlas
 

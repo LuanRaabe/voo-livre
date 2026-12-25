@@ -350,7 +350,9 @@ export class ModelViewer {
         break;
       }
       case 'glb': {
-        this.obj = assetMesh(m.sourceId, vi);
+        // LOD do mundo (build 32): monta o GLB do assetId, não o
+        // completo da fonte.
+        this.obj = assetMesh(m.assetId || m.sourceId, vi);
         if (m.sourceId === 'palmeira') {
           // tint sutil por variante (material clonado só no palco)
           const tints = [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6];

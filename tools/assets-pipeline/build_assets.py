@@ -129,23 +129,72 @@ def mesh_preview_data(mesh, atlas):
     return positions, tris, cols
 
 
+def build_predio_glb(name, lod, budget, metrics, previews):
+    meshes, atlas = props.build_predio(lod=lod)
+    w = GlbWriter(atlas.png())
+    nodes, total_tris = [], 0
+    y = 0.0
+    for node_name, height in [('terreo', 3.6), ('andar', 3.2),
+                              ('andar2', 3.2), ('topo', 0)]:
+        mesh = meshes['andar' if node_name.startswith('andar') else node_name]
+        positions, normals, uvs, colors, index = mesh.finish()
+        mesh_idx, tris = w.add_mesh(node_name, positions, normals, uvs,
+                                    colors, index)
+        total_tris += tris
+        nodes.append(w.add_node(node_name, mesh=mesh_idx,
+                                translation=[0, y, 0], scale=[0.001] * 3))
+        y += height
+    root = w.add_node(name, children=nodes)
+    w.extras = {'build': 32 if lod else 31, 'tris': total_tris,
+                'drawCalls': 4,
+                'atlas': '256x256 paleta compartilhada',
+                'ao': 'COLOR_0 assado por vértice',
+                'variantBandRows': atlas.band, 'budget': budget,
+                'kit': 'terreo 3,6m + andar 3,2m repetível + topo'
+                       + (' (LOD)' if lod else '')}
+    size = w.write(ASSETS / f'{name}.glb', [root])
+    metrics[name] = {'tris': total_tris, 'bytes': size,
+                     'drawCalls': 4, 'budget': budget,
+                     'variantBandRows': atlas.band}
+    # preview do kit montado (terreo + 2 andares + topo)
+    all_pos, all_tri, all_col = [], [], []
+    y = 0.0
+    for node_name, height in [('terreo', 3.6), ('andar', 3.2),
+                              ('andar', 3.2), ('topo', 0)]:
+        p, t, c = mesh_preview_data(meshes[node_name], atlas)
+        base = len(all_pos)
+        all_pos += [(x, yy + y, z) for x, yy, z in p]
+        all_tri += [[i + base for i in tri] for tri in t]
+        all_col += c
+        y += height
+    previews.append((name + ' (kit)', all_pos, all_tri, all_col))
+    print(name, metrics[name])
+
+
 def main():
     ASSETS.mkdir(exist_ok=True)
     metrics = {}
     previews = []
 
     static_builders = [
-        ('barraca', props.build_barraca, 1600),
-        ('palmeira', props.build_palmeira, 1200),
-        ('guarda-sol', props.build_guarda_sol, 1200),
-        ('arvore', props.build_arvore, 1200),
-        ('banco', props.build_banco, 800),
-        ('poste', props.build_poste, 800),
-        ('pizza', props.build_pizza, 1300),
-        ('comida-praia', props.build_comida_praia, 800),
+        ('barraca', props.build_barraca, 1600, False),
+        ('palmeira', props.build_palmeira, 1200, False),
+        ('guarda-sol', props.build_guarda_sol, 1200, False),
+        ('arvore', props.build_arvore, 1200, False),
+        ('banco', props.build_banco, 800, False),
+        ('poste', props.build_poste, 800, False),
+        ('pizza', props.build_pizza, 1300, False),
+        ('comida-praia', props.build_comida_praia, 800, False),
+        # build 32: LODs do anel externo (mesmo builder, lod=True)
+        ('barraca-lod', props.build_barraca, 600, True),
+        ('palmeira-lod', props.build_palmeira, 400, True),
+        ('guarda-sol-lod', props.build_guarda_sol, 400, True),
+        ('arvore-lod', props.build_arvore, 500, True),
+        ('banco-lod', props.build_banco, 300, True),
+        ('poste-lod', props.build_poste, 450, True),
     ]
-    for name, builder, budget in static_builders:
-        mesh, atlas = builder()
+    for name, builder, budget, lod in static_builders:
+        mesh, atlas = builder(lod=lod) if lod else builder()
         info = static_glb(ASSETS / f'{name}.glb', name, mesh, atlas,
                           extras={'budget': budget})
         info['budget'] = budget
@@ -180,44 +229,13 @@ def main():
                      list(p1[2]) + list(p2[2])))
     print('pier', metrics['pier'])
 
-    # prédio: kit com 3 nós (terreo/andar/topo) num GLB só
-    meshes, atlas = props.build_predio()
-    w = GlbWriter(atlas.png())
-    nodes, total_tris = [], 0
-    y = 0.0
-    for node_name, height in [('terreo', 3.6), ('andar', 3.2),
-                              ('andar2', 3.2), ('topo', 0)]:
-        mesh = meshes['andar' if node_name.startswith('andar') else node_name]
-        positions, normals, uvs, colors, index = mesh.finish()
-        mesh_idx, tris = w.add_mesh(node_name, positions, normals, uvs,
-                                    colors, index)
-        total_tris += tris
-        nodes.append(w.add_node(node_name, mesh=mesh_idx,
-                                translation=[0, y, 0], scale=[0.001] * 3))
-        y += height
-    root = w.add_node('predio', children=nodes)
-    w.extras = {'build': 31, 'tris': total_tris, 'drawCalls': 4,
-                'atlas': '256x256 paleta compartilhada',
-                'ao': 'COLOR_0 assado por vértice',
-                'variantBandRows': atlas.band, 'budget': 2400,
-                'kit': 'terreo 3,6m + andar 3,2m repetível + topo'}
-    size = w.write(ASSETS / 'predio.glb', [root])
-    metrics['predio'] = {'tris': total_tris, 'bytes': size,
-                         'drawCalls': 4, 'budget': 2400,
-                         'variantBandRows': atlas.band}
-    # preview do kit montado (terreo + 2 andares + topo)
-    all_pos, all_tri, all_col = [], [], []
-    y = 0.0
-    for node_name, height in [('terreo', 3.6), ('andar', 3.2),
-                              ('andar', 3.2), ('topo', 0)]:
-        p, t, c = mesh_preview_data(meshes[node_name], atlas)
-        base = len(all_pos)
-        all_pos += [(x, yy + y, z) for x, yy, z in p]
-        all_tri += [[i + base for i in tri] for tri in t]
-        all_col += c
-        y += height
-    previews.append(('predio (kit)', all_pos, all_tri, all_col))
-    print('predio', metrics['predio'])
+    # prédio: kit com 3 nós (terreo/andar/topo) num GLB só;
+    # build 32 soma o kit LOD do anel externo (predio-lod)
+    for predio_name, predio_lod, predio_budget in [
+            ('predio', False, 2400), ('predio-lod', True, 1100)]:
+        build_predio_glb(predio_name, predio_lod, predio_budget,
+                         metrics, previews)
+
 
     # aves (jogador/debug) + LOD pros bots
     for name in ('pombo', 'corvo', 'gaivota'):

@@ -515,6 +515,27 @@ function closeDebug() {
     startle: startleStep.factor, bonk: bonkStep.factor, speed: flight.speed,
     surface: collision ? surfaceWithCars(flight.x, flight.z, flight.y) : null,
   }),
+  // Verificação instrumentada (build 32): entrar direto numa
+  // cidade e teleportar pra cena de captura/medição, sem dirigir
+  // o pássaro na mão. Só leitura de estado + reposicionamento.
+  start: (patternId: string, birdId = 'pombo') => startGame({
+    birdId, patternId,
+    seed: PATTERNS[patternId].officialSeed, generated: false,
+  }),
+  teleport: (x: number, y: number, z: number, heading = 0) => {
+    flight.x = x; flight.y = y; flight.z = z; flight.heading = heading;
+    prevFlight = { ...flight };
+    followCam.resetOrbit();
+    followCam.snap(x, y, z, heading);
+    return { x, y, z, heading };
+  },
+  pause: () => { pauseGame(); return state.state; },
+  resume: () => { resumeGame(); return state.state; },
+  setQualityTier: (tier: number) => {
+    quality.tier = Math.max(0, Math.min(5, tier));
+    applyQuality(quality.settings);
+    return quality.settings;
+  },
   orbit: (yaw: number, pitch = 0, zoom = 1) => {
     followCam.orbitYaw = yaw; followCam.orbitPitch = pitch; followCam.zoom = zoom;
     followCam.endDrag(simTime);
@@ -523,12 +544,15 @@ function closeDebug() {
   // do último render, qualidade, chunks, assets e NPCs. Só leitura.
   performance: () => {
     let objects = 0, meshes = 0, instancedMeshes = 0, instances = 0;
+    const instancesByAsset: Record<string, number> = {};
     scene.traverse((o: any) => {
       objects++;
       if (o.isMesh) meshes++;
       if (o.isInstancedMesh) {
         instancedMeshes++;
         instances += o.count || 0;
+        const key = o.name || '(sem nome)';
+        instancesByAsset[key] = (instancesByAsset[key] || 0) + (o.count || 0);
       }
     });
     return {
@@ -548,7 +572,7 @@ function closeDebug() {
       chunksData: streamer ? streamer.dataMap.size : 0,
       position: { x: flight.x, y: flight.y, z: flight.z },
       heading: flight.heading, speed: flight.speed,
-      scene: { objects, meshes, instancedMeshes, instances },
+      scene: { objects, meshes, instancedMeshes, instances, instancesByAsset },
       assetsLoaded: ASSET_NAMES.filter(name => assetLoaded(name)),
       assetsError,
       fetchFallback,
@@ -1179,7 +1203,7 @@ function render(dt: number, alpha = 1) {
   if (!bird || !collision || !streamer) { renderer.render(scene, camera); return; }
 
   streamer.update(flight.x, flight.z, flight.heading);
-  food.update(simTime);
+  food.update(simTime, flight.x, flight.z);
   if (peds) peds.update(dt, simTime, flight.x, flight.z, quality.tier);
   if (cars) cars.update(dt, simTime, flight.x, flight.z,
     { x: flight.x, y: flight.y, z: flight.z, landed: mode === 'landed' },

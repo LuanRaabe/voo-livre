@@ -119,12 +119,20 @@ export class FoodSystem {
       return keep;
     });
   }
-  update(t: number) {
+  // Build 32: comida longe não desenha (antes eram ~2 draw calls
+  // por item em todos os 25 chunks). O radar continua apontando
+  // pra ela; o anel de destaque some um pouco antes do modelo.
+  update(t: number, px = 0, pz = 0) {
     for (const it of this.items) {
       if (it.eaten) {
         if (t > it.respawnAt) { it.eaten = false; it.mesh.visible = true; }
         continue;
       }
+      const dist = Math.hypot(it.x - px, it.z - pz);
+      it.mesh.visible = dist < 175;
+      if (!it.mesh.visible) continue;
+      const ring = it.mesh.getObjectByName('anel');
+      if (ring) ring.visible = dist < 115;
       const tr = foodAnimTransform(t, it.x, it.z);
       it.mesh.position.y = it.y + tr.yOff;
       it.mesh.rotation.y = tr.rotY;

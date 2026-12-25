@@ -3,6 +3,22 @@
 Jogo de voo de pássaro no navegador, inspirado em Fly Like a Bird 3, com
 arte e código próprios. Sempre singleplayer (outros pássaros são bots locais).
 
+**Build 32:** o mundo usa os assets do debug. Prédios viram o kit GLB
+(térreo comercial + andares empilhados + topo com caixa-d'água, tiles
+na largura sem distorcer, variante do atlas por prédio, varanda e
+toldo pousáveis) e os props GLB (barraca, palmeira, guarda-sol,
+árvore, banco, poste, píer) instanciam 1 draw call por asset/chunk
+com variante por instância. LOD por anel de chunk: centro = modelo
+completo + sombra, anel vizinho = LOD do mesmo builder
+(`tools/assets-pipeline/build_lods.py`), anel externo = LOD de
+silhueta + prédio caixa com fachada (declarado). Comida e pedestres
+longe não desenham. Procedurais que restam no mundo: lixeira,
+arbusto, nuvem/cocô e as comidas sem GLB (peixe, fruta, pipoca,
+resto). Medido na mesma cena (spawn, swiftshader): Orla 365→195
+draw calls e 874k→601k triângulos, Centro 436→188 e
+1,03M→859k (sombra só em térreo/andares baixos, andares altos em
+LOD).
+
 **Build 17:** menu de debug de modelos e animações (botão "Debug ·
 modelos" no menu, botão na pausa ou tecla F2; `?debug` também abre).
 Lista os 24 modelos em uso — aves, estruturas geradas, procedurais do

@@ -6,20 +6,19 @@
 // baldes de 32 m pra surfaceAt/resolve não varrerem a cidade toda.
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
-import { propBoxesForChunk, SolidBox } from './props';
+import { propBoxesForChunk, buildingLayout, SolidBox } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
 export type Box = SolidBox;
 const BUCKET = 32;
-// Telhado casado com o visual (build 19): a laje desenhada termina
-// em h+0,055 (caixa centrada em h-0,12 com 0,35 de espessura) e o
-// parapeito em h+0,425 (centrado em h+0,1 com 0,65). Antes a
-// colisão punha a superfície em h+0,5 — o pássaro flutuava 0,45 m
-// acima da laje e o parapeito não existia pra física: ele andava
-// por cima dele e caía da borda como se não houvesse guarda-corpo.
+// Telhado casado com o visual: build 19 casou com a laje/para-
+// peito procedurais; build 32 casa com o topo do kit GLB — laje
+// termina em h+0,055 (topo instanciado com base em h-0,145, laje
+// de 0,2) e o parapeito do kit em h+0,665 (0,81 acima da base do
+// topo). O LOD externo desenha o parapeito na mesma altura.
 export const ROOF_SLAB_TOP = 0.055;
-export const PARAPET_TOP = 0.425;
+export const PARAPET_TOP = 0.665;
 export class Collision {
   // Normal da última parede que empurrou (bonk, build 15).
   lastHitNormal: { nx: number; nz: number } | null = null;
@@ -61,6 +60,33 @@ export class Collision {
         par(cx - hw - 0.15, cx + hw + 0.15, cz + hd - 0.16, cz + hd + 0.16);
         par(cx - hw - 0.16, cx - hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
         par(cx + hw - 0.16, cx + hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
+        // Kit GLB (build 32): varandas e toldo da loja protrudem da
+        // footprint na frente do prédio — faixa sólida pousável por
+        // andar (laje da varanda) e no toldo, mesma conta do desenho
+        // (buildingLayout). Sem isto o pássaro caía através da
+        // varanda ao tentar pousar nela.
+        const lay = buildingLayout(b);
+        const strip = (protrude: number, baseY: number,
+                       surfaceY: number, kind: string) => {
+          const dep = protrude + 0.35;
+          const scx = cx + lay.fx * (lay.depth / 2 + protrude / 2 - 0.1);
+          const scz = cz + lay.fz * (lay.depth / 2 + protrude / 2 - 0.1);
+          const alongX = lay.fz !== 0;
+          this.propBoxes.push({
+            minX: scx - (alongX ? lay.width : dep) / 2,
+            maxX: scx + (alongX ? lay.width : dep) / 2,
+            minZ: scz - (alongX ? dep : lay.width) / 2,
+            maxZ: scz + (alongX ? dep : lay.width) / 2,
+            baseY, h: surfaceY, surfaceY, kind,
+          });
+        };
+        strip(lay.awningProtrude, 2.5 * lay.terreoSy,
+          3.18 * lay.terreoSy, 'toldo-loja');
+        for (let i = 0; i < lay.floors; i++) {
+          const floorY = 3.6 + i * 3.2 * lay.andarSy;
+          strip(lay.balconyProtrude, floorY + 0.35 * lay.andarSy,
+            floorY + 0.69 * lay.andarSy, 'varanda');
+        }
       }
       this.propBoxes.push(...propBoxesForChunk(data));
     }

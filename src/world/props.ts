@@ -64,6 +64,67 @@ export function palmLeanDir(seed: number): [number, number] {
   return [-Math.cos(seed), Math.sin(seed)];
 }
 
+// ---------- kit de prédio GLB no mundo (build 32) ----------
+// Layout compartilhado entre desenho (chunkBuilder) e colisão
+// (collision): frente do kit (+z, varandas/loja) orientada por hash
+// da célula, tiles ao longo da largura (sem distorcer janela/
+// varanda), profundidade em escala única, andares empilhados de
+// 3,2 m com escala Y suave pra fechar a altura h do JSON, topo
+// (laje/parapeito/caixa-d'água) com a laje terminando em h.
+export interface BuildingLayout {
+  face: number;          // 0:+z 1:+x 2:-z 3:-x (frente do kit)
+  ry: number;            // rotação Y do módulo
+  fx: number; fz: number; // direção da frente no mundo
+  width: number;         // largura ao longo da frente (m)
+  depth: number;         // profundidade (m)
+  nx: number;            // tiles ao longo da largura
+  tileW: number;
+  floors: number;
+  terreoSy: number;      // escala Y do térreo (3,6 m nominal)
+  andarSy: number;       // escala Y de cada andar (3,2 m nominal)
+  sx: number;            // escala X do andar (tileW / 8,24: trim encosta no tile vizinho)
+  terreoSx: number;      // escala X do térreo (tileW / 8,6)
+  sz: number;            // escala Z do módulo (depth / 8,6)
+  variant: number;       // coluna do atlas (0-5)
+  balconyProtrude: number; // varanda além da footprint (m)
+  awningProtrude: number;  // toldo da loja além da footprint (m)
+}
+export function buildingLayout(
+  b: { x: number; z: number; w: number; d: number; h: number; palette: number },
+): BuildingLayout {
+  const face = Math.floor(hash2(b.x, b.z, 31) * 4);
+  const ry = face * Math.PI / 2;
+  const fx = Math.round(Math.sin(ry)), fz = Math.round(Math.cos(ry));
+  const footW = b.w * CS - 2.4, footD = b.d * CS - 2.4;
+  const width = face % 2 === 0 ? footW : footD;
+  const depth = face % 2 === 0 ? footD : footW;
+  const nx = Math.max(1, Math.round(width / 8.6));
+  const tileW = width / nx;
+  // Térreo 3,6 + andares + laje do topo terminando em h.
+  const andarSpace = b.h - 0.2 - 3.6;
+  let floors = 0, terreoSy = (b.h - 0.2) / 3.6, andarSy = 1;
+  if (andarSpace > 2.2) {
+    // Nº de andares que menos distorce a altura do andar.
+    let best = Infinity;
+    for (let f = 1; f <= Math.ceil(andarSpace / 2.2); f++) {
+      const sy = andarSpace / (f * 3.2);
+      const err = Math.abs(Math.log(sy));
+      if (err < best) { best = err; floors = f; andarSy = sy; }
+    }
+    terreoSy = 1;
+  }
+  const sx = tileW / 8.24, terreoSx = tileW / 8.6, sz = depth / 8.6;
+  return {
+    face, ry, fx, fz, width, depth, nx, tileW, floors,
+    terreoSy, andarSy, sx, terreoSx, sz,
+    variant: ((b.palette % 6) + 6) % 6,
+    // Geometria do kit: varanda até z=5,0 e toldo até z=5,33 do
+    // centro do módulo; footprint termina em depth/2 = 4,3·sz.
+    balconyProtrude: (5.0 - 4.3) * sz,
+    awningProtrude: (5.33 - 4.3) * sz,
+  };
+}
+
 // Caixas sólidas de um chunk, em coordenadas de mundo.
 export function propBoxesForChunk(data: ChunkData): SolidBox[] {
   const ox = (data.chunk[0] * CH - N / 2) * CS;

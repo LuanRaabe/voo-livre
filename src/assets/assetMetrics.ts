@@ -238,5 +238,88 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "beforeChars": 130216,
     "uniqueTris": 2876,
     "uniquePrimitives": 2
+  },
+  "barraca-lod": {
+    "tris": 458,
+    "bytes": 19680,
+    "verts": 898,
+    "drawCalls": 1,
+    "variantBandRows": 2,
+    "budget": 600,
+    "beforeTris": 17086,
+    "beforeChars": 224504,
+    "uniqueTris": 458,
+    "uniquePrimitives": 1
+  },
+  "palmeira-lod": {
+    "tris": 210,
+    "bytes": 10616,
+    "verts": 429,
+    "drawCalls": 1,
+    "variantBandRows": 1,
+    "budget": 400,
+    "beforeTris": 10000,
+    "beforeChars": 132824,
+    "uniqueTris": 210,
+    "uniquePrimitives": 1
+  },
+  "guarda-sol-lod": {
+    "tris": 245,
+    "bytes": 9308,
+    "verts": 333,
+    "drawCalls": 1,
+    "variantBandRows": 2,
+    "budget": 400,
+    "beforeTris": 10078,
+    "beforeChars": 129240,
+    "uniqueTris": 245,
+    "uniquePrimitives": 1
+  },
+  "arvore-lod": {
+    "tris": 309,
+    "bytes": 11996,
+    "verts": 474,
+    "drawCalls": 1,
+    "variantBandRows": 3,
+    "budget": 500,
+    "beforeTris": 0,
+    "beforeChars": 0,
+    "uniqueTris": 309,
+    "uniquePrimitives": 1
+  },
+  "banco-lod": {
+    "tris": 156,
+    "bytes": 8408,
+    "verts": 312,
+    "drawCalls": 1,
+    "variantBandRows": 2,
+    "budget": 300,
+    "beforeTris": 0,
+    "beforeChars": 0,
+    "uniqueTris": 156,
+    "uniquePrimitives": 1
+  },
+  "poste-lod": {
+    "tris": 264,
+    "bytes": 10448,
+    "verts": 402,
+    "drawCalls": 1,
+    "variantBandRows": 1,
+    "budget": 450,
+    "beforeTris": 0,
+    "beforeChars": 0,
+    "uniqueTris": 264,
+    "uniquePrimitives": 1
+  },
+  "predio-lod": {
+    "tris": 514,
+    "bytes": 24420,
+    "drawCalls": 4,
+    "budget": 1100,
+    "variantBandRows": 2,
+    "beforeTris": 0,
+    "beforeChars": 0,
+    "uniqueTris": 514,
+    "uniquePrimitives": 4
   }
 };

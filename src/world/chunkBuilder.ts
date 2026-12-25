@@ -1,18 +1,22 @@
 // Único lugar que transforma JSON de chunk em malha 3D.
 // Grid schema v2: cada célula de 4 m é desenhada pelo tipo explícito
 // (C/V/S/X/P/A/I/M/E), com vizinhos do grid global pra marcação não
-// quebrar na borda do chunk. Prédios/props instanciados; sombra só no
-// anel interno (detailed), que é onde o shadow map alcança.
+// quebrar na borda do chunk. Build 32: o mundo usa os mesmos GLBs
+// do debug — kit de prédio (térreo/andar/topo) e props instanciados
+// 1 draw call por asset/chunk, variante por instância (aVariant).
+// Nível de detalhe por anel: 2 centro (GLB completo + sombra),
+// 1 anel vizinho (GLB LOD), 0 externo (LOD de silhueta + prédio
+// caixa com fachada, declarado como LOD distante).
 import { CONFIG, CHUNK_SIZE } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { Materials } from './materials';
 import { Archetypes } from './archetypes';
 import { PATTERNS } from './generator';
-import { hash2, benchPlacements, propRotation } from './props';
+import { hash2, benchPlacements, propRotation, buildingLayout } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
-import { assetGeometry, assetMaterial } from '../assets/glbAssets';
+import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 import {
-  LEAF_COLORS, STALL_COLORS, ROOF_COLORS, SHOP_TINTS,
+  LEAF_COLORS, ROOF_COLORS, SHOP_TINTS,
 } from './proceduralModels';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
@@ -44,10 +48,18 @@ function makeTiles(): Record<string, HTMLCanvasElement> {
 }
 
 export interface BuiltChunk { group: any; foodMeshes: { kind: string; x: number; y: number; z: number; mesh: any }[]; }
+// 2 = chunk do jogador, 1 = anel vizinho, 0 = anel externo.
+export type ChunkDetail = 0 | 1 | 2;
+interface Place {
+  x: number; y: number; z: number;
+  sx: number; sy: number; sz: number;
+  rx?: number; ry?: number; rz?: number;
+  color?: number; variant?: number;
+}
 
 export class ChunkBuilder {
   constructor(private mats: Materials, private arch: Archetypes) {}
-  build(data: ChunkData, manifest: CityManifest, detailed: boolean): BuiltChunk {
+  build(data: ChunkData, manifest: CityManifest, level: ChunkDetail): BuiltChunk {
     const group = new THREE.Group();
     const ox = (data.chunk[0] * CH - N / 2) * CS;
     const oz = (data.chunk[1] * CH - N / 2) * CS;
@@ -242,6 +254,7 @@ export class ChunkBuilder {
         return p;
       });
       const sea = new THREE.Mesh(mergeGeos(planes), this.mats.water);
+      sea.name = 'agua';
       sea.receiveShadow = false;
       group.add(sea);
     }
@@ -251,283 +264,243 @@ export class ChunkBuilder {
         p.rotateX(-Math.PI / 2); p.translate((x + 0.5) * CS, 0.1, z * CS + CS * 0.32);
         return p;
       });
-      group.add(new THREE.Mesh(mergeGeos(planes), this.mats.foam));
+      const foam = new THREE.Mesh(mergeGeos(planes), this.mats.foam);
+      foam.name = 'espuma';
+      group.add(foam);
     }
-    // Deck do píer GLB (build 30): módulo de tábuas+estacas 4×4,
-    // topo a 1,2 m sobre a água, pousável/andável.
-    if (pierCells.length) {
-      const deck = new THREE.InstancedMesh(
-        assetGeometry('pier', 0, 'deck'), assetMaterial('pier'),
-        pierCells.length);
-      pierCells.forEach(([x, z], i) => {
-        d.position.set((x + 0.5) * CS, 0, (z + 0.5) * CS);
-        d.scale.set(1, 1, 1); d.rotation.set(0, 0, 0); d.updateMatrix();
-        deck.setMatrixAt(i, d.matrix);
+    // ---------- instâncias (1 draw call por asset/chunk) ----------
+    const fillPlaces = (mesh: any, places: Place[], variants: boolean) => {
+      const vars: number[] = [];
+      const hasColor = places.some(p => p.color !== undefined);
+      places.forEach((p, i) => {
+        d.position.set(p.x, p.y, p.z);
+        d.scale.set(p.sx, p.sy, p.sz);
+        d.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0);
+        d.updateMatrix();
+        mesh.setMatrixAt(i, d.matrix);
+        if (hasColor) mesh.setColorAt(i, col.setHex(p.color ?? 0xffffff));
+        vars.push(p.variant || 0);
       });
-      deck.castShadow = detailed; deck.receiveShadow = true;
-      group.add(deck);
-    }
+      if (variants) finishInstanced(mesh, vars);
+      else {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
+      }
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+    const addAsset = (name: string, places: Place[], shadow: boolean,
+                      nodeName = '', label = '') => {
+      if (!places.length) return;
+      const mesh = instancedAssetMesh(name, places.length, nodeName);
+      if (label) mesh.name = label;
+      mesh.castShadow = shadow;
+      fillPlaces(mesh, places, true);
+    };
+    const addGeo = (geo: any, mat: any, places: Place[],
+                    shadow: boolean, name: string) => {
+      if (!places.length) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, places.length);
+      mesh.name = name;
+      mesh.castShadow = shadow;
+      fillPlaces(mesh, places, false);
+    };
 
-    // ---------- prédios instanciados por classe de altura ----------
-    // Retângulo de células C, footprint com recuo de 1,2 m do lote.
+    // Deck do píer GLB: módulo de tábuas+estacas 4×4, topo a 1,2 m
+    // sobre a água, pousável/andável (todos os anéis).
+    addAsset('pier', pierCells.map(([x, z]) => ({
+      x: (x + 0.5) * CS, y: 0, z: (z + 0.5) * CS, sx: 1, sy: 1, sz: 1,
+    })), level >= 1, 'deck');
+
+    // ---------- prédios: kit GLB (anel interno) / caixa LOD ----------
+    // Footprint = retângulo de células C com recuo de 1,2 m do lote
+    // (mesma conta da colisão).
     const footprint = (b: ChunkData['buildings'][number]) => ({
       cx: (b.x + b.w / 2) * CS, cz: (b.z + b.d / 2) * CS,
       w: b.w * CS - 2.4, d: b.d * CS - 2.4,
     });
-    const classes: typeof data.buildings[] = [[], [], []];
-    for (const b of data.buildings) classes[b.h > 42 ? 2 : b.h > 20 ? 1 : 0].push(b);
-    classes.forEach((list, ci) => {
-      if (!list.length) return;
-      const mesh = new THREE.InstancedMesh(this.arch.box, this.mats.building[ci][variant], list.length);
-      list.forEach((b, i) => {
-        const f = footprint(b);
-        d.position.set(f.cx, 0, f.cz);
-        d.scale.set(f.w, b.h, f.d); d.rotation.set(0, 0, 0); d.updateMatrix();
-        mesh.setMatrixAt(i, d.matrix);
-        mesh.setColorAt(i, col.setHex(palette[b.palette % palette.length]));
-      });
-      mesh.castShadow = detailed; mesh.receiveShadow = true;
-      group.add(mesh);
-    });
-    if (data.buildings.length) {
-      const n = data.buildings.length;
-      const shops = new THREE.InstancedMesh(this.arch.box, this.mats.shop[variant], n);
-      data.buildings.forEach((b, i) => {
-        const f = footprint(b);
-        d.position.set(f.cx, 0, f.cz);
-        d.scale.set(f.w + 0.35, Math.min(3.6, b.h * 0.4), f.d + 0.35);
-        d.rotation.set(0, 0, 0); d.updateMatrix();
-        shops.setMatrixAt(i, d.matrix);
-        shops.setColorAt(i, col.setHex(SHOP_TINTS[(b.palette + b.x + b.z) % SHOP_TINTS.length]));
-      });
-      shops.castShadow = detailed; shops.receiveShadow = true;
-      group.add(shops);
-      const roofs = new THREE.InstancedMesh(this.arch.box, this.mats.roof, n);
-      const trim = new THREE.InstancedMesh(this.arch.box, this.mats.trim, n * 5);
-      data.buildings.forEach((b, i) => {
-        const f = footprint(b);
-        d.position.set(f.cx, b.h - 0.12, f.cz);
-        d.scale.set(f.w + 0.3, 0.35, f.d + 0.3); d.rotation.set(0, 0, 0); d.updateMatrix();
-        roofs.setMatrixAt(i, d.matrix);
-        roofs.setColorAt(i, col.setHex(ROOF_COLORS[(b.palette + b.x) % ROOF_COLORS.length]));
-        const trimCol = col.setHex(palette[b.palette % palette.length]).multiplyScalar(0.92);
-        const put = (j: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
-          d.position.set(x, y, z); d.scale.set(sx, sy, sz); d.rotation.set(0, 0, 0); d.updateMatrix();
-          trim.setMatrixAt(i * 5 + j, d.matrix); trim.setColorAt(i * 5 + j, trimCol);
-        };
-        put(0, f.cx, Math.min(3.6, b.h * 0.4), f.cz, f.w + 0.65, 0.28, f.d + 0.65);
-        put(1, f.cx, b.h + 0.1, f.cz - f.d / 2, f.w + 0.3, 0.65, 0.32);
-        put(2, f.cx, b.h + 0.1, f.cz + f.d / 2, f.w + 0.3, 0.65, 0.32);
-        put(3, f.cx - f.w / 2, b.h + 0.1, f.cz, 0.32, 0.65, f.d + 0.3);
-        put(4, f.cx + f.w / 2, b.h + 0.1, f.cz, 0.32, 0.65, f.d + 0.3);
-      });
-      roofs.castShadow = detailed; roofs.receiveShadow = true;
-      trim.castShadow = detailed; trim.receiveShadow = true;
-      group.add(roofs, trim);
-      const tanks = data.buildings.filter(b => b.roof === 'caixa-dagua');
-      if (tanks.length && detailed) {
-        const mesh = new THREE.InstancedMesh(this.arch.tank, this.mats.waterTank, tanks.length);
-        tanks.forEach((b, i) => {
-          const f = footprint(b);
-          d.position.set(f.cx + f.w * 0.22, b.h + 0.2, f.cz);
-          d.scale.set(2.7, 2.3, 2.7); d.rotation.set(0, 0, 0); d.updateMatrix();
-          mesh.setMatrixAt(i, d.matrix);
-        });
-        mesh.castShadow = true;
-        group.add(mesh);
+    if (level >= 1 && data.buildings.length) {
+      // Kit do debug no mundo: térreo comercial + andares
+      // empilhados + topo, tiles na largura, variante do atlas por
+      // prédio. Centro usa o kit completo, anel vizinho o LOD.
+      const asset = level === 2 ? 'predio' : 'predio-lod';
+      // Sombra é metade do custo no Centro: só térreo + andares
+      // baixos projetam (sol alto, sombra do prédio vem da base);
+      // andares altos do chunk central usam o módulo LOD.
+      const terreo: Place[] = [], andar: Place[] = [],
+        andarAlto: Place[] = [], topo: Place[] = [];
+      for (const b of data.buildings) {
+        const f = footprint(b), lay = buildingLayout(b);
+        const cos = Math.cos(lay.ry), sin = Math.sin(lay.ry);
+        for (let t = 0; t < lay.nx; t++) {
+          const off = (t - (lay.nx - 1) / 2) * lay.tileW;
+          const x = f.cx + off * cos, z = f.cz - off * sin;
+          terreo.push({
+            x, y: 0, z, sx: lay.terreoSx, sy: lay.terreoSy, sz: lay.sz,
+            ry: lay.ry, variant: lay.variant,
+          });
+          for (let i = 0; i < lay.floors; i++) {
+            const place = {
+              x, y: 3.6 + i * 3.2 * lay.andarSy, z,
+              sx: lay.sx, sy: lay.andarSy, sz: lay.sz,
+              ry: lay.ry, variant: lay.variant,
+            };
+            if (i < 5) andar.push(place);
+            else andarAlto.push(place);
+          }
+          topo.push({
+            x, y: b.h - 0.145, z,
+            sx: lay.tileW / 8.34, sy: 1, sz: lay.depth / 8.34,
+            ry: lay.ry, variant: lay.variant,
+          });
+        }
       }
-      const ants = data.buildings.filter(b => b.roof === 'antena');
-      if (ants.length && detailed) {
-        const mesh = new THREE.InstancedMesh(this.arch.pole, this.mats.lamp, ants.length);
-        ants.forEach((b, i) => {
-          const f = footprint(b);
-          d.position.set(f.cx - f.w * 0.25, b.h, f.cz - f.d * 0.2);
-          d.scale.set(1.4, 5.5, 1.4); d.rotation.set(0, 0, 0); d.updateMatrix();
-          mesh.setMatrixAt(i, d.matrix);
+      addAsset(asset, terreo, true, 'terreo');
+      addAsset(asset, andar, true, 'andar');
+      // Andares altos: sem sombra; no centro, módulo LOD (o
+      // detalhe do completo não se lê lá de cima).
+      const altoAsset = level === 2 ? 'predio-lod' : asset;
+      addAsset(altoAsset, andarAlto, false, 'andar',
+        altoAsset + ':andar-alto');
+      addAsset(asset, topo, false, 'topo');
+    } else if (data.buildings.length) {
+      // Anel externo (192 m+): caixa com fachada texturizada +
+      // loja/laje/parapeito em 2 draw calls — LOD distante
+      // declarado; ao aproximar, o chunk remonta com o kit GLB.
+      const facade: Place[] = [], trim: Place[] = [];
+      for (const b of data.buildings) {
+        const f = footprint(b);
+        facade.push({
+          x: f.cx, y: 0, z: f.cz, sx: f.w, sy: b.h, sz: f.d,
+          color: palette[b.palette % palette.length],
         });
-        group.add(mesh);
+        trim.push({
+          x: f.cx, y: 0, z: f.cz,
+          sx: f.w + 0.35, sy: Math.min(3.6, b.h * 0.4), sz: f.d + 0.35,
+          color: SHOP_TINTS[(b.palette + b.x + b.z) % SHOP_TINTS.length],
+        });
+        trim.push({
+          x: f.cx, y: b.h - 0.12, z: f.cz,
+          sx: f.w + 0.3, sy: 0.35, sz: f.d + 0.3,
+          color: ROOF_COLORS[(b.palette + b.x) % ROOF_COLORS.length],
+        });
+        const parColor = new THREE.Color(
+          palette[b.palette % palette.length]).multiplyScalar(0.92).getHex();
+        const par = (x: number, z: number, sx: number, sz: number) =>
+          trim.push({
+            x, y: b.h + 0.055, z, sx, sy: 0.61, sz, color: parColor,
+          });
+        par(f.cx, f.cz - f.d / 2, f.w + 0.3, 0.32);
+        par(f.cx, f.cz + f.d / 2, f.w + 0.3, 0.32);
+        par(f.cx - f.w / 2, f.cz, 0.32, f.d + 0.3);
+        par(f.cx + f.w / 2, f.cz, 0.32, f.d + 0.3);
       }
+      addGeo(this.arch.box, this.mats.building[1][variant], facade,
+        false, 'predio-caixa-lod');
+      addGeo(this.arch.box, this.mats.trim, trim, false, 'predio-trim-lod');
     }
 
-    // ---------- props / vegetação (anel interno) ----------
-    if (detailed) {
-      const byKind = (k: string) => data.props.filter(p => p.kind === k);
-      const trees = byKind('arvore'), palms = byKind('palmeira'), umbs = byKind('guarda-sol'),
-        lamps = byKind('poste'), stalls = byKind('barraca'),
-        benchProps = byKind('banco'), trash = byKind('lixeira'), rails = byKind('guarda-corpo');
-      const addInst = (geo: any, mat: any, count: number,
-        place: (set: (x: number, y: number, z: number, sx: number, sy: number, sz: number,
-          rx?: number, ry?: number, rz?: number, color?: number) => void) => void,
-        shadow = true) => {
-        if (!count) return;
-        const mesh = new THREE.InstancedMesh(geo, mat, count);
-        let i = 0;
-        place((x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, color) => {
-          d.position.set(x, y, z); d.scale.set(sx, sy, sz); d.rotation.set(rx, ry, rz);
-          d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
-          if (color !== undefined) mesh.setColorAt(i, col.setHex(color));
-          i++;
-        });
-        mesh.count = i;
-        mesh.castShadow = shadow; mesh.receiveShadow = true;
-        group.add(mesh);
+    // ---------- props GLB por anel ----------
+    // Centro: modelo completo do debug + sombra. Anel vizinho e
+    // externo: LOD do mesmo builder. Silhuetas (árvore, palmeira,
+    // barraca, guarda-sol) aparecem também no anel externo pra
+    // cidade não ficar pelada de longe; miudeza (poste, banco,
+    // lixeira, arbusto, guarda-corpo) só no anel interno.
+    const byKind = (k: string) => data.props.filter(p => p.kind === k);
+    const assetFor = (kind: string) => level === 2 ? kind : kind + '-lod';
+    const propShadow = level === 2;
+    // Árvore: escala casa com a caixa de colisão da copa. No anel
+    // externo metade das árvores some (thinning de LOD distante).
+    addAsset(assetFor('arvore'),
+      byKind('arvore').filter(p => level >= 1 ||
+        hash2(data.chunk[0] * CH + Math.floor(p.x),
+              data.chunk[1] * CH + Math.floor(p.z), 51) < 0.4)
+        .map(p => {
+          const s2 = 2.0 + (p.seed % 10) / 7;
+          const k = 0.62 + 0.11 * s2;
+          return {
+            x: p.x * CS, y: 0, z: p.z * CS, sx: k, sy: k, sz: k,
+            ry: p.seed, variant: p.seed % 6,
+          };
+        }), propShadow);
+    // Palmeira: rotação pelo seed casa com a colisão (props.ts),
+    // tint sutil varia o verde (variante do atlas é o próprio tint).
+    addAsset(assetFor('palmeira'), byKind('palmeira').map(p => ({
+      x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+      ry: propRotation(p.seed),
+      color: [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6][p.seed % 4],
+    })), propShadow);
+    // Guarda-sol (copa+haste+cadeira+areia), listra por seed.
+    addAsset(assetFor('guarda-sol'), byKind('guarda-sol').map(p => ({
+      x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+      ry: propRotation(p.seed), variant: p.seed % 4,
+    })), propShadow);
+    // Barraca: balcão, banquinhos, mercadoria e telhado listrado.
+    // Seed é sempre 0 (fileira alinhada), então a variante de
+    // listra vem do hash da célula global.
+    addAsset(assetFor('barraca'), byKind('barraca').map(p => {
+      const gx = data.chunk[0] * CH + Math.floor(p.x);
+      const gz = data.chunk[1] * CH + Math.floor(p.z);
+      return {
+        x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+        ry: (p.seed % 4) * Math.PI / 2,
+        variant: Math.floor(hash2(gx, gz, 17) * 4),
       };
-      // Árvore GLB (build 30): 1 instanced mesh por variante de
-      // folha; escala casa com a caixa de colisão da copa.
-      for (let vi = 0; vi < 6; vi++) {
-        const list = trees.filter(p => p.seed % 6 === vi);
-        addInst(assetGeometry('arvore', vi), assetMaterial('arvore'),
-          list.length, set => {
-            for (const p of list) {
-              const s2 = 2.0 + (p.seed % 10) / 7;
-              const k = 0.62 + 0.11 * s2;
-              set(p.x * CS, 0, p.z * CS, k, k, k, 0, p.seed, 0);
-            }
-          });
-      }
-      // Palmeira GLB (build 30): rotação pelo seed casa com a
-      // colisão (props.ts), tint sutil varia o verde.
-      addInst(assetGeometry('palmeira'), assetMaterial('palmeira'),
-        palms.length, set => {
-          for (const p of palms)
-            set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0,
-              [0xffffff, 0xe6f2dc, 0xfff0d8, 0xdceee6][p.seed % 4]);
-        });
-      // Guarda-sol GLB (copa+haste+cadeira+areia), listra por seed.
-      for (let vi = 0; vi < 4; vi++) {
-        const list = umbs.filter(p => p.seed % 4 === vi);
-        addInst(assetGeometry('guarda-sol', vi),
-          assetMaterial('guarda-sol'), list.length, set => {
-            for (const p of list)
-              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0, propRotation(p.seed), 0);
-          });
-      }
-      // Poste GLB de dois globos (build 30; no píer, sobre o deck).
+    }), propShadow);
+    if (level >= 1) {
+      // Poste de dois globos (no píer, sobre o deck).
       const lampBase = (p: { x: number; z: number }) =>
         localCell(Math.floor(p.x), Math.floor(p.z)) === 'I' ? 1.2 : 0;
-      addInst(assetGeometry('poste'), assetMaterial('poste'),
-        lamps.length, set => {
-          for (const p of lamps)
-            set(p.x * CS, lampBase(p), p.z * CS, 1, 1, 1,
-              0, (p.seed % 4) * Math.PI / 2, 0);
-        });
-      // Barraca GLB (build 30): balcão, banquinhos, mercadoria e
-      // telhado listrado. Seed é sempre 0 (fileira alinhada), então
-      // a variante de listra vem do hash da célula global.
-      for (let vi = 0; vi < 4; vi++) {
-        const list = stalls.filter(p => {
-          const gx = data.chunk[0] * CH + Math.floor(p.x);
-          const gz = data.chunk[1] * CH + Math.floor(p.z);
-          return Math.floor(hash2(gx, gz, 17) * 4) === vi;
-        });
-        addInst(assetGeometry('barraca', vi), assetMaterial('barraca'),
-          list.length, set => {
-            for (const p of list)
-              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0,
-                (p.seed % 4) * Math.PI / 2, 0);
-          });
-      }
-      // Bancos GLB (JSON + derivados do parque), réguas por variante.
-      const benches = benchPlacements(data);
-      for (let vi = 0; vi < 4; vi++) {
-        const fromJson = benchProps.filter(p => p.seed % 4 === vi);
-        const fromPark = benches.filter(b => b.colorIndex % 4 === vi);
-        addInst(assetGeometry('banco', vi), assetMaterial('banco'),
-          fromJson.length + fromPark.length, set => {
-            for (const p of fromJson)
-              set(p.x * CS, 0, p.z * CS, 1, 1, 1, 0,
-                (p.seed % 4) * Math.PI / 2, 0);
-            for (const b of fromPark)
-              set(b.x, 0, b.z, 1, 1, 1, 0, b.rotation, 0);
-          });
-      }
-      addInst(this.arch.box, this.mats.trash, trash.length, set => {
-        for (const p of trash) set(p.x * CS, 0, p.z * CS, 0.7, 0.9, 0.7);
-      });
-      addInst(this.arch.box, this.mats.lamp, trash.length, set => {
-        for (const p of trash) set(p.x * CS, 0.9, p.z * CS, 0.8, 0.12, 0.8);
-      });
-      // Guarda-corpo do píer GLB (build 30): trecho de madeira de
-      // 4 m instanciado nas bordas; seed 1 = ao longo de Z.
-      addInst(assetGeometry('pier', 0, 'guarda-corpo'),
-        assetMaterial('pier'), rails.length, set => {
-          for (const p of rails) {
-            const alongZ = p.seed % 2 === 1;
-            // o módulo tem trilhos nos dois lados (±x): desloca pra
-            // borda do prop e gira conforme o trecho.
-            const x = p.x * CS, z = p.z * CS;
-            if (alongZ) set(x - 1.92, 0, z, 1, 1, 1, 0, 0, 0);
-            else set(x, 0, z - 1.92, 1, 1, 1, 0, Math.PI / 2, 0);
-          }
-        });
-      // Fachada com profundidade (build 9): varandas com guarda-corpo,
-      // caixas de ar-condicionado e toldo da loja como geometria
-      // instanciada — detalhe modelado, não só textura repetida.
-      {
-        type Box3 = [number, number, number, number, number, number, number, number, number, number];
-        const slabs: Box3[] = [], railsB: Box3[] = [], acs: Box3[] = [], awnings: Box3[] = [];
-        for (const b of data.buildings) {
-          const f = footprint(b);
-          const face = Math.floor(hash2(b.x, b.z, 31) * 4); // 0:+z 1:-z 2:+x 3:-x
-          const alongZ = face < 2;
-          const sign = face % 2 === 0 ? 1 : -1;
-          const span = alongZ ? f.w : f.d;
-          const cols = Math.max(1, Math.min(3, Math.floor(span / 4.5)));
-          let placed = 0;
-          for (let y = 6.4; y < b.h - 2.4 && placed < 12; y += 6.4) {
-            for (let ci = 0; ci < cols && placed < 12; ci++) {
-              if (hash2(b.x + ci, b.z + Math.round(y), 37) < 0.3) continue;
-              const off = (ci - (cols - 1) / 2) * (span / cols) * 0.82;
-              const bx = alongZ ? f.cx + off : f.cx + sign * (f.w / 2 + 0.48);
-              const bz = alongZ ? f.cz + sign * (f.d / 2 + 0.48) : f.cz + off;
-              slabs.push([bx, y, bz, alongZ ? 2.5 : 0.98, 0.18, alongZ ? 0.98 : 2.5, 0, 0, 0,
-                palette[b.palette % palette.length]]);
-              railsB.push([alongZ ? bx : bx + sign * 0.44, y + 0.18,
-                alongZ ? bz + sign * 0.44 : bz,
-                alongZ ? 2.5 : 0.08, 0.62, alongZ ? 0.08 : 2.5, 0, 0, 0, 0x5a6a78]);
-              placed++;
-            }
-          }
-          for (let i = 0; i < 6; i++) {
-            const y = 5 + hash2(b.x, b.z, 41 + i) * Math.max(1, b.h - 8);
-            if (y > b.h - 2) continue;
-            const off = (hash2(b.x, b.z, 43 + i) - 0.5) * span * 0.8;
-            const ax = alongZ ? f.cx + off : f.cx - sign * (f.w / 2 + 0.2);
-            const az = alongZ ? f.cz - sign * (f.d / 2 + 0.2) : f.cz + off;
-            acs.push([ax, y, az, alongZ ? 0.85 : 0.4, 0.62, alongZ ? 0.4 : 0.85, 0, 0, 0,
-              [0xdfe5ea, 0xcdd8e0, 0xe8e2d4][i % 3]]);
-          }
-          // Toldo da loja na face principal.
-          const aw = span * 0.74;
-          const ax = alongZ ? f.cx : f.cx + sign * (f.w / 2 + 0.85);
-          const az = alongZ ? f.cz + sign * (f.d / 2 + 0.85) : f.cz;
-          awnings.push([ax, 3.55, az, alongZ ? aw : 1.8, 0.12, alongZ ? 1.8 : aw,
-            alongZ ? sign * 0.4 : 0, 0, alongZ ? 0 : -sign * 0.4,
-            STALL_COLORS[Math.floor(hash2(b.x, b.z, 47) * STALL_COLORS.length)]]);
-        }
-        const putBoxes = (list: Box3[], mat: any) =>
-          addInst(this.arch.box, mat, list.length, set => {
-            for (const [x, y, z, sx, sy, sz, rx, ry, rz, color] of list)
-              set(x, y, z, sx, sy, sz, rx, ry, rz, color);
-          });
-        putBoxes(slabs, this.mats.trim);
-        putBoxes(railsB, this.mats.trim);
-        putBoxes(acs, this.mats.trim);
-        putBoxes(awnings, this.mats.stallRoof);
-      }
-      // Arbustos esparsos no parque.
+      addAsset(assetFor('poste'), byKind('poste').map(p => ({
+        x: p.x * CS, y: lampBase(p), z: p.z * CS, sx: 1, sy: 1, sz: 1,
+        ry: (p.seed % 4) * Math.PI / 2,
+      })), propShadow);
+      // Bancos (JSON + derivados do parque), réguas por variante.
+      addAsset(assetFor('banco'), [
+        ...byKind('banco').map(p => ({
+          x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+          ry: (p.seed % 4) * Math.PI / 2, variant: p.seed % 4,
+        })),
+        ...benchPlacements(data).map(b => ({
+          x: b.x, y: 0, z: b.z, sx: 1, sy: 1, sz: 1,
+          ry: b.rotation, variant: b.colorIndex % 4,
+        })),
+      ], propShadow);
+      // Lixeira procedural (sem GLB — declarado no debug).
+      const trash = byKind('lixeira');
+      addGeo(this.arch.box, this.mats.trash, trash.map(p => ({
+        x: p.x * CS, y: 0, z: p.z * CS, sx: 0.7, sy: 0.9, sz: 0.7,
+      })), propShadow, 'lixeira');
+      addGeo(this.arch.box, this.mats.lamp, trash.map(p => ({
+        x: p.x * CS, y: 0.9, z: p.z * CS, sx: 0.8, sy: 0.12, sz: 0.8,
+      })), propShadow, 'lixeira-tampa');
+      // Guarda-corpo do píer GLB: trecho de madeira de 4 m nas
+      // bordas; seed 1 = ao longo de Z. O módulo tem trilhos nos
+      // dois lados (±x): desloca pra borda do prop e gira.
+      addAsset('pier', byKind('guarda-corpo').map(p => {
+        const alongZ = p.seed % 2 === 1;
+        const x = p.x * CS, z = p.z * CS;
+        return alongZ
+          ? { x: x - 1.92, y: 0, z, sx: 1, sy: 1, sz: 1 }
+          : { x, y: 0, z: z - 1.92, sx: 1, sy: 1, sz: 1, ry: Math.PI / 2 };
+      }), propShadow, 'guarda-corpo');
+      // Arbustos esparsos no parque (procedural, sem colisão).
       const parkCells: [number, number][] = [];
       for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++)
         if (localCell(x, z) === 'P') parkCells.push([x, z]);
-      addInst(this.arch.canopy, this.mats.bush, parkCells.length, set => {
-        for (const [x, z] of parkCells) {
-          const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
-          if (hash2(gx, gz, 14) > 0.18) continue;
-          const s = 0.7 + hash2(gx, gz, 16) * 0.7;
-          set((x + 0.5) * CS, s * 0.55, (z + 0.5) * CS, s, s * 0.7, s,
-            0, hash2(gx, gz, 22) * 6, 0, LEAF_COLORS[Math.floor(hash2(gx, gz, 24) * LEAF_COLORS.length)]);
-        }
-      });
+      const bushes: Place[] = [];
+      for (const [x, z] of parkCells) {
+        const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
+        if (hash2(gx, gz, 14) > 0.18) continue;
+        const s = 0.7 + hash2(gx, gz, 16) * 0.7;
+        bushes.push({
+          x: (x + 0.5) * CS, y: s * 0.55, z: (z + 0.5) * CS,
+          sx: s, sy: s * 0.7, sz: s, ry: hash2(gx, gz, 22) * 6,
+          color: LEAF_COLORS[Math.floor(hash2(gx, gz, 24) * LEAF_COLORS.length)],
+        });
+      }
+      addGeo(this.arch.canopy, this.mats.bush, bushes, propShadow, 'arbusto');
     }
     return { group, foodMeshes: [] };
   }

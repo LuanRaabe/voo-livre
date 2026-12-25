@@ -206,7 +206,7 @@ describe('pouso em telhado (build 12)', () => {
   };
   const chunk: ChunkData = {
     chunk: [6, 6], cells: 'S'.repeat(1024),
-    // Prédio 24x24 m, h 30, centrado em (52, 52); laje em 30,055 e parapeito em 30,425 (build 19).
+    // Prédio 24x24 m, h 30, centrado em (52, 52); laje em 30,055 e parapeito do kit em 30,665 (build 32).
     buildings: [{ x: 10, z: 10, w: 6, d: 6, h: 30, type: 'predio', palette: 0, roof: 'laje' }],
     // Barraca (poleiro) centrada em (16, 16), topo em 3,5.
     props: [{ kind: 'barraca', x: 4, z: 4, seed: 0 }],
@@ -250,7 +250,7 @@ describe('pouso em telhado (build 12)', () => {
     expect(s.y).toBeCloseTo(30.055 + STAND_HEIGHT, 5); // continua na laje, sem flutuar
   });
 
-  test('parapeito barra andando na laje, aceita pouso em cima e desce pra laje (build 19)', () => {
+  test('parapeito barra andando na laje, aceita pouso em cima e desce pra laje (builds 19/32)', () => {
     // Andando da laje em direção à borda leste (parapeito em x≈62,8):
     // para antes dele, não sobe andando nem cai pra fora.
     const s = newFlight(58, 30.055 + STAND_HEIGHT, 52, Math.PI / 2);
@@ -263,9 +263,9 @@ describe('pouso em telhado (build 12)', () => {
     // Descendo do voo sobre o parapeito: pousa no topo dele.
     const top = descend(62.8, 52, 38);
     expect(top.contact).toBe('land');
-    expect(top.surface).toBeCloseTo(30.425, 5);
+    expect(top.surface).toBeCloseTo(30.665, 5);
     // Do topo do parapeito andando pra dentro: desce pra laje.
-    const t = newFlight(62.8, 30.425 + STAND_HEIGHT, 52, -Math.PI / 2);
+    const t = newFlight(62.8, 30.665 + STAND_HEIGHT, 52, -Math.PI / 2);
     let m2: 'landed' | 'falling' = 'landed';
     for (let i = 0; i < 60 * 3; i++) m2 = stepGround(t, m2, 0, 1, collision, 1 / 60);
     expect(m2).toBe('landed');

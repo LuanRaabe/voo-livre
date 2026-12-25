@@ -7,7 +7,7 @@
 // sem deslocamento e métricas únicas vs renderizadas.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
-import { ASSET_NAMES } from '../src/assets/glbAssets';
+import { ASSET_NAMES, dequantizedFloatArray } from '../src/assets/glbAssets';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
 import { PED_CLIPS, pedestrianGroundShift, PED_FOOT_DORSIFLEX_DEG }
   from '../src/gameplay/pedestrianModel';
@@ -161,6 +161,24 @@ describe('GLBs das builds 30-31', () => {
         expect(Math.abs(shift), clip).toBeLessThan(0.2);
       }
     expect(Math.abs(pedestrianGroundShift('Idle_A', 0.5))).toBeLessThan(0.05);
+  });
+
+  test('build 35: desquantização antes de assar escala (píer em escada)', () => {
+    // Posição Int16 em mm: virar Float32 preserva o valor; assar
+    // 0,001 depois dá metros fracionários (2,07), não truncados.
+    const pos = dequantizedFloatArray(new Int16Array([2070, -850, 1833]), false);
+    expect(pos).toBeInstanceOf(Float32Array);
+    expect(pos[0] * 0.001).toBeCloseTo(2.07, 5);
+    expect(pos[1] * 0.001).toBeCloseTo(-0.85, 5);
+    expect(pos[2] * 0.001).toBeCloseTo(1.833, 5);
+    // Normal Int8 normalizado: desquantiza pra faixa -1..1.
+    const nor = dequantizedFloatArray(new Int8Array([127, -127, 0]), true);
+    expect(nor[0]).toBeCloseTo(1, 5);
+    expect(nor[1]).toBeCloseTo(-1, 5);
+    // E o caminho de extração usa a conversão antes do bake.
+    const src = readFileSync('src/assets/glbAssets.ts', 'utf8');
+    expect(src.indexOf('dequantizedFloatArray(attr.array'))
+      .toBeLessThan(src.indexOf('geo.applyMatrix4'));
   });
 
   test('píer e prédio: nós separados pro instancing/kit', () => {

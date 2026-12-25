@@ -106,14 +106,14 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 1
   },
   "pier": {
-    "tris": 534,
-    "bytes": 20812,
+    "tris": 570,
+    "bytes": 21536,
     "drawCalls": 2,
     "budget": 800,
     "variantBandRows": 1,
     "beforeTris": 0,
     "beforeChars": 0,
-    "uniqueTris": 534,
+    "uniqueTris": 570,
     "uniquePrimitives": 2
   },
   "predio": {

@@ -144,6 +144,30 @@ export function applyVariantUV(root: any, name: string, variant: number) {
   });
 }
 
+// Build 35 — causa raiz do "píer bugado" (e de todo prop
+// instanciado): a geometria quantizada do GLB guarda posição em
+// Int16 (mm) e normal em Int8 normalizado. Assar a escala 0,001
+// do nó com applyMatrix4 escreve de volta no MESMO typed array:
+// 2,07 m vira 2, 1,83 vira 1, -0,85 vira 0 — o deck virava
+// tábuas de 1 m em escada e o guarda-corpo uma parede de 1 m
+// dentro do deck. No debug o clone preserva a escala do nó e
+// renderiza certo; por isso debug lindo × jogo deformado.
+// Antes de assar, posição/normal viram Float32 (desquantizando
+// o normalizado); UV/COLOR seguem quantizados (shader lê).
+export function dequantizedFloatArray(array: ArrayLike<number>,
+                                      normalized: boolean): Float32Array {
+  const out = new Float32Array(array.length);
+  let div = 1;
+  if (normalized) {
+    if (array instanceof Int8Array) div = 127;
+    else if (array instanceof Uint8Array) div = 255;
+    else if (array instanceof Int16Array) div = 32767;
+    else if (array instanceof Uint16Array) div = 65535;
+  }
+  for (let i = 0; i < array.length; i++) out[i] = array[i] / div;
+  return out;
+}
+
 const geoCache = new Map<string, any>();
 // Geometria instanciável de um asset estático (chunks): extrai a
 // malha principal já com a escala do nó (0,001) assada e a variante
@@ -173,6 +197,13 @@ export function assetGeometry(name: string, variant = 0, meshName = ''): any {
     return geo;
   }
   const geo = mesh.geometry.clone();
+  for (const attrName of ['position', 'normal']) {
+    const attr = geo.attributes[attrName];
+    if (attr && !(attr.array instanceof Float32Array))
+      geo.setAttribute(attrName, new THREE.BufferAttribute(
+        dequantizedFloatArray(attr.array, !!attr.normalized),
+        attr.itemSize));
+  }
   loaded.scene.updateMatrixWorld(true);
   // Assa escala/rotação do nó, NÃO a translação: módulo de kit
   // (terreo/andar/topo do prédio) tem origem própria — a posição

@@ -527,14 +527,21 @@ def build_pier():
     longos. Runtime instancia por célula I e gira conforme a borda."""
     atlas = Atlas([[]])
     for name, color in [('plank', 0xb07a45), ('plankLight', 0xc98f57),
-                        ('plankDark', 0x8a5a33), ('post', 0x7a4e2a)]:
+                        ('plankDark', 0x9a6a3e), ('post', 0x7a4e2a)]:
         atlas.color(name, color)
     m = Mesh(ao_base=0.5, ao_top=1.4)
     rail = Mesh(ao_base=0.72, ao_top=2.2)
     planks = [atlas.uv_fixed(n) for n in ('plank', 'plankLight', 'plankDark')]
+    # Subdeck escuro sob as tábuas (build 35): fecha as frestas
+    # de 6 cm entre tábuas — sem ele via-se o chão/mar através
+    # do deck e as laterais das tábuas viravam faixas escuras.
+    m.box((0, 1.0, 0), (4.06, 0.1, 4.0), atlas.uv_fixed('post'))
     for i in range(7):  # tábuas ao longo de z
         x = -1.8 + i * 0.6
         m.box((x, 1.12, 0), (0.54, 0.16, 4.0), planks[i % 3])
+    # Fascia lateral: viga de borda legível de lado/de longe.
+    for x in (-2.02, 2.02):
+        m.box((x, 1.02, 0), (0.12, 0.34, 4.0), planks[1])
     for z in (-1.7, 0, 1.7):  # vigas transversais
         m.box((0, 0.94, z), (4.0, 0.2, 0.3), atlas.uv_fixed('post'))
     for x in (-1.7, 1.7):
@@ -546,13 +553,15 @@ def build_pier():
                atlas.uv_fixed('post'), seg=6)
         m.tube([(x, 0.0, 1.7), (x, 0.95, 0.2)], [0.09, 0.09],
                atlas.uv_fixed('post'), seg=6)
-    # guarda-corpo nos lados ±x (trilhos + montantes, topo ~2,3)
+    # guarda-corpo nos lados ±x (trilhos + montantes, topo ~2,4)
+    # Build 35: trilho superior mais largo/claro e montantes mais
+    # grossos pra ler de longe e contra o deck (mesma cor sumia).
     for x in (1.92,):  # um lado só: o jogo instancia por borda
-        rail.box((x, 2.22, 0), (0.14, 0.13, 4.0), planks[1])
-        rail.box((x, 1.78, 0), (0.1, 0.1, 4.0), planks[0])
+        rail.box((x, 2.24, 0), (0.2, 0.14, 4.0), planks[1])
+        rail.box((x, 1.8, 0), (0.12, 0.11, 4.0), planks[0])
         for z in (-1.9, -0.65, 0.65, 1.9):
-            rail.box((x, 1.72, z), (0.15, 1.05, 0.15), atlas.uv_fixed('post'))
-            rail.sphere((x, 2.32, z), (0.1, 0.08, 0.1), planks[2],
+            rail.box((x, 1.74, z), (0.18, 1.1, 0.18), atlas.uv_fixed('post'))
+            rail.sphere((x, 2.36, z), (0.12, 0.09, 0.12), planks[1],
                      seg=6, rings=3)
     return {'deck': m, 'guarda-corpo': rail}, atlas
 

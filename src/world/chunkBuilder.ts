@@ -78,12 +78,20 @@ export class ChunkBuilder {
       const cell = localCell(x, z);
       const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
       const px = x * S, pz = z * S;
-      g.drawImage(tiles[cell] || tiles.C, px, pz, S, S);
+      const n = charAt(gx, gz - 1), s2 = charAt(gx, gz + 1);
+      const w = charAt(gx - 1, gz), e = charAt(gx + 1, gz);
+      // Build 35: sob o deck do píer o chão é o que está embaixo
+      // dele (mar ou areia), não um tile marrom de "deck" a y=0 —
+      // era esse tile que preenchia o vão entre estacas e fazia
+      // o píer ler como massa sólida em escada.
+      const tile = cell === 'I'
+        ? ('M' === n || 'M' === s2 || 'M' === w || 'M' === e
+            ? tiles.M : tiles.A)
+        : tiles[cell] || tiles.C;
+      g.drawImage(tile, px, pz, S, S);
       const v = hash2(gx, gz, 1);
       g.fillStyle = v < 0.5 ? `rgba(60,50,30,${(0.5 - v) * 0.10})` : `rgba(255,255,240,${(v - 0.5) * 0.09})`;
       g.fillRect(px, pz, S, S);
-      const n = charAt(gx, gz - 1), s2 = charAt(gx, gz + 1);
-      const w = charAt(gx - 1, gz), e = charAt(gx + 1, gz);
       const info = net.infoAtCell(gx, gz);
 
       if (cell === 'V') {
@@ -169,11 +177,8 @@ export class ChunkBuilder {
         for (let i = 0; i < 3; i++)
           g.fillRect(px + hash2(gx, gz, 30 + i) * 12, pz + hash2(gx, gz, 40 + i) * 12, 2.4, 1.6);
       } else if (cell === 'I') {
-        // Tábuas do deck.
-        g.strokeStyle = 'rgba(90,55,30,.55)'; g.lineWidth = 1;
-        for (let i = 0; i <= S; i += 4) {
-          g.beginPath(); g.moveTo(px, pz + i); g.lineTo(px + S, pz + i); g.stroke();
-        }
+        // Nada desenhado: o deck é o GLB a 1,2 m; embaixo fica
+        // areia/mar (build 35).
       } else if (cell === 'E') {
         g.strokeStyle = 'rgba(150,95,55,.5)'; g.lineWidth = 1;
         g.strokeRect(px + 0.5, pz + 0.5, S - 1, S - 1);
@@ -236,7 +241,13 @@ export class ChunkBuilder {
     const pierCells: [number, number][] = [];
     for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) {
       const cell = localCell(x, z);
-      if (cell === 'M') waterCells.push([x, z]);
+      // Água animada também sob o deck sobre o mar (build 35):
+      // célula I encostada em M é píer sobre água, não sobre areia.
+      const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
+      const pierOverSea = cell === 'I' &&
+        (charAt(gx, gz - 1) === 'M' || charAt(gx - 1, gz) === 'M' ||
+         charAt(gx + 1, gz) === 'M');
+      if (cell === 'M' || pierOverSea) waterCells.push([x, z]);
       if (cell === 'A' && charAt(data.chunk[0] * CH + x, data.chunk[1] * CH + z - 1) === 'M')
         foamCells.push([x, z]);
       if (cell === 'I') pierCells.push([x, z]);
@@ -295,6 +306,22 @@ export class ChunkBuilder {
     addAsset('pier', pierCells.map(([x, z]) => ({
       x: (x + 0.5) * CS, y: 0, z: (z + 0.5) * CS, sx: 1, sy: 1, sz: 1,
     })), level >= 1, 'deck');
+    // Guarda-corpo do píer GLB em TODOS os anéis (build 35: no
+    // anel externo o píer era só uma faixa de deck sem borda).
+    // Trecho de 4 m nas bordas; seed 1 = ao longo de Z. O trilho
+    // do módulo fica em x=+1,92: desloca a instância pra borda
+    // do prop cair no trilho. Na borda norte (ao longo de X,
+    // ry=90°) o offset local +x gira pra -z, então a instância
+    // vai em z+1,92 — antes era z-1,92 e o trilho da ponta caía
+    // 3,84 m pra dentro do deck.
+    addAsset('pier', data.props.filter(p => p.kind === 'guarda-corpo')
+      .map(p => {
+        const alongZ = p.seed % 2 === 1;
+        const x = p.x * CS, z = p.z * CS;
+        return alongZ
+          ? { x: x - 1.92, y: 0, z, sx: 1, sy: 1, sz: 1 }
+          : { x, y: 0, z: z + 1.92, sx: 1, sy: 1, sz: 1, ry: Math.PI / 2 };
+      }), level === 2, 'guarda-corpo');
 
     // ---------- prédios: kit GLB (anel interno) / caixa LOD ----------
     // Footprint = retângulo de células C com recuo de 1,2 m do lote
@@ -418,16 +445,7 @@ export class ChunkBuilder {
       addAsset('lixeira', byKind('lixeira').map(p => ({
         x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
       })), propShadow);
-      // Guarda-corpo do píer GLB: trecho de madeira de 4 m nas
-      // bordas; seed 1 = ao longo de Z. O módulo tem trilhos nos
-      // dois lados (±x): desloca pra borda do prop e gira.
-      addAsset('pier', byKind('guarda-corpo').map(p => {
-        const alongZ = p.seed % 2 === 1;
-        const x = p.x * CS, z = p.z * CS;
-        return alongZ
-          ? { x: x - 1.92, y: 0, z, sx: 1, sy: 1, sz: 1 }
-          : { x, y: 0, z: z - 1.92, sx: 1, sy: 1, sz: 1, ry: Math.PI / 2 };
-      }), propShadow, 'guarda-corpo');
+      // (guarda-corpo do píer: fora deste bloco, todos os anéis)
       // Arbustos esparsos no parque (GLB, variante do atlas).
       const parkCells: [number, number][] = [];
       for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++)

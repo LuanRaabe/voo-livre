@@ -1,8 +1,9 @@
 // Câmera orbital (build 8): arrastar na área livre gira ao redor do
-// pássaro; pinça/roda = zoom; toque duplo reseta. O ângulo manual
-// fica onde o jogador deixou (build 41) — joystick/teclas de voo
-// nunca resetam a câmera. Joystick, botões, menu e pausa capturam
-// o próprio toque e nunca orbitam.
+// pássaro; pinça/roda = zoom; toque duplo reseta. Voando, o ângulo
+// manual fica onde o jogador deixou (build 41); pousado, vale
+// enquanto ele está parado e realinha pras costas ao voltar a
+// andar (build 42, no FollowCamera). Joystick, botões, menu e
+// pausa capturam o próprio toque e nunca orbitam.
 import type { FollowCamera } from './followCamera';
 
 export function setupOrbitControls(opts: {

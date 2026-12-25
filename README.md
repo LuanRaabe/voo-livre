@@ -71,8 +71,10 @@ pacote npm instalado — nenhum caminho externo de máquina é necessário.
   `F2` menu de debug de modelos e animações.
 - **Pousado:** `W` anda para frente, `S` ré. Parado por 2 minutos o pássaro dorme
   (sai Zzz); qualquer comando acorda.
-- **Câmera:** arrastar na área livre orbita ao redor do pássaro; roda/pinça dá zoom;
-  toque duplo reseta.
+- **Câmera:** arrastar na área livre orbita ao redor do pássaro e o ângulo fica
+  onde o jogador deixar voando (build 41); pousado e parado também fica, mas ao
+  voltar a andar no chão ela realinha suavemente pras costas do pássaro, com o
+  zoom preservado (build 42). Roda/pinça dá zoom; toque duplo reseta.
 - **Celular:** joystick virtual + botões Asa / Cocô / Pouso / Mergulho.
 
 ## Estrutura do código

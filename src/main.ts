@@ -901,6 +901,12 @@ function render(dt: number, alpha = 1) {
   followCam.update(dt, { x: rx, y: ry, z: rz }, rHeading, rPitch, flight.speed,
     mode === 'landed' || mode === 'falling', {
       now: simTime,
+      // Build 42: andando no chão (comando do jogador, não os
+      // passinhos do pouso nem o agachamento da decolagem), a
+      // câmera volta pras costas; voando ou parado, fica onde
+      // o jogador deixou (build 41).
+      walking: mode === 'landed' && takeoff.phase !== 'crouch' &&
+        (Math.abs(input.walk) > 0.12 || Math.abs(input.turn) > 0.12),
       groundAt: (x, z) => collision!.surfaceAt(x, z, flight.y + 6),
     });
   sound.setWind(flight.speed, mode !== 'landed');

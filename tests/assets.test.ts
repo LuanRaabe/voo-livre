@@ -86,7 +86,7 @@ describe('GLBs das builds 30-31', () => {
         expect(m.tris, name).toBe(m.uniqueTris);
         expect(m.drawCalls, name).toBe(m.uniquePrimitives);
       }
-      expect(m.tris, name).toBeLessThanOrEqual(m.budget);
+      expect(m.tris, name).toBeLessThanOrEqual(m.budget!);
       expect(gltf.extras.tris, name).toBe(m.tris);
     }
   });

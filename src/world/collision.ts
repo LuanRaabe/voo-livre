@@ -143,7 +143,7 @@ export class Collision {
   // empurrão); entrando pela lateral abaixo do topo é parede.
   resolveFlightSurface(
     p: { x: number; y: number; z: number }, prevY: number, radius: number,
-  ): { contact: SurfaceContact; surface: number; hit: boolean } {
+  ): { contact: SurfaceContact; surface: number; hit: boolean; hitNormal: { nx: number; nz: number } | null } {
     const surface = this.surfaceAt(p.x, p.z, Math.max(prevY, p.y));
     const contact = classifySurfaceContact(prevY, p.y, surface);
     if (contact === 'land')

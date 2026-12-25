@@ -326,6 +326,166 @@ PED_CLASS_ROWS = {'shirt': 0, 'shirtDark': 1, 'shorts': 2, 'shortsDark': 3,
                   'skin': 4, 'skinDark': 5, 'hair': 6, 'flipflop': 7,
                   'emblem': 8, 'emblemCore': 9}
 PED_FIXED = {'dark': 0x2b2118, 'teeth': 0xffffff, 'eye': 0x2b2118}
+# Build 38 — marcha humana + textura suave do pedestre.
+# Diagnóstico medido (simulação de skinning do GLB build 37):
+# o calcanhar da sola era pesado 77–100% no osso calf (auto-skin
+# do afk.ai num corpo chibi com o tornozelo no meio do pé), então
+# a dorsiflexão da build 25 levantava só a ponta e o calcanhar
+# seguia a canela: andado digitígrado ("minotauro"), calcanhar a
+# 13–25 cm do chão em contato. Além disso a passada era curta
+# (span do pé 0,30 m, velocidade natural ~0,35 m/s) contra
+# translação de rua de 1,1–2,1 m/s com cadência limitada a 2,4×:
+# o pé patinava ~1 m/s. Correção assada no GLB (debug = jogo):
+# re-skin do pé (sola inteira em foot/ball), amplitude de coxa
+# maior e joelho contido, tronco ereto, braço centrado e
+# grounding por fase na translação da pelvis. O runtime só casa
+# a cadência com a velocidade da rua (PED_CLIP_SPEED).
+PED_SCALE = 1.73 / 1.987 * 0.95          # igual pedestrianModel.ts
+PED_Y_OFFSET = 0.998 * PED_SCALE + 0.105
+# fator = extrapola a rotação a partir do repouso; offset = graus
+# em X local pós-multiplicados (pitch). Só clips de marcha/idle.
+PED_GAIT = {
+    'Walk': dict(thigh=1.75, calf=0.72, foot=-10, arm=14),
+    'Walk_Female': dict(thigh=1.60, calf=0.80, foot=-8, arm=14,
+                        spine=8),
+    'Jog': dict(thigh=1.35, calf=0.88, foot=-6, arm=10, spine=-8),
+    'Idle_A': dict(foot=-12),
+    'Idle_Subtle': dict(foot=-12),
+    'Idle_TalkingPhone': dict(foot=-12),
+    'Sitting_Idle': dict(foot=-6),
+    'Rest Pose': dict(),
+}
+PED_GROUNDED = {'Walk', 'Walk_Female', 'Jog', 'Idle_A',
+                'Idle_Subtle', 'Idle_TalkingPhone', 'Rest Pose'}
+
+
+def _qmul(a, b):
+    x1, y1, z1, w1 = a
+    x2, y2, z2, w2 = b
+    return np.array([w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                     w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+                     w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+                     w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2])
+
+
+def _slerp(a, b, t):
+    d = float(np.dot(a, b))
+    if d < 0:
+        b, d = -b, -d
+    if d > 0.9995:
+        r = a + t * (b - a)
+        return r / np.linalg.norm(r)
+    th = math.acos(max(-1.0, min(1.0, d)))
+    s = math.sin(th)
+    return (math.sin((1 - t) * th) * a + math.sin(t * th) * b) / s
+
+
+def _quat_mat(q):
+    x, y, z, w = q
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w),
+         2 * (x * z + y * w), 0],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z),
+         2 * (y * z - x * w), 0],
+        [2 * (x * z - y * w), 2 * (y * z + x * w),
+         1 - 2 * (x * x + y * y), 0],
+        [0, 0, 0, 1]], dtype=float)
+
+
+def ped_gradient_atlas(rows):
+    """Atlas 512² do pedestre (build 38): mesma grade 16×16 e
+    faixa de variantes (coluna = roupa, deslocar U troca), mas
+    cada célula é pintada com gradiente de verdade — luz no topo,
+    sombra embaixo, detalhe por classe (tecido, mechas, emblema
+    radial, brilho do olho). O UV é contínuo dentro da célula
+    (ped_uv), então a cor interpola suave pela superfície em vez
+    de um ponto chapado por triângulo (builds 30–37: 12 UVs
+    distintos no arquivo inteiro)."""
+    from PIL import ImageDraw
+    size, cell = 512, 32
+    img = Image.new('RGB', (size, size), (52, 58, 64))
+    px = img.load()
+
+    def rgb(c):
+        return ((c >> 16) & 255, (c >> 8) & 255, c & 255)
+
+    def paint(col, row, base, kind):
+        br, bg, bb = rgb(base)
+        for yy in range(cell):
+            v = yy / (cell - 1)          # 0 topo, 1 base da célula
+            for xx in range(cell):
+                u = xx / (cell - 1)
+                # luz cilíndrica: centro claro, bordas (laterais
+                # do corpo) mais escuras
+                k = 1.16 - 0.42 * v - 0.20 * abs(u - 0.5) * 2
+                if kind in ('shirt', 'shirtDark'):
+                    k *= 1.0 + 0.035 * math.sin(v * 44)   # tecido
+                    if v > 0.88:
+                        k *= 0.82                          # barra
+                elif kind in ('shorts', 'shortsDark'):
+                    k *= 1.0 + 0.03 * math.sin(u * 40)
+                    if v > 0.9:
+                        k *= 0.85
+                elif kind == 'hair':
+                    k = 1.28 - 0.55 * v - 0.14 * abs(u - 0.5) * 2
+                    k *= 1.0 + 0.10 * math.sin((u * 3 + v) * 22)
+                elif kind in ('skin', 'skinDark'):
+                    k = 1.13 - 0.30 * v - 0.16 * abs(u - 0.5) * 2
+                elif kind == 'flipflop':
+                    k = 1.12 - 0.38 * v
+                    if 0.42 < v < 0.58:
+                        k *= 1.18                          # tira
+                elif kind in ('emblem', 'emblemCore'):
+                    d = math.hypot(u - 0.5, v - 0.5) * 2
+                    k = 1.22 - 0.45 * d
+                    if kind == 'emblem' and d > 0.82:
+                        k *= 0.8                           # anel
+                elif kind == 'eye':
+                    d = math.hypot(u - 0.38, v - 0.32)
+                    k = 0.55 + 2.4 * math.exp(-d * d * 38)  # brilho
+                elif kind == 'teeth':
+                    k = 1.0 - 0.18 * v
+                px[col * cell + xx, row * cell + yy] = tuple(
+                    max(0, min(255, round(c * k))) for c in (br, bg, bb))
+
+    kinds = sorted(PED_CLASS_ROWS, key=PED_CLASS_ROWS.get)
+    for row, colors in enumerate(rows):
+        for col, color in enumerate(colors):
+            paint(col, row, color, kinds[row])
+    for col, (name, color) in enumerate(PED_FIXED.items()):
+        paint(col, len(rows), color, name)
+    from io import BytesIO
+    buf = BytesIO()
+    img.save(buf, 'PNG', optimize=True)
+    return buf.getvalue()
+
+
+def ped_uv(p, cls, y_ranges):
+    """UV contínuo dentro da célula da classe (build 38): U pelo
+    ângulo ao redor do corpo (frente/costas no centro claro da
+    célula, laterais nas bordas escuras), V pela altura dentro da
+    faixa da classe. Emblema usa x/y locais (gradiente radial)."""
+    if cls in PED_CLASS_ROWS:
+        row = PED_CLASS_ROWS[cls]
+        col = 0
+    else:
+        row = len(PED_CLASS_ROWS)
+        col = list(PED_FIXED).index(cls)
+    if cls in ('emblem', 'emblemCore'):
+        u_loc = 0.5 + max(-0.42, min(0.42, p[0] * 1.7))
+        t = (p[1] - y_ranges[cls][0]) / max(
+            y_ranges[cls][1] - y_ranges[cls][0], 1e-6)
+        v_loc = 0.92 - 0.84 * max(0.0, min(1.0, t))
+    elif cls == 'eye':
+        u_loc = 0.5 + max(-0.4, min(0.4, p[0] * 1.2))
+        v_loc = 0.5 - max(-0.4, min(0.4, (p[1] - 0.37) * 2.2))
+    else:
+        ang = math.atan2(p[0], p[2]) if abs(p[0]) + abs(p[2]) > 1e-6 else 0
+        u_loc = 0.5 + 0.42 * math.sin(ang)
+        lo, hi = y_ranges.get(cls, (-1.0, 1.0))
+        t = (p[1] - lo) / max(hi - lo, 1e-6)
+        v_loc = 0.92 - 0.84 * max(0.0, min(1.0, t))
+    return ((col + u_loc) / 16, (row + v_loc) / 16)
 
 
 def _b64arr(b64, code):
@@ -360,6 +520,28 @@ def build_pedestrian(target=2200):
     # não degeneradas desalinhava depois de remover duplicatas e
     # pintava pele/cabelo/roupa nas faces erradas.
     kept_classes = classes[source_rows]
+    # Re-skin do pé (build 38): abaixo do tornozelo a sola inteira
+    # pertence a foot/ball (calcanhar incluso), com blend pra calf
+    # só no topo do pé. Sem isto o calcanhar seguia a canela e o
+    # pedestre andava na ponta do pé feito minotauro.
+    bone_idx = {b[0]: i for i, b in enumerate(bones)}
+    wfull = attrs['weights']
+    for side in 'lr':
+        fj = bone_idx['foot_' + side]
+        bj = bone_idx['ball_' + side]
+        cj = bone_idx['calf_' + side]
+        m = ((nv[:, 0] > 0) if side == 'l' else (nv[:, 0] < 0)) \
+            & (nv[:, 1] < -0.80)
+        for i in np.flatnonzero(m):
+            y, z = nv[i, 1], nv[i, 2]
+            bw = min(1.0, max(0.0, (z - 0.02) / 0.16)) * 0.85
+            cw = min(1.0, max(0.0, (y + 0.90) / 0.10)) * 0.55
+            fw = max(0.0, 1.0 - bw - cw)
+            wfull[i, :] = 0
+            wfull[i, fj] = fw
+            wfull[i, bj] = bw
+            wfull[i, cj] = cw
+            wfull[i] /= wfull[i].sum()
     # deduplica cantos por (vértice, classe) como o runtime antigo
     corner_map = {}
     pos, cls_list, joint_list, weight_list, index = [], [], [], [], []
@@ -381,8 +563,7 @@ def build_pedestrian(target=2200):
     base_normals = smooth_normals(nv, nt)
     normals = np.array([base_normals[vi] for (vi, _c) in
                         sorted(corner_map, key=lambda k: corner_map[k])])
-    # atlas: faixa de variantes (12 roupas) + fixas
-    from glblib import Atlas
+    # atlas com gradiente (build 38): faixa de variantes + fixas
     rows = []
     for cls in sorted(PED_CLASS_ROWS, key=PED_CLASS_ROWS.get):
         colors = []
@@ -409,17 +590,9 @@ def build_pedestrian(target=2200):
             elif cls == 'emblemCore':
                 colors.append(0x2456a6 if green else 0xf7f3e8)
         rows.append(colors)
-    atlas = Atlas(rows)
-    for name, color in PED_FIXED.items():
-        atlas.color(name, color)
+    atlas_png = ped_gradient_atlas(rows)
     palette_names = [p['name'] for p in data['palette']]
-    uv = []
-    for ci in cls_list:
-        name = palette_names[ci]
-        if name in PED_CLASS_ROWS:
-            uv.append(atlas.uv_variant(PED_CLASS_ROWS[name]))
-        else:
-            uv.append(atlas.uv_fixed(name))
+    cls_names = [palette_names[ci] for ci in cls_list]
     ao = np.clip(0.8 + 0.2 * (pos[:, 1] + 1.0) / 2.0, 0.72, 1.0)
 
     # olhos e sobrancelhas como geometria skinned no osso head
@@ -440,10 +613,10 @@ def build_pedestrian(target=2200):
             m = _world[b[1]] @ m
         _world.append(m)
     head_world = _world[head_idx]
-    extra_pos, extra_nor, extra_uv, extra_ao = [], [], [], []
+    extra_pos, extra_nor, extra_cls, extra_ao = [], [], [], []
     extra_j, extra_w, extra_idx = [], [], []
 
-    def add_ellipsoid(center, radii, quat, uv_cell):
+    def add_ellipsoid(center, radii, quat, cls_name):
         # transforma local do pipeline (posição+quaternion no head);
         # aqui gera em espaço do modelo: aplica só a rotação ao redor
         # do centro (o centro já vem em espaço do modelo).
@@ -470,7 +643,7 @@ def build_pedestrian(target=2200):
                 n = n / (np.linalg.norm(n) or 1)
                 extra_pos.append(wp)
                 extra_nor.append(n)
-                extra_uv.append(uv_cell)
+                extra_cls.append(cls_name)
                 extra_ao.append(1.0)
                 extra_j.append([head_idx, 0, 0, 0])
                 extra_w.append([1.0, 0, 0, 0])
@@ -483,16 +656,33 @@ def build_pedestrian(target=2200):
                 extra_idx.extend([a, c, b, b, c, d])
 
     for e in data['eyes']:
-        add_ellipsoid(e[:3], (0.046, 0.064, 0.028), e[3:],
-                      atlas.uv_fixed('eye'))
+        add_ellipsoid(e[:3], (0.046, 0.064, 0.028), e[3:], 'eye')
     for e in data['brows']:
-        add_ellipsoid(e[:3], (0.055, 0.012, 0.014), e[3:],
-                      atlas.uv_variant(PED_CLASS_ROWS['hair']))
+        add_ellipsoid(e[:3], (0.055, 0.012, 0.014), e[3:], 'hair')
     offset = len(pos)
     pos = np.vstack([pos, np.array(extra_pos)])
     normals = np.vstack([normals, np.array(extra_nor)])
-    uv = uv + extra_uv
+    cls_names = cls_names + extra_cls
     ao = np.concatenate([ao, np.array(extra_ao)])
+    # UV contínuo por vértice dentro da célula da classe (build 38)
+    y_ranges = {}
+    for cls in set(cls_names):
+        ys = pos[[i for i, c in enumerate(cls_names) if c == cls], 1]
+        y_ranges[cls] = (float(ys.min()), float(ys.max()))
+    uv = [ped_uv(pos[i], cls_names[i], y_ranges)
+          for i in range(len(pos))]
+    # COLOR_0 = AO × tint suave (bochecha rosada, variação do cabelo)
+    colors = []
+    for i in range(len(pos)):
+        r = gch = bch = float(ao[i])
+        if cls_names[i] in ('skin', 'skinDark'):
+            d = math.hypot(abs(pos[i, 0]) - 0.30, pos[i, 1] - 0.22,
+                           pos[i, 2] - 0.30)
+            blush = max(0.0, 1.0 - d / 0.22) * 0.35
+            r *= 1.0 + blush * 0.55
+            gch *= 1.0 - blush * 0.25
+            bch *= 1.0 - blush * 0.30
+        colors.append((min(1.0, r), min(1.0, gch), min(1.0, bch)))
     joint_list = joint_list + extra_j
     weight_list = weight_list + extra_w
     index = index + [i + offset for i in extra_idx]
@@ -516,10 +706,12 @@ def build_pedestrian(target=2200):
         world_mats.append(m)
     ibm = np.array([np.linalg.inv(m).T.flatten() for m in world_mats])
 
-    w = GlbWriter(atlas.png())
+    w = GlbWriter(atlas_png,
+                  generator='voo-livre assets-pipeline (build 38)',
+                  min_filter=9987)  # textura contínua: mip ligado
     mesh_idx, tris_out = w.add_mesh(
         'pedestre', [tuple(p) for p in pos],
-        [tuple(p) for p in normals], uv, list(ao), index,
+        [tuple(p) for p in normals], uv, colors, index,
         joints=[tuple(int(j) for j in row) for row in joint_list],
         weights=[tuple(float(x) for x in row) for row in weight_list],
         quantized=False)
@@ -539,55 +731,208 @@ def build_pedestrian(target=2200):
     mesh_node = w.add_node('pedestre', mesh=mesh_idx, skin=0,
                            children=[bone_nodes[0]])
 
-    # clips do AFK -> animações glTF (tempos ms, quats/trans int16)
+    # clips do AFK corrigidos (build 38) -> animações glTF.
+    # Fatores/offsets de PED_GAIT por osso; grounding medido por
+    # simulação de skinning da sola e assado na translação da
+    # pelvis (eixo local z = cima). Sem correção em runtime.
     times = _b64arr(data['timesB64'], 'H').astype(float) / 1000.0
     quats = _b64arr(data['quatsB64'], 'h').astype(float) / 32767.0
     trans = _b64arr(data['transB64'], 'h').astype(float) / 1000.0
-    for clip in data['clips']:
-        samplers, channels = [], []
+    rest_q = [np.array(b[5:9], dtype=float) for b in bones]
+    rest_q = [q / np.linalg.norm(q) for q in rest_q]
+    ibm_mats = [np.linalg.inv(m) for m in world_mats]
+    sole_idx = np.flatnonzero(pos[:, 1] < -0.90)
+    joint_arr = np.array(joint_list)
+    weight_arr = np.array(weight_list, dtype=float)
+    natural_speed = {}
+
+    def corrected_clip(clip):
+        """(duração, {osso: (tempos, quats)}, trans pelvis|None)"""
+        gait = PED_GAIT.get(clip['name'], {})
+        factor, offset = {}, {}
+        for side in 'lr':
+            if 'thigh' in gait:
+                factor[bone_idx['thigh_' + side]] = gait['thigh']
+            if 'calf' in gait:
+                factor[bone_idx['calf_' + side]] = gait['calf']
+            if 'foot' in gait:
+                offset[bone_idx['foot_' + side]] = gait['foot']
+            if 'arm' in gait:
+                offset[bone_idx['upperarm_' + side]] = gait['arm']
+        if 'spine' in gait:
+            # spine_01 nem sempre é animado; o offset vai no 02
+            offset[bone_idx['spine_02']] = gait['spine']
+        rot, dur = {}, 0.0
         for bone, t_start, q_start, count in clip['rot']:
-            t_acc = w.add_accessor(
-                w.add_view(times[t_start:t_start + count]
-                           .astype('<f4').tobytes()),
-                5126, count, 'SCALAR',
-                minmax=([float(times[t_start])],
-                        [float(times[t_start + count - 1])]))
+            ts = times[t_start:t_start + count].copy()
             q = quats[q_start * 4:(q_start + count) * 4].reshape(-1, 4)
-            q = q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)
+            q = q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True),
+                               1e-9)
+            if bone in factor:
+                q = np.array([_slerp(rest_q[bone], row, factor[bone])
+                              for row in q])
+            if bone in offset:
+                oq = np.array([math.sin(math.radians(offset[bone]) / 2),
+                               0, 0,
+                               math.cos(math.radians(offset[bone]) / 2)])
+                q = np.array([_qmul(row, oq) for row in q])
+            q = q / np.linalg.norm(q, axis=1, keepdims=True)
+            rot[bone] = (ts, q)
+            dur = max(dur, float(ts[-1]))
+        tr = None
+        if clip.get('trans'):
+            bone, t_start, tr_start, count = clip['trans']
+            tr = (bone, times[t_start:t_start + count].copy(),
+                  trans[tr_start * 3:(tr_start + count) * 3]
+                  .reshape(-1, 3).copy())
+            dur = max(dur, float(tr[1][-1]))
+        return dur, rot, tr
+
+    def sample_rot(rot, bone, t, dur):
+        if bone not in rot:
+            return rest_q[bone]
+        ts, q = rot[bone]
+        t = t % dur if dur > 0 else 0
+        i = int(np.searchsorted(ts, t)) - 1
+        i = max(0, min(i, len(ts) - 2))
+        u = (t - ts[i]) / max(ts[i + 1] - ts[i], 1e-9)
+        return _slerp(q[i], q[i + 1], min(1.0, max(0.0, u)))
+
+    def sample_trans(tr, t, dur):
+        bone, ts, vals = tr
+        t = t % dur if dur > 0 else 0
+        i = int(np.searchsorted(ts, t)) - 1
+        i = max(0, min(i, len(ts) - 2))
+        u = min(1.0, max(0.0, (t - ts[i]) / max(ts[i + 1] - ts[i], 1e-9)))
+        return vals[i] * (1 - u) + vals[i + 1] * u
+
+    def pose_sole(dur, rot, tr, t):
+        """(menor y da sola, z dos pés) em metros de mundo."""
+        world = []
+        for i, b in enumerate(bones):
+            m = _quat_mat(sample_rot(rot, i, t, dur))
+            m[:3, 3] = b[2:5]
+            if tr and tr[0] == i:
+                m[:3, 3] = sample_trans(tr, t, dur)
+            if parents[i] >= 0:
+                m = world[parents[i]] @ m
+            world.append(m)
+        sm = np.array([world[j] @ ibm_mats[j] for j in range(nb)])
+        ph = np.hstack([pos[sole_idx],
+                        np.ones((len(sole_idx), 1))])
+        out = np.zeros((len(sole_idx), 3))
+        for k in range(4):
+            out += weight_arr[sole_idx, k:k + 1] * np.einsum(
+                'nij,nj->ni', sm[joint_arr[sole_idx, k]], ph)[:, :3]
+        sole_y = float(out[:, 1].min()) * PED_SCALE + PED_Y_OFFSET
+        foot_z = {side: float(world[bone_idx['foot_' + side]][2, 3])
+                  * PED_SCALE for side in 'lr'}
+        # sola por pé (contato p/ velocidade natural)
+        sole_side = {}
+        for side in 'lr':
+            m = (pos[sole_idx, 0] > 0) if side == 'l' \
+                else (pos[sole_idx, 0] < 0)
+            sole_side[side] = float(out[m, 1].min()) * PED_SCALE \
+                + PED_Y_OFFSET
+        return sole_y, foot_z, sole_side
+
+    for clip in data['clips']:
+        dur, rot, tr = corrected_clip(clip)
+        # grounding + velocidade natural medidos no ciclo
+        n_samp = 96
+        sole = []
+        foot_z = {'l': [], 'r': []}
+        sole_side = {'l': [], 'r': []}
+        for s_i in range(n_samp):
+            sy, fz, ss = pose_sole(dur, rot, tr, dur * s_i / n_samp)
+            sole.append(sy)
+            for side in 'lr':
+                foot_z[side].append(fz[side])
+                sole_side[side].append(ss[side])
+        if clip['name'] in ('Walk', 'Walk_Female', 'Jog'):
+            vels = []
+            for side in 'lr':
+                z = np.array(foot_z[side])
+                vel = np.abs(np.diff(np.append(z, z[0]))) / (dur / n_samp)
+                contact = np.array(sole_side[side]) < 0.035
+                if contact.sum() > 4:
+                    vels.append(float(np.median(vel[contact])))
+            natural_speed[clip['name']] = round(float(np.mean(vels)), 3)
+        shift = np.zeros(n_samp)
+        if clip['name'] in PED_GROUNDED:
+            raw = np.array([min(0.09, max(-0.07, -sy + 0.004))
+                            if sy < 0.06 else np.nan for sy in sole])
+            if np.isnan(raw).all():
+                raw[:] = 0
+            else:  # voo (jog): interpola circular entre contatos
+                idx = np.arange(n_samp)
+                good = ~np.isnan(raw)
+                raw = np.interp(idx, np.concatenate(
+                    [idx[good] - n_samp, idx[good], idx[good] + n_samp]),
+                    np.tile(raw[good], 3))
+            for _ in range(3):  # suaviza circular
+                raw = (np.roll(raw, 1) + 2 * raw + np.roll(raw, -1)) / 4
+            shift = raw * 0.85  # grounding sem bob exagerado
+        samplers, channels = [], []
+        for bone, (ts, q) in rot.items():
+            t_acc = w.add_accessor(
+                w.add_view(ts.astype('<f4').tobytes()),
+                5126, len(ts), 'SCALAR',
+                minmax=([float(ts[0])], [float(ts[-1])]))
             q_acc = w.add_accessor(
-                w.add_view(q.astype('<f4').tobytes()), 5126, count, 'VEC4')
+                w.add_view(q.astype('<f4').tobytes()), 5126, len(ts),
+                'VEC4')
             samplers.append({'input': t_acc, 'output': q_acc,
                              'interpolation': 'LINEAR'})
             channels.append({'sampler': len(samplers) - 1,
                              'target': {'node': bone_nodes[bone],
                                         'path': 'rotation'}})
-        if clip.get('trans'):
-            bone, t_start, tr_start, count = clip['trans']
-            t_acc = w.add_accessor(
-                w.add_view(times[t_start:t_start + count]
-                           .astype('<f4').tobytes()),
-                5126, count, 'SCALAR',
-                minmax=([float(times[t_start])],
-                        [float(times[t_start + count - 1])]))
-            tr = trans[tr_start * 3:(tr_start + count) * 3]
-            tr_acc = w.add_accessor(
-                w.add_view(tr.astype('<f4').tobytes()), 5126, count, 'VEC3')
-            samplers.append({'input': t_acc, 'output': tr_acc,
-                             'interpolation': 'LINEAR'})
-            channels.append({'sampler': len(samplers) - 1,
-                             'target': {'node': bone_nodes[bone],
-                                        'path': 'translation'}})
+        # translação da pelvis reamostrada com o grounding assado
+        pelvis = bone_idx['pelvis']
+        n_keys = 49
+        key_t = np.linspace(0, dur, n_keys)
+        key_v = []
+        for t in key_t:
+            if tr:
+                v = sample_trans(tr, t % dur if dur else 0, dur).copy()
+            else:
+                v = np.array(bones[pelvis][2:5], dtype=float)
+            phase = (t / dur) if dur else 0
+            x = phase * n_samp
+            i0 = int(x) % n_samp
+            u = x - int(x)
+            v[2] += (shift[i0] * (1 - u)
+                     + shift[(i0 + 1) % n_samp] * u) / PED_SCALE
+            key_v.append(v)
+        key_v = np.array(key_v)
+        t_acc = w.add_accessor(
+            w.add_view(key_t.astype('<f4').tobytes()),
+            5126, n_keys, 'SCALAR',
+            minmax=([0.0], [float(dur)]))
+        tr_acc = w.add_accessor(
+            w.add_view(key_v.astype('<f4').tobytes()), 5126, n_keys,
+            'VEC3')
+        samplers.append({'input': t_acc, 'output': tr_acc,
+                         'interpolation': 'LINEAR'})
+        channels.append({'sampler': len(samplers) - 1,
+                         'target': {'node': bone_nodes[pelvis],
+                                    'path': 'translation'}})
         w.animations.append({'name': clip['name'], 'samplers': samplers,
                              'channels': channels})
-    w.extras = {'build': 31, 'tris': tris_out, 'drawCalls': 1,
-                'atlas': '256x256 paleta, 12 roupas por coluna',
-                'ao': 'COLOR_0 assado por vértice',
-                'variantBandRows': atlas.band,
+    print('pedestre velocidade natural (m/s):', natural_speed)
+    w.extras = {'build': 38, 'tris': tris_out, 'drawCalls': 1,
+                'atlas': '512x512 gradiente por classe, UV contínuo, '
+                         '12 roupas por coluna',
+                'ao': 'COLOR_0 AO x tint por vértice',
+                'variantBandRows': len(PED_CLASS_ROWS),
                 'clips': [c['name'] for c in data['clips']],
+                'naturalSpeed': natural_speed,
+                'gait': 're-skin do pé (sola em foot/ball), passada '
+                        'ampliada, tronco ereto, grounding assado',
                 'route': f'decimação cluster {before} -> {tris_out} tri, '
-                         'rig/clips AFK preservados, classes por '
-                         'face original sem deslocamento'}
+                         'rig AFK 66 juntas, clips corrigidos e '
+                         'textura suave (build 38)'}
     return w, mesh_node, {'tris': tris_out, 'before': before,
                           'verts': len(pos), 'drawCalls': 1,
-                          'variantBandRows': atlas.band,
+                          'variantBandRows': len(PED_CLASS_ROWS),
                           'clips': [c['name'] for c in data['clips']]}

@@ -58,6 +58,10 @@ function loadOne(name: string): Promise<void> {
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const mat of mats) {
             if (!mat || !mat.map) continue;
+            // Pedestre (build 38) tem textura contínua com
+            // gradiente: mip é o certo pra ele, não o ponto de
+            // paleta dos outros assets.
+            if (name === 'pedestre') continue;
             mat.map.minFilter = THREE.LinearFilter;
             mat.map.generateMipmaps = false;
             mat.map.needsUpdate = true;

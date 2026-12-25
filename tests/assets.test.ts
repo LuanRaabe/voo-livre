@@ -9,7 +9,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 import { ASSET_NAMES, dequantizedFloatArray } from '../src/assets/glbAssets';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
-import { PED_CLIPS, pedestrianGroundShift, PED_FOOT_DORSIFLEX_DEG }
+import { PED_CLIPS, PED_CLIP_SPEED, pedestrianClipRate }
   from '../src/gameplay/pedestrianModel';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 
@@ -100,7 +100,9 @@ describe('GLBs das builds 30-31', () => {
       const { gltf } = parseGlb(name);
       expect(gltf.samplers?.length, name).toBeGreaterThan(0);
       for (const s of gltf.samplers)
-        expect(s.minFilter, name).toBe(9729);
+        // Pedestre (build 38): textura contínua com gradiente,
+        // mip ligado (9987). Resto: ponto de paleta, sem mip.
+        expect(s.minFilter, name).toBe(name === 'pedestre' ? 9987 : 9729);
     }
   });
 
@@ -146,21 +148,62 @@ describe('GLBs das builds 30-31', () => {
     }
   });
 
-  test('pedestre: rig, 8 clips, grounding e dorsiflexão da build 25', () => {
-    const { gltf } = parseGlb('pedestre');
+  test('pedestre build 38: rig, 8 clips, marcha e textura suave', () => {
+    const { buf, gltf } = parseGlb('pedestre');
     expect(gltf.skins[0].joints.length).toBe(66);
     const clipNames = gltf.animations.map((a: any) => a.name);
     expect(clipNames).toEqual(PED_CLIPS.map(c => c.name));
     for (const clip of ['Walk', 'Walk_Female', 'Jog', 'Idle_A'])
       expect(clipNames).toContain(clip);
-    expect(PED_FOOT_DORSIFLEX_DEG).toBe(-12);
-    for (const clip of ['Walk', 'Walk_Female', 'Jog'])
-      for (let i = 0; i <= 20; i++) {
-        const shift = pedestrianGroundShift(clip, i / 20);
-        expect(Number.isFinite(shift), clip).toBe(true);
-        expect(Math.abs(shift), clip).toBeLessThan(0.2);
-      }
-    expect(Math.abs(pedestrianGroundShift('Idle_A', 0.5))).toBeLessThan(0.05);
+    expect(gltf.extras.build).toBe(38);
+    // Velocidade natural assada no GLB = constante do runtime,
+    // e a cadência casa rua × clip (pé em contato sem patinar).
+    expect(gltf.extras.naturalSpeed).toEqual(PED_CLIP_SPEED);
+    expect(pedestrianClipRate('Walk', PED_CLIP_SPEED.Walk)).toBeCloseTo(1);
+    expect(pedestrianClipRate('Jog', PED_CLIP_SPEED.Jog * 1.4))
+      .toBeCloseTo(1.4);
+    expect(pedestrianClipRate('Idle_A', 2)).toBe(1);
+    // Textura de verdade: UV contínuo (antes: 12 UVs distintos,
+    // um ponto de paleta por triângulo) e atlas 512² com gradiente.
+    const prim = gltf.meshes[0].primitives[0];
+    const uv = readAccessor(buf, gltf, prim.attributes.TEXCOORD_0)
+      .map(([u, v]) => [u / 65535, v / 65535]);
+    const distinct = new Set(uv.map(([u, v]) =>
+      u.toFixed(4) + ',' + v.toFixed(4)));
+    expect(distinct.size).toBeGreaterThan(500);
+    const index = readAccessor(buf, gltf, prim.indices).map(r => r[0]);
+    let varying = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const a = uv[index[i]], b = uv[index[i + 1]], c = uv[index[i + 2]];
+      if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) +
+          Math.abs(a[0] - c[0]) + Math.abs(a[1] - c[1]) > 0.002)
+        varying++;
+    }
+    expect(varying / (index.length / 3)).toBeGreaterThan(0.85);
+    // Re-skin do pé: sola (y de repouso < -0,93) pesada em
+    // foot/ball, não na panturrilha (causa do andar minotauro).
+    const pos = readAccessor(buf, gltf, prim.attributes.POSITION);
+    const joints = readAccessor(buf, gltf, prim.attributes.JOINTS_0);
+    const weights = readAccessor(buf, gltf, prim.attributes.WEIGHTS_0);
+    const jointNames = gltf.skins[0].joints.map(
+      (j: number) => gltf.nodes[j].name);
+    let sole = 0, calfHeavy = 0;
+    pos.forEach((p, i) => {
+      if (p[1] >= -0.93) return;
+      sole++;
+      let calfW = 0;
+      joints[i].forEach((j, k) => {
+        if (jointNames[j].startsWith('calf')) calfW += weights[i][k] / 255;
+      });
+      if (calfW > 0.5) calfHeavy++;
+    });
+    expect(sole).toBeGreaterThan(20);
+    expect(calfHeavy).toBe(0);
+    // Grounding assado: todo clip tem canal de translação da pelvis.
+    for (const anim of gltf.animations) {
+      const paths = anim.channels.map((c: any) => c.target.path);
+      expect(paths, anim.name).toContain('translation');
+    }
   });
 
   test('build 35: desquantização antes de assar escala (píer em escada)', () => {
@@ -214,9 +257,10 @@ describe('GLBs das builds 30-31', () => {
     // Build 30 pintava ave por vértice e o triângulo interpolava
     // UV atravessando o atlas; pedestre deslocava as classes.
     // Build 31: cada face orgânica usa uma célula só.
+    // Pedestre saiu daqui na build 38: UV contínuo com
+    // gradiente (teste próprio acima), não ponto por face.
     for (const name of ['pombo', 'corvo', 'gaivota',
-                        'pombo-lod', 'corvo-lod', 'gaivota-lod',
-                        'pedestre']) {
+                        'pombo-lod', 'corvo-lod', 'gaivota-lod']) {
       const { buf, gltf } = parseGlb(name);
       const prim = gltf.meshes[0].primitives[0];
       const uv = readAccessor(buf, gltf, prim.attributes.TEXCOORD_0);

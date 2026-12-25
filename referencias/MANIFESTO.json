@@ -365,6 +365,11 @@
   "sha256": "588ce4c748ca6d07af24680f079d5f49df9a2699b35709987dbcd0a0f844175b"
  },
  {
+  "arquivo": "build38/pedestre.glb",
+  "bytes": 250680,
+  "sha256": "a405c77ce54ff98d6638a8522a004124a4fd7a0eff99203496a1455128458020"
+ },
+ {
   "arquivo": "carro-hunyuan-34.glb",
   "bytes": 180836,
   "sha256": "3928ea693ce1f155d0700f6bb5b4f02fec6e59ef1facd1c8d063ffd5ec726568"
@@ -823,6 +828,11 @@
   "arquivo": "preview-build36-rodas.png",
   "bytes": 29104,
   "sha256": "c9b08e4b4bdd0f28e3c7b5c5aa14db76c0626c1c2fa3278d3f9aa63bc971774d"
+ },
+ {
+  "arquivo": "preview-build38-pedestre.png",
+  "bytes": 717861,
+  "sha256": "b7ab6608b4e778f39b9d0a04986bcd949b155b8128739daa037d746aef14fcd3"
  },
  {
   "arquivo": "preview-skin-pescoco-34.png",

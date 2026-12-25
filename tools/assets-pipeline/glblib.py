@@ -368,8 +368,12 @@ class GlbWriter:
     (posição int16 em mm + escala 0,001 no nó, como o carro) e
     malhas com skin em float (escala no nó quebraria o bind)."""
 
-    def __init__(self, atlas_png, generator='voo-livre assets-pipeline (build 31)'):
+    def __init__(self, atlas_png, generator='voo-livre assets-pipeline (build 31)',
+                 min_filter=9729):
         self.atlas_png = atlas_png
+        # 9729 Linear sem mip (UV pontual de paleta); 9987 com mip
+        # só pra textura contínua (pedestre build 38).
+        self.min_filter = min_filter
         self.generator = generator
         self.chunks = []
         self.buffer_views = []
@@ -431,8 +435,11 @@ class GlbWriter:
         uv = b''.join(struct.pack(
             '<2H', *(max(0, min(65535, round(v * 65535))) for v in t))
             for t in uvs)
-        col = b''.join(bytes([max(0, min(255, round(c * 255)))] * 3)
-                       for c in colors)
+        # colors: AO escalar ou tupla RGB (AO × tint, build 38)
+        col = b''.join(bytes(
+            [max(0, min(255, round(v * 255))) for v in
+             (c if isinstance(c, (tuple, list)) else (c, c, c))])
+            for c in colors)
         if n > 65535 or max(index) > 65535:
             idx = struct.pack('<%dI' % len(index), *index)
             idx_comp = 5125
@@ -510,7 +517,7 @@ class GlbWriter:
             # face no jogo (de longe/no celular, a face tem poucos
             # px e a borda domina). Sem mip, a cor da célula sai
             # pura em qualquer distância, igual ao debug de perto.
-            'samplers': [{'magFilter': 9729, 'minFilter': 9729,
+            'samplers': [{'magFilter': 9729, 'minFilter': self.min_filter,
                           'wrapS': 33071, 'wrapT': 33071}],
             'bufferViews': self.buffer_views,
             'accessors': self.accessors,

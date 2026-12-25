@@ -1,18 +1,15 @@
 // Pedestres perto do jogador (pool + despawn por distância). A rota
 // é o grafo da grid v2 (pedestrianRoutes.ts): calçada S, parque P,
 // areia A, píer I, especial E e travessia só sobre X.
-// Modelo gerado (build 14, Hunyuan3D simplificado/pintado em
-// propModels.ts): 1,73 m, variantes por repintura de classes
-// (camiseta/bermuda/pele/cabelo/chinelo). Build 23: no jogo ele
-// anda com o rig/clips do afk.ai (Walk/Walk_Female/Jog/Idle_A,
-// src/afk/, pisada corrigida na build 25) sobre o modelo
-// ORIGINAL completo; o balanço por
-// código (pedestrianWalkPose) ficou só pra comparação no debug
-// e pro pulinho do "levou cocô".
+// Modelo gerado (Hunyuan3D) com rig/clips do afk.ai, 1,73 m,
+// 12 roupas por coluna do atlas. Build 38: marcha humana e
+// textura suave assadas no GLB (pedestrianModel.ts); o balanço
+// por código (pedestrianWalkPose) ficou só pro pulinho do
+// "levou cocô".
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
 import { PedestrianWalker, CrossingPosition } from './pedestrianRoutes';
-import { createPedestrianGlb, type PedestrianModel } from './pedestrianModel';
+import { createPedestrianGlb, pedestrianClipRate, type PedestrianModel } from './pedestrianModel';
 export const PEDESTRIAN_HEIGHT = 1.73;
 export const PEDESTRIAN_RADIUS = 0.38;
 // Combos fechados de repintura (cache de geometria limitado).
@@ -65,8 +62,6 @@ interface Ped {
   afk: PedestrianModel; walkClip: string; mode: string; animAcc: number;
   variant: number;
 }
-const clamp = (v: number, a: number, b: number) =>
-  Math.max(a, Math.min(b, v));
 export class Pedestrians {
   peds: Ped[] = [];
   group = new THREE.Group();
@@ -113,14 +108,12 @@ export class Pedestrians {
           mode === 'splat' ? 'Idle_A'
             : mode === 'scared' ? 'Jog' : p.walkClip, 0.22);
       }
-      // Cadência casada com a velocidade da rota (perna curta =
-      // passo curto; sem isto o pé desliza demais ou vira
-      // corrida de desenho animado).
-      p.afk.player.rate = mode === 'scared'
-        ? clamp(w.speed * 3 / 1.6, 1.4, 2.8)
-        : mode === 'walk'
-          ? clamp(w.speed * (w.crossing ? 1.25 : 1) / 0.8, 1.2, 2.4)
-          : 1;
+      // Cadência casada com a velocidade da rota pela velocidade
+      // natural do clip (build 38): o pé em contato não patina.
+      const streetSpeed = w.speed * (mode === 'scared' ? 3
+        : w.crossing ? 1.25 : 1);
+      p.afk.player.rate = mode === 'splat' ? 1
+        : pedestrianClipRate(p.afk.player.clipName, streetSpeed);
       // LOD de animação: perto todo frame, longe em passos
       // acumulados (pose pula um tico, mas ninguém vê a 100 m).
       p.animAcc += dt;

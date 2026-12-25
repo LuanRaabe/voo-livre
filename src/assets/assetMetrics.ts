@@ -221,7 +221,7 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
       "Sitting_Idle",
       "Rest Pose"
     ],
-    "bytes": 179316,
+    "bytes": 250680,
     "budget": 2500,
     "beforeTris": 10000,
     "beforeChars": 0,

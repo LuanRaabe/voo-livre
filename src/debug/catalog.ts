@@ -209,9 +209,11 @@ const glbModels: DebugModel[] = [
     id: 'pedestre', name: 'Pedestre', group: 'Veículos e pessoas',
     origin: 'GLB decimado + rig/clips do afk.ai (build 30)',
     kind: 'pedestrian', sourceId: 'pedestre',
-    note: '1,73 m, 12 roupas por coluna do atlas. Walk/Walk_Female/Jog/' +
-      'Idle_A andam no jogo com a pisada corrigida da build 25 ' +
-      '(dorsiflexão de 12° + grounding por fase). ' + metricsNote('pedestre'),
+    note: '1,73 m, 12 roupas por coluna do atlas com gradiente e UV ' +
+      'contínuo (build 38). Marcha humana assada nos clips: sola ' +
+      'inteira no chão, passada ampliada, grounding por fase; no ' +
+      'jogo a cadência casa com a velocidade da rua. ' +
+      metricsNote('pedestre'),
     animations: PED_CLIPS.map(c => ({
       id: c.name, name: c.name, duration: c.duration,
       description: c.name === 'Walk' || c.name === 'Walk_Female'

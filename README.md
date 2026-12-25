@@ -23,7 +23,9 @@ testes e servidor local. Sem framework de UI e sem engine extra.
   em pedestre/carro, pedestres, tráfego com freio em zebra, bandos de bots,
   save por cidade, áudio procedural, pausa e controles touch (joystick + botões).
 - **Fonte única de modelos:** jogo e menu de debug consomem os **mesmos 33 GLBs**
-  (atlas de paleta 256², AO em `COLOR_0`, variantes por coluna do atlas). Procedurais
+  (atlas de paleta 256², AO em `COLOR_0`, variantes por coluna do atlas). O
+  pedestre (build 38) tem atlas 512² com gradiente e UV contínuo, marcha humana
+  assada nos clips (sola inteira no chão, cadência casada com a rua). Procedurais
   só em efeitos (cocô/splash, penas, Zzz, água/espuma e chão).
 
 ## Rodando do zero

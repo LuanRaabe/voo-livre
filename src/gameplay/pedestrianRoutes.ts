@@ -23,7 +23,9 @@ export class PedestrianWalker {
   crossings = 0;        // travessias completadas (teste/telemetria)
 
   constructor(private net: StreetNetwork, private rng: () => number = Math.random) {
-    this.speed = 1.1 + rng() * 1.0;
+    // Ritmo de passeio (build 38): com a passada corrigida, a
+    // cadência casa sem virar perna de desenho animado.
+    this.speed = 0.85 + rng() * 0.45;
   }
 
   get crossing(): boolean {

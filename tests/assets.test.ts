@@ -181,6 +181,24 @@ describe('GLBs das builds 30-31', () => {
       .toBeLessThan(src.indexOf('geo.applyMatrix4'));
   });
 
+  test('build 36: roda instanciada não assa escala no Int16 (carro sem roda)', () => {
+    // A roda do GLB é Int16 em mm (±348): scale(0,001) direto no
+    // array inteiro truncava tudo pra 0 e a roda sumia no tráfego.
+    const { gltf } = parseGlb('carro');
+    const wheelNode = gltf.nodes.find((n: any) => n.name === 'roda-dir-frente');
+    const prim = gltf.meshes[wheelNode.mesh].primitives[0];
+    const pos = gltf.accessors[prim.attributes.POSITION];
+    expect(pos.componentType).toBe(5122); // Int16
+    expect(pos.max[1]).toBeGreaterThan(300); // raio em mm, < 1 m
+    expect(new Int16Array([pos.max[1]])[0] * 0.001).toBeLessThan(1);
+    // O caminho do jogo reusa assetGeometry (desquantiza antes do
+    // bake, build 35) e nenhum scale(0,001) sobrou no fonte ativo.
+    const cars = readFileSync('src/gameplay/cars.ts', 'utf8');
+    expect(cars).toContain("assetGeometry('carro', 0, 'roda-dir-frente')");
+    for (const f of ['src/gameplay/cars.ts', 'src/assets/glbAssets.ts'])
+      expect(readFileSync(f, 'utf8'), f).not.toContain('.scale(0.001');
+  });
+
   test('píer e prédio: nós separados pro instancing/kit', () => {
     const pier = parseGlb('pier').gltf;
     const pierNames = pier.nodes.map((n: any) => n.name);

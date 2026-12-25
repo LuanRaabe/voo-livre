@@ -178,10 +178,12 @@ export function assetGeometry(name: string, variant = 0, meshName = ''): any {
   if (cached) return cached;
   const loaded = cache.get(name);
   if (!loaded) {
+    // Sem cachear: se chamarem antes do preload terminar, o
+    // placeholder não pode ficar grudado pra sessão inteira
+    // (build 36: roda do carro usa este caminho).
     const geo = new THREE.BoxGeometry(1, 1, 1);
     geo.translate(0, 0.5, 0);
     geo.userData.shared = true;
-    geoCache.set(key, geo);
     return geo;
   }
   let mesh: any = null;

@@ -7,7 +7,7 @@
 // separadas girando instanciadas. O Hunyuan embutido saiu.
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
-import { cloneAsset, assetMaterial } from '../assets/glbAssets';
+import { cloneAsset, assetMaterial, assetGeometry } from '../assets/glbAssets';
 import { CarState, spawnCar, stepCar, CAR_HEIGHT, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
 // Mesma ordem das colunas do atlas do GLB (vermelho vivo primeiro).
@@ -78,23 +78,17 @@ export function spinCarWheels(group: any, spin: number) {
   });
 }
 // Geometria da roda pra InstancedMesh do jogo (escala do nó assada).
-let wheelGeoCache: any = null;
+// Build 36 — causa raiz dos "carros sem roda": este era o último
+// caminho que assava a escala 0,001 direto na geometria clonada,
+// cuja posição é Int16 em mm (roda: ±348). scale() escreve de
+// volta no MESMO typed array inteiro: 0,348 trunca pra 0 e todos
+// os vértices colapsam num ponto — roda invisível no tráfego,
+// perfeita no debug (clone preserva a escala do nó). Mesma
+// família do píer (build 35); a correção é reusar assetGeometry,
+// que desquantiza pra Float32 antes de assar escala/rotação do nó
+// (sem translação: a instância posiciona cada roda).
 export function carWheelGeometry(): any {
-  if (wheelGeoCache) return wheelGeoCache;
-  const scene = cloneAsset('carro');
-  let wheel: any = null;
-  scene.traverse((o: any) => {
-    if (!wheel && o.isMesh && o.name.startsWith('roda-')) wheel = o;
-  });
-  if (!wheel) {
-    wheelGeoCache = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12);
-    wheelGeoCache.rotateZ(Math.PI / 2);
-  } else {
-    wheelGeoCache = wheel.geometry.clone();
-    wheelGeoCache.scale(0.001, 0.001, 0.001);
-  }
-  wheelGeoCache.userData.shared = true;
-  return wheelGeoCache;
+  return assetGeometry('carro', 0, 'roda-dir-frente');
 }
 export interface BirdNear { x: number; y: number; z: number; landed: boolean; }
 export class Cars {
@@ -108,6 +102,7 @@ export class Cars {
     // distância percorrida.
     this.wheels = new THREE.InstancedMesh(
       carWheelGeometry(), assetMaterial('carro'), count * 4);
+    this.wheels.name = 'carro:rodas'; // contável no probe
     this.wheels.castShadow = true;
     this.wheels.frustumCulled = false;
     this.wheels.count = 0;

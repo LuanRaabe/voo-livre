@@ -1,7 +1,7 @@
 // Pedestres perto do jogador (pool + despawn por distância). A rota
 // é o grafo da grid v2 (pedestrianRoutes.ts): calçada S, parque P,
 // areia A, píer I, especial E e travessia só sobre X.
-// Modelo gerado (Hunyuan3D) refeito na build 39: textura
+// Modelo gerado (Hunyuan3D) refeito na build 39, ossos refeitos na build 40: textura
 // pintada, rig próprio de 19 ossos e clips autorais de marcha
 // humana assados no GLB (pedestrianModel.ts); o balanço
 // por código (pedestrianWalkPose) ficou só pro pulinho do

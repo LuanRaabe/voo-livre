@@ -207,7 +207,7 @@ const glbModels: DebugModel[] = [
   },
   {
     id: 'pedestre', name: 'Pedestre', group: 'Veículos e pessoas',
-    origin: 'Base Hunyuan refeito: textura pintada + rig/clips próprios (build 39)',
+    origin: 'Base Hunyuan refeito: textura pintada + rig/clips próprios (builds 39-40)',
     kind: 'pedestrian', sourceId: 'pedestre',
     note: '1,73 m, textura pintada sobre a superfície (rosto, ' +
       'cabelo, emblema), 12 roupas em tiles 512². Marcha humana ' +

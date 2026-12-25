@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pedestre refeito do zero (build 39).
+"""Pedestre refeito do zero (build 39, ossos refeitos na build 40).
 
 Luan rejeitou o pedestre das builds 30-38: "não está com textura
 sobre, está com os polígonos pintados... as animações empurram a
@@ -32,6 +32,20 @@ abaixados, sem UV/rig/textura):
   sola plana em contato (calcanhar→ponta), tronco ereto,
   grounding calculado por FK e assado na pelvis, velocidade
   natural medida do pé em contato pra cadência da rua.
+
+Build 40 (Luan: "com braços abertos ele parece uma pipa pq
+parte do braço ficou pra trás"): a classificação por limiar
+de |x| cortava o braço no comprimento (metade interna do
+antebraço/mão = "tronco", peso de coluna) e os pesos
+gaussianos vazavam entre ossos vizinhos (antebraço 0,43 no
+braço, upperarm na lateral da camisa = membrana). Agora a
+parte do corpo sai da menor distância com sinal a cápsulas/
+elipsoides, o peso anda pelo eixo de cada membro com
+transição estreita na junta, tronco não tem peso de braço e
+braço não tem peso de coluna; a folha de fusão braço×corpo é
+cortada, podada e os buracos tampados por parte. Textura,
+12 roupas, clips e marcha da build 39 mantidos (grounding
+re-assado com os pesos novos, sola plana medida igual).
 """
 import json
 import math
@@ -98,19 +112,87 @@ def read_acc(gltf, bin_, i):
 REGIONS = ['head', 'torso', 'shorts', 'arm_l', 'arm_r', 'leg_l', 'leg_r']
 
 
+def _ellipsoid_sd(p, center, radii):
+    """Distância com sinal aproximada a um elipsoide (negativo
+    dentro). Superfície da própria parte ≈ 0; parte vizinha,
+    separada pelo vão do base, fica positiva."""
+    q = (np.array(p, dtype=float) - np.array(center)) / np.array(radii)
+    return (np.linalg.norm(q) - 1.0) * min(radii)
+
+
+def _capsule_sd(p, chain, radii):
+    """Distância com sinal à cápsula de uma cadeia de juntas
+    (ombro→cotovelo→pulso→ponta, quadril→joelho→tornozelo→ponta)."""
+    p = np.array(p, dtype=float)
+    best = 1e9
+    for (a, b), r in zip(zip(chain, chain[1:]), radii):
+        a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+        ab = b - a
+        t = float(np.clip((p - a) @ ab / max(ab @ ab, 1e-9), 0, 1))
+        best = min(best, float(np.linalg.norm(p - (a + t * ab))) - r)
+    return best
+
+
+def _arm_chain(side):
+    s = 1 if side == 'l' else -1
+    # ponta dos dedos curva pra frente (+z) no base: sem o
+    # último segmento a frente dos dedos caía na bermuda e
+    # virava tira azul pendurada ao lado do corpo (build 40)
+    return [(s * 0.33, 0.10, -0.01), (s * 0.46, -0.20, 0.0),
+            (s * 0.50, -0.46, 0.03), (s * 0.51, -0.60, 0.06),
+            (s * 0.46, -0.66, 0.16)]
+
+
+def _leg_chain(side):
+    s = 1 if side == 'l' else -1
+    return [(s * 0.17, -0.40, 0.0), (s * 0.19, -0.70, 0.01),
+            (s * 0.20, -0.90, 0.02), (s * 0.20, -0.97, 0.26)]
+
+
 def region_of(p):
-    x, y, z = p
-    if y > 0.26 or (y > 0.20 and abs(x) < 0.30):
-        return 'head'
-    if y < -0.60 and 0.04 < abs(x) < 0.42:
-        return 'leg_l' if x > 0 else 'leg_r'
-    # braço desce afastando do corpo: limiar de |x| cresce pra baixo
-    # (senão a lateral da bermuda vira "braço" e espeta no skinning)
-    if abs(x) > 0.335 + max(0.0, -y - 0.05) * 0.28 and -0.72 < y < 0.18:
-        return 'arm_l' if x > 0 else 'arm_r'
-    if y < -0.40 and abs(x) <= 0.36:
-        return 'shorts'
-    return 'torso'
+    """Parte do corpo pela menor distância com sinal às formas
+    implícitas (elipsoides do tronco/cabeça/bermuda, cápsulas dos
+    membros). Build 40: a classificação antiga por limiar de |x|
+    cortava o braço no comprimento — a metade interna do
+    antebraço/mão virava "tronco", ganhava peso de coluna e
+    ficava pra trás com o braço aberto (a "pipa" do Luan).
+    Pela cápsula, o braço inteiro é braço e a lateral da camisa
+    inteira é tronco; a fronteira cai no vão entre os dois."""
+    scores = {
+        # viés da cabeça: fronteira cabeça×tronco tem que cair
+        # no pescoço, não atravessar o queixo em zig-zague de
+        # triângulos com textura/normal de cada lado (build 40)
+        'head': _ellipsoid_sd(p, (0.0, 0.60, 0.0),
+                              (0.40, 0.42, 0.40)) - 0.05,
+        'torso': _ellipsoid_sd(p, (0.0, -0.08, 0.0), (0.39, 0.32, 0.26)),
+        'shorts': _ellipsoid_sd(p, (0.0, -0.52, 0.0), (0.40, 0.17, 0.23)),
+        'arm_l': _capsule_sd(p, _arm_chain('l'), (0.115, 0.095, 0.09, 0.08)),
+        'arm_r': _capsule_sd(p, _arm_chain('r'), (0.115, 0.095, 0.09, 0.08)),
+        'leg_l': _capsule_sd(p, _leg_chain('l'), (0.145, 0.11, 0.10)),
+        'leg_r': _capsule_sd(p, _leg_chain('r'), (0.145, 0.11, 0.10)),
+    }
+    return min(scores, key=scores.get)
+
+
+def _majority_labels(labels, tris, rounds=2):
+    """Limpeza dos rótulos de parte na malha original: vértice
+    isolado de outra parte (ruído da distância implícita dentro
+    da mão/bermuda) vira a parte dos vizinhos. Sem isso, o corte
+    das pontes separava ilhas (fragmento azul flutuando ao lado
+    da bermuda) e a fronteira serrilhava a lateral da camisa."""
+    from collections import Counter
+    adj = [set() for _ in range(len(labels))]
+    for a, b, c in tris:
+        adj[a].update((b, c)); adj[b].update((a, c)); adj[c].update((a, b))
+    labels = list(labels)
+    for _ in range(rounds):
+        out = []
+        for i, nb in enumerate(adj):
+            votes = Counter(labels[j] for j in nb)
+            votes[labels[i]] += 2
+            out.append(votes.most_common(1)[0][0])
+        labels = out
+    return labels
 
 
 def build_mesh(target=2300):
@@ -119,9 +201,17 @@ def build_mesh(target=2300):
     verts = read_acc(gltf, bin_, prim['attributes']['POSITION']).astype(float)
     tris = read_acc(gltf, bin_, prim['indices']).ravel().reshape(-1, 3)
     tris = tris.astype(np.int64)
-    partition = np.array([REGIONS.index(region_of(p)) for p in verts])
-    nv, nt, _attrs, _inv, _src = decimate_to(
+    labels = _majority_labels([region_of(p) for p in verts], tris)
+    partition = np.array([REGIONS.index(r) for r in labels])
+    nv, nt, _attrs, inverse, _src = decimate_to(
         verts, tris, target, {}, partition=partition)
+    # rótulo do vértice decimado = maioria do cluster original
+    from collections import Counter
+    regs = []
+    for ci in range(len(nv)):
+        members = [labels[j] for j in np.flatnonzero(inverse == ci)]
+        regs.append(Counter(members).most_common(1)[0][0]
+                    if members else region_of(nv[ci]))
     # Taubin: tira espinho da decimação sem encolher a silhueta.
     adj = [set() for _ in range(len(nv))]
     for a, b, c in nt:
@@ -139,7 +229,6 @@ def build_mesh(target=2300):
     # corta triângulos-ponte da fusão do Hunyuan (mão encostada na
     # bermuda, coxa na coxa): sem isso o skinning vira membrana
     # quando o braço levanta. O buraco fica escondido no contato.
-    regs = [region_of(p) for p in nv]
     keep = []
     for tri in nt:
         rs = {regs[vi] for vi in tri}
@@ -147,14 +236,148 @@ def build_mesh(target=2300):
         leg = any(r.startswith('leg') for r in rs)
         if arm and (leg or 'shorts' in rs or 'head' in rs):
             continue
-        if arm and 'torso' in rs and nv[tri].mean(axis=0)[1] < -0.35:
+        # braço×tronco só é superfície contínua na axila/ombro
+        # (y > -0,06); abaixo disso é ponte da fusão mão/antebraço
+        # encostado na lateral da camisa — corta, senão vira a
+        # membrana da pipa quando o braço abre (build 40)
+        if arm and 'torso' in rs and nv[tri].mean(axis=0)[1] < -0.06:
             continue
         if 'leg_l' in rs and 'leg_r' in rs:
             continue
         keep.append(tri)
     dropped = len(nt) - len(keep)
-    print(f'pedestre: {dropped} triângulos-ponte cortados')
-    return verts, tris, nv, np.array(keep)
+    # poda o resto da folha de fusão: triângulo pendurado por uma
+    # borda só (>=2 arestas livres) é tira solta entre braço e
+    # corpo, não superfície de nenhuma parte. Repete até sumir,
+    # porque podar expõe a próxima fileira da tira.
+    peeled = 0
+    while True:
+        from collections import Counter as _C
+        counts = _C()
+        for tri in keep:
+            for a, b in ((tri[0], tri[1]), (tri[1], tri[2]),
+                         (tri[2], tri[0])):
+                counts[tuple(sorted((int(a), int(b))))] += 1
+        def free_edges(tri):
+            return sum(1 for a, b in ((tri[0], tri[1]),
+                       (tri[1], tri[2]), (tri[2], tri[0]))
+                       if counts[tuple(sorted((int(a), int(b))))] == 1)
+        # cabeça/perna fora da poda: ela comia o queixo e a
+        # tampa em leque facetava a mandíbula (build 40)
+        def peelable(t):
+            from collections import Counter as _CC
+            region = _CC(regs[v] for v in t).most_common(1)[0][0]
+            return region.startswith('arm') or region in (
+                'torso', 'shorts')
+        survivors = [t for t in keep
+                     if free_edges(t) < 2 or not peelable(t)]
+        if len(survivors) == len(keep):
+            break
+        peeled += len(keep) - len(survivors)
+        keep = survivors
+    # ilhas desconectadas pelo corte (fragmento de bermuda/mão
+    # que só se ligava pela ponte) saem inteiras: fragmento
+    # flutuando é pior que o buraquinho no contato
+    keep = np.array(keep)
+    parent = list(range(len(nv)))
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for a, b, c in keep:
+        parent[find(b)] = find(a)
+        parent[find(c)] = find(a)
+    from collections import defaultdict
+    comp = defaultdict(int)
+    for tri in keep:
+        comp[find(tri[0])] += 1
+    main = max(comp, key=comp.get)
+    islands = sum(v for k, v in comp.items() if k != main)
+    keep = np.array([t for t in keep if find(t[0]) == main])
+    # fecha os buracos que o corte abriu (a folha de fusão era a
+    # única superfície entre braço e corpo; cortada, sobra fenda
+    # na parte interna do braço, na lateral da camisa e na
+    # bermuda). Tampa em leque por parte e faixa de altura: o
+    # centróide entra como vértice da parte, então peso e UV da
+    # tampa seguem a parte (braço gira com o braço, lateral fica
+    # no tronco) — sem membrana e sem fenda visível.
+    from collections import Counter as _Counter
+    edge_count = _Counter()
+    edge_dir = {}
+    edge_region = {}
+    for tri in keep:
+        region = _Counter(regs[vi] for vi in tri).most_common(1)[0][0]
+        for a, b in ((tri[0], tri[1]), (tri[1], tri[2]),
+                     (tri[2], tri[0])):
+            key = tuple(sorted((int(a), int(b))))
+            edge_count[key] += 1
+            edge_dir[key] = (int(a), int(b))
+            edge_region[key] = region
+    groups = {}
+    for key, count in edge_count.items():
+        if count != 1:
+            continue
+        a, b = edge_dir[key]
+        region = edge_region[key]
+        band = int(math.floor(((nv[a][1] + nv[b][1]) / 2) / 0.18))
+        groups.setdefault((region, band), []).append((a, b))
+    # cada componente conexa de bordas ganha sua tampa: juntar
+    # bordas soltas (frente e costas da bermuda) num centróide só
+    # criava uma tira pendurada ao lado do corpo
+    split_groups = []
+    for (region, _band), edges in sorted(groups.items()):
+        by_vertex = {}
+        for ei, (a, b) in enumerate(edges):
+            by_vertex.setdefault(a, []).append(ei)
+            by_vertex.setdefault(b, []).append(ei)
+        seen = set()
+        for ei in range(len(edges)):
+            if ei in seen:
+                continue
+            stack, comp = [ei], []
+            while stack:
+                u = stack.pop()
+                if u in seen:
+                    continue
+                seen.add(u)
+                comp.append(edges[u])
+                for v in edges[u]:
+                    stack.extend(by_vertex.get(v, []))
+            split_groups.append((region, comp))
+    cap_tris = []
+    nv_list = [row for row in nv]
+    for region, edges in split_groups:
+        if len(edges) < 3 or region == 'head':
+            continue
+        pts = np.array([nv[v] for e in edges for v in e])
+        center = pts.mean(axis=0)
+        if center[1] > 0.10:
+            continue  # pescoço/queixo: buraco escondido sob a
+            # mandíbula; tampa ali facetava o queixo (build 40)
+        if region.startswith('arm'):
+            side = 1 if region == 'arm_l' else -1
+            axis = np.array([side * 0.47, center[1], 0.02])
+            center = center + (axis - center) * 0.25
+        elif region.startswith('leg'):
+            side = 1 if region == 'leg_l' else -1
+            axis = np.array([side * 0.19, center[1], 0.01])
+            center = center + (axis - center) * 0.25
+        else:  # tronco/bermuda/cabeça: tampa um pouco pra dentro
+            center = center * np.array([0.88, 1.0, 0.88])
+        ci = len(nv_list)
+        nv_list.append(center)
+        regs.append(region)
+        for a, b in edges:
+            cap_tris.append([ci, b, a])
+    if cap_tris:
+        nv = np.array(nv_list)
+        keep = np.vstack([keep, np.array(cap_tris)])
+    print(f'pedestre: {dropped} triângulos-ponte cortados, '
+          f'{peeled} de tira podados, '
+          f'{islands} triângulos-ilha removidos, '
+          f'{len(cap_tris)} triângulos de tampa nos buracos')
+    return verts, tris, nv, keep, regs
 
 
 # ---------------------------------------------------------------- esqueleto
@@ -183,123 +406,151 @@ BONES = [
     ('toe_r', 17, (-0.20, -0.96, 0.17)),
 ]
 BONE_IDX = {b[0]: i for i, b in enumerate(BONES)}
-# segmento de influência de cada osso (junta -> ponto final)
-SEG_END = {
-    'pelvis': (0.0, -0.20, 0.0), 'spine': (0.0, 0.02, 0.0),
-    'chest': (0.0, 0.16, 0.0), 'neck': (0.0, 0.28, 0.0),
-    'head': (0.0, 0.80, 0.0),
-    'upperarm_l': (0.46, -0.20, 0.0), 'forearm_l': (0.50, -0.46, 0.03),
-    'hand_l': (0.51, -0.66, 0.04),
-    'upperarm_r': (-0.46, -0.20, 0.0), 'forearm_r': (-0.50, -0.46, 0.03),
-    'hand_r': (-0.51, -0.66, 0.04),
-    'thigh_l': (0.19, -0.70, 0.01), 'calf_l': (0.20, -0.90, 0.02),
-    'foot_l': (0.20, -0.97, 0.17), 'toe_l': (0.20, -0.98, 0.28),
-    'thigh_r': (-0.19, -0.70, 0.01), 'calf_r': (-0.20, -0.90, 0.02),
-    'foot_r': (-0.20, -0.97, 0.17), 'toe_r': (-0.20, -0.98, 0.28),
-}
-SEG_R = {'pelvis': 0.20, 'spine': 0.26, 'chest': 0.28, 'neck': 0.16,
-         'head': 0.34}
+def _sstep(a, b, x):
+    """Smoothstep 0..1 de a pra b (a>b inverte, pra faixas que
+    descem, ex.: barra da bermuda)."""
+    t = min(1.0, max(0.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
 
 
-def _seg_dist(p, a, b):
-    a, b = np.array(a), np.array(b)
-    ab = b - a
-    t = np.clip(((p - a) @ ab) / max(ab @ ab, 1e-9), 0, 1)
-    return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+def _axial(p, chain):
+    """Comprimento de arco do ponto projetado na cadeia de
+    juntas + comprimentos acumulados de cada segmento. É a
+    coordenada que manda no peso do membro: quem está antes do
+    cotovelo é braço, depois é antebraço — sem o vazamento
+    gaussiano da build 39, em que o antebraço pesava 0,43 no
+    braço porque os segmentos descem colados no repouso."""
+    p = np.array(p, dtype=float)
+    best = (1e18, 0.0)
+    cum = [0.0]
+    for a, b in zip(chain, chain[1:]):
+        a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+        ab = b - a
+        seg = float(np.linalg.norm(ab))
+        t = float(np.clip((p - a) @ ab / max(ab @ ab, 1e-9), 0, 1))
+        d = float(np.linalg.norm(p - (a + t * ab)))
+        if d < best[0]:
+            best = (d, cum[-1] + t * seg)
+        cum.append(cum[-1] + seg)
+    return best[1], cum
 
 
-def build_weights(pos, tris=None):
+def build_weights(pos, tris=None, regs=None):
+    """Pesos por parte do corpo (build 40).
+
+    Fronteira limpa entre partes: braço só tem ossos do braço
+    (+ um respiro de chest no topo interno do ombro), tronco só
+    tem coluna (nada de upperarm na lateral da camisa — era a
+    membrana da pipa), perna só tem ossos da perna, bermuda
+    mistura na coxa só na barra. Dentro de cada membro, o peso
+    anda pelo eixo da cadeia com transição estreita (±5 cm de
+    modelo) centrada na junta: cotovelo, pulso, joelho e
+    tornozelo dobram sem arrastar o segmento vizinho.
+    """
     n, nb = len(pos), len(BONES)
-    w = np.zeros((n, nb))
-    for i, (name, _parent, joint) in enumerate(BONES):
-        r = SEG_R.get(name, 0.17)
-        d = _seg_dist(pos, joint, SEG_END[name])
-        w[:, i] = np.exp(-(d / r) ** 2)
-    x, y, z = pos[:, 0], pos[:, 1], pos[:, 2]
     bi = BONE_IDX
-    keep_mask = np.ones((n, nb), dtype=bool)
-    for i in range(n):
-        reg = region_of(pos[i])
-        keep = np.ones(nb, dtype=bool)
-        if y[i] > 0.24:                      # cabeça rígida
-            keep[:] = False; keep[bi['head']] = True
-        elif reg == 'head':                  # pescoço mistura
-            keep[:] = False
-            for nm in ('head', 'neck', 'chest'):
-                keep[bi[nm]] = True
+    w = np.zeros((n, nb))
+    if regs is None:
+        regs = [region_of(p) for p in pos]
+    for i, p in enumerate(pos):
+        x, y, z = p
+        reg = regs[i]
+        if reg == 'head':
+            if y > 0.30:                    # cabeça rígida
+                w[i, bi['head']] = 1.0
+            else:                           # pescoço/queixo
+                f = _sstep(0.16, 0.32, y)
+                w[i, bi['head']] = f
+                w[i, bi['neck']] = (1 - f) * 0.8
+                w[i, bi['chest']] = (1 - f) * 0.2
         elif reg.startswith('arm'):
             side = reg[-1]
-            keep[:] = False
-            for nm in (f'upperarm_{side}', f'forearm_{side}',
-                       f'hand_{side}'):
-                keep[bi[nm]] = True
-            if abs(x[i]) < 0.42:             # ombro mistura no tronco
-                keep[bi['chest']] = True
-                keep[bi['spine']] = True
-                w[i, bi['chest']] *= 0.35
-                w[i, bi['spine']] *= 0.2
+            s, cum = _axial(p, _arm_chain(side))
+            elbow, wrist = cum[1], cum[2]
+            f = _sstep(elbow - 0.055, elbow + 0.055, s)
+            g = _sstep(wrist - 0.05, wrist + 0.05, s)
+            # respiro do ombro: só no topo interno (perto do
+            # tronco); a capa do ombro/manga acompanha o braço
+            chest = (0.45 * (1 - _sstep(0.30, 0.42, abs(x)))
+                     * (1 - _sstep(0.04, 0.12, s)))
+            w[i, bi['chest']] = chest
+            w[i, bi[f'upperarm_{side}']] = (1 - chest) * (1 - f)
+            w[i, bi[f'forearm_{side}']] = (1 - chest) * f * (1 - g)
+            w[i, bi[f'hand_{side}']] = (1 - chest) * f * g
         elif reg.startswith('leg'):
             side = reg[-1]
-            keep[:] = False
-            for nm in (f'thigh_{side}', f'calf_{side}',
-                       f'foot_{side}', f'toe_{side}'):
-                keep[bi[nm]] = True
-            if y[i] < -0.85:                 # pé: só foot/toe
-                keep[bi[f'thigh_{side}']] = False
-                keep[bi[f'calf_{side}']] = False
-        else:                                # tronco / bermuda
-            keep[:] = False
-            for nm in ('pelvis', 'spine', 'chest', 'neck'):
-                keep[bi[nm]] = True
-            if y[i] < -0.50 and abs(x[i]) > 0.09:
-                # perna da bermuda acompanha um pouco a coxa
-                keep[bi['thigh_l' if x[i] > 0 else 'thigh_r']] = True
-            if z[i] > 0.10 and y[i] > -0.34:
-                # barriga: nunca pelvis/coxa (era o empurrão)
-                keep[bi['pelvis']] = False
-            if abs(x[i]) > 0.26 and -0.28 < y[i] < 0.18:
-                # parede da axila segue o braço (sem membrana
-                # quando o braço levanta); abaixo, volta pro tronco
-                ua = bi['upperarm_l' if x[i] > 0 else 'upperarm_r']
-                keep[ua] = True
-                w[i, ua] *= 3.0 if y[i] > -0.02 else 0.45
-        keep_mask[i] = keep
-        w[i] = np.where(keep, w[i], 0)
-        if w[i].sum() <= 0:
-            w[i, bi['spine']] = 1
-    w /= w.sum(axis=1, keepdims=True)
+            s, cum = _axial(p, _leg_chain(side))
+            knee, ankle = cum[1], cum[2]
+            f = _sstep(knee - 0.055, knee + 0.055, s)
+            if y < -0.88:
+                # pé inteiro (sola inclusa): só foot/toe, sem
+                # calf arrastando o calcanhar pra ponta do pé
+                foot_part = 1.0
+                w[i, bi[f'thigh_{side}']] = 0.0
+                w[i, bi[f'calf_{side}']] = 0.0
+            else:
+                g = _sstep(ankle - 0.045, ankle + 0.045, s)
+                w[i, bi[f'thigh_{side}']] = 1 - f
+                w[i, bi[f'calf_{side}']] = f * (1 - g)
+                foot_part = f * g
+            toe = _sstep(0.13, 0.20, z)
+            w[i, bi[f'foot_{side}']] = foot_part * (1 - toe)
+            w[i, bi[f'toe_{side}']] = foot_part * toe
+        elif reg == 'shorts':
+            # barra da perna da bermuda acompanha um pouco a
+            # coxa; cós e centro ficam na pelvis
+            thigh = (0.80 * _sstep(-0.44, -0.62, y)
+                     * _sstep(0.06, 0.18, abs(x)))
+            side = 'l' if x > 0 else 'r'
+            w[i, bi[f'thigh_{side}']] = thigh
+            w[i, bi['pelvis']] = 1 - thigh
+        else:                               # tronco: só coluna
+            f1 = _sstep(-0.42, -0.30, y)    # pelvis -> spine
+            f2 = _sstep(-0.16, -0.02, y)    # spine -> chest
+            # chest -> neck só no centro (ombro é chest/braço)
+            central = 1 - _sstep(0.14, 0.30, abs(x))
+            f3 = _sstep(0.10, 0.20, y) * central
+            w[i, bi['pelvis']] = 1 - f1
+            w[i, bi['spine']] = f1 * (1 - f2)
+            w[i, bi['chest']] = f1 * f2 * (1 - f3)
+            w[i, bi['neck']] = f1 * f2 * f3
     if tris is not None:
-        # suaviza o campo de pesos pela malha: fronteira
-        # braço/tronco e coxa/bermuda sem membrana nem rasgo
-        adj = [set() for _ in range(n)]
+        # suavização leve SÓ dentro da mesma parte: tira o
+        # serrilhado da classificação sem atravessar a fronteira
+        # braço×tronco (atravessar era metade do defeito)
+        adj = [[] for _ in range(n)]
         for a, b, c in tris:
-            adj[a].update((b, c)); adj[b].update((a, c))
-            adj[c].update((a, b))
-        for _ in range(6):
+            for u, v in ((a, b), (b, c), (c, a)):
+                if regs[u] == regs[v]:
+                    adj[u].append(v)
+                    adj[v].append(u)
+        for _ in range(2):
             avg = w.copy()
-            for i, nb in enumerate(adj):
-                if nb:
-                    avg[i] = w[list(nb)].mean(axis=0)
-            w = 0.6 * w + 0.4 * avg
-        # difusão só dentro do permitido pra região
-        w = np.where(keep_mask, w, 0)
+            for i, nb_ in enumerate(adj):
+                if nb_:
+                    avg[i] = w[nb_].mean(axis=0)
+            w = 0.75 * w + 0.25 * avg
         # máscaras duras de volta depois da suavização
-        for i in range(n):
-            if y[i] > 0.24:
-                w[i, :] = 0; w[i, bi['head']] = 1
-            elif y[i] < -0.85 and abs(x[i]) > 0.04:
-                side = 'l' if x[i] > 0 else 'r'
-                keep = np.zeros(len(BONES), dtype=bool)
-                keep[bi[f'foot_{side}']] = True
-                keep[bi[f'toe_{side}']] = True
-                w[i] = np.where(keep, w[i], 0)
-            if z[i] > 0.10 and y[i] > -0.34 and y[i] < 0.20:
+        for i, p in enumerate(pos):
+            x, y, z = p
+            if y > 0.30 and regs[i] == 'head':
+                w[i, :] = 0
+                w[i, bi['head']] = 1.0
+            if y < -0.88 and regs[i].startswith('leg'):
+                # pé inteiro só foot/toe: a suavização não pode
+                # trazer calf de volta pra sola (ponta de pé)
+                w[i, bi['thigh_l']] = 0
+                w[i, bi['thigh_r']] = 0
+                w[i, bi['calf_l']] = 0
+                w[i, bi['calf_r']] = 0
+            if z > 0.10 and -0.34 < y < 0.20 and regs[i] == 'torso':
+                # barriga: nunca pelvis/coxa (era o empurrão)
                 w[i, bi['pelvis']] = 0
                 w[i, bi['thigh_l']] = 0
                 w[i, bi['thigh_r']] = 0
             if w[i].sum() <= 0:
-                w[i, bi['spine']] = 1
-        w /= w.sum(axis=1, keepdims=True)
+                w[i, bi['spine']] = 1.0
+    w /= np.maximum(w.sum(axis=1, keepdims=True), 1e-9)
     return w
 
 
@@ -355,15 +606,32 @@ def region_frac(region, p):
     return fu, min(1.02, max(-0.02, fv))
 
 
-def build_uv(pos, tris):
+def build_uv(pos, tris, regs=None):
     """UV por canto (duplica vértice na costura e na fronteira de
     parte). Devolve pos/normais/índice expandidos por canto."""
     normals = smooth_normals(pos, tris)
+    # solda normais de vértices coincidentes da partição por
+    # parte (cabeça×tronco no queixo, braço×tronco no ombro):
+    # sem isso cada lado da fronteira sombreia com a própria
+    # normal e a mandíbula vira leque de triângulos (build 40)
+    from collections import defaultdict as _dd
+    _groups = _dd(list)
+    for _i, _p in enumerate(pos):
+        _groups[tuple(np.round(_p / 0.015).astype(int))].append(_i)
+    for _idxs in _groups.values():
+        if len(_idxs) > 1:
+            _avg = normals[_idxs].mean(axis=0)
+            _ln = np.linalg.norm(_avg)
+            if _ln > 1e-9:
+                normals[_idxs] = _avg / _ln
     corner_map = {}
     out_pos, out_nor, out_uv, out_src, index = [], [], [], [], []
     for tri in tris:
-        centroid = pos[tri].mean(axis=0)
-        region = region_of(centroid)
+        if regs is not None:
+            from collections import Counter
+            region = Counter(regs[vi] for vi in tri).most_common(1)[0][0]
+        else:
+            region = region_of(pos[tri].mean(axis=0))
         fracs = [region_frac(region, pos[vi]) for vi in tri]
         # desenrola fu perto da média do triângulo (costura atrás)
         mean_fu = sum(f[0] for f in fracs) / 3
@@ -1186,15 +1454,15 @@ def measure_old_walk(path):
 
 # ---------------------------------------------------------------- montagem
 def build_pedestrian(target=2300):
-    _bv, _bt, pos, tris = build_mesh(target)
-    full_w = build_weights(pos, tris)
-    cpos, cnor, cuv, src, index = build_uv(pos, tris)
+    _bv, _bt, pos, tris, regs = build_mesh(target)
+    full_w = build_weights(pos, tris, regs)
+    cpos, cnor, cuv, src, index = build_uv(pos, tris, regs)
     joints, weights = top4_weights(full_w[src])
     # AO suave por vértice (a textura é quem pinta; AO só assenta)
     ao = np.clip(0.86 + 0.14 * (cpos[:, 1] + 1.0) / 2.0, 0.80, 1.0)
     atlas_png, _atlas = paint_atlas()
     w = GlbWriter(atlas_png,
-                  generator='voo-livre assets-pipeline (build 39)',
+                  generator='voo-livre assets-pipeline (build 40)',
                   min_filter=9987)  # textura pintada: mip ligado
     mesh_idx, tris_out = w.add_mesh(
         'pedestre', [tuple(p) for p in cpos],
@@ -1268,7 +1536,7 @@ def build_pedestrian(target=2300):
     print('pedestre velocidade natural (m/s):', natural_speed)
     print('pedestre medidas:', json.dumps(measures))
     w.extras = {
-        'build': 39, 'tris': tris_out, 'drawCalls': 1,
+        'build': 40, 'tris': tris_out, 'drawCalls': 1,
         'atlas': '2048x1536, 12 tiles 512x512 pintados (grade 4x3), '
                  'UV cilíndrico por parte do corpo',
         'ao': 'COLOR_0 AO suave por vértice',
@@ -1279,8 +1547,9 @@ def build_pedestrian(target=2300):
         'gait': 'clips autorais: sola plana em contato, tronco '
                 'ereto, grounding assado na pelvis',
         'route': f'base Hunyuan 10000 -> {tris_out} tri, esqueleto '
-                 'próprio de 19 ossos, pesos por região, textura '
-                 'pintada sobre a superfície (build 39)',
+                 'próprio de 19 ossos, pesos axiais por parte do '
+                 'corpo (fronteira limpa braço×tronco), textura '
+                 'pintada sobre a superfície (build 39), ossos/pesos refeitos (build 40)',
     }
     info = {'tris': tris_out, 'before': 10000, 'verts': len(cpos),
             'drawCalls': 1, 'variantBandRows': 0,

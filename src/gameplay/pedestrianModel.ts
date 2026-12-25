@@ -1,4 +1,4 @@
-// Pedestre refeito do zero (build 39), a partir do base original
+// Pedestre refeito do zero (build 39, ossos build 40), a partir do base original
 // do Hunyuan (10.000 tri, braços abaixados): malha decimada
 // ~2,2k tri, UV cilíndrico por parte do corpo e textura PINTADA
 // sobre a superfície (rosto, cabelo, camisa com emblema, bermuda,

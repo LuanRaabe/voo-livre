@@ -58,7 +58,7 @@ function loadOne(name: string): Promise<void> {
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const mat of mats) {
             if (!mat || !mat.map) continue;
-            // Pedestre (build 39) tem textura pintada contínua:
+            // Pedestre (builds 39-40) tem textura pintada contínua:
             // mip é o certo pra ele, não o ponto de paleta dos
             // outros assets.
             if (name === 'pedestre') continue;
@@ -125,7 +125,7 @@ export function cloneAsset(name: string): any {
 // Variante de cor = deslocar o UV no atlas. Dois esquemas:
 // faixa de variantes (linhas 0..band-1, grade 16×16; carro tem
 // grade própria de 8 colunas — ver applyCarColor em cars.ts) e
-// grade de tiles (variantGrid: pedestre build 39, 12 texturas
+// grade de tiles (variantGrid: pedestre builds 39-40, 12 texturas
 // pintadas 512² em grade 4×3; o UV nasce no tile 0 e desloca
 // inteiro pro tile da variante).
 // A geometria clonada é própria da instância (não compartilhada).

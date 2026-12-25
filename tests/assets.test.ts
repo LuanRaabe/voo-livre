@@ -100,7 +100,7 @@ describe('GLBs das builds 30-31', () => {
       const { gltf } = parseGlb(name);
       expect(gltf.samplers?.length, name).toBeGreaterThan(0);
       for (const s of gltf.samplers)
-        // Pedestre (build 39): textura pintada contínua, mip
+        // Pedestre (builds 39-40): textura pintada contínua, mip
         // ligado (9987). Resto: ponto de paleta, sem mip.
         expect(s.minFilter, name).toBe(name === 'pedestre' ? 9987 : 9729);
     }
@@ -148,7 +148,7 @@ describe('GLBs das builds 30-31', () => {
     }
   });
 
-  test('pedestre build 39: refeito do base, textura pintada e marcha humana', () => {
+  test('pedestre build 40: textura pintada, marcha humana e ossos sem pipa', () => {
     const { buf, gltf } = parseGlb('pedestre');
     // Esqueleto próprio de 19 ossos (o do afk.ai saiu: coluna
     // comprimida empurrava a barriga, pé não plantava).
@@ -157,7 +157,7 @@ describe('GLBs das builds 30-31', () => {
     expect(clipNames).toEqual(PED_CLIPS.map(c => c.name));
     for (const clip of ['Walk', 'Walk_Female', 'Jog', 'Idle_A'])
       expect(clipNames).toContain(clip);
-    expect(gltf.extras.build).toBe(39);
+    expect(gltf.extras.build).toBe(40);
     // Velocidade natural assada no GLB = constante do runtime,
     // e a cadência casa rua × clip (pé em contato sem patinar).
     expect(gltf.extras.naturalSpeed).toEqual(PED_CLIP_SPEED);
@@ -234,6 +234,36 @@ describe('GLBs das builds 30-31', () => {
     expect(sole).toBeGreaterThan(20);
     expect(belly).toBeGreaterThan(10);
     expect(headVerts).toBeGreaterThan(50);
+    // Build 40 (a "pipa" do Luan): fronteira limpa braço×tronco.
+    // Braço (incl. metade interna do antebraço/mão) sem peso de
+    // coluna/pelvis; frente/lateral do tronco sem peso de braço;
+    // braço superior sem vazamento do antebraço (era 0,43-0,48
+    // nos pesos gaussianos da build 39, agora só a transição
+    // estreita do cotovelo).
+    let armVerts = 0, frontVerts = 0, upperVerts = 0;
+    pos.forEach((p, i) => {
+      if (Math.abs(p[0]) > 0.42 && p[1] > -0.65 && p[1] < 0.05) {
+        armVerts++;
+        expect(weightOf(i, n => n === 'spine' || n === 'pelvis'),
+          'braço com peso de coluna').toBeLessThan(0.05);
+      }
+      if (Math.abs(p[0]) <= 0.34 && p[2] > 0.12
+          && p[1] > -0.35 && p[1] < 0.05) {
+        frontVerts++;
+        expect(weightOf(i, n => n.includes('arm')
+          || n.startsWith('hand')), 'tronco com peso de braço')
+          .toBeLessThan(0.05);
+      }
+      if (Math.abs(p[0]) > 0.42 && p[1] > -0.15 && p[1] < 0.12) {
+        upperVerts++;
+        expect(weightOf(i, n => n.startsWith('forearm')
+          || n.startsWith('hand')), 'antebraço vazando no braço')
+          .toBeLessThan(0.2);
+      }
+    });
+    expect(armVerts).toBeGreaterThan(50);
+    expect(frontVerts).toBeGreaterThan(20);
+    expect(upperVerts).toBeGreaterThan(10);
     // Grounding assado: todo clip tem canal de translação da pelvis.
     for (const anim of gltf.animations) {
       const paths = anim.channels.map((c: any) => c.target.path);

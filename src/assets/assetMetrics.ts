@@ -386,9 +386,9 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 1
   },
   "pedestre": {
-    "tris": 2191,
+    "tris": 2163,
     "before": 10000,
-    "verts": 1294,
+    "verts": 1272,
     "drawCalls": 1,
     "variantBandRows": 0,
     "variantGrid": [
@@ -405,11 +405,11 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
       "Sitting_Idle",
       "Rest Pose"
     ],
-    "bytes": 648544,
+    "bytes": 647800,
     "budget": 2500,
     "beforeTris": 10000,
     "beforeChars": 0,
-    "uniqueTris": 2191,
+    "uniqueTris": 2163,
     "uniquePrimitives": 1
   },
   "carro": {

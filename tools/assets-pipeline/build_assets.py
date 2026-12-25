@@ -260,7 +260,7 @@ def main():
         metrics[name + '-lod'] = info
         print(name + '-lod', info)
 
-    # build 39: pedestre refeito do zero (tools/assets-pipeline/pedestre.py)
+    # build 39/40: pedestre refeito do zero, ossos refeitos (tools/assets-pipeline/pedestre.py)
     writer, node, info = pedestre.build_pedestrian(target=2300)
     info['bytes'] = writer.write(ASSETS / 'pedestre.glb', [node])
     info['budget'] = 2500

@@ -5,7 +5,8 @@
 // pedestres, props e validador leem os tipos da grid daqui.
 //
 // Seções: rua comum S V V S (calçada 4 m, pista 8 m em duas faixas,
-// calçada 4 m); avenida S V V P V V S (canteiro central de 4 m).
+// calçada 4 m); avenida S V V P V V S (canteiro central de 4 m) e
+// avenida larga S V V V P V V V S (3 faixas por sentido).
 import { CONFIG } from '../config';
 import type { CityManifest } from './cityTypes';
 
@@ -325,29 +326,33 @@ export class StreetNetwork {
   }
 
   // Grupo da via no eixo perpendicular: células V/X da mesma via mais
-  // o canteiro P entre as pistas da avenida. Rua simples = 2 células,
-  // avenida = 5 (V V P V V).
+  // o canteiro P entre as pistas. Rua simples = 2 células, avenida =
+  // 5 (V V P V V), avenida larga = 9 (V V V P V V V).
   roadGroupSpan(cx: number, cz: number, axis: Axis): number[] {
     const at = (i: number) => axis === 'z' ? this.infoAtCell(i, cz) : this.infoAtCell(cx, i);
     const isLane = (i: number) => {
       const info = at(i);
-      if (!info || (info.char !== 'V' && info.char !== 'X')) return false;
-      if (axis === 'z' ? info.vertical : info.horizontal) return true;
-      return info.char === 'X' && info.crosswalkId >= 0 &&
-        this.crosswalks[info.crosswalkId].roadAxis === axis;
+      if (!info) return false;
+      // Faixa de pedestre só conta como pista quando é da travessia que
+      // corta a via no eixo pedido: na avenida larga as colunas X nas
+      // calçadas têm corrida >= 6 e não podem virar "faixa" da rua.
+      if (info.char === 'X')
+        return info.crosswalkId >= 0 && this.crosswalks[info.crosswalkId].roadAxis === axis;
+      return info.char === 'V' && (axis === 'z' ? info.vertical : info.horizontal);
     };
     const cur = axis === 'z' ? cx : cz;
-    // Reconhece a seção da via no eixo perpendicular: S V V S (2) ou
-    // S V V P V V S (5, canteiro pode virar V/X no cruzamento/T).
-    for (const len of [5, 4, 2]) {
+    // Reconhece a seção de pista da via no eixo perpendicular: V V (2),
+    // S V V P V V S (5) ou V V V P V V V (7, avenida larga; o canteiro
+    // pode virar V/X no cruzamento/T). Largura maior primeiro.
+    for (const len of [7, 5, 4, 2]) {
       for (let lo = cur - len + 1; lo <= cur; lo++) {
         const hi = lo + len - 1;
+        const mid = len >= 5 ? lo + (len - 1) / 2 : -1;
         let ok = true;
         for (let i = lo; i <= hi; i++) {
           const info = at(i);
           if (!info) { ok = false; break; }
-          const middle = len === 5 && i === lo + 2;
-          if (middle) {
+          if (i === mid) {
             if (!'VXP'.includes(info.char)) { ok = false; break; }
           } else if (!isLane(i)) { ok = false; break; }
         }
@@ -382,6 +387,49 @@ export class StreetNetwork {
   }
   laneLateralAtWorld(x: number, z: number, axis: Axis, dir: number): number {
     return this.laneLateralAtCell(worldToCell(x), worldToCell(z), axis, dir);
+  }
+  // Faixa alvo alguns metros à frente na mesma via: na avenida em S a
+  // pista desloca 1 célula por degrau e o carro precisa começar a
+  // alinhar antes de chegar no degrau (senão o para-choque encosta na
+  // calçada). Se a via deslocou, procura a pista na lateral vizinha.
+  laneLateralAheadWorld(x: number, z: number, axis: Axis, dir: number, ahead: number): number {
+    const cx = worldToCell(x), cz = worldToCell(z);
+    const cur = this.laneLateralAtCell(cx, cz, axis, dir);
+    const cxa = axis === 'x' ? worldToCell(x + dir * ahead) : cx;
+    const cza = axis === 'z' ? worldToCell(z + dir * ahead) : cz;
+    if (cxa === cx && cza === cz) return cur;
+    const latIdx = axis === 'z' ? cx : cz;
+    for (const d of [0, 1, -1, 2, -2]) {
+      const lx = axis === 'z' ? latIdx + d : cxa;
+      const lz = axis === 'z' ? cza : latIdx + d;
+      if (lx < 0 || lz < 0 || lx >= N || lz >= N) continue;
+      const info = this.infoAtCell(lx, lz);
+      if (!info || info.char !== 'V' || info.intersection) continue;
+      const onAxis = axis === 'z' ? info.vertical : info.horizontal;
+      if (!onAxis) continue;
+      return this.laneLateralAtCell(lx, lz, axis, dir);
+    }
+    return cur;
+  }
+  // Rumo da pista no ponto (em radianos, 0 = +Z, PI/2 = +X). Segue
+  // avenida em S: olha a faixa alguns metros à frente; se ela não
+  // deslocar (rua reta) devolve o rumo do eixo. Em cruzamento ou fora
+  // da pista cai no rumo do eixo.
+  headingAtWorld(x: number, z: number, axis: Axis, dir: number): number {
+    const base = axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    const ahead = 6;
+    const x2 = axis === 'x' ? x + dir * ahead : x;
+    const z2 = axis === 'z' ? z + dir * ahead : z;
+    const i1 = this.infoAtCell(worldToCell(x), worldToCell(z));
+    const i2 = this.infoAtCell(worldToCell(x2), worldToCell(z2));
+    if (!i1 || !i2 || i1.intersection || i2.intersection ||
+        !'VX'.includes(i2.char)) return base;
+    const lane1 = this.laneLateralAtCell(worldToCell(x), worldToCell(z), axis, dir);
+    const lane2 = this.laneLateralAtCell(worldToCell(x2), worldToCell(z2), axis, dir);
+    const shift = lane2 - lane1;
+    if (Math.abs(shift) > CS * 1.5) return base;
+    if (axis === 'z') return Math.atan2(shift, dir * ahead);
+    return Math.atan2(dir * ahead, shift);
   }
 
   isMedianCell(cx: number, cz: number): boolean {

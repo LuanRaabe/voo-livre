@@ -4,6 +4,7 @@ import { chunksInRadius } from '../src/world/chunkStreamer';
 import { stepFlight, newFlight } from '../src/birds/flight';
 import { speciesById } from '../src/birds/species';
 import { Rng } from '../src/core/rng';
+import { StreetNetwork } from '../src/world/street';
 
 describe('gerador de cidade', () => {
   test('determinístico: mesma seed, mesmos arquivos', () => {
@@ -70,6 +71,102 @@ describe('ruas em níveis e costa orgânica (etapa 1)', () => {
     expect(max - min).toBeGreaterThanOrEqual(8);
     expect(min).toBeGreaterThanOrEqual(42);
     expect(max).toBeLessThanOrEqual(54);
+  });
+});
+describe('avenidas largas e em S, rotatórias e ruas em V (etapa 2)', () => {
+  const streetsOf = (pattern: 'orla' | 'centro', seed: string) => {
+    const { manifest } = generateCity(pattern, seed);
+    const N = manifest.size, c = manifest.cells;
+    const rows = Array.from({ length: N }, (_, z) => c.slice(z * N, (z + 1) * N));
+    const cols = Array.from({ length: N }, (_, x) => Array.from({ length: N }, (_, z) => c[z * N + x]).join(''));
+    return { manifest, N, c, rows, cols };
+  };
+  // moldura 12x12 de V com ilha (P e cantos S) dentro: a rotatória.
+  const roundabouts = (c: string, N: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let z = 0; z <= N - 12; z++) for (let x = 0; x <= N - 12; x++) {
+      let ring = true;
+      for (let dz = 0; dz < 12 && ring; dz++) for (let dx = 0; dx < 12; dx++) {
+        if ((dx < 2 || dx > 9 || dz < 2 || dz > 9) && c[(z + dz) * N + x + dx] !== 'V') { ring = false; break; }
+      }
+      if (ring && c[(z + 6) * N + x + 6] === 'P') out.push([x, z]);
+    }
+    return out;
+  };
+  const avenueStarts = (lines: string[]): number[][] => lines.map(line => {
+    const arr: number[] = [];
+    for (const pat of ['SVVPVVS', 'SVVVPVVVS']) {
+      let i = line.indexOf(pat);
+      while (i >= 0) { arr.push(i); i = line.indexOf(pat, i + 1); }
+    }
+    return arr.sort((a, b) => a - b);
+  });
+  // Quanto a posição da k-ésima avenida (em ordem) anda ao longo do eixo.
+  const maxDrift = (starts: number[][]): number => {
+    let drift = 0;
+    const ranks = Math.max(...starts.map(s => s.length));
+    for (let r = 0; r < ranks; r++) {
+      const vals = starts.filter(s => s.length > r).map(s => s[r]);
+      if (vals.length > 1) drift = Math.max(drift, Math.max(...vals) - Math.min(...vals));
+    }
+    return drift;
+  };
+  test('avenida larga: seção de 9 células SVVVPVVVS nas duas cidades', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { rows, cols } = streetsOf(p, seed);
+      const wide = [...rows, ...cols].filter(l => l.includes('SVVVPVVVS')).length;
+      expect(wide).toBeGreaterThan(0);
+    }
+  });
+  test('avenida em S: a posição da seção desloca ao longo do eixo', () => {
+    const c = streetsOf('centro', 'centro-01');
+    const drift = Math.max(maxDrift(avenueStarts(c.rows)), maxDrift(avenueStarts(c.cols)));
+    expect(drift).toBeGreaterThanOrEqual(3);
+  });
+  test('rotatórias: 1 ou 2 por seed, anel V 12x12 com ilha P e S', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { c, N } = streetsOf(p, seed);
+      const rb = roundabouts(c, N);
+      expect(rb.length).toBeGreaterThanOrEqual(1);
+      expect(rb.length).toBeLessThanOrEqual(2);
+      for (const [x, z] of rb) {
+        let pCount = 0, sCount = 0;
+        for (let dz = 2; dz < 10; dz++) for (let dx = 2; dx < 10; dx++) {
+          const ch = c[(z + dz) * N + x + dx];
+          if (ch === 'P') pCount++;
+          if (ch === 'S') sCount++;
+        }
+        expect(pCount).toBeGreaterThan(10);
+        expect(sCount).toBeGreaterThan(10);
+      }
+    }
+  });
+  test('ruas em V: células V em diagonal (fora dos eixos x/z)', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { c, N } = streetsOf(p, seed);
+      const net = new StreetNetwork(c, p, false);
+      let diag = 0;
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+        const info = net.infoAtCell(x, z);
+        if (info && info.char === 'V' && !info.vertical && !info.horizontal) diag++;
+      }
+      expect(diag).toBeGreaterThanOrEqual(80);
+    }
+  });
+  test('elementos novos são sorteados pela seed (mudam de uma seed para outra)', () => {
+    for (const [p, a, b] of [['orla', 'fortaleza-01', 'fortaleza-02'], ['centro', 'centro-01', 'centro-02']] as const) {
+      const A = streetsOf(p, a), B = streetsOf(p, b);
+      const sig = (s: ReturnType<typeof streetsOf>) => {
+        const net = new StreetNetwork(s.c, p, false);
+        const diag: number[] = [];
+        for (let z = 0; z < s.N; z++) for (let x = 0; x < s.N; x++) {
+          const info = net.infoAtCell(x, z);
+          if (info && info.char === 'V' && !info.vertical && !info.horizontal) diag.push(x * 1000 + z);
+        }
+        return JSON.stringify([roundabouts(s.c, s.N), diag.slice(0, 40)]);
+      };
+      expect(sig(A)).not.toBe(sig(B));
+    }
   });
 });
 describe('streamer', () => {

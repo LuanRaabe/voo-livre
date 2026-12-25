@@ -204,7 +204,7 @@ function closeDebug() {
 
 setupOrbitControls({
   followCam, canvas: renderer.domElement,
-  isFlying: () => state.state === 'flying', now: () => simTime,
+  isFlying: () => state.state === 'flying',
 });
 
 // Gancho de teste/probe: força sono e lê estado sem esperar 2 min.
@@ -213,7 +213,7 @@ setupOrbitControls({
   state: () => ({
     mode, swimming: swimmingNow, sleeping: idle.sleeping,
     gesture: idle.gesture, idleTime: idle.idleTime,
-    orbitYaw: followCam.orbitYaw, zoom: followCam.zoom,
+    orbitYaw: followCam.orbitYaw, orbitPitch: followCam.orbitPitch, zoom: followCam.zoom,
     x: flight.x, y: flight.y, z: flight.z, heading: flight.heading,
     species: species.id, model: bird?.kind || null, build: BUILD_LABEL,
     flapEnvelope, flapPhysics, flapPhase: flapCycle.phase,
@@ -243,7 +243,7 @@ setupOrbitControls({
   },
   orbit: (yaw: number, pitch = 0, zoom = 1) => {
     followCam.orbitYaw = yaw; followCam.orbitPitch = pitch; followCam.zoom = zoom;
-    followCam.endDrag(simTime);
+    followCam.endDrag();
   },
   // Validação instrumentada (build 31): FPS/draw calls/triângulos
   // do último render, qualidade, chunks, assets e NPCs. Só leitura.
@@ -901,7 +901,6 @@ function render(dt: number, alpha = 1) {
   followCam.update(dt, { x: rx, y: ry, z: rz }, rHeading, rPitch, flight.speed,
     mode === 'landed' || mode === 'falling', {
       now: simTime,
-      strongFlap: flapPhysics > 0.7 && flight.speed > species.cruise * 0.9,
       groundAt: (x, z) => collision!.surfaceAt(x, z, flight.y + 6),
     });
   sound.setWind(flight.speed, mode !== 'landed');

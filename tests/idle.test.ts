@@ -9,7 +9,7 @@ import {
   foldCurves, stepWalkPhase, walkAmountFor, landedPose, playerPose,
 } from '../src/birds/animation';
 import {
-  clampOrbitPitch, clampZoom, decayOrbitYaw,
+  clampOrbitPitch, clampZoom, FollowCamera,
   ORBIT_PITCH_MIN, ORBIT_PITCH_MAX, ZOOM_MIN, ZOOM_MAX,
 } from '../src/camera/followCamera';
 
@@ -204,16 +204,41 @@ describe('câmera orbital', () => {
     expect(clampZoom(99)).toBe(ZOOM_MAX);
     expect(clampZoom(1)).toBe(1);
   });
-  test('offset volta pra trás pelo menor caminho e zera', () => {
-    let yaw = 2.8;
-    for (let i = 0; i < 600; i++) yaw = decayOrbitYaw(yaw, 1 / 60);
-    expect(yaw).toBe(0);
-    // Perto de π volta pelo lado curto (não gira o mundo todo).
-    const near = decayOrbitYaw(Math.PI - 0.1, 0.5, 1.6);
-    expect(near).toBeGreaterThan(0);
-    expect(near).toBeLessThan(Math.PI - 0.1);
-    const neg = decayOrbitYaw(-2.4, 0.5);
-    expect(neg).toBeGreaterThan(-2.4);
-    expect(neg).toBeLessThan(0);
+  test('ângulo manual persiste voando; só resetOrbit volta pra trás (build 41)', () => {
+    // THREE mínimo: FollowCamera só usa Vector3 + câmera falsa.
+    class V3 {
+      constructor(public x = 0, public y = 0, public z = 0) {}
+      set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; return this; }
+      copy(v: V3) { return this.set(v.x, v.y, v.z); }
+      lerp(v: V3, t: number) {
+        this.x += (v.x - this.x) * t; this.y += (v.y - this.y) * t;
+        this.z += (v.z - this.z) * t; return this;
+      }
+      distanceTo(v: V3) { return Math.hypot(v.x - this.x, v.y - this.y, v.z - this.z); }
+    }
+    (globalThis as any).THREE = { Vector3: V3 };
+    const cam = { position: new V3(), fov: 62, lookAt() {}, updateProjectionMatrix() {} };
+    const fc = new FollowCamera(cam);
+    fc.dragBy(-230, 70); // arrastar: yaw ~1.2, pitch ~0.29
+    fc.zoomBy(1.4);
+    fc.endDrag();
+    const { orbitYaw, orbitPitch, zoom } = fc;
+    expect(Math.abs(orbitYaw)).toBeGreaterThan(1);
+    expect(orbitPitch).toBeGreaterThan(0.2);
+    // 15 s voando, virando (analógico/teclas mudam heading/posição):
+    // nenhum auto-retorno pode mexer no offset manual.
+    let heading = 0, x = 0, z = 0;
+    for (let i = 0; i < 900; i++) {
+      heading += 0.9 / 60; x += Math.sin(heading) * 0.3; z += Math.cos(heading) * 0.3;
+      fc.update(1 / 60, { x, y: 30, z }, heading, 0.1, 18, false, { now: i / 60 });
+    }
+    expect(fc.orbitYaw).toBe(orbitYaw);
+    expect(fc.orbitPitch).toBe(orbitPitch);
+    expect(fc.zoom).toBe(zoom);
+    // Toque duplo (resetOrbit) é o único caminho de volta.
+    fc.resetOrbit();
+    expect(fc.orbitYaw).toBe(0);
+    expect(fc.orbitPitch).toBe(0);
+    expect(fc.zoom).toBe(1);
   });
 });

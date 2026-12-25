@@ -1,15 +1,16 @@
 // Câmera orbital (build 8): arrastar na área livre gira ao redor do
-// pássaro; pinça/roda = zoom; toque duplo reseta. Joystick, botões,
-// menu e pausa capturam o próprio toque e nunca orbitam.
+// pássaro; pinça/roda = zoom; toque duplo reseta. O ângulo manual
+// fica onde o jogador deixou (build 41) — joystick/teclas de voo
+// nunca resetam a câmera. Joystick, botões, menu e pausa capturam
+// o próprio toque e nunca orbitam.
 import type { FollowCamera } from './followCamera';
 
 export function setupOrbitControls(opts: {
   followCam: FollowCamera;
   canvas: HTMLCanvasElement;
   isFlying: () => boolean;
-  now: () => number;
 }): void {
-  const { followCam, canvas, isFlying, now } = opts;
+  const { followCam, canvas, isFlying } = opts;
   const pointers = new Map<number, { x: number; y: number }>();
   let lastPinch = 0, downAt = 0, downX = 0, downY = 0, lastTapAt = 0, lastTapX = 0, lastTapY = 0;
   const orbitTarget = (e: PointerEvent) => {
@@ -46,7 +47,7 @@ export function setupOrbitControls(opts: {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = 0;
     if (pointers.size === 0) {
-      followCam.endDrag(now());
+      followCam.endDrag();
       // Toque duplo na área livre: volta pra câmera padrão.
       const quick = performance.now() - downAt < 260 &&
         Math.hypot(e.clientX - downX, e.clientY - downY) < 12;
@@ -65,7 +66,6 @@ export function setupOrbitControls(opts: {
     const el = e.target as HTMLElement;
     if (el.closest('#menu, #pause')) return;
     followCam.zoomBy(e.deltaY > 0 ? 1.09 : 0.92);
-    followCam.endDrag(now());
   }, { passive: true });
 
   canvas.addEventListener('contextmenu', (e: Event) => e.preventDefault());

@@ -7,7 +7,7 @@ import { Input } from './core/input';
 import { Save } from './core/save';
 import { Quality } from './core/quality';
 import { generateCity, PATTERNS } from './world/generator';
-import { manifestSchemaError, type ChunkData, type CityData, type CityManifest } from './world/cityTypes';
+import type { CityManifest } from './world/cityTypes';
 import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
@@ -27,6 +27,11 @@ import {
 } from './birds/animation';
 import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
+import { fetchManifest, cityDataFor, generatedCache, isFetchFallback } from './world/cityLoader';
+import { createLightingAndSky, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
+import { BirdEffects } from './gameplay/effects';
+import { setupOrbitControls } from './camera/orbitControls';
+
 import { Bots } from './birds/bots';
 import { Hunger } from './gameplay/hunger';
 import { FoodSystem, FOOD_LABEL } from './gameplay/food';
@@ -78,106 +83,7 @@ function resize() {
 }
 window.addEventListener('resize', resize); resize();
 
-// Luz do jogo = luz do debug (build 33, paridade de cor): mesmo
-// hemisférico 1,0 e uma fill fria sem sombra levantando o lado
-// oposto ao sol (debug usa 0,55; aqui 0,45 pra não achatar a
-// cena). Sem a fill, costas de ave/prédio liam azul-marinho
-// dessaturado no jogo e coloridas no palco.
-const hemi = new THREE.HemisphereLight(0xd8f0ff, 0xa08a68, 1.0); scene.add(hemi);
-const SUN_DIR = new THREE.Vector3(0.46, 0.8, 0.38).normalize();
-const sun = new THREE.DirectionalLight(0xfff3d6, 2.7);
-sun.castShadow = true;
-// Shadow camera apertada (build 33): 280 m de vão e faixa de
-// profundidade 340–780 (antes 320 m e 120–980). O texel cai de
-// 31 pra 27 cm a 1024 e a precisão de profundidade dobra — era
-// isso que desenhava as faixas onduladas de shadow acne nas
-// fachadas e sujava as janelas no jogo. normalBias de 1,6 m
-// (5 texels, sombra deslocada/vazando) pra 0,55 (~2 texels).
-sun.shadow.camera.left = -140; sun.shadow.camera.right = 140;
-sun.shadow.camera.top = 140; sun.shadow.camera.bottom = -140;
-sun.shadow.camera.near = 340; sun.shadow.camera.far = 780;
-sun.shadow.bias = -0.00015; sun.shadow.normalBias = 0.55;
-scene.add(sun); scene.add(sun.target);
-const fill = new THREE.DirectionalLight(0xbfe0f5, 0.45);
-fill.position.set(-55, 38, -45);
-scene.add(fill); scene.add(fill.target);
-
-// Céu: dome com gradiente + brilho ao redor do sol (shader simples).
-const skyUniforms = {
-  uTop: { value: new THREE.Color(0x2f8fd8) },
-  uHorizon: { value: new THREE.Color(0xbfe6f7) },
-  uSunDir: { value: SUN_DIR.clone() },
-  uSunColor: { value: new THREE.Color(0xfff3d6) },
-};
-const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(1900, 24, 14),
-  new THREE.ShaderMaterial({
-    uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position);
-      vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon;
-      uniform vec3 uSunDir; uniform vec3 uSunColor; varying vec3 vDir;
-      void main() {
-        float h = clamp(vDir.y, -0.08, 1.0);
-        vec3 col = mix(uHorizon, uTop, pow(max(h, 0.0), 0.55));
-        float s = max(dot(normalize(vDir), uSunDir), 0.0);
-        float s2 = s * s; float s8 = s2 * s2 * s2 * s2;
-        col += uSunColor * (smoothstep(0.9992, 0.99975, s) * 1.5 + s8 * s8 * 0.3 + s2 * s2 * 0.1);
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  }));
-skyDome.renderOrder = -10; skyDome.frustumCulled = false;
-scene.add(skyDome);
-
-// Nuvens: 64 instâncias do GLB nuvem.glb (build 34 — era
-// icosaedro procedural; mesmo modelo do debug), derivando.
-// Nasce depois do preload dos assets.
-const CLOUD_GROUPS = 64;
-let cloudInst: any = null;
-let cloudCount = CLOUD_GROUPS;
-function buildClouds() {
-  const inst = instancedAssetMesh('nuvem', CLOUD_GROUPS);
-  inst.material.transparent = true;
-  inst.material.opacity = 0.94;
-  if (inst.material.emissive) {
-    inst.material.emissive.setHex(0xcfe2ee);
-    inst.material.emissiveIntensity = 0.35;
-  }
-  const d = new THREE.Object3D();
-  for (let i = 0; i < CLOUD_GROUPS; i++) {
-    const base = 20 + Math.random() * 30;
-    d.position.set((Math.random() - 0.5) * 2300,
-      155 + Math.random() * 95, (Math.random() - 0.5) * 2300);
-    d.scale.setScalar(base);
-    d.rotation.y = Math.random() * 3;
-    d.updateMatrix();
-    inst.setMatrixAt(i, d.matrix);
-  }
-  finishInstanced(inst, new Array(CLOUD_GROUPS).fill(0));
-  inst.frustumCulled = false;
-  inst.count = cloudCount;
-  scene.add(inst);
-  cloudInst = inst;
-}
-
 // Qualidade automática aplicada: pixelRatio, shadow map e nuvens.
-function applyQuality(q: { pixelRatio: number; shadowSize: number; cloudScale: number }) {
-  renderer.setPixelRatio(q.pixelRatio);
-  if (q.shadowSize === 0) { sun.castShadow = false; }
-  else {
-    sun.castShadow = true;
-    if (sun.shadow.mapSize.x !== q.shadowSize) {
-      sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
-      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-    }
-  }
-  cloudCount = Math.max(8, Math.floor(CLOUD_GROUPS * q.cloudScale));
-  if (cloudInst) cloudInst.count = cloudCount;
-}
-
 const state = new StateMachine();
 const input = new Input();
 const save = new Save();
@@ -188,9 +94,14 @@ const followCam = new FollowCamera(camera);
 // Build 30: modelos são GLBs externos — preload no boot; bots só
 // nascem com os GLBs prontos (menu aparece antes, sem travar).
 let bots: Bots | null = null;
+const { sun, SUN_DIR, skyUniforms, skyDome } = createLightingAndSky(scene);
+const clouds = new CloudLayer(scene);
+const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
+const effects = new BirdEffects(scene);
+
 const assetsReady = preloadAssets().then(() => {
   bots = new Bots(10); scene.add(bots.group);
-  buildClouds();
+  clouds.build();
   // Debug pode ter sido selecionado antes do preload: troca o
   // estado "carregando" pelo modelo real (build 31).
   modelViewer.refreshAfterAssets();
@@ -199,175 +110,10 @@ const assetsReady = preloadAssets().then(() => {
 const food = new FoodSystem(); scene.add(food.group);
 const poop = new PoopSystem(); scene.add(poop.group);
 const radar = new Radar($('radar'));
+function applyQuality(q: { pixelRatio: number; shadowSize: number; cloudScale: number }) {
+  applyQualitySettings(renderer, sun, clouds, q);
+}
 applyQuality(quality.settings);
-
-// Sombra falsa (blob) embaixo do jogador
-const blobTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(64, 64, 6, 64, 64, 62);
-  grad.addColorStop(0, 'rgba(10,30,45,.85)'); grad.addColorStop(0.6, 'rgba(10,30,45,.4)');
-  grad.addColorStop(1, 'rgba(10,30,45,0)');
-  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-})();
-const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7),
-  new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.32, depthWrite: false }));
-blob.rotation.x = -Math.PI / 2; blob.visible = false; scene.add(blob);
-
-// Nuvenzinha de penas do susto: pool pequeno de lâminas que voam,
-// giram e somem (~0,8 s). Só visual, custo desprezível.
-const featherGeo = new THREE.PlaneGeometry(0.16, 0.08);
-const feathers = Array.from({ length: 14 }, () => {
-  const mesh = new THREE.Mesh(featherGeo, new THREE.MeshBasicMaterial({
-    color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0,
-  }));
-  mesh.visible = false; scene.add(mesh);
-  return { mesh, vx: 0, vy: 0, vz: 0, life: 0, spin: 0 };
-});
-function spawnFeathers(x: number, y: number, z: number, heading: number, color: number) {
-  for (const f of feathers) {
-    const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * 2.6;
-    f.mesh.position.set(x, y + (Math.random() - 0.5) * 0.5, z);
-    f.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    f.mesh.material.color.set(color).offsetHSL(0, 0, (Math.random() - 0.5) * 0.16);
-    f.mesh.material.opacity = 0.95;
-    f.mesh.visible = true;
-    // Espalha pra trás/lados, contra o rumo do susto.
-    f.vx = Math.cos(a) * r - Math.sin(heading) * 2.2;
-    f.vz = Math.sin(a) * r - Math.cos(heading) * 2.2;
-    f.vy = 0.8 + Math.random() * 1.8;
-    f.life = 0.65 + Math.random() * 0.35;
-    f.spin = (Math.random() - 0.5) * 14;
-  }
-}
-function updateFeathers(dt: number) {
-  for (const f of feathers) {
-    if (f.life <= 0) continue;
-    f.life -= dt;
-    if (f.life <= 0) { f.mesh.visible = false; continue; }
-    f.vy -= 3.2 * dt; // pena cai devagar, flutuando
-    f.vx *= Math.exp(-2.4 * dt); f.vz *= Math.exp(-2.4 * dt);
-    f.mesh.position.x += f.vx * dt;
-    f.mesh.position.y += f.vy * dt;
-    f.mesh.position.z += f.vz * dt;
-    f.mesh.rotation.x += f.spin * dt;
-    f.mesh.rotation.z += f.spin * 0.7 * dt;
-    f.mesh.material.opacity = Math.min(0.95, f.life * 2.2);
-  }
-}
-
-// "Zzz" do sono: sprites de letra subindo e desvanecendo.
-const zzzTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  g.font = '900 92px "Trebuchet MS", sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 10; g.strokeStyle = 'rgba(23,48,66,.85)';
-  g.strokeText('Z', 64, 68);
-  g.fillStyle = '#ffffff'; g.fillText('Z', 64, 68);
-  return new THREE.CanvasTexture(c);
-})();
-const zzzPool = Array.from({ length: 6 }, () => {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: zzzTex, transparent: true, opacity: 0, depthWrite: false,
-  }));
-  sp.visible = false; scene.add(sp);
-  return { sp, life: 0, seed: Math.random() * 6 };
-});
-function spawnZzz(x: number, y: number, z: number) {
-  const item = zzzPool.find(i => i.life <= 0) || zzzPool[0];
-  item.life = 2.6;
-  item.sp.position.set(x + 0.25, y + 0.55, z);
-  item.sp.visible = true;
-}
-function updateZzz(dt: number, t: number) {
-  for (const i of zzzPool) {
-    if (i.life <= 0) continue;
-    i.life -= dt;
-    if (i.life <= 0) { i.sp.visible = false; continue; }
-    const p = 1 - i.life / 2.6;
-    i.sp.position.y += dt * 0.42;
-    i.sp.position.x += Math.sin(t * 2 + i.seed) * dt * 0.12;
-    const sc = 0.32 + p * 0.5;
-    i.sp.scale.set(sc, sc, 1);
-    i.sp.material.opacity = Math.sin(Math.PI * Math.min(1, p * 1.15)) * 0.95;
-    i.sp.material.rotation = Math.sin(t * 1.6 + i.seed) * 0.18;
-  }
-}
-// Marolinhas/esteira do nado: anéis expandindo atrás da gaivota.
-const ripplePool = Array.from({ length: 10 }, () => {
-  const mesh = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.52, 26),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  mesh.rotation.x = -Math.PI / 2; mesh.visible = false; scene.add(mesh);
-  return { mesh, life: 0 };
-});
-function spawnRipple(x: number, z: number, big = false) {
-  const item = ripplePool.find(i => i.life <= 0) || ripplePool[0];
-  item.life = big ? 1.8 : 1.25;
-  item.mesh.position.set(x, -0.3, z);
-  item.mesh.scale.setScalar(big ? 1.5 : 0.8);
-  item.mesh.visible = true;
-}
-function updateRipples(dt: number) {
-  for (const i of ripplePool) {
-    if (i.life <= 0) continue;
-    i.life -= dt;
-    if (i.life <= 0) { i.mesh.visible = false; continue; }
-    const p = 1 - i.life / 1.8;
-    i.mesh.scale.addScalar(dt * 1.15);
-    i.mesh.material.opacity = 0.5 * (1 - p);
-  }
-}
-
-// ---------- cidades: JSON oficial via fetch, gerada em memória ----------
-const generatedCache = new Map<string, { manifest: CityManifest; chunks: Map<string, ChunkData> }>();
-const manifestCache = new Map<string, CityManifest>();
-let fetchFallback = false;
-async function fetchManifest(patternId: string): Promise<CityManifest> {
-  if (manifestCache.has(patternId)) return manifestCache.get(patternId)!;
-  try {
-    const res = await fetch(`assets/cities/${patternId}/manifest.json`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const manifest = await res.json();
-    const schemaError = manifestSchemaError(manifest);
-    if (schemaError) throw new Error(`cidade ${patternId} recusada: ${schemaError}`);
-    manifestCache.set(patternId, manifest);
-    return manifest;
-  } catch (e) {
-    // Se o espaço não servir o JSON aninhado, gera a oficial em memória
-    // (mesma seed = mesma cidade) pra nunca travar o jogo.
-    console.warn('manifest fetch/schema falhou, regenerando oficial v2 em memória', e);
-    fetchFallback = true;
-    const { manifest, chunks } = generateCity(patternId, PATTERNS[patternId].officialSeed);
-    generatedCache.set(patternId + ':' + manifest.seed,
-      { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
-    manifestCache.set(patternId, manifest);
-    return manifest;
-  }
-}
-function cityDataFor(sel: MenuSelection, manifest: CityManifest): CityData {
-  const gen = generatedCache.get(sel.patternId + ':' + sel.seed);
-  if (gen) return { manifest, source: 'gerada', loadChunk: async (cx, cz) => gen.chunks.get(cx + ',' + cz)! };
-  return {
-    manifest, source: 'json',
-    loadChunk: async (cx, cz) => {
-      const name = `chunk_${String(cx).padStart(2, '0')}_${String(cz).padStart(2, '0')}.json`;
-      try {
-        const res = await fetch(`assets/cities/${sel.patternId}/chunks/${name}`);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return await res.json();
-      } catch (e) {
-        if (!fetchFallback) { fetchFallback = true; console.warn('chunk fetch falhou, fallback em memória', e); }
-        const { manifest: m, chunks } = generateCity(sel.patternId, sel.seed);
-        generatedCache.set(sel.patternId + ':' + sel.seed,
-          { manifest: m, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
-        return chunks.find(c => c.chunk[0] === cx && c.chunk[1] === cz)!;
-      }
-    },
-  };
-}
 
 // ---------- estado da partida ----------
 let species: Species = speciesById('pombo');
@@ -380,7 +126,6 @@ let streamer: ChunkStreamer | null = null;
 let collision: Collision | null = null;
 let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
-let envGroup: any = null;
 let currentSel: MenuSelection | null = null;
 let currentManifest: CityManifest | null = null;
 let simTime = 0, flapSoundAt = 0, minimapAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
@@ -457,69 +202,11 @@ function closeDebug() {
   input.clearPressed();
 }
 
-// Câmera orbital (build 8): arrastar na área livre gira ao redor do
-// pássaro; pinça/roda = zoom; toque duplo reseta. Joystick, botões,
-// menu e pausa capturam o próprio toque e nunca orbitam.
-{
-  const pointers = new Map<number, { x: number; y: number }>();
-  let lastPinch = 0, downAt = 0, downX = 0, downY = 0, lastTapAt = 0, lastTapX = 0, lastTapY = 0;
-  const orbitTarget = (e: PointerEvent) => {
-    if (state.state !== 'flying') return false;
-    const el = e.target as HTMLElement;
-    return !el.closest('button, #joystick, #menu, #pause, #hud-buttons, #minimap, #touch-buttons');
-  };
-  window.addEventListener('pointerdown', e => {
-    if (!orbitTarget(e)) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 1) { downAt = performance.now(); downX = e.clientX; downY = e.clientY; }
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      lastPinch = Math.hypot(a.x - b.x, a.y - b.y);
-      followCam.dragging = true;
-    }
-  });
-  window.addEventListener('pointermove', e => {
-    const prev = pointers.get(e.pointerId);
-    if (!prev || state.state !== 'flying') return;
-    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const dist = Math.hypot(a.x - b.x, a.y - b.y);
-      if (lastPinch > 0 && dist > 0) followCam.zoomBy(lastPinch / dist);
-      lastPinch = dist;
-    } else if (pointers.size === 1 && (Math.abs(e.clientX - downX) > 4 || Math.abs(e.clientY - downY) > 4)) {
-      followCam.dragBy(dx, dy);
-    }
-  });
-  const endPointer = (e: PointerEvent) => {
-    if (!pointers.has(e.pointerId)) return;
-    pointers.delete(e.pointerId);
-    if (pointers.size < 2) lastPinch = 0;
-    if (pointers.size === 0) {
-      followCam.endDrag(simTime);
-      // Toque duplo na área livre: volta pra câmera padrão.
-      const quick = performance.now() - downAt < 260 &&
-        Math.hypot(e.clientX - downX, e.clientY - downY) < 12;
-      if (quick && state.state === 'flying') {
-        if (performance.now() - lastTapAt < 380 &&
-            Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 44)
-          followCam.resetOrbit();
-        lastTapAt = performance.now(); lastTapX = e.clientX; lastTapY = e.clientY;
-      }
-    }
-  };
-  window.addEventListener('pointerup', endPointer);
-  window.addEventListener('pointercancel', endPointer);
-  window.addEventListener('wheel', e => {
-    if (state.state !== 'flying') return;
-    const el = e.target as HTMLElement;
-    if (el.closest('#menu, #pause')) return;
-    followCam.zoomBy(e.deltaY > 0 ? 1.09 : 0.92);
-    followCam.endDrag(simTime);
-  }, { passive: true });
-  renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
-}
+setupOrbitControls({
+  followCam, canvas: renderer.domElement,
+  isFlying: () => state.state === 'flying', now: () => simTime,
+});
+
 // Gancho de teste/probe: força sono e lê estado sem esperar 2 min.
 (window as any).__vooLivre = {
   sleepNow: () => forceSleep(idle),
@@ -593,7 +280,7 @@ function closeDebug() {
       scene: { objects, meshes, instancedMeshes, instances, instancesByAsset },
       assetsLoaded: ASSET_NAMES.filter(name => assetLoaded(name)),
       assetsError,
-      fetchFallback,
+      fetchFallback: isFetchFallback(),
     };
   },
   npcs: () => ({
@@ -633,7 +320,7 @@ function pauseGame() {
   state.set('paused');
   $('pause-stats').textContent =
     `${species.name} na ${currentManifest?.name} (seed ${currentManifest?.seed}) · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros` +
-    ` · modelo ${bird?.kind || '-'} · chunks ${streamer ? streamer.activeCount : 0}/25 · pos ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} · ${fetchFallback ? 'fallback' : 'JSON'} · ${BUILD_LABEL}${streamer && streamer.lastError ? ' · erro: ' + streamer.lastError : ''}`;
+    ` · modelo ${bird?.kind || '-'} · chunks ${streamer ? streamer.activeCount : 0}/25 · pos ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} · ${isFetchFallback() ? 'fallback' : 'JSON'} · ${BUILD_LABEL}${streamer && streamer.lastError ? ' · erro: ' + streamer.lastError : ''}`;
   pauseEl.style.display = 'flex';
 }
 function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
@@ -647,58 +334,6 @@ $('btn-menu').addEventListener('click', () => {
   hud.setVisible(false); touch.setVisible(false); radar.hide();
   ($('minimap') as HTMLElement).style.display = 'none';
 });
-
-function buildEnvironment(manifest: CityManifest) {
-  if (envGroup) {
-    scene.remove(envGroup);
-    envGroup.traverse((o: any) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.material && o.material !== mats.water && !o.material.userData.shared) o.material.dispose(); });
-  }
-  envGroup = new THREE.Group();
-  const fogColor = new THREE.Color(manifest.fog);
-  scene.background = fogColor;
-  scene.fog = new THREE.Fog(fogColor, CONFIG.fogNear, CONFIG.fogFar);
-  sun.color = new THREE.Color(manifest.sun);
-  skyUniforms.uHorizon.value.copy(fogColor);
-  skyUniforms.uTop.value.set(manifest.sky).offsetHSL(0.02, 0.28, -0.25);
-  skyUniforms.uSunColor.value.set(manifest.sun);
-  mats.water.uniforms.uSun.value.set(manifest.sun);
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(4600, 4600),
-    new THREE.MeshLambertMaterial({ color: manifest.pattern === 'orla' ? 0xe6d3a3 : 0x7d9b6a }));
-  base.rotation.x = -Math.PI / 2; base.position.y = -0.55; envGroup.add(base);
-  if (manifest.pattern === 'orla') {
-    // Mar aberto além dos chunks, mesmo shader da água da praia.
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4600, 2500), mats.water);
-    sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.28, -576 - 1220); envGroup.add(sea);
-  }
-  // Skyline distante pra fechar o horizonte: módulo "andar" do
-  // kit predio-lod instanciado (build 34 — era caixa colorida por
-  // instância, segunda implementação de prédio).
-  {
-    const count = 110;
-    const inst = instancedAssetMesh('predio-lod', count, 'andar');
-    const d = new THREE.Object3D();
-    const variants: number[] = [];
-    let placed = 0, guard = 0;
-    while (placed < count && guard++ < 800) {
-      const a = Math.random() * Math.PI * 2;
-      const x = Math.cos(a), z = Math.sin(a);
-      if (manifest.pattern === 'orla' && z < -0.32) continue; // lado do mar fica aberto
-      const r = 1000 + Math.random() * 260;
-      const w = 46 + Math.random() * 70, h = 42 + Math.random() * 105;
-      d.position.set(x * r, 0, z * r);
-      // módulo andar: 8,24 × 3,2 × 8,6 m nominais
-      d.scale.set(w / 8.24, h / 3.2, w / 8.6);
-      d.rotation.y = a; d.updateMatrix();
-      inst.setMatrixAt(placed, d.matrix);
-      variants.push(Math.floor(Math.random() * 6));
-      placed++;
-    }
-    inst.count = placed;
-    finishInstanced(inst, variants);
-    envGroup.add(inst);
-  }
-  scene.add(envGroup);
-}
 
 async function startGame(sel: MenuSelection) {
   sound.init();
@@ -722,7 +357,7 @@ async function startGame(sel: MenuSelection) {
   save.data.cityKey = sel.patternId + ':' + sel.seed;
   save.progressFor(save.data.cityKey).flights++;
 
-  buildEnvironment(manifest);
+  worldEnv.rebuild(manifest);
   collision = new Collision(manifest);
   streamer = new ChunkStreamer(scene, cityDataFor(sel, manifest), builder);
   streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
@@ -745,9 +380,9 @@ async function startGame(sel: MenuSelection) {
   walkPhase = 0; groundSpeed = 0; swimmingNow = false;
   prevGroundX = flight.x; prevGroundZ = flight.z;
   followCam.resetOrbit();
-  feathers.forEach(f => { f.life = 0; f.mesh.visible = false; });
+  effects.resetFeathers();
   followCam.snap(flight.x, flight.y, flight.z, flight.heading);
-  blob.visible = true;
+  effects.setBlobVisible(true);
   $('loading').style.display = 'none';
   hud.setVisible(true); touch.setVisible(true);
   ($('minimap') as HTMLElement).style.display = 'block';
@@ -936,7 +571,7 @@ function update(dt: number) {
         startleStep = stepStartle(startle, 0);
         sound.startle();
         followCam.shake = Math.max(followCam.shake, 0.35);
-        spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
+        effects.spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
       }
     }
     const controlScale = Math.min(
@@ -1022,7 +657,7 @@ function update(dt: number) {
         bonkStep = stepBonk(bonk, 0);
         followCam.shake = Math.max(followCam.shake, 0.35 + 0.55 * strength);
         sound.thud(); sound.startle();
-        spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
+        effects.spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
         hud.toast('Bonk! Ai…', simTime);
       } else {
         flight.speed *= 0.85;
@@ -1138,11 +773,11 @@ function update(dt: number) {
     // Dormindo recupera energia devagar; a fome não zera no sono.
     hunger.energy = Math.min(100, hunger.energy + 4.5 * dt);
     hunger.hunger = Math.max(9, hunger.hunger);
-    if (simTime > zzzAt) { spawnZzz(flight.x, flight.y, flight.z); zzzAt = simTime + 1.15; }
+    if (simTime > zzzAt) { effects.spawnZzz(flight.x, flight.y, flight.z); zzzAt = simTime + 1.15; }
   }
   if (swimmingNow && simTime > rippleAt) {
     const moving = Math.abs(groundSpeed) > 0.4;
-    spawnRipple(
+    effects.spawnRipple(
       flight.x - Math.sin(flight.heading) * 0.55,
       flight.z - Math.cos(flight.heading) * 0.55, moving);
     rippleAt = simTime + (moving ? 0.42 : 1.5);
@@ -1202,7 +837,7 @@ function render(dt: number, alpha = 1) {
   }
   envTime += dt;
   mats.setTime(envTime);
-  if (cloudInst) cloudInst.position.x = ((envTime * 2.4 + 1200) % 2400) - 1200;
+  clouds.update(envTime);
   skyDome.position.copy(camera.position);
 
   { // shadow camera acompanha o foco, com snap em texel pra não tremer
@@ -1257,14 +892,11 @@ function render(dt: number, alpha = 1) {
     speed: flight.speed, groundSpeed, walkPhase,
     swimming: swimmingNow, idlePose: idleStep.pose,
   }), dt);
-  updateFeathers(dt);
-  updateZzz(dt, simTime);
-  updateRipples(dt);
+  effects.updateFeathers(dt);
+  effects.updateZzz(dt, simTime);
+  effects.updateRipples(dt);
   const surf = surfaceWithCars(flight.x, flight.z, flight.y);
-  blob.position.set(rx, surf + 0.09, rz);
-  const hAbove = Math.max(0, flight.y - surf);
-  (blob.material as any).opacity = Math.max(0.04, 0.34 - hAbove * 0.005);
-  const bs = 1 + hAbove * 0.028; blob.scale.set(bs, bs, 1);
+  effects.updateBlob(rx, flight.z, surf, flight.y);
 
   followCam.update(dt, { x: rx, y: ry, z: rz }, rHeading, rPitch, flight.speed,
     mode === 'landed' || mode === 'falling', {
@@ -1281,7 +913,7 @@ function render(dt: number, alpha = 1) {
     drawMinimap($('minimap') as HTMLCanvasElement, currentManifest, flight);
   }
   hud.debug(debugOn
-    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${fetchFallback ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
+    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
     : null);
   renderer.render(scene, camera);
 }

@@ -79,9 +79,11 @@ src/
   core/            # loop, estados, input, qualidade, save, RNG, versão
   assets/          # preload/instancing dos GLBs e métricas
   birds/           # física de voo, chão, animação, idle, espécies, bots, modelo
-  world/           # gerador, tipos da cidade, chunks, colisão, materiais, minimapa
-  gameplay/        # comida, fome, cocô, pedestres, carros, radar, colisão dinâmica
-  camera/          # câmera em terceira pessoa
+  world/           # gerador, tipos da cidade, chunks, colisão, materiais, minimapa,
+                   # carregamento de cidades (cityLoader) e ambiente/céu/nuvens
+  gameplay/        # comida, fome, cocô, pedestres, carros, radar, colisão dinâmica,
+                   # efeitos visuais do pássaro (efeitos.ts: penas, Zzz, blob, nado)
+  camera/          # câmera em terceira pessoa e controles orbitais de ponteiro
   ui/              # menu, HUD, estilos, template HTML, controles touch
   debug/           # catálogo, visualizador de modelos e animações de debug
   audio/           # sons procedurais

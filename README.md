@@ -24,8 +24,10 @@ testes e servidor local. Sem framework de UI e sem engine extra.
   save por cidade, áudio procedural, pausa e controles touch (joystick + botões).
 - **Fonte única de modelos:** jogo e menu de debug consomem os **mesmos 33 GLBs**
   (atlas de paleta 256², AO em `COLOR_0`, variantes por coluna do atlas). O
-  pedestre (build 38) tem atlas 512² com gradiente e UV contínuo, marcha humana
-  assada nos clips (sola inteira no chão, cadência casada com a rua). Procedurais
+  pedestre (build 39, refeito do base Hunyuan) tem textura pintada sobre UV
+  por parte do corpo (12 roupas em tiles 512²), esqueleto próprio de 19 ossos
+  e clips autorais de marcha humana (sola plana em contato, tronco ereto,
+  cadência casada com a rua). Procedurais
   só em efeitos (cocô/splash, penas, Zzz, água/espuma e chão).
 
 ## Rodando do zero

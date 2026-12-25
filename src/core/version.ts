@@ -3,6 +3,6 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-export const BUILD_NUMBER = 38;
+export const BUILD_NUMBER = 39;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `build ${BUILD_NUMBER} · ${HASH}`;

@@ -58,9 +58,9 @@ function loadOne(name: string): Promise<void> {
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const mat of mats) {
             if (!mat || !mat.map) continue;
-            // Pedestre (build 38) tem textura contínua com
-            // gradiente: mip é o certo pra ele, não o ponto de
-            // paleta dos outros assets.
+            // Pedestre (build 39) tem textura pintada contínua:
+            // mip é o certo pra ele, não o ponto de paleta dos
+            // outros assets.
             if (name === 'pedestre') continue;
             mat.map.minFilter = THREE.LinearFilter;
             mat.map.generateMipmaps = false;
@@ -122,14 +122,18 @@ export function cloneAsset(name: string): any {
   return clone;
 }
 
-// Variante de cor = deslocar o U dos vértices da faixa de
-// variantes do atlas (linhas 0..band-1, grade 16×16; carro tem
-// grade própria de 8 colunas — ver applyCarColor em cars.ts).
+// Variante de cor = deslocar o UV no atlas. Dois esquemas:
+// faixa de variantes (linhas 0..band-1, grade 16×16; carro tem
+// grade própria de 8 colunas — ver applyCarColor em cars.ts) e
+// grade de tiles (variantGrid: pedestre build 39, 12 texturas
+// pintadas 512² em grade 4×3; o UV nasce no tile 0 e desloca
+// inteiro pro tile da variante).
 // A geometria clonada é própria da instância (não compartilhada).
 export function applyVariantUV(root: any, name: string, variant: number) {
   if (!variant) return;
+  const grid = ASSET_METRICS[name]?.variantGrid;
   const band = ASSET_METRICS[name]?.variantBandRows || 0;
-  if (!band) return;
+  if (!grid && !band) return;
   const vLimit = band / 16;
   root.traverse((o: any) => {
     if (!o.isMesh || o.userData.variantApplied) return;
@@ -139,10 +143,20 @@ export function applyVariantUV(root: any, name: string, variant: number) {
     if (!uv) return;
     const arr = uv.array;
     const isU16 = arr instanceof Uint16Array;
-    const shift = isU16 ? Math.round(variant * 65535 / 16) : variant / 16;
-    const limit = isU16 ? vLimit * 65535 : vLimit;
-    for (let i = 0; i < uv.count; i++)
-      if (arr[i * 2 + 1] < limit) arr[i * 2] += shift;
+    const scale = isU16 ? 65535 : 1;
+    if (grid) {
+      const du = Math.round((variant % grid[0]) / grid[0] * scale);
+      const dv = Math.round(Math.floor(variant / grid[0]) / grid[1] * scale);
+      for (let i = 0; i < uv.count; i++) {
+        arr[i * 2] += du;
+        arr[i * 2 + 1] += dv;
+      }
+    } else {
+      const shift = Math.round(variant / 16 * scale);
+      const limit = vLimit * scale;
+      for (let i = 0; i < uv.count; i++)
+        if (arr[i * 2 + 1] < limit) arr[i * 2] += shift;
+    }
     uv.needsUpdate = true;
     o.userData.variantApplied = variant;
   });

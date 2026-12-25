@@ -100,8 +100,8 @@ describe('GLBs das builds 30-31', () => {
       const { gltf } = parseGlb(name);
       expect(gltf.samplers?.length, name).toBeGreaterThan(0);
       for (const s of gltf.samplers)
-        // Pedestre (build 38): textura contínua com gradiente,
-        // mip ligado (9987). Resto: ponto de paleta, sem mip.
+        // Pedestre (build 39): textura pintada contínua, mip
+        // ligado (9987). Resto: ponto de paleta, sem mip.
         expect(s.minFilter, name).toBe(name === 'pedestre' ? 9987 : 9729);
     }
   });
@@ -148,14 +148,16 @@ describe('GLBs das builds 30-31', () => {
     }
   });
 
-  test('pedestre build 38: rig, 8 clips, marcha e textura suave', () => {
+  test('pedestre build 39: refeito do base, textura pintada e marcha humana', () => {
     const { buf, gltf } = parseGlb('pedestre');
-    expect(gltf.skins[0].joints.length).toBe(66);
+    // Esqueleto próprio de 19 ossos (o do afk.ai saiu: coluna
+    // comprimida empurrava a barriga, pé não plantava).
+    expect(gltf.skins[0].joints.length).toBe(19);
     const clipNames = gltf.animations.map((a: any) => a.name);
     expect(clipNames).toEqual(PED_CLIPS.map(c => c.name));
     for (const clip of ['Walk', 'Walk_Female', 'Jog', 'Idle_A'])
       expect(clipNames).toContain(clip);
-    expect(gltf.extras.build).toBe(38);
+    expect(gltf.extras.build).toBe(39);
     // Velocidade natural assada no GLB = constante do runtime,
     // e a cadência casa rua × clip (pé em contato sem patinar).
     expect(gltf.extras.naturalSpeed).toEqual(PED_CLIP_SPEED);
@@ -163,14 +165,29 @@ describe('GLBs das builds 30-31', () => {
     expect(pedestrianClipRate('Jog', PED_CLIP_SPEED.Jog * 1.4))
       .toBeCloseTo(1.4);
     expect(pedestrianClipRate('Idle_A', 2)).toBe(1);
-    // Textura de verdade: UV contínuo (antes: 12 UVs distintos,
-    // um ponto de paleta por triângulo) e atlas 512² com gradiente.
+    // Marcha medida no pipeline: sola em contato no chão
+    // (sem ponta de pé), tronco ereto.
+    const walk = gltf.extras.measures.Walk;
+    expect(walk.sole_contact_cm[0]).toBeGreaterThan(-2);
+    expect(walk.sole_contact_cm[1]).toBeLessThan(2.5);
+    expect(walk.trunk_pitch_deg[1]).toBeLessThan(6);
+    // Textura pintada de verdade: 12 tiles 512² em grade 4×3,
+    // UV contínuo por parte do corpo (não cor por polígono).
+    expect(gltf.extras.variantGrid).toEqual([4, 3]);
+    expect(ASSET_METRICS.pedestre.variantGrid).toEqual([4, 3]);
     const prim = gltf.meshes[0].primitives[0];
     const uv = readAccessor(buf, gltf, prim.attributes.TEXCOORD_0)
       .map(([u, v]) => [u / 65535, v / 65535]);
     const distinct = new Set(uv.map(([u, v]) =>
       u.toFixed(4) + ',' + v.toFixed(4)));
     expect(distinct.size).toBeGreaterThan(500);
+    // UV nasce dentro do tile 0 (runtime desloca pro da variante)
+    for (const [u, v] of uv) {
+      expect(u).toBeGreaterThanOrEqual(0);
+      expect(u).toBeLessThan(0.26);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(0.35);
+    }
     const index = readAccessor(buf, gltf, prim.indices).map(r => r[0]);
     let varying = 0;
     for (let i = 0; i < index.length; i += 3) {
@@ -180,25 +197,43 @@ describe('GLBs das builds 30-31', () => {
         varying++;
     }
     expect(varying / (index.length / 3)).toBeGreaterThan(0.85);
-    // Re-skin do pé: sola (y de repouso < -0,93) pesada em
-    // foot/ball, não na panturrilha (causa do andar minotauro).
+    // Pesos por região: sola só em foot/toe (nada de calf),
+    // barriga sem pelvis/coxa, cabeça rígida no osso head.
     const pos = readAccessor(buf, gltf, prim.attributes.POSITION);
     const joints = readAccessor(buf, gltf, prim.attributes.JOINTS_0);
     const weights = readAccessor(buf, gltf, prim.attributes.WEIGHTS_0);
     const jointNames = gltf.skins[0].joints.map(
       (j: number) => gltf.nodes[j].name);
-    let sole = 0, calfHeavy = 0;
-    pos.forEach((p, i) => {
-      if (p[1] >= -0.93) return;
-      sole++;
-      let calfW = 0;
+    const weightOf = (i: number, pred: (n: string) => boolean) => {
+      let total = 0;
       joints[i].forEach((j, k) => {
-        if (jointNames[j].startsWith('calf')) calfW += weights[i][k] / 255;
+        if (pred(jointNames[j])) total += weights[i][k] / 255;
       });
-      if (calfW > 0.5) calfHeavy++;
+      return total;
+    };
+    let sole = 0, belly = 0, headVerts = 0;
+    pos.forEach((p, i) => {
+      if (p[1] < -0.93) {
+        sole++;
+        expect(weightOf(i, n => n.startsWith('calf')), 'sola calf')
+          .toBeLessThan(0.05);
+        expect(weightOf(i, n => n.startsWith('foot')
+          || n.startsWith('toe')), 'sola foot/toe').toBeGreaterThan(0.9);
+      }
+      if (p[2] > 0.16 && p[1] > -0.30 && p[1] < 0.05) {
+        belly++;
+        expect(weightOf(i, n => n === 'pelvis'
+          || n.startsWith('thigh')), 'barriga').toBeLessThan(0.05);
+      }
+      if (p[1] > 0.30) {
+        headVerts++;
+        expect(weightOf(i, n => n === 'head'), 'cabeça')
+          .toBeGreaterThan(0.95);
+      }
     });
     expect(sole).toBeGreaterThan(20);
-    expect(calfHeavy).toBe(0);
+    expect(belly).toBeGreaterThan(10);
+    expect(headVerts).toBeGreaterThan(50);
     // Grounding assado: todo clip tem canal de translação da pelvis.
     for (const anim of gltf.animations) {
       const paths = anim.channels.map((c: any) => c.target.path);

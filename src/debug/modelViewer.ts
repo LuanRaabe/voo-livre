@@ -561,7 +561,7 @@ export class ModelViewer {
         (metrics.uniqueTris !== metrics.tris
           ? `<div><span>No arquivo</span><strong>${fmt(metrics.uniqueTris)} tri únicos · ${metrics.uniquePrimitives} primitivas (malha reutilizada)</strong></div>`
           : '') +
-        `<div><span>Arquivo</span><strong>${assetId}.glb · ${kb(metrics.bytes)} · atlas 256² · 1 material</strong></div>` +
+        `<div><span>Arquivo</span><strong>${assetId}.glb · ${kb(metrics.bytes)} · ${metrics.variantGrid ? 'textura pintada 2048×1536 (12 tiles 512²)' : 'atlas 256²'} · 1 material</strong></div>` +
         (metrics.beforeTris
           ? `<div><span>Antes</span><strong>${fmt(metrics.beforeTris)} tri` +
             (metrics.beforeChars
@@ -570,7 +570,7 @@ export class ModelViewer {
           : '');
     }
     if (m.kind === 'pedestrian')
-      extra += '<div><span>Esqueleto</span><strong>66 ossos · 8 clips (de 193)</strong></div>';
+      extra += '<div><span>Esqueleto</span><strong>19 ossos próprios · 8 clips autorais</strong></div>';
     if (m.kind === 'bird') {
       const sp = speciesById(m.sourceId);
       extra += `<div><span>Envergadura</span><strong>${fmtM(sp.wingspan * sp.scale)}</strong></div>` +

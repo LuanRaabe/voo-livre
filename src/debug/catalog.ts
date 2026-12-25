@@ -207,12 +207,12 @@ const glbModels: DebugModel[] = [
   },
   {
     id: 'pedestre', name: 'Pedestre', group: 'Veículos e pessoas',
-    origin: 'GLB decimado + rig/clips do afk.ai (build 30)',
+    origin: 'Base Hunyuan refeito: textura pintada + rig/clips próprios (build 39)',
     kind: 'pedestrian', sourceId: 'pedestre',
-    note: '1,73 m, 12 roupas por coluna do atlas com gradiente e UV ' +
-      'contínuo (build 38). Marcha humana assada nos clips: sola ' +
-      'inteira no chão, passada ampliada, grounding por fase; no ' +
-      'jogo a cadência casa com a velocidade da rua. ' +
+    note: '1,73 m, textura pintada sobre a superfície (rosto, ' +
+      'cabelo, emblema), 12 roupas em tiles 512². Marcha humana ' +
+      'autoral: sola plana em contato, tronco ereto, grounding ' +
+      'assado; no jogo a cadência casa com a velocidade da rua. ' +
       metricsNote('pedestre'),
     animations: PED_CLIPS.map(c => ({
       id: c.name, name: c.name, duration: c.duration,
@@ -220,7 +220,7 @@ const glbModels: DebugModel[] = [
         ? 'Caminhada do jogo (metade dos pedestres cada).'
         : c.name === 'Jog' ? 'Corrida leve — pedestre assustado no jogo.'
         : c.name === 'Idle_A' ? 'Parado respirando — "levou cocô" no jogo.'
-        : 'Clip do afk.ai (só debug).',
+        : 'Clip autoral (só debug).',
     })),
     variants: PEDESTRIAN_VARIANTS.map((v, i) => ({
       id: String(i), name: 'Roupa ' + (i + 1), color: v.shirt,

@@ -1,24 +1,25 @@
-// Pedestre GLB (build 38): malha decimada do original
-// (10.000 -> ~2,4k tri) com rig de 66 juntas e 8 clips do
-// afk.ai corrigidos e assados no arquivo pelo pipeline
-// (tools/assets-pipeline/organic.py): re-skin do pé — a sola
-// inteira em foot/ball, antes o calcanhar era pesado na
-// panturrilha e ele andava na ponta do pé feito minotauro —,
-// passada ampliada, tronco ereto, grounding por fase na
-// pelvis e textura suave (atlas 512² com gradiente por classe
-// e UV contínuo; antes era um ponto de paleta por triângulo).
-// 12 roupas por coluna do atlas. Runtime não corrige pose:
-// só toca o clip na cadência da velocidade da rua.
+// Pedestre refeito do zero (build 39), a partir do base original
+// do Hunyuan (10.000 tri, braços abaixados): malha decimada
+// ~2,2k tri, UV cilíndrico por parte do corpo e textura PINTADA
+// sobre a superfície (rosto, cabelo, camisa com emblema, bermuda,
+// chinelo — fronteira é curva na textura, não polígono pintado),
+// esqueleto próprio de 19 ossos com pesos por região (cabeça
+// rígida, barriga no tronco, sola inteira em foot/toe) e clips
+// autorais de marcha humana: sola plana em contato
+// (calcanhar→ponta), tronco ereto, grounding assado na pelvis.
+// Pipeline: tools/assets-pipeline/pedestre.py. 12 roupas = 12
+// tiles 512² da textura (grade 4×3, applyVariantUV). Runtime só
+// toca o clip na cadência da velocidade da rua.
 import { cloneAsset, applyVariantUV, assetAnimations } from '../assets/glbAssets';
 
 export const PED_CLIPS = [
-  { name: 'Walk', duration: 1.6667 },
-  { name: 'Walk_Female', duration: 1.375 },
-  { name: 'Jog', duration: 1.1667 },
-  { name: 'Idle_A', duration: 3.125 },
-  { name: 'Idle_Subtle', duration: 2.5833 },
-  { name: 'Idle_TalkingPhone', duration: 2.9167 },
-  { name: 'Sitting_Idle', duration: 2.0833 },
+  { name: 'Walk', duration: 1.08 },
+  { name: 'Walk_Female', duration: 1.0 },
+  { name: 'Jog', duration: 0.72 },
+  { name: 'Idle_A', duration: 3.2 },
+  { name: 'Idle_Subtle', duration: 2.6 },
+  { name: 'Idle_TalkingPhone', duration: 2.9 },
+  { name: 'Sitting_Idle', duration: 2.1 },
   { name: 'Rest Pose', duration: 0.4167 },
 ];
 
@@ -26,12 +27,11 @@ export const PED_CLIPS = [
 // medida no pipeline pela velocidade do pé em contato. A
 // cadência do jogo é velocidade da rua / velocidade natural,
 // então o pé em contato anda pra trás na mesma velocidade que
-// o corpo anda pra frente — sem patinar (build 37: natural
-// ~0,35 m/s contra rua a 1,1–2,1 m/s, patinava ~1 m/s).
+// o corpo anda pra frente — sem patinar. Rua: 0,85–1,30 m/s.
 export const PED_CLIP_SPEED: Record<string, number> = {
-  Walk: 0.554,
-  Walk_Female: 0.578,
-  Jog: 2.695,
+  Walk: 0.784,
+  Walk_Female: 0.672,
+  Jog: 1.773,
 };
 export function pedestrianClipRate(clip: string, speed: number): number {
   const natural = PED_CLIP_SPEED[clip];
@@ -49,11 +49,12 @@ export interface PedestrianModel {
   };
 }
 
-// Escala/altura casadas com o pedestre do jogo (1,73 m), iguais
-// às da build 23-37. O grounding dos clips foi assado pra esta
-// escala/offset (PED_SCALE/PED_Y_OFFSET no pipeline).
+// Escala do pedestre do jogo (1,73 m nominais). O grounding dos
+// clips foi assado no modelo (sola em y=-0,998), então o offset
+// só levanta a sola pro chão — sem o +0,105 que compensava o
+// grounding da build 38.
 const PED_SCALE = 1.73 / 1.987 * 0.95;
-const PED_Y_OFFSET = 0.998 * PED_SCALE + 0.105;
+const PED_Y_OFFSET = 0.998 * PED_SCALE;
 
 export function createPedestrianGlb(variant: number): PedestrianModel {
   const scene = cloneAsset('pedestre');

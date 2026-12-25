@@ -26,6 +26,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import organic
+import pedestre
 import props
 from glblib import GlbWriter, static_glb
 
@@ -259,7 +260,8 @@ def main():
         metrics[name + '-lod'] = info
         print(name + '-lod', info)
 
-    writer, node, info = organic.build_pedestrian(target=1950)
+    # build 39: pedestre refeito do zero (tools/assets-pipeline/pedestre.py)
+    writer, node, info = pedestre.build_pedestrian(target=2300)
     info['bytes'] = writer.write(ASSETS / 'pedestre.glb', [node])
     info['budget'] = 2500
     metrics['pedestre'] = info
@@ -291,6 +293,7 @@ def main():
           '  budget?: number; variantBandRows: number;\n'
           '  beforeTris: number; beforeChars: number;\n'
           '  verts?: number; before?: number; clips?: string[];\n'
+          '  variantGrid?: [number, number];\n'
           '}\n'
           'export const ASSET_METRICS: Record<string, AssetMetrics> = '
           + json.dumps(metrics, indent=2) + ';\n')

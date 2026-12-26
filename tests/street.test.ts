@@ -192,6 +192,49 @@ describe('NPCs obedecem à grid', () => {
     expect(crosswalkBrakeScale(grid, car, [])).toBe(1); // pedestre saiu: retoma
   });
 
+  test('pedestre na zebra do outro lado do cruzamento: carro para antes do cruzamento', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    const cws = grid.street.crosswalks;
+    let near = null as typeof cws[number] | null;
+    let far = null as typeof cws[number] | null;
+    for (const a of cws) {
+      if (a.roadAxis !== 'z' || a.segments.length !== 1) continue;
+      if (a.segments[0].maxX - a.segments[0].minX !== 8) continue;
+      // Zebra da mesma rua mais adiante (lado de saída do cruzamento).
+      for (const b of cws) {
+        if (b === a || b.roadAxis !== 'z' || b.segments.length !== 1) continue;
+        if (Math.abs(b.center.x - a.center.x) > 0.01) continue;
+        const dz = b.center.z - a.center.z;
+        if (dz < 6 || dz > 30) continue;
+        // a precisa ser a primeira zebra à frente (nenhuma no meio).
+        const between = cws.some(o => o !== a && o !== b && o.roadAxis === 'z' &&
+          Math.abs(o.center.x - a.center.x) < 0.01 &&
+          o.center.z > a.center.z + 0.5 && o.center.z < b.center.z - 0.5);
+        if (between) continue;
+        near = a; far = b; break;
+      }
+      if (near) break;
+    }
+    expect(near).not.toBeNull();
+    expect(far).not.toBeNull();
+    near = near!; far = far!;
+    const car = spawnCar(grid, near.center.x - 2, near.center.z - 34, 1, 10, 'z');
+    expect(car).not.toBeNull();
+    const ped = { x: car!.x, z: far.center.z, crosswalkId: far.id };
+    const nearStop = near.stopLines.find(l => l.dir === 1)!;
+    let stopped = false;
+    for (let i = 0; i < 1200; i++) {
+      const scale = crosswalkBrakeScale(grid, car!, [ped]);
+      if (scale === 0) { stopped = true; break; }
+      car!.z += car!.speed * scale * (1 / 30);
+    }
+    expect(stopped).toBe(true);
+    // Para antes da zebra de entrada, não na de saída (meio do cruzamento).
+    expect(car!.z + 2.27).toBeLessThanOrEqual(nearStop.rect.maxZ + 0.01);
+    expect(car!.z + 2.27).toBeLessThan(far.stopLines.find(l => l.dir === 1)!.rect.minZ - 2);
+  });
+
   test('nenhum prop sólido ou comida em V/X/M nas cidades oficiais e seeds novas', () => {
     for (const [pattern, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01'],
       ['orla', 'seed-nova'], ['centro', 'seed-nova']] as const) {

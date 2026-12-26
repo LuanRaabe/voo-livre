@@ -256,29 +256,50 @@ export interface CrossingPedestrian { x: number; z: number; crosswalkId: number;
 export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
   peds: CrossingPedestrian[]): number {
   if (!grid.street || !peds.length) return 1;
-  let scale = 1;
-  for (const ped of peds) {
-    const cw = grid.street.crosswalks[ped.crosswalkId];
-    if (!cw || cw.roadAxis !== c.axis) continue;
-    const r = cw.rect;
-    if (ped.x < r.minX - 0.4 || ped.x > r.maxX + 0.4 ||
-        ped.z < r.minZ - 0.4 || ped.z > r.maxZ + 0.4) continue;
-    const lateral = c.axis === 'z' ? c.x : c.z;
-    const latMin = c.axis === 'z' ? r.minX : r.minZ;
-    const latMax = c.axis === 'z' ? r.maxX : r.maxZ;
-    if (lateral < latMin - 0.6 || lateral > latMax + 0.6) continue;
-    const longitudinal = c.axis === 'z' ? c.z : c.x;
-    // Coordenada do CENTRO do carro parado com o para-choque antes
-    // da linha de retenção.
+  const lateral = c.axis === 'z' ? c.x : c.z;
+  const longitudinal = c.axis === 'z' ? c.z : c.x;
+  // Coordenada do CENTRO do carro parado com o para-choque antes
+  // da linha de retenção.
+  const distTo = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
     const stopCoord = c.dir > 0
       ? (c.axis === 'z' ? r.minZ : r.minX) - 1.1 - CAR_LENGTH / 2
       : (c.axis === 'z' ? r.maxZ : r.maxX) + 1.1 + CAR_LENGTH / 2;
-    const dist = (stopCoord - longitudinal) * c.dir;
-    if (dist < -CAR_LENGTH) continue;          // já passou da zebra
-    if (dist < 0) scale = Math.min(scale, 0.35); // sobre a zebra: sai devagar
-    else if (dist < 16) scale = Math.min(scale, dist < 0.55 ? 0 : (dist - 0.4) / 9);
+    return (stopCoord - longitudinal) * c.dir;
+  };
+  const across = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
+    const latMin = c.axis === 'z' ? r.minX : r.minZ;
+    const latMax = c.axis === 'z' ? r.maxX : r.maxZ;
+    return lateral >= latMin - 0.6 && lateral <= latMax + 0.6;
+  };
+  // Primeira zebra que o carro encontra à frente (a de entrada do
+  // cruzamento): é nela que ele para, mesmo que o pedestre esteja
+  // na zebra do outro lado do cruzamento. Assim não para no meio.
+  let firstDist = Infinity;
+  for (const cw of grid.street.crosswalks) {
+    if (cw.roadAxis !== c.axis || !across(cw.rect)) continue;
+    const d = distTo(cw.rect);
+    if (d < -CAR_LENGTH) continue; // já passou da zebra
+    if (d < firstDist) firstDist = d;
   }
-  return scale;
+  if (!Number.isFinite(firstDist)) return 1;
+  // Algum pedestre em zebra à frente (até 16 m)?
+  let pedAhead = false;
+  for (const ped of peds) {
+    const cw = grid.street.crosswalks[ped.crosswalkId];
+    if (!cw || cw.roadAxis !== c.axis || !across(cw.rect)) continue;
+    const r = cw.rect;
+    if (ped.x < r.minX - 0.4 || ped.x > r.maxX + 0.4 ||
+        ped.z < r.minZ - 0.4 || ped.z > r.maxZ + 0.4) continue;
+    const d = distTo(cw.rect);
+    if (d < -CAR_LENGTH) continue;
+    // Zebra do mesmo cruzamento (par a até 24 m: entrada e saída) ou
+    // a própria primeira zebra. Zebra de outro cruzamento fica de fora.
+    if (d <= firstDist + 28) { pedAhead = true; break; }
+  }
+  if (!pedAhead) return 1;
+  if (firstDist < 0) return 0.35; // sobre a zebra: sai devagar
+  if (firstDist >= 16) return 1;
+  return firstDist < 0.55 ? 0 : (firstDist - 0.4) / 9;
 }
 
 export type CarStepResult = 'drive' | 'uturn' | 'despawn';

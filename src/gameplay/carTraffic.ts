@@ -34,19 +34,21 @@ export interface CarState {
   id: number;                    // identidade estável (desempata cruzamento)
   blockedT: number;              // tempo parado (quebra impasse no cruzamento)
   curSpeed: number;              // velocidade atual (m/s), com rampa
-  // Virada em curva: progresso e curva de Bézier no cruzamento.
+  // Virada em arco: progresso, centro do círculo, ângulo inicial e sentido.
   turnT: number; turnDur: number;
-  turnP0x: number; turnP0z: number; turnP1x: number; turnP1z: number;
-  turnP2x: number; turnP2z: number; turnP3x: number; turnP3z: number;
+  turnOx: number; turnOz: number;   // centro do arco
+  turnA0: number; turnSweep: number; // ângulo inicial e giro total (±π/2)
+  turnR: number;                     // raio do arco
+  turnEndX: number; turnEndZ: number; // onde termina a curva
   turnAxis: CarAxis; turnDir: 1 | -1;
   turnSide: 'left' | 'right' | null; // seta durante a curva
 }
 let nextCarId = 0;
 const ACCEL = 4, DECEL = 16;          // rampa de velocidade (m/s²)
 export const TURN_SPEED = 4.2;         // velocidade na curva (m/s)
-const TURN_T = 1.3;                    // distância do cruzamento das faixas até início/fim da curva (m)
-const TURN_C = 1.1;                    // controle da Bézier (m)
-export const TURN_DUR = 0.9;           // duração da virada (s)
+const TURN_R = 2.4;                    // raio do arco da virada (m)
+const TURN_T = TURN_R;                 // começa/termina R antes/depois do cruzamento das faixas
+export const TURN_DUR = 0.95;          // duração da virada (s)
 
 const cellIndex = (c: number) => Math.floor(c / CS + N / 2);
 const cellCenter = (i: number) => (i - N / 2 + 0.5) * CS;
@@ -159,8 +161,7 @@ export function spawnCar(grid: RoadGrid, x: number, z: number,
     pendingAxis: null, pendingDir: dir, pendingAt: 0, decidedCluster: -1,
     id: nextCarId++, blockedT: 0, curSpeed: speed,
     turnT: 0, turnDur: TURN_DUR,
-    turnP0x: 0, turnP0z: 0, turnP1x: 0, turnP1z: 0,
-    turnP2x: 0, turnP2z: 0, turnP3x: 0, turnP3z: 0,
+    turnOx: 0, turnOz: 0, turnA0: 0, turnSweep: 0, turnR: TURN_R, turnEndX: 0, turnEndZ: 0,
     turnAxis: axis, turnDir: dir, turnSide: null,
   };
 }
@@ -331,24 +332,29 @@ export function carBlinkerSide(c: CarState): 'left' | 'right' | null {
   return dot > 0.5 ? 'right' : dot < -0.5 ? 'left' : null;
 }
 
-// Começa a virada em curva: pontos da Bézier cúbica entre a faixa atual
-// e a faixa de saída, com leve folga pra fora do canto da calçada.
+// Começa a virada em arco circular: tangente à faixa atual no início e
+// à faixa de saída no fim, com o carro andando em volta do centro.
 function startTurn(grid: RoadGrid, c: CarState, turnAxis: CarAxis, turnDir: 1 | -1): boolean {
   const fx = c.axis === 'x' ? c.dir : 0, fz = c.axis === 'z' ? c.dir : 0;
   const nx = turnAxis === 'x' ? turnDir : 0, nz = turnAxis === 'z' ? turnDir : 0;
   const Cx = c.axis === 'z' ? c.x : c.pendingAt;
   const Cz = c.axis === 'z' ? c.pendingAt : c.z;
-  const P0x = Cx - fx * TURN_T, P0z = Cz - fz * TURN_T;
-  const P3x = Cx + nx * TURN_T, P3z = Cz + nz * TURN_T;
+  const R = TURN_R;
+  const P0x = Cx - fx * R, P0z = Cz - fz * R;
+  const P3x = Cx + nx * R, P3z = Cz + nz * R;
   // A curva só começa se a pegada caber no asfalto no início (eixo
   // antigo) e no fim (eixo novo).
   if (!footprintOnRoad(grid, P0x, P0z, c.axis)) return false;
   if (!footprintOnRoad(grid, P3x, P3z, turnAxis)) return false;
-  const k = TURN_C - TURN_T;
-  c.turnP0x = P0x; c.turnP0z = P0z;
-  c.turnP3x = P3x; c.turnP3z = P3z;
-  c.turnP1x = Cx + fx * k; c.turnP1z = Cz + fz * k;
-  c.turnP2x = Cx - nx * k; c.turnP2z = Cz - nz * k;
+  // Direita do carro = (-fz, fx). O centro fica do lado da curva.
+  const rvx = -fz, rvz = fx;
+  const side = nx * rvx + nz * rvz > 0 ? 1 : -1; // +1 direita, -1 esquerda
+  const Ox = Cx - fx * R + rvx * side * R;
+  const Oz = Cz - fz * R + rvz * side * R;
+  c.turnOx = Ox; c.turnOz = Oz; c.turnR = R;
+  c.turnA0 = Math.atan2(P0z - Oz, P0x - Ox);
+  c.turnSweep = side * Math.PI / 2;
+  c.turnEndX = P3x; c.turnEndZ = P3z;
   c.x = P0x; c.z = P0z;
   c.turnSide = carBlinkerSide({ ...c, turnT: 0, pendingAxis: turnAxis, pendingDir: turnDir });
   c.turnT = c.turnDur = TURN_DUR;
@@ -365,20 +371,18 @@ export function stepCar(grid: RoadGrid, c: CarState, dt: number,
   if (c.turnT > 0) {
     c.turnT = Math.max(0, c.turnT - dt);
     const u = 1 - c.turnT / c.turnDur;
-    const v = 1 - u;
-    const b0 = v * v * v, b1 = 3 * v * v * u, b2 = 3 * v * u * u, b3 = u * u * u;
-    c.x = b0 * c.turnP0x + b1 * c.turnP1x + b2 * c.turnP2x + b3 * c.turnP3x;
-    c.z = b0 * c.turnP0z + b1 * c.turnP1z + b2 * c.turnP2z + b3 * c.turnP3z;
-    // Derivada: direção do movimento vira o heading suave.
-    const dx = 3 * v * v * (c.turnP1x - c.turnP0x) + 6 * v * u * (c.turnP2x - c.turnP1x) + 3 * u * u * (c.turnP3x - c.turnP2x);
-    const dz = 3 * v * v * (c.turnP1z - c.turnP0z) + 6 * v * u * (c.turnP2z - c.turnP1z) + 3 * u * u * (c.turnP3z - c.turnP2z);
-    c.heading = Math.atan2(dx, dz);
+    const th = c.turnA0 + c.turnSweep * u;
+    c.x = c.turnOx + c.turnR * Math.cos(th);
+    c.z = c.turnOz + c.turnR * Math.sin(th);
+    // Tangente do círculo: o heading acompanha o arco.
+    const dirS = Math.sign(c.turnSweep);
+    c.heading = Math.atan2(-Math.sin(th) * dirS, Math.cos(th) * dirS);
     c.curSpeed = Math.min(c.curSpeed, TURN_SPEED);
     // Na metade da curva o eixo já é o novo (caixa/pegada alinhadas
     // com a faixa de saída).
     if (u >= 0.5 && c.axis !== c.turnAxis) { c.axis = c.turnAxis; c.dir = c.turnDir; }
     if (c.turnT === 0) {
-      c.x = c.turnP3x; c.z = c.turnP3z;
+      c.x = c.turnEndX; c.z = c.turnEndZ;
       c.axis = c.turnAxis; c.dir = c.turnDir;
       c.heading = headingFor(c.axis, c.dir);
       c.turnSide = null;

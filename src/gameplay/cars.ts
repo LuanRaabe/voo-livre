@@ -163,7 +163,9 @@ export class Cars {
       }
       c.group.position.set(s.x, 0, s.z);
       c.group.rotation.y = s.heading;
-      c.spin += Math.hypot(s.x - c.px, s.z - c.pz) / WHEEL_R;
+      const moved = Math.hypot(s.x - c.px, s.z - c.pz);
+      c.spin += moved / WHEEL_R;
+      s.blockedT = moved > 1e-4 ? 0 : s.blockedT + dt;
       c.px = s.x; c.pz = s.z;
     }
     // Matrizes das rodas (esquerda espelhada gira ao contrário no

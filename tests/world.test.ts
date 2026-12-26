@@ -90,17 +90,45 @@ describe('carros não se atravessam', () => {
     const back = spawnCar(road, 3, -8, 1, 12, 'z')!;
     const rng = () => 0; // sempre reto
     expect(carBrakeScale(back, [front, back])).toBeLessThan(1);
+    // O da frente não pode frear pelo de trás.
+    expect(carBrakeScale(front, [front, back])).toBe(1);
+    // Anda junto: o de trás segue o da frente sem encostar.
+    for (let i = 0; i < 150; i++) {
+      const scaleF = carBrakeScale(front, [front, back]);
+      const scaleB = carBrakeScale(back, [front, back]);
+      stepCar(road, front, 1 / 30, rng, scaleF);
+      stepCar(road, back, 1 / 30, rng, scaleB);
+      expect(front.z - back.z).toBeGreaterThan(CAR_LENGTH);
+    }
+    expect(front.z).toBeGreaterThan(10); // o da frente andou
+    // Agora o da frente para de vez: o de trás para com folga.
     let stopped = false;
     for (let i = 0; i < 600; i++) {
-      const scale = carBrakeScale(back, [front, back]);
-      if (scale === 0) { stopped = true; break; }
-      stepCar(road, back, 1 / 30, rng, scale);
+      const scaleB = carBrakeScale(back, [front, back]);
+      if (scaleB === 0) { stopped = true; break; }
+      stepCar(road, back, 1 / 30, rng, scaleB);
     }
     expect(stopped).toBe(true);
     expect(front.z - back.z).toBeGreaterThan(CAR_LENGTH + 0.5);
     // Carro em outra faixa (sentido oposto) não freia.
     const oncoming = spawnCar(road, 5, -2, -1, 10, 'z')!;
     expect(carBrakeScale(oncoming, [front, back, oncoming])).toBe(1);
+  });
+
+  test('impasse em cruzamento: um cede e o outro passa', () => {
+    const road = { cellAt: (x: number) => (x >= 0 && x < 8 ? 'V' : 'S') };
+    const hroad = { cellAt: (_x: number, z: number) => (z >= 0 && z < 8 ? 'V' : 'S') };
+    const ns = spawnCar(road, 3, 0, 1, 10, 'z')!;      // rumo +Z, para em z=0
+    const ew = spawnCar(hroad, 0, 3, 1, 10, 'x')!;      // rumo +X, parado em x=0
+    ew.z = 3.0; // quase colado na frente do ns (z=0)
+    // Ainda não parados há tempo: cada um freia pelo outro.
+    expect(carBrakeScale(ns, [ns, ew])).toBe(0);
+    expect(carBrakeScale(ew, [ns, ew])).toBe(0);
+    // Depois de 1,5 s parados, só o de menor id ignora o outro.
+    ns.blockedT = 2; ew.blockedT = 2;
+    const [a, b] = ns.id < ew.id ? [ns, ew] : [ew, ns];
+    expect(carBrakeScale(a, [ns, ew])).toBeGreaterThan(0);
+    expect(carBrakeScale(b, [ns, ew])).toBe(0);
   });
 });
 

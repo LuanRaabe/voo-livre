@@ -31,7 +31,10 @@ export interface CarState {
   pendingDir: 1 | -1;
   pendingAt: number;
   decidedCluster: number;        // cruzamento já avaliado (não sorteia de novo)
+  id: number;                    // identidade estável (desempata cruzamento)
+  blockedT: number;              // tempo parado (quebra impasse no cruzamento)
 }
+let nextCarId = 0;
 
 const cellIndex = (c: number) => Math.floor(c / CS + N / 2);
 const cellCenter = (i: number) => (i - N / 2 + 0.5) * CS;
@@ -142,6 +145,7 @@ export function spawnCar(grid: RoadGrid, x: number, z: number,
     x: cx, z: cz, axis, dir, speed, heading: headingFor(axis, dir),
     uturnT: 0, uturnFrom: 0, uturnTo: 0, uturnDir: dir, uturnHeadingFrom: 0,
     pendingAxis: null, pendingDir: dir, pendingAt: 0, decidedCluster: -1,
+    id: nextCarId++, blockedT: 0,
   };
 }
 
@@ -228,7 +232,12 @@ export function carBrakeScale(c: CarState, others: CarState[]): number {
     if (o === c) continue;
     const dx = o.x - c.x, dz = o.z - c.z;
     const ahead = dx * fx + dz * fz;
+    if (ahead <= 0) continue; // atrás ou lado: nunca freia por ele
     const side = Math.abs(dx * fz - dz * fx);
+    // Impasse no cruzamento: carros em eixos diferentes parados um
+    // esperando o outro. Depois de 1,5 s parado, o de menor id passa
+    // e o outro continua esperando.
+    if (o.axis !== c.axis && c.id < o.id && c.blockedT >= 1.5 && o.blockedT >= 1.5) continue;
     const halfAlong = (o.axis === c.axis ? CAR_LENGTH : CAR_WIDTH) / 2;
     const halfLat = (o.axis === c.axis ? CAR_WIDTH : CAR_LENGTH) / 2;
     if (side > CAR_WIDTH / 2 + halfLat + 0.25) continue;

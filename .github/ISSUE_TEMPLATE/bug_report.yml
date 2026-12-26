@@ -1,0 +1,58 @@
+name: Relato de bug
+description: Algo no jogo não funciona como deveria
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar! A etiqueta de versão aparece no menu e no
+        overlay de debug (` ou F9) — copie o "build N · hash" para ajudar
+        a confirmar se você está no build mais recente.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do jogo
+      description: Etiqueta "build N · hash" que aparece no menu/debug, ou a release (vX.Y.Z)
+      placeholder: "build 42 · a1b2c3d4"
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o bug e o que você esperava que acontecesse
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Escolher gaivota na Orla
+        2. Pousar no píer
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: plataforma
+    attributes:
+      label: Onde você jogou?
+      options:
+        - Desktop (teclado/mouse)
+        - Celular/tablet (touch)
+        - Outro
+    validations:
+      required: true
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador e sistema
+      placeholder: "Chrome 131 / Android 15, Firefox 133 / Windows 11..."
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Erros no console (se houver)
+      description: Abra o DevTools (F12) e cole aqui qualquer erro em vermelho
+      render: text

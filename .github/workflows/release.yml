@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verificar, buildar e publicar release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Conferir versão do package.json com a tag
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "tag $GITHUB_REF_NAME não bate com package.json ($PKG)" >&2
+            exit 1
+          fi
+
+      - name: Instalar dependências
+        run: bun install --frozen-lockfile
+
+      - name: Checagem estática
+        run: bun run typecheck
+
+      - name: Testes
+        run: bun test
+
+      - name: Validar cidades oficiais
+        run: bun run validate
+
+      - name: Build
+        run: bun run build
+
+      - name: Empacotar dist-space
+        run: |
+          cd dist-space
+          zip -qr "../voo-livre-${GITHUB_REF_NAME}.zip" .
+
+      - name: Extrair notas do CHANGELOG
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { dentro = 1; next }
+            dentro && /^## \[/ { exit }
+            dentro { print }
+          ' CHANGELOG.md > notas.md
+          if [ ! -s notas.md ]; then
+            echo "versão $VERSION não encontrada no CHANGELOG.md" >&2
+            exit 1
+          fi
+
+      - name: Criar release no GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "voo-livre-${GITHUB_REF_NAME}.zip" \
+            --title "Voo Livre $GITHUB_REF_NAME" \
+            --notes-file notas.md

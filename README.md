@@ -1,5 +1,8 @@
 # Voo Livre
 
+[![CI](https://github.com/LuanRaabe/voo-livre/actions/workflows/ci.yml/badge.svg)](https://github.com/LuanRaabe/voo-livre/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/LuanRaabe/voo-livre?label=release)](https://github.com/LuanRaabe/voo-livre/releases)
+
 Jogo de voo de pássaro no navegador, inspirado em *Fly Like a Bird 3*, com arte e
 código próprios. **Sempre singleplayer** (os outros pássaros são bots locais).
 
@@ -111,8 +114,25 @@ tests/             # testes em bun:test
 referencias/       # referências visuais, GLBs originais/compactados em .b64 e previews
 ```
 
+## Releases
+
+As versões publicadas ficam em
+[Releases](https://github.com/LuanRaabe/voo-livre/releases), cada uma com o
+build jogável (`dist-space/` zipado) anexado e notas extraídas do
+[`CHANGELOG.md`](CHANGELOG.md). Publicar uma release é subir uma tag `vX.Y.Z`
+na `main`: o workflow [`release.yml`](.github/workflows/release.yml) roda
+typecheck + testes + validação, builda e cria a release automaticamente.
+O processo completo (bump de versão, `BUILD_NUMBER`, changelog, tag) está
+em [`RELEASE.md`](RELEASE.md).
+
 ## Documentos
 
+- **[`CHANGELOG.md`](CHANGELOG.md):** mudanças notáveis por versão publicada.
+- **[`docs/ARQUITETURA.md`](docs/ARQUITETURA.md):** visão técnica para quem vai
+  mexer no código (grid schema v2, streaming de chunks, assets, build).
+- **[`CONTRIBUTING.md`](CONTRIBUTING.md):** como preparar o ambiente, checks
+  obrigatórios e convenções do código.
+- **[`RELEASE.md`](RELEASE.md):** passo a passo de publicação de releases.
 - **`PLANO.md`:** visão de design, decisões de arquitetura, formato do grid e
   **diário histórico de builds** (seções datadas citam ferramentas e pastas da
   época — várias delas foram removidas na faxina da build 34; o estado atual

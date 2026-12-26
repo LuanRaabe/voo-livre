@@ -302,4 +302,23 @@ describe('NPCs obedecem à grid', () => {
       }
     }
   });
+
+  test('todo miolo de cruzamento é marcado como interseção (inclusive a coluna do canteiro no encontro com rua)', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(p, seed);
+      const grid = new Collision(manifest);
+      for (const c of grid.street.clusters) {
+        for (let z = c.minZ; z <= c.maxZ; z++) for (let x = c.minX; x <= c.maxX; x++) {
+          const info = grid.street.infoAtCell(x, z)!;
+          if (info.char !== 'V') continue;
+          expect(info.intersection).toBe(true);
+        }
+      }
+      // Existe encontro de avenida com rua na cidade: o canteiro é interrompido.
+      expect(grid.street.clusters.some((c) => {
+        const w = c.maxX - c.minX + 1, h = c.maxZ - c.minZ + 1;
+        return (w >= 5 && h === 2) || (w === 2 && h >= 5);
+      })).toBe(true);
+    }
+  });
 });

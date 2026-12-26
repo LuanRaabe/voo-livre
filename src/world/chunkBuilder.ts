@@ -142,17 +142,23 @@ export class ChunkBuilder {
         // chunks) e interrompida no cruzamento.
         if (info && !info.intersection) {
           const worldX = ox + x * CS, worldZ = oz + z * CS;
+          // A linha divisória termina antes da linha de retenção (1,1 m
+          // de recuo + 0,55 m de espessura); antes ela a atravessava e
+          // formava um "+" sobre o asfalto.
+          const STOP_PAD = 1.65;
           if (e === 'V' && info.vertical) {
             const avenue = net.roadGroupSpan(gx, gz, 'z').length >= 4;
             g.fillStyle = avenue ? 'rgba(245,240,220,.85)' : 'rgba(250,200,60,.9)';
-            for (let m = 0; m < CS; m += 0.5)
+            const lo = n === 'X' ? STOP_PAD : 0, hi = s2 === 'X' ? CS - STOP_PAD : CS;
+            for (let m = lo; m < hi; m += 0.5)
               if (centerlineDashAt(worldZ + m))
                 g.fillRect(px + S - 1, pz + m * pxPerM, 2, 0.5 * pxPerM);
           }
           if (s2 === 'V' && info.horizontal) {
             const avenue = net.roadGroupSpan(gx, gz, 'x').length >= 4;
             g.fillStyle = avenue ? 'rgba(245,240,220,.85)' : 'rgba(250,200,60,.9)';
-            for (let m = 0; m < CS; m += 0.5)
+            const lo = w === 'X' ? STOP_PAD : 0, hi = e === 'X' ? CS - STOP_PAD : CS;
+            for (let m = lo; m < hi; m += 0.5)
               if (centerlineDashAt(worldX + m))
                 g.fillRect(px + m * pxPerM, pz + S - 1, 0.5 * pxPerM, 2);
           }

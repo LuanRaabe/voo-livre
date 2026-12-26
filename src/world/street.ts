@@ -166,6 +166,19 @@ export class StreetNetwork {
         clusterId: -1, crosswalkId: -1,
       });
     }
+    // Célula de pista entre duas células de cruzamento (o canteiro central
+    // no meio do encontro de uma avenida com uma rua) também é miolo de
+    // cruzamento: a corrida curta do canteiro não a classificava como
+    // interseção e a linha central da rua era desenhada dentro do encontro.
+    for (let pass = 0; pass < 3; pass++) {
+      for (const info of this.infos) {
+        if (info.char !== 'V' || info.intersection) continue;
+        const n = this.infoAtCell(info.x, info.z - 1), s = this.infoAtCell(info.x, info.z + 1);
+        const w = this.infoAtCell(info.x - 1, info.z), e = this.infoAtCell(info.x + 1, info.z);
+        if ((n?.intersection && s?.intersection) || (w?.intersection && e?.intersection))
+          info.intersection = true;
+      }
+    }
   }
 
   private buildClusters() {

@@ -274,4 +274,32 @@ describe('NPCs obedecem à grid', () => {
       expect(checked).toBeGreaterThan(100);
     }
   });
+
+  test('linha de retenção e listras não invadem canteiro/grama; cruzamento não tem ilha de grama', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(p, seed);
+      const grid = new Collision(manifest);
+      for (const cw of grid.street.crosswalks) {
+        for (const s of cw.stopLines) {
+          for (const f of [0.05, 0.5, 0.95]) {
+            const x = s.rect.minX + (s.rect.maxX - s.rect.minX) * f;
+            const z = s.rect.minZ + (s.rect.maxZ - s.rect.minZ) * f;
+            const cx = worldToCell(x), cz = worldToCell(z);
+            if (cx < 0 || cz < 0 || cx >= manifest.size || cz >= manifest.size) continue;
+            expect(cellAt(manifest, cx, cz)).not.toBe('P');
+          }
+        }
+        for (const r of crosswalkStripes(cw)) {
+          const x = (r.minX + r.maxX) / 2, z = (r.minZ + r.maxZ) / 2;
+          expect(cellAt(manifest, worldToCell(x), worldToCell(z))).not.toBe('P');
+        }
+      }
+      const S = manifest.size;
+      for (let z = 1; z < S - 1; z++) for (let x = 1; x < S - 1; x++) {
+        if (cellAt(manifest, x, z) !== 'P') continue;
+        const road = (cx: number, cz: number) => 'VX'.includes(cellAt(manifest, cx, cz));
+        expect(road(x + 1, z) && road(x - 1, z) && road(x, z + 1) && road(x, z - 1)).toBe(false);
+      }
+    }
+  });
 });

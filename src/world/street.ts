@@ -244,9 +244,12 @@ export class StreetNetwork {
       for (const m of members) m.crosswalkId = id;
       // Refúgio: célula X sobre o canteiro (vizinhos no eixo do
       // tráfego são P), sem listras.
+      // Basta um vizinho P no eixo da via: na boca do cruzamento o
+      // canteiro termina no asfalto de um dos lados, mas a célula X
+      // continua sendo o refúgio (sem listra e sem linha de retenção).
       const refuge = members.filter(m => roadAxis === 'z'
-        ? this.charAtCell(m.x, m.z - 1) === 'P' && this.charAtCell(m.x, m.z + 1) === 'P'
-        : this.charAtCell(m.x - 1, m.z) === 'P' && this.charAtCell(m.x + 1, m.z) === 'P');
+        ? this.charAtCell(m.x, m.z - 1) === 'P' || this.charAtCell(m.x, m.z + 1) === 'P'
+        : this.charAtCell(m.x - 1, m.z) === 'P' || this.charAtCell(m.x + 1, m.z) === 'P');
       const refugeSet = new Set(refuge.map(m => m.z * N + m.x));
       const segments: Rect[] = [];
       const stripeCells = members.filter(m => !refugeSet.has(m.z * N + m.x))

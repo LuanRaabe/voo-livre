@@ -131,7 +131,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     if (v === 'V' && h === 'V') return 'V';
     if (v === 'S' && h === 'S') return 'S';
     if ((v === 'V' && h === 'S') || (v === 'S' && h === 'V')) return 'X';
-    if (v === 'P' && h === 'P') return 'P'; // ilha central do cruzamento de avenidas
+    if (v === 'P' && h === 'P') return 'V'; // miolo do cruzamento é só asfalto
     if (v === 'P' || h === 'P') {
       const other = v === 'P' ? h : v;
       return other === 'V' ? 'V' : 'X'; // canteiro interrompido / refúgio da zebra

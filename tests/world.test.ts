@@ -8,7 +8,7 @@ import { speciesById } from '../src/birds/species';
 import { newFlight } from '../src/birds/flight';
 import { stepGround, classifySurfaceContact, STAND_HEIGHT } from '../src/birds/ground';
 import { PEDESTRIAN_HEIGHT, PEDESTRIAN_RADIUS } from '../src/gameplay/pedestrians';
-import { CAR_LENGTH, CAR_HEIGHT, spawnCar, stepCar, carBrakeScale, footprintOnRoad } from '../src/gameplay/carTraffic';
+import { CAR_LENGTH, CAR_HEIGHT, spawnCar, stepCar, carBrakeScale, carBlinkerSide, footprintOnRoad, TURN_SPEED } from '../src/gameplay/carTraffic';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from '../src/gameplay/dynamicCollision';
 import { detectStartleThreat } from '../src/birds/animation';
 import type { ChunkData } from '../src/world/cityTypes';
@@ -81,6 +81,59 @@ describe('carros só na rua', () => {
       expect(despawns).toBeLessThan(8); // só saindo do mundo na borda
     }
   }, 30000);
+});
+
+describe('carros: rampa de velocidade, virada em curva e seta', () => {
+  test('acelera devagar depois de parar e freia forte', () => {
+    const road = { cellAt: (x: number) => (x >= 0 && x < 8 ? 'V' : 'S') };
+    const car = spawnCar(road, 3, 0, 1, 10, 'z')!;
+    car.curSpeed = 0;
+    stepCar(road, car, 1 / 30, () => 0, 1);
+    expect(car.curSpeed).toBeGreaterThan(0);
+    expect(car.curSpeed).toBeLessThan(1); // não sai na velocidade máxima
+    for (let i = 0; i < 30; i++) stepCar(road, car, 1 / 30, () => 0, 1);
+    expect(car.curSpeed).toBeGreaterThan(2);
+    expect(car.curSpeed).toBeLessThan(10);
+    for (let i = 0; i < 150; i++) stepCar(road, car, 1 / 30, () => 0, 1);
+    expect(car.curSpeed).toBeCloseTo(10, 1);
+    stepCar(road, car, 1 / 30, () => 0, 0); // freio total
+    expect(car.curSpeed).toBeLessThan(10);
+    expect(car.curSpeed).toBeGreaterThan(7); // freia forte, mas não trava o carro na hora
+  });
+
+  test('virada em curva: heading muda aos poucos, freia antes e seta certa', () => {
+    const grid = { cellAt: (x: number, z: number) => (x >= 0 && x < 8) || (z >= 0 && z < 8) ? 'V' : 'S' };
+    const car = spawnCar(grid, 2, -6, 1, 10, 'z')!;
+    expect(carBlinkerSide(car)).toBeNull();
+    // Plano de virada à direita (-x) na faixa z=2.
+    car.pendingAxis = 'x'; car.pendingDir = -1; car.pendingAt = 2;
+    expect(carBlinkerSide(car)).toBe('right');
+    const rng = () => 0.99; // não planeja outra virada
+    const headings: number[] = [];
+    let turnFrames = 0;
+    for (let i = 0; i < 300; i++) {
+      stepCar(grid, car, 1 / 30, rng, 1);
+      expect(footprintOnRoad(grid, car.x, car.z, car.axis)).toBe(true);
+      headings.push(car.heading);
+      if (car.turnT > 0) {
+        turnFrames++;
+        expect(car.curSpeed).toBeLessThanOrEqual(TURN_SPEED + 1e-6);
+        expect(carBlinkerSide(car)).toBe('right');
+      }
+      if (turnFrames > 0 && car.turnT === 0) break;
+    }
+    expect(turnFrames).toBeGreaterThan(20); // virada dura vários frames, não 1
+    // Nenhum salto grande de heading entre frames.
+    for (let i = 1; i < headings.length; i++) {
+      let d = Math.abs(headings[i] - headings[i - 1]);
+      if (d > Math.PI) d = Math.PI * 2 - d;
+      expect(d).toBeLessThan(0.5);
+    }
+    expect(car.axis).toBe('x');
+    expect(car.dir).toBe(-1);
+    expect(car.heading).toBeCloseTo(-Math.PI / 2, 3);
+    expect(carBlinkerSide(car)).toBeNull();
+  });
 });
 
 describe('carros não se atravessam', () => {

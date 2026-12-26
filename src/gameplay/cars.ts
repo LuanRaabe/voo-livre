@@ -8,7 +8,7 @@
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
 import { cloneAsset, assetMaterial, assetGeometry } from '../assets/glbAssets';
-import { CarState, spawnCar, stepCar, carBrakeScale, CAR_HEIGHT, CAR_LENGTH, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
+import { CarState, spawnCar, stepCar, carBrakeScale, carBlinkerSide, CAR_HEIGHT, CAR_LENGTH, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
 // Mesma ordem das colunas do atlas do GLB (vermelho vivo primeiro).
 export const CAR_COLORS = [0xe83224, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
@@ -95,6 +95,7 @@ export class Cars {
   cars: Car[] = [];
   group = new THREE.Group();
   private wheels: any;
+  private blinkers: any;
   private dummy = new THREE.Object3D();
   constructor(private collision: Collision, private count = 13) {
     // Todas as rodas de todos os carros numa InstancedMesh só
@@ -108,6 +109,14 @@ export class Cars {
     this.wheels.count = 0;
     this.dummy.rotation.order = 'YXZ';
     this.group.add(this.wheels);
+    // Setas: caixinhas laranja piscando na frente do carro.
+    this.blinkers = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.28, 0.14, 0.12),
+      new THREE.MeshBasicMaterial({ color: 0xffa514 }), count * 2);
+    this.blinkers.name = 'carro:setas';
+    this.blinkers.frustumCulled = false;
+    this.blinkers.count = 0;
+    this.group.add(this.blinkers);
   }
   private makeCar(): { group: any; variant: number } {
     // GLB oficial por variante de atlas; rodas são
@@ -184,6 +193,22 @@ export class Cars {
     }
     this.wheels.count = wi;
     this.wheels.instanceMatrix.needsUpdate = true;
+    // Setas piscam (0,3 s acesas / 0,3 s apagadas).
+    let bi = 0;
+    if (t % 0.6 < 0.3) {
+      for (const c of this.cars) {
+        const side = carBlinkerSide(c.state);
+        if (!side) continue;
+        const s = c.state, cos = Math.cos(s.heading), sin = Math.sin(s.heading);
+        const lx = side === 'left' ? 0.82 : -0.82, lz = CAR_LENGTH / 2 - 0.2;
+        this.dummy.position.set(s.x + lx * cos + lz * sin, 0.68, s.z - lx * sin + lz * cos);
+        this.dummy.rotation.set(0, s.heading, 0);
+        this.dummy.updateMatrix();
+        this.blinkers.setMatrixAt(bi++, this.dummy.matrix);
+      }
+    }
+    this.blinkers.count = bi;
+    this.blinkers.instanceMatrix.needsUpdate = true;
   }
   // Estado pra validação/probe: posição, variante e giro das rodas.
   snapshot() {
@@ -208,5 +233,5 @@ export class Cars {
     return this.cars.map(c => ({ x: c.state.x, y: CAR_HEIGHT, z: c.state.z, r: 2.4, points: 30, label: 'carro',
       onHit: () => { c.splatUntil = t + 2.5; } }));
   }
-  clear() { this.cars.forEach(c => this.group.remove(c.group)); this.cars = []; this.wheels.count = 0; }
+  clear() { this.cars.forEach(c => this.group.remove(c.group)); this.cars = []; this.wheels.count = 0; this.blinkers.count = 0; }
 }

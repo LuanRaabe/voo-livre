@@ -46,9 +46,9 @@ export interface CarState {
 let nextCarId = 0;
 const ACCEL = 4, DECEL = 16;          // rampa de velocidade (m/s²)
 export const TURN_SPEED = 4.2;         // velocidade na curva (m/s)
-const TURN_R = 2.4;                    // raio do arco da virada (m)
+const TURN_R = 3.0;                    // raio do arco da virada (m)
 const TURN_T = TURN_R;                 // começa/termina R antes/depois do cruzamento das faixas
-export const TURN_DUR = 0.95;          // duração da virada (s)
+export const TURN_DUR = 1.12;          // duração da virada (s), ~ TURN_SPEED no arco
 
 const cellIndex = (c: number) => Math.floor(c / CS + N / 2);
 const cellCenter = (i: number) => (i - N / 2 + 0.5) * CS;

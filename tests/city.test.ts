@@ -4,6 +4,7 @@ import { chunksInRadius } from '../src/world/chunkStreamer';
 import { stepFlight, newFlight } from '../src/birds/flight';
 import { speciesById } from '../src/birds/species';
 import { Rng } from '../src/core/rng';
+import { benchPlacements } from '../src/world/props';
 
 describe('gerador de cidade', () => {
   test('determinístico: mesma seed, mesmos arquivos', () => {
@@ -32,6 +33,88 @@ describe('gerador de cidade', () => {
     expect(centro).not.toContain('M');
     expect(centro).not.toContain('A');
     expect(centro).not.toContain('I');
+  });
+});
+describe('avenidas largas e rotatórias quadradas', () => {
+  const streetsOf = (pattern: 'orla' | 'centro', seed: string) => {
+    const { manifest } = generateCity(pattern, seed);
+    const N = manifest.size, c = manifest.cells;
+    const rows = Array.from({ length: N }, (_, z) => c.slice(z * N, (z + 1) * N));
+    const cols = Array.from({ length: N }, (_, x) => Array.from({ length: N }, (_, z) => c[z * N + x]).join(''));
+    return { manifest, N, c, rows, cols };
+  };
+  // moldura 12x12 de V com ilha (P e cantos S) dentro: a rotatória quadrada.
+  const roundabouts = (c: string, N: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let z = 0; z <= N - 12; z++) for (let x = 0; x <= N - 12; x++) {
+      let ring = true;
+      for (let dz = 0; dz < 12 && ring; dz++) for (let dx = 0; dx < 12; dx++) {
+        if ((dx < 2 || dx > 9 || dz < 2 || dz > 9) && c[(z + dz) * N + x + dx] !== 'V') { ring = false; break; }
+      }
+      if (ring && c[(z + 6) * N + x + 6] === 'P') out.push([x, z]);
+    }
+    return out;
+  };
+  const wideAvenues = (lines: string[]): number[] => {
+    const out: number[] = [];
+    lines.forEach((line, i) => { if (line.includes('SVVVPVVVS')) out.push(i); });
+    return out;
+  };
+  test('avenida larga: seção de 9 células SVVVPVVVS nas duas cidades', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { rows, cols } = streetsOf(p, seed);
+      const wide = [...wideAvenues(rows), ...wideAvenues(cols)];
+      expect(wide.length).toBeGreaterThan(0);
+    }
+  });
+  test('rotatórias: 1 ou 2 por seed, anel V quadrado 12x12 com ilha P e S', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { c, N } = streetsOf(p, seed);
+      const rb = roundabouts(c, N);
+      expect(rb.length).toBeGreaterThanOrEqual(1);
+      expect(rb.length).toBeLessThanOrEqual(2);
+      for (const [x, z] of rb) {
+        let pCount = 0, sCount = 0;
+        for (let dz = 2; dz < 10; dz++) for (let dx = 2; dx < 10; dx++) {
+          const ch = c[(z + dz) * N + x + dx];
+          if (ch === 'P') pCount++;
+          if (ch === 'S') sCount++;
+        }
+        expect(pCount).toBeGreaterThan(10);
+        expect(sCount).toBeGreaterThan(10);
+      }
+    }
+  });
+  test('avenidas largas e rotatórias são sorteadas pela seed', () => {
+    for (const [p, a, b] of [['orla', 'fortaleza-01', 'fortaleza-02'], ['centro', 'centro-01', 'centro-02']] as const) {
+      const A = streetsOf(p, a), B = streetsOf(p, b);
+      const sig = (s: ReturnType<typeof streetsOf>) => JSON.stringify([
+        roundabouts(s.c, s.N), wideAvenues(s.rows), wideAvenues(s.cols),
+      ]);
+      expect(sig(A)).not.toBe(sig(B));
+    }
+  });
+});
+describe('props sem sobreposição', () => {
+  test('bancos, árvores e palmeiras não nascem um em cima do outro', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { chunks } = generateCity(p, seed);
+      const pts: { x: number; z: number }[] = [];
+      for (const ch of chunks) {
+        const ox = ch.chunk[0] * 32, oz = ch.chunk[1] * 32;
+        for (const pr of ch.props) {
+          if (pr.kind !== 'arvore' && pr.kind !== 'banco' && pr.kind !== 'palmeira') continue;
+          pts.push({ x: (ox + pr.x) * 4, z: (oz + pr.z) * 4 });
+        }
+        for (const b of benchPlacements(ch)) pts.push({ x: ox * 4 + b.x, z: oz * 4 + b.z });
+      }
+      let min = Infinity;
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+        const d = Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z);
+        if (d < min) min = d;
+      }
+      expect(min).toBeGreaterThan(2.5);
+    }
   });
 });
 describe('streamer', () => {

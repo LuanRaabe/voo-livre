@@ -23,7 +23,13 @@ export const cellToWorld = (c: number) => (c - N / 2 + 0.5) * CS;
 
 const STREET_SECTION = ['S', 'V', 'V', 'S'];
 const AVENUE_SECTION = ['S', 'V', 'V', 'P', 'V', 'V', 'S'];
+const AVENUE_WIDE_SECTION = ['S', 'V', 'V', 'V', 'P', 'V', 'V', 'V', 'S']; // 3 faixas por sentido
 const BEACH_AVENUE_SECTION = ['S', 'S', 'V', 'V', 'P', 'V', 'V', 'S']; // calçadão largo
+
+interface RoadLine {
+  start: number; kind: 'avenue' | 'street';
+  wide?: boolean; // avenida com 3 faixas por sentido (seção 9)
+}
 
 export function generateCity(patternId: string, seed: string): { manifest: CityManifest; chunks: ChunkData[] } {
   const pat = PATTERNS[patternId] || ORLA;
@@ -64,19 +70,59 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   for (let start = pitch - 4; start < N; start += pitch) verticalBands.push(start);
   const horizontalBands: number[] = [];
   for (let start = pitch - 4; start < N; start += pitch) horizontalBands.push(start);
+  // Retângulos fixos dos POIs (em células): rotatória e avenida larga
+  // nova da Orla não podem cair em cima deles.
+  const poiRects: [number, number, number, number][] = patternId === 'orla'
+    ? [[164, 72, 20, 8], [68, 100, 16, 16], [224, 72, 20, 12], [196, 164, 24, 24]]
+    : [[168, 168, 16, 16], [52, 52, 16, 16], [264, 264, 20, 16], [264, 72, 24, 20], [96, 288, 16, 12]];
 
+  // Linhas da grade: todas as bandas viram rua; no Centro, a cada 4
+  // bandas a linha vira avenida, que pode ser larga (seção 9) por
+  // sorteio da seed. Na Orla, a beira-mar é a avenida e uma rua
+  // horizontal longe dos POIs vira avenida larga.
+  const makeLines = (lo: number, avenueEvery: number, wideChance: number): RoadLine[] => {
+    const roads: RoadLine[] = [];
+    for (let k = 0; ; k++) {
+      const start = pitch - 4 + k * pitch;
+      if (start >= N) break;
+      if (start < lo) continue;
+      if (avenueEvery > 0 && k % avenueEvery === 0)
+        roads.push({ start, kind: 'avenue', wide: k > 0 && rng.chance(wideChance) });
+      else roads.push({ start, kind: 'street' });
+    }
+    return roads;
+  };
+  let vRoads: RoadLine[];
+  let hRoads: RoadLine[];
+  if (patternId === 'orla') {
+    vRoads = makeLines(0, 0, 0);
+    const rest = makeLines(72, 0, 0);
+    const cand = rest.filter(r => r.start >= 136 &&
+      r.start + AVENUE_WIDE_SECTION.length <= N &&
+      !poiRects.some(([, pz, , pd]) => r.start - 5 < pz + pd && r.start + 14 > pz));
+    if (cand.length) {
+      const pick = rng.pick(cand);
+      rest[rest.indexOf(pick)] = { ...pick, kind: 'avenue', wide: true };
+    }
+    hRoads = [{ start: 64, kind: 'avenue' as const }, ...rest];
+  } else {
+    vRoads = makeLines(0, 4, 0.55);
+    hRoads = makeLines(0, 4, 0.55);
+  }
+  const paintLine = (r: RoadLine, vertical: boolean) => {
+    const section = !vertical && r.start === 64 ? BEACH_AVENUE_SECTION
+      : r.kind === 'avenue' ? (r.wide ? AVENUE_WIDE_SECTION : AVENUE_SECTION) : STREET_SECTION;
+    if (vertical) paintVertical(r.start, section, patternId === 'orla' ? 71 : 0, N - 1);
+    else paintHorizontal(r.start, section, 0, N - 1);
+  };
   if (patternId === 'orla') {
     // Avenida beira-mar com calçadão; ruas verticais nascem nela (T) e
     // ruas horizontais só ao sul dela.
-    paintHorizontal(64, BEACH_AVENUE_SECTION, 0, N - 1);
-    for (const start of verticalBands) paintVertical(start, STREET_SECTION, 71, N - 1);
-    for (const start of horizontalBands) if (start >= 72) paintHorizontal(start, STREET_SECTION, 0, N - 1);
+    for (const r of hRoads) paintLine(r, false);
+    for (const r of vRoads) paintLine(r, true);
   } else {
-    for (const start of verticalBands) paintVertical(start, STREET_SECTION, 0, N - 1);
-    for (const start of horizontalBands) paintHorizontal(start, STREET_SECTION, 0, N - 1);
-    // Avenidas largas com canteiro cruzando o centro.
-    paintVertical(186, AVENUE_SECTION, 0, N - 1);
-    paintHorizontal(186, AVENUE_SECTION, 0, N - 1);
+    for (const r of vRoads) paintLine(r, true);
+    for (const r of hRoads) paintLine(r, false);
   }
 
   const resolve = (v: string | null, h: string | null): string | null => {
@@ -147,6 +193,55 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     stamp(96, 288, 16, 12, 'E', { kind: 'feira', name: 'Feira livre', x: cellToWorld(104), z: cellToWorld(294) });
   }
 
+  // ---------- rotatórias (sorteadas pela seed) ----------
+  // Rotatória: anel de pista V de 2 células em volta de uma ilha
+  // central P/S (8x8), com aro de calçada S por fora. O anel é um
+  // quadrado de 12x12 centrado no cruzamento de duas ruas comuns. As
+  // 4 bocas são interseções 2x2 com as ruas: o carro entra, contorna
+  // as esquinas e sai numa boca pelas regras de virada existentes.
+  const rbRects: [number, number, number, number][] = [];
+  const paintRoundabout = (vx: number, hz: number) => {
+    for (let z = hz - 5; z <= hz + 6; z++) for (let x = vx - 5; x <= vx + 6; x++) {
+      if (x < 0 || z < 0 || x >= N || z >= N) continue;
+      const i = idx(x, z);
+      const border = x < vx - 3 || x > vx + 4 || z < hz - 3 || z > hz + 4;
+      if (border) cells[i] = 'V';
+      else {
+        const d = Math.hypot(x + 0.5 - (vx + 1), z + 0.5 - (hz + 1));
+        cells[i] = d <= 3.6 ? 'P' : 'S';
+      }
+    }
+    for (let z = hz - 6; z <= hz + 7; z++) for (let x = vx - 6; x <= vx + 7; x++) {
+      if (x < 0 || z < 0 || x >= N || z >= N) continue;
+      if (x >= vx - 5 && x <= vx + 6 && z >= hz - 5 && z <= hz + 6) continue;
+      const i = idx(x, z);
+      if ('VXMAI'.includes(cells[i])) continue; // pista que chega, mar, areia, píer
+      cells[i] = 'S';
+    }
+    rbRects.push([vx - 6, hz - 6, 14, 14]);
+  };
+  const rbCands: { vx: number; hz: number }[] = [];
+  for (const v of vRoads) for (const h of hRoads) {
+    if (v.kind !== 'street' || h.kind !== 'street') continue;
+    const vx = v.start + 1, hz = h.start + 1;
+    if (vx - 6 < 2 || hz - 6 < 2 || vx + 7 > N - 3 || hz + 7 > N - 3) continue;
+    if (patternId === 'orla' && hz < 95) continue; // longe da beira-mar e do píer
+    const rect: [number, number, number, number] = [vx - 7, hz - 7, 16, 16];
+    if (poiRects.some(([px, pz, pw, pd]) =>
+      rect[0] < px + pw + 2 && rect[0] + rect[2] > px - 2 &&
+      rect[1] < pz + pd + 2 && rect[1] + rect[3] > pz - 2)) continue;
+    rbCands.push({ vx, hz });
+  }
+  const rbCount = Math.min(rng.int(1, 2), rbCands.length);
+  for (let i = 0; i < rbCount; i++) {
+    const free = rbCands.filter(p => !rbRects.some(([rx, rz, rw, rh]) =>
+      Math.abs((rx + rw / 2) - (p.vx + 1)) < 44 && Math.abs((rz + rh / 2) - (p.hz + 1)) < 44));
+    if (!free.length) break;
+    const pick = rng.pick(free);
+    paintRoundabout(pick.vx, pick.hz);
+    rbCands.splice(rbCands.indexOf(pick), 1);
+  }
+
   // Pocket parks em lotes encostados na calçada (acesso garantido).
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
     if (!rng.chance(pat.parkChance)) continue;
@@ -176,6 +271,8 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     return false;
   };
   for (let z = 2; z < N - 2; z++) for (let x = 2; x < N - 2; x++) {
+    // Rotatória não recebe zebra de meio de quarteirão.
+    if (rbRects.some(([rx, rz, rw, rh]) => x >= rx && x < rx + rw && z >= rz && z < rz + rh)) continue;
     // Rua vertical: S V V S em x-1..x+2, destino além da calçada.
     if (charAt(x, z) === 'V' && charAt(x + 1, z) === 'V' &&
         charAt(x - 1, z) === 'S' && charAt(x + 2, z) === 'S' &&
@@ -263,21 +360,26 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       } else if (curbDirs.length === 1 && !nearX) {
         const [dx, dz] = curbDirs[0];
         const along = dx !== 0 ? cz : cx;
+        // Calçada vizinha do calçadão já tem a fileira de palmeiras:
+        // não planta árvore de rua colada nela.
+        const besidePromenade = net.isPromenadeCell(cx - dx, cz - dz);
         // Árvore de rua na gola junto ao lote, espaçamento regular.
-        if (along % 4 === 0 && !promenade)
+        if (along % 4 === 0 && !promenade && !besidePromenade)
           prop('arvore', gx - dx * 0.3, gz - dz * 0.3);
         // Poste junto ao meio-fio.
         if (along % 6 === 3)
           prop('poste', gx + dx * 0.36, gz + dz * 0.36);
-        // Banco/lixeira perto de parque, praça ou calçadão.
+        // Banco/lixeira perto de parque, praça ou calçadão. Fases
+        // ímpares em relação às árvores (% 4 === 0) pra não nascerem
+        // um em cima do outro.
         const nearPlace = 'PEA'.includes(n) || 'PEA'.includes(s) ||
           'PEA'.includes(w) || 'PEA'.includes(e) || promenade;
-        if (nearPlace && along % 8 === 4)
+        if (nearPlace && along % 8 === 2)
           prop('banco', gx - dx * 0.28, gz - dz * 0.28,
             dx === 1 ? 1 : dx === -1 ? 3 : dz === 1 ? 0 : 2);
         if (nearPlace && along % 8 === 6)
           prop('lixeira', gx - dx * 0.34, gz - dz * 0.34);
-        if (along % 8 === 2 && rng.chance(0.12))
+        if (along % 8 === 1 && rng.chance(0.12))
           food(rng.pick(pat.foods), gx - dx * 0.2, gz - dz * 0.2);
       }
     } else if (char === 'P') {
@@ -287,9 +389,19 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         const along = verticalMedian ? cz : cx;
         if (along % 4 === 0 && !nearX) prop('palmeira', gx, gz);
       } else {
-        if (cx % 3 === 0 && cz % 3 === 0)
+        // Árvore do parque longe da calçada: a árvore de rua já ocupa
+        // a gola da calçada vizinha e as copas se sobreporiam.
+        if (cx % 3 === 0 && cz % 3 === 0 &&
+            n !== 'S' && s !== 'S' && w !== 'S' && e !== 'S')
           prop('arvore', gx + rng.range(-0.2, 0.2), gz + rng.range(-0.2, 0.2));
-        if ((n === 'S' || s === 'S' || w === 'S' || e === 'S') && (cx + cz) % 8 === 4)
+        // Banco só em célula livre de árvore (nem colado numa): a copa
+        // da árvore ocupa quase uma célula inteira.
+        let nearTree = false;
+        for (let dz = -1; dz <= 1 && !nearTree; dz++)
+          for (let dx = -1; dx <= 1; dx++)
+            if ((cx + dx) % 3 === 0 && (cz + dz) % 3 === 0) { nearTree = true; break; }
+        if (!nearTree && (n === 'S' || s === 'S' || w === 'S' || e === 'S') &&
+            (cx + cz) % 8 === 4)
           prop('banco', gx, gz, rng.int(0, 3));
         if (rng.chance(0.004)) food(rng.pick(pat.foods), gx, gz);
       }
@@ -304,7 +416,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (interior) prop('barraca', gx, gz, 0);
       } else {
         if (rng.chance(0.02)) food(rng.pick(pat.foods), gx, gz, 0.6);
-        if ((n === 'S' || s === 'S' || w === 'S' || e === 'S') && (cx + cz) % 8 === 4)
+        let nearTree = false;
+        for (let dz = -1; dz <= 1 && !nearTree; dz++)
+          for (let dx = -1; dx <= 1; dx++)
+            if ((cx + dx) % 6 === 0 && (cz + dz) % 6 === 0) { nearTree = true; break; }
+        if (!nearTree && (n === 'S' || s === 'S' || w === 'S' || e === 'S') &&
+            (cx + cz) % 8 === 4)
           prop('banco', gx, gz, rng.int(0, 3));
         if (cx % 6 === 0 && cz % 6 === 0) prop('arvore', gx, gz);
       }

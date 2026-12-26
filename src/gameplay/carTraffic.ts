@@ -31,7 +31,24 @@ export interface CarState {
   pendingDir: 1 | -1;
   pendingAt: number;
   decidedCluster: number;        // cruzamento já avaliado (não sorteia de novo)
+  id: number;                    // identidade estável (desempata cruzamento)
+  blockedT: number;              // tempo parado (quebra impasse no cruzamento)
+  curSpeed: number;              // velocidade atual (m/s), com rampa
+  // Virada em arco: progresso, centro do círculo, ângulo inicial e sentido.
+  turnT: number; turnDur: number;
+  turnOx: number; turnOz: number;   // centro do arco
+  turnA0: number; turnSweep: number; // ângulo inicial e giro total (±π/2)
+  turnR: number;                     // raio do arco
+  turnEndX: number; turnEndZ: number; // onde termina a curva
+  turnAxis: CarAxis; turnDir: 1 | -1;
+  turnSide: 'left' | 'right' | null; // seta durante a curva
 }
+let nextCarId = 0;
+const ACCEL = 4, DECEL = 16;          // rampa de velocidade (m/s²)
+export const TURN_SPEED = 4.2;         // velocidade na curva (m/s)
+const TURN_R = 3.0;                    // raio do arco da virada (m)
+const TURN_T = TURN_R;                 // começa/termina R antes/depois do cruzamento das faixas
+export const TURN_DUR = 1.12;          // duração da virada (s), ~ TURN_SPEED no arco
 
 const cellIndex = (c: number) => Math.floor(c / CS + N / 2);
 const cellCenter = (i: number) => (i - N / 2 + 0.5) * CS;
@@ -142,6 +159,10 @@ export function spawnCar(grid: RoadGrid, x: number, z: number,
     x: cx, z: cz, axis, dir, speed, heading: headingFor(axis, dir),
     uturnT: 0, uturnFrom: 0, uturnTo: 0, uturnDir: dir, uturnHeadingFrom: 0,
     pendingAxis: null, pendingDir: dir, pendingAt: 0, decidedCluster: -1,
+    id: nextCarId++, blockedT: 0, curSpeed: speed,
+    turnT: 0, turnDur: TURN_DUR,
+    turnOx: 0, turnOz: 0, turnA0: 0, turnSweep: 0, turnR: TURN_R, turnEndX: 0, turnEndZ: 0,
+    turnAxis: axis, turnDir: dir, turnSide: null,
   };
 }
 
@@ -171,7 +192,7 @@ function planTurn(grid: RoadGrid, c: CarState, rng: () => number) {
     const legCell = leg[Math.floor(leg.length / 2)];
     const lane = grid.street.laneLateralAtCell(legCell.x, legCell.z, turnAxis, dir);
     const distToTurn = (lane - longitudinal) * c.dir;
-    if (distToTurn < CAR_LENGTH / 2 + 0.6) continue; // tarde demais pra essa saída
+    if (distToTurn < CAR_LENGTH / 2 + 0.6 + TURN_T) continue; // tarde demais pra essa saída
     // Pegada virada no ponto de virada precisa caber no asfalto.
     const tx = c.axis === 'z' ? c.x : lane;
     const tz = c.axis === 'z' ? lane : c.z;
@@ -216,6 +237,35 @@ function tryTurn(grid: RoadGrid, c: CarState, rng: () => number): boolean {
   return false;
 }
 
+// Freio para carro à frente: trata cada outro carro como caixa (próprio
+// eixo ou atravessado na virada) e desacelera para parar com folga antes
+// do para-choque dele. Sem carro à frente, 1 (sem freio).
+export function carBrakeScale(c: CarState, others: CarState[]): number {
+  if (c.uturnT > 0) return 1;
+  const fx = c.axis === 'x' ? c.dir : 0, fz = c.axis === 'z' ? c.dir : 0;
+  let scale = 1;
+  const STOP_GAP = 1.6, MIN_GAP = 1.2, LOOK = 20;
+  for (const o of others) {
+    if (o === c) continue;
+    const dx = o.x - c.x, dz = o.z - c.z;
+    const ahead = dx * fx + dz * fz;
+    if (ahead <= 0) continue; // atrás ou lado: nunca freia por ele
+    const side = Math.abs(dx * fz - dz * fx);
+    // Impasse no cruzamento: carros em eixos diferentes parados um
+    // esperando o outro. Depois de 1,5 s parado, o de menor id passa
+    // e o outro continua esperando.
+    if (o.axis !== c.axis && c.id < o.id && c.blockedT >= 1.5 && o.blockedT >= 1.5) continue;
+    const halfAlong = (o.axis === c.axis ? CAR_LENGTH : CAR_WIDTH) / 2;
+    const halfLat = (o.axis === c.axis ? CAR_WIDTH : CAR_LENGTH) / 2;
+    if (side > CAR_WIDTH / 2 + halfLat + 0.25) continue;
+    const gap = ahead - CAR_LENGTH / 2 - halfAlong;
+    if (gap > LOOK) continue;
+    if (gap <= STOP_GAP) return 0;
+    scale = Math.min(scale, (gap - MIN_GAP) / 8);
+  }
+  return Math.max(0, scale);
+}
+
 export interface CrossingPedestrian { x: number; z: number; crosswalkId: number; }
 // Freio pra pedestre atravessando na zebra à frente: desacelera e para
 // antes da linha de retenção; quem já está sobre a zebra sai dela
@@ -223,36 +273,122 @@ export interface CrossingPedestrian { x: number; z: number; crosswalkId: number;
 export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
   peds: CrossingPedestrian[]): number {
   if (!grid.street || !peds.length) return 1;
-  let scale = 1;
-  for (const ped of peds) {
-    const cw = grid.street.crosswalks[ped.crosswalkId];
-    if (!cw || cw.roadAxis !== c.axis) continue;
-    const r = cw.rect;
-    if (ped.x < r.minX - 0.4 || ped.x > r.maxX + 0.4 ||
-        ped.z < r.minZ - 0.4 || ped.z > r.maxZ + 0.4) continue;
-    const lateral = c.axis === 'z' ? c.x : c.z;
-    const latMin = c.axis === 'z' ? r.minX : r.minZ;
-    const latMax = c.axis === 'z' ? r.maxX : r.maxZ;
-    if (lateral < latMin - 0.6 || lateral > latMax + 0.6) continue;
-    const longitudinal = c.axis === 'z' ? c.z : c.x;
-    // Coordenada do CENTRO do carro parado com o para-choque antes
-    // da linha de retenção.
+  const lateral = c.axis === 'z' ? c.x : c.z;
+  const longitudinal = c.axis === 'z' ? c.z : c.x;
+  // Coordenada do CENTRO do carro parado com o para-choque antes
+  // da linha de retenção.
+  const distTo = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
     const stopCoord = c.dir > 0
       ? (c.axis === 'z' ? r.minZ : r.minX) - 1.1 - CAR_LENGTH / 2
       : (c.axis === 'z' ? r.maxZ : r.maxX) + 1.1 + CAR_LENGTH / 2;
-    const dist = (stopCoord - longitudinal) * c.dir;
-    if (dist < -CAR_LENGTH) continue;          // já passou da zebra
-    if (dist < 0) scale = Math.min(scale, 0.35); // sobre a zebra: sai devagar
-    else if (dist < 16) scale = Math.min(scale, dist < 0.55 ? 0 : (dist - 0.4) / 9);
+    return (stopCoord - longitudinal) * c.dir;
+  };
+  const across = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
+    const latMin = c.axis === 'z' ? r.minX : r.minZ;
+    const latMax = c.axis === 'z' ? r.maxX : r.maxZ;
+    return lateral >= latMin - 0.6 && lateral <= latMax + 0.6;
+  };
+  // Primeira zebra que o carro encontra à frente (a de entrada do
+  // cruzamento): é nela que ele para, mesmo que o pedestre esteja
+  // na zebra do outro lado do cruzamento. Assim não para no meio.
+  let firstDist = Infinity;
+  for (const cw of grid.street.crosswalks) {
+    if (cw.roadAxis !== c.axis || !across(cw.rect)) continue;
+    const d = distTo(cw.rect);
+    if (d < -CAR_LENGTH) continue; // já passou da zebra
+    if (d < firstDist) firstDist = d;
   }
-  return scale;
+  if (!Number.isFinite(firstDist)) return 1;
+  // Algum pedestre em zebra à frente (até 16 m)?
+  let pedAhead = false;
+  for (const ped of peds) {
+    const cw = grid.street.crosswalks[ped.crosswalkId];
+    if (!cw || cw.roadAxis !== c.axis || !across(cw.rect)) continue;
+    const r = cw.rect;
+    if (ped.x < r.minX - 0.4 || ped.x > r.maxX + 0.4 ||
+        ped.z < r.minZ - 0.4 || ped.z > r.maxZ + 0.4) continue;
+    const d = distTo(cw.rect);
+    if (d < -CAR_LENGTH) continue;
+    // Zebra do mesmo cruzamento (par a até 24 m: entrada e saída) ou
+    // a própria primeira zebra. Zebra de outro cruzamento fica de fora.
+    if (d <= firstDist + 28) { pedAhead = true; break; }
+  }
+  if (!pedAhead) return 1;
+  if (firstDist < 0) return 0.35; // sobre a zebra: sai devagar
+  if (firstDist >= 16) return 1;
+  return firstDist < 0.55 ? 0 : (firstDist - 0.4) / 9;
 }
 
 export type CarStepResult = 'drive' | 'uturn' | 'despawn';
+// Lado da seta: 'right'/'left' quando há virada planejada ou em curso.
+export function carBlinkerSide(c: CarState): 'left' | 'right' | null {
+  if (c.turnT > 0) return c.turnSide;
+  const turnAxis = c.pendingAxis, turnDir = c.pendingDir;
+  if (!turnAxis || turnAxis === c.axis) return null;
+  const fx = c.axis === 'x' ? c.dir : 0, fz = c.axis === 'z' ? c.dir : 0;
+  const nx = turnAxis === 'x' ? turnDir : 0, nz = turnAxis === 'z' ? turnDir : 0;
+  // direita do carro = (-fz, fx)
+  const dot = nx * -fz + nz * fx;
+  return dot > 0.5 ? 'right' : dot < -0.5 ? 'left' : null;
+}
+
+// Começa a virada em arco circular: tangente à faixa atual no início e
+// à faixa de saída no fim, com o carro andando em volta do centro.
+function startTurn(grid: RoadGrid, c: CarState, turnAxis: CarAxis, turnDir: 1 | -1): boolean {
+  const fx = c.axis === 'x' ? c.dir : 0, fz = c.axis === 'z' ? c.dir : 0;
+  const nx = turnAxis === 'x' ? turnDir : 0, nz = turnAxis === 'z' ? turnDir : 0;
+  const Cx = c.axis === 'z' ? c.x : c.pendingAt;
+  const Cz = c.axis === 'z' ? c.pendingAt : c.z;
+  const R = TURN_R;
+  const P0x = Cx - fx * R, P0z = Cz - fz * R;
+  const P3x = Cx + nx * R, P3z = Cz + nz * R;
+  // A curva só começa se a pegada caber no asfalto no início (eixo
+  // antigo) e no fim (eixo novo).
+  if (!footprintOnRoad(grid, P0x, P0z, c.axis)) return false;
+  if (!footprintOnRoad(grid, P3x, P3z, turnAxis)) return false;
+  // Direita do carro = (-fz, fx). O centro fica do lado da curva.
+  const rvx = -fz, rvz = fx;
+  const side = nx * rvx + nz * rvz > 0 ? 1 : -1; // +1 direita, -1 esquerda
+  const Ox = Cx - fx * R + rvx * side * R;
+  const Oz = Cz - fz * R + rvz * side * R;
+  c.turnOx = Ox; c.turnOz = Oz; c.turnR = R;
+  c.turnA0 = Math.atan2(P0z - Oz, P0x - Ox);
+  c.turnSweep = side * Math.PI / 2;
+  c.turnEndX = P3x; c.turnEndZ = P3z;
+  c.x = P0x; c.z = P0z;
+  c.turnSide = carBlinkerSide({ ...c, turnT: 0, pendingAxis: turnAxis, pendingDir: turnDir });
+  c.turnT = c.turnDur = TURN_DUR;
+  c.turnAxis = turnAxis; c.turnDir = turnDir;
+  c.curSpeed = Math.min(c.curSpeed, TURN_SPEED);
+  c.pendingAxis = null;
+  return true;
+}
+
 // Avança um passo. speedScale <1 é freio (cocô, pássaro, zebra).
 // rng decide viradas em cruzamento (injetável pros testes).
 export function stepCar(grid: RoadGrid, c: CarState, dt: number,
   rng: () => number = Math.random, speedScale = 1): CarStepResult {
+  if (c.turnT > 0) {
+    c.turnT = Math.max(0, c.turnT - dt);
+    const u = 1 - c.turnT / c.turnDur;
+    const th = c.turnA0 + c.turnSweep * u;
+    c.x = c.turnOx + c.turnR * Math.cos(th);
+    c.z = c.turnOz + c.turnR * Math.sin(th);
+    // Tangente do círculo: o heading acompanha o arco.
+    const dirS = Math.sign(c.turnSweep);
+    c.heading = Math.atan2(-Math.sin(th) * dirS, Math.cos(th) * dirS);
+    c.curSpeed = Math.min(c.curSpeed, TURN_SPEED);
+    // Na metade da curva o eixo já é o novo (caixa/pegada alinhadas
+    // com a faixa de saída).
+    if (u >= 0.5 && c.axis !== c.turnAxis) { c.axis = c.turnAxis; c.dir = c.turnDir; }
+    if (c.turnT === 0) {
+      c.x = c.turnEndX; c.z = c.turnEndZ;
+      c.axis = c.turnAxis; c.dir = c.turnDir;
+      c.heading = headingFor(c.axis, c.dir);
+      c.turnSide = null;
+    }
+    return 'drive';
+  }
   if (c.uturnT > 0) {
     c.uturnT = Math.max(0, c.uturnT - dt);
     const p = 1 - c.uturnT / 0.85;
@@ -260,10 +396,19 @@ export function stepCar(grid: RoadGrid, c: CarState, dt: number,
     const lateral = c.uturnFrom + (c.uturnTo - c.uturnFrom) * eased;
     if (c.axis === 'z') c.x = lateral; else c.z = lateral;
     c.heading = c.uturnHeadingFrom + Math.PI * eased;
+    c.curSpeed = Math.min(c.curSpeed, TURN_SPEED);
     if (c.uturnT === 0) { c.dir = c.uturnDir; c.heading = headingFor(c.axis, c.dir); }
     return 'uturn';
   }
-  let advance = c.speed * speedScale * dt;
+  // Rampa de velocidade: acelera devagar depois de parar e freia forte.
+  let target = c.speed * speedScale;
+  if (c.pendingAxis) {
+    const distToTurn = (c.pendingAt - (c.axis === 'z' ? c.z : c.x)) * c.dir;
+    if (distToTurn < 9) target = Math.min(target, TURN_SPEED); // freia antes de virar
+  }
+  if (c.curSpeed < target) c.curSpeed = Math.min(target, c.curSpeed + ACCEL * dt);
+  else c.curSpeed = Math.max(target, c.curSpeed - DECEL * dt);
+  let advance = c.curSpeed * dt;
   if (advance > 0) planTurn(grid, c, rng);
 
   // Avanço em segmentos: pode virar no meio do passo, no ponto
@@ -274,7 +419,9 @@ export function stepCar(grid: RoadGrid, c: CarState, dt: number,
     let segment = advance;
     let willTurn = false;
     if (c.pendingAxis) {
-      const distToTurn = (c.pendingAt - longitudinal) * c.dir;
+      // A curva começa TURN_T metros antes do cruzamento das faixas.
+      const trigger = c.pendingAt - c.dir * TURN_T;
+      const distToTurn = (trigger - longitudinal) * c.dir;
       if (distToTurn <= advance) {
         segment = Math.max(0, distToTurn);
         willTurn = true;
@@ -295,12 +442,7 @@ export function stepCar(grid: RoadGrid, c: CarState, dt: number,
     advance -= segment;
     if (willTurn && c.pendingAxis) {
       const turnAxis = c.pendingAxis, turnDir = c.pendingDir;
-      if (footprintOnRoad(grid, c.x, c.z, turnAxis)) {
-        c.axis = turnAxis; c.dir = turnDir;
-        c.heading = headingFor(turnAxis, turnDir);
-        c.pendingAxis = null;
-        continue;
-      }
+      if (startTurn(grid, c, turnAxis, turnDir)) return 'drive';
       c.pendingAxis = null; // não coube: segue reto / resolve abaixo
       break;
     }

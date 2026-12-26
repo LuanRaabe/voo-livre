@@ -30,15 +30,37 @@ export interface BenchPlacement { x: number; z: number; rotation: number; colorI
 // e a colisão usa as mesmas; bancos de calçada vêm como prop do JSON.
 export function benchPlacements(data: ChunkData): BenchPlacement[] {
   const out: BenchPlacement[] = [];
-  for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) {
-    if (data.cells[z * CH + x] !== 'P') continue;
+  const solid = new Set(['arvore', 'palmeira', 'banco', 'poste', 'lixeira', 'barraca', 'guarda-sol']);
+  const solidProps = data.props.filter(p => solid.has(p.kind));
+  const cellAt = (x: number, z: number) => data.cells[z * CH + x];
+  const road = (x: number, z: number) => 'VX'.includes(cellAt(x, z));
+  const picked = (x: number, z: number) => {
     const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
-    if (hash2(gx, gz, 7) > 0.08) continue;
+    const h = hash2(gx, gz, 7);
+    if (h > 0.08) return false;
+    // Mínimo local do hash: dois bancos derivados nunca ficam colados.
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const nx = x + dx, nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= CH || nz >= CH) return false;
+      if (hash2(gx + dx, gz + dz, 7) <= h) return false;
+    }
+    return true;
+  };
+  for (let z = 1; z < CH - 1; z++) for (let x = 1; x < CH - 1; x++) {
+    if (cellAt(x, z) !== 'P') continue;
+    // Canteiro central de avenida é estreito e já tem palmeiras.
+    if ((road(x - 1, z) && road(x + 1, z)) ||
+        (road(x, z - 1) && road(x, z + 1))) continue;
+    if (!picked(x, z)) continue;
+    // Não nasce em cima nem colado de prop do gerador (árvore etc.).
+    const cx = x + 0.5, cz = z + 0.5;
+    if (solidProps.some(p => Math.abs(p.x - cx) < 1.5 && Math.abs(p.z - cz) < 1.5)) continue;
     out.push({
-      x: (x + 0.5) * CS,
-      z: (z + 0.5) * CS,
-      rotation: Math.floor(hash2(gx, gz, 12) * 4) * Math.PI / 2,
-      colorIndex: Math.floor(hash2(gx, gz, 13) * 4),
+      x: cx * CS,
+      z: cz * CS,
+      rotation: Math.floor(hash2(data.chunk[0] * CH + x, data.chunk[1] * CH + z, 12) * 4) * Math.PI / 2,
+      colorIndex: Math.floor(hash2(data.chunk[0] * CH + x, data.chunk[1] * CH + z, 13) * 4),
     });
   }
   return out;

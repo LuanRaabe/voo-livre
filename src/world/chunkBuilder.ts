@@ -16,6 +16,9 @@ import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
+// Raio visual do canto da calçada no cruzamento (m). O carro faz a
+// virada em arco por fora dele (carTraffic TURN_R 3,0 m).
+const CORNER_R = 1.6;
 
 // ---------- tiles de chão por tipo de célula ----------
 let tiles: Record<string, HTMLCanvasElement> | null = null;
@@ -67,6 +70,27 @@ export class ChunkBuilder {
     const charAt = (gx: number, gz: number): string =>
       gx < 0 || gz < 0 || gx >= N || gz >= N ? '' : manifest.cells[gz * N + gx];
     const localCell = (x: number, z: number): string => data.cells[z * CH + x];
+    // Canto de calçada no cruzamento: célula S com pista em dois lados
+    // perpendiculares. Devolve quais lados dão pra pista.
+    const cornerOf = (gx: number, gz: number):
+      { n: boolean; s: boolean; w: boolean; e: boolean } | null => {
+      if (charAt(gx, gz) !== 'S') return null;
+      const cn = 'VX'.includes(charAt(gx, gz - 1)), cs = 'VX'.includes(charAt(gx, gz + 1));
+      const cw = 'VX'.includes(charAt(gx - 1, gz)), ce = 'VX'.includes(charAt(gx + 1, gz));
+      return (cn || cs) && (cw || ce) ? { n: cn, s: cs, w: cw, e: ce } : null;
+    };
+    // Trecho do meio-fio reto da pista que encosta no canto cortado
+    // da calçada vizinha (a=início do lado, b=fim, no sentido do eixo).
+    const edgeTrim = (gx: number, gz: number, side: 'n' | 's' | 'w' | 'e') => {
+      const sx = side === 'w' ? gx - 1 : side === 'e' ? gx + 1 : gx;
+      const sz = side === 'n' ? gz - 1 : side === 's' ? gz + 1 : gz;
+      const k = cornerOf(sx, sz);
+      if (!k) return { a: false, b: false };
+      if (side === 's') return { a: k.w && k.n, b: k.e && k.n };
+      if (side === 'n') return { a: k.w && k.s, b: k.e && k.s };
+      if (side === 'w') return { a: k.n && k.e, b: k.s && k.e };
+      return { a: k.n && k.w, b: k.s && k.w };
+    };
 
     // ---------- chão: textura desenhada célula a célula pelo tipo ----------
     if (!tiles) tiles = makeTiles();
@@ -74,6 +98,7 @@ export class ChunkBuilder {
     const c = document.createElement('canvas'); c.width = c.height = CH * S;
     const g = c.getContext('2d')!;
     const pxPerM = S / CS;
+    const rpx = CORNER_R * pxPerM;
     for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) {
       const cell = localCell(x, z);
       const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
@@ -95,17 +120,23 @@ export class ChunkBuilder {
       const info = net.infoAtCell(gx, gz);
 
       if (cell === 'V') {
-        // Sarjeta + linha de borda encostada em calçada/canteiro.
-        g.fillStyle = 'rgba(20,24,30,.4)';
-        if ('SP'.includes(n)) g.fillRect(px, pz, S, 2);
-        if ('SP'.includes(s2)) g.fillRect(px, pz + S - 2, S, 2);
-        if ('SP'.includes(w)) g.fillRect(px, pz, 2, S);
-        if ('SP'.includes(e)) g.fillRect(px + S - 2, pz, 2, S);
-        g.fillStyle = 'rgba(245,240,220,.75)';
-        if ('SP'.includes(n)) g.fillRect(px, pz + 2, S, 1.4);
-        if ('SP'.includes(s2)) g.fillRect(px, pz + S - 3.4, S, 1.4);
-        if ('SP'.includes(w)) g.fillRect(px + 2, pz, 1.4, S);
-        if ('SP'.includes(e)) g.fillRect(px + S - 3.4, pz, 1.4, S);
+        // Sarjeta + linha de borda encostada em calçada/canteiro. No
+        // canto arredondado a linha reta encurta o raio do arco.
+        const sarjeta = (side: 'n' | 's' | 'w' | 'e', color: string, off: number, th: number) => {
+          const ch = side === 'n' ? n : side === 's' ? s2 : side === 'w' ? w : e;
+          if (!'SP'.includes(ch)) return;
+          const t = edgeTrim(gx, gz, side);
+          g.fillStyle = color;
+          if (side === 'n' || side === 's') {
+            const x0 = px + (t.a ? rpx : 0), x1 = px + S - (t.b ? rpx : 0);
+            g.fillRect(x0, side === 'n' ? pz + off : pz + S - off - th, x1 - x0, th);
+          } else {
+            const z0 = pz + (t.a ? rpx : 0), z1 = pz + S - (t.b ? rpx : 0);
+            g.fillRect(side === 'w' ? px + off : px + S - off - th, z0, th, z1 - z0);
+          }
+        };
+        for (const side of ['n', 's', 'w', 'e'] as const) sarjeta(side, 'rgba(20,24,30,.4)', 0, 2);
+        for (const side of ['n', 's', 'w', 'e'] as const) sarjeta(side, 'rgba(245,240,220,.75)', 2, 1.4);
         // Linha central/divisória na fronteira entre as duas células V
         // da pista, tracejada pela coordenada global (contínua entre
         // chunks) e interrompida no cruzamento.
@@ -127,6 +158,7 @@ export class ChunkBuilder {
           }
         }
       } else if (cell === 'S') {
+        const corner = cornerOf(gx, gz);
         // Juntas da calçada + meio-fio claro do lado da pista.
         g.strokeStyle = 'rgba(130,115,90,.45)'; g.lineWidth = 1;
         g.strokeRect(px + 0.5, pz + 0.5, S - 1, S - 1);
@@ -142,11 +174,34 @@ export class ChunkBuilder {
             g.fillRect(px + i, pz + S / 2 + wave - 1.6, 2, 3.2);
           }
         }
+        if (corner) {
+          // Canto arredondado voltado pro cruzamento: o bico da calçada
+          // é cortado num quarto de círculo (vira asfalto) e o meio-fio
+          // acompanha o arco — o carro faz a curva por fora dele.
+          const dx = corner.e ? 1 : -1, dz = corner.s ? 1 : -1;
+          g.save();
+          g.translate(px + (dx > 0 ? S : 0), pz + (dz > 0 ? S : 0));
+          g.scale(dx, dz); // local: canto em (0,0), calçada em x,y < 0
+          g.drawImage(tiles.V, 0, 0, 64, 64, -rpx, -rpx, rpx, rpx);
+          g.save();
+          g.beginPath();
+          g.moveTo(0, -rpx);
+          g.arc(-rpx, -rpx, rpx, 0, Math.PI / 2);
+          g.closePath();
+          g.clip();
+          g.drawImage(tiles.S, 0, 0, 64, 64, -rpx, -rpx, rpx, rpx);
+          g.restore();
+          g.strokeStyle = 'rgba(20,24,30,.4)'; g.lineWidth = 1;
+          g.beginPath(); g.arc(-rpx, -rpx, rpx + 0.5, 0, Math.PI / 2); g.stroke();
+          g.strokeStyle = 'rgba(250,246,232,.95)'; g.lineWidth = 2;
+          g.beginPath(); g.arc(-rpx, -rpx, rpx, 0, Math.PI / 2); g.stroke();
+          g.restore();
+        }
         g.fillStyle = 'rgba(250,246,232,.95)';
-        if ('VX'.includes(n)) g.fillRect(px, pz, S, 2);
-        if ('VX'.includes(s2)) g.fillRect(px, pz + S - 2, S, 2);
-        if ('VX'.includes(w)) g.fillRect(px, pz, 2, S);
-        if ('VX'.includes(e)) g.fillRect(px + S - 2, pz, 2, S);
+        if ('VX'.includes(n) && !(corner && corner.n)) g.fillRect(px, pz, S, 2);
+        if ('VX'.includes(s2) && !(corner && corner.s)) g.fillRect(px, pz + S - 2, S, 2);
+        if ('VX'.includes(w) && !(corner && corner.w)) g.fillRect(px, pz, 2, S);
+        if ('VX'.includes(e) && !(corner && corner.e)) g.fillRect(px + S - 2, pz, 2, S);
         // Piso tátil amarelo na boca da zebra.
         if (n === 'X' || s2 === 'X' || w === 'X' || e === 'X') {
           g.fillStyle = '#e3b34c';

@@ -5,7 +5,7 @@
 // por cima do canteiro) e freio pra pedestre na zebra.
 // Testável sem navegador.
 import { CONFIG } from '../config';
-import { StreetNetwork, worldToCell } from '../world/street';
+import { StreetNetwork, Crosswalk, cellLeft, cellTop, worldToCell } from '../world/street';
 
 const CS = CONFIG.cellSize, N = CONFIG.cityCells;
 export const CAR_LENGTH = 4.3;
@@ -237,19 +237,36 @@ function tryTurn(grid: RoadGrid, c: CarState, rng: () => number): boolean {
   return false;
 }
 
+// Carro já dentro da caixa do cruzamento (sobre a zebra ou no miolo):
+// a partir daí ele sai, não para mais em cima por causa do tráfego
+// transversal (a vez dele de ceder é antes da linha de retenção).
+export function inCrossingBox(grid: RoadGrid, c: CarState): boolean {
+  if (!grid.street) return false;
+  for (const off of [-CAR_LENGTH / 2, 0, CAR_LENGTH / 2]) {
+    const x = c.axis === 'z' ? c.x : c.x + off;
+    const z = c.axis === 'z' ? c.z + off : c.z;
+    const info = grid.street.infoAtCell(worldToCell(x), worldToCell(z));
+    if (info && (info.char === 'X' || info.intersection)) return true;
+  }
+  return false;
+}
+
 // Freio para carro à frente: trata cada outro carro como caixa (próprio
 // eixo ou atravessado na virada) e desacelera para parar com folga antes
-// do para-choque dele. Sem carro à frente, 1 (sem freio).
-export function carBrakeScale(c: CarState, others: CarState[]): number {
+// do para-choque dele. Sem carro à frente, 1 (sem freio). Com a grid,
+// quem já está na caixa do cruzamento ignora o carro atravessado.
+export function carBrakeScale(c: CarState, others: CarState[], grid?: RoadGrid): number {
   if (c.uturnT > 0) return 1;
   const fx = c.axis === 'x' ? c.dir : 0, fz = c.axis === 'z' ? c.dir : 0;
   let scale = 1;
   const STOP_GAP = 1.6, MIN_GAP = 1.2, LOOK = 20;
+  const committed = grid ? inCrossingBox(grid, c) : false;
   for (const o of others) {
     if (o === c) continue;
     const dx = o.x - c.x, dz = o.z - c.z;
     const ahead = dx * fx + dz * fz;
     if (ahead <= 0) continue; // atrás ou lado: nunca freia por ele
+    if (committed && o.axis !== c.axis) continue; // já na caixa: sai dela
     const side = Math.abs(dx * fz - dz * fx);
     // Impasse no cruzamento: carros em eixos diferentes parados um
     // esperando o outro. Depois de 1,5 s parado, o de menor id passa
@@ -267,6 +284,145 @@ export function carBrakeScale(c: CarState, others: CarState[]): number {
 }
 
 export interface CrossingPedestrian { x: number; z: number; crosswalkId: number; }
+
+// Folga do para-choque antes da linha de retenção: o carro para com
+// o para-choque antes da faixa branca, não em cima dela.
+const XLINE_GAP = 0.75;
+const BOX_MARGIN = 0.4;
+// Rampa de frenagem até o ponto de parada (d = distância até ele).
+const rampToStop = (d: number) =>
+  d <= 0.35 ? 0 : Math.min(1, (d - 0.1) / 9);
+
+// Coordenada longitudinal do CENTRO do carro parado antes da linha
+// de retenção que vale para o sentido dele (ou antes da própria zebra
+// quando aquele lado não tem linha).
+function crosswalkStopCoord(cw: Crosswalk, axis: CarAxis, dir: 1 | -1): number {
+  const line = cw.stopLines.find(l => l.dir === dir);
+  let outer: number;
+  if (axis === 'z') {
+    if (line) outer = dir > 0 ? line.rect.minZ : line.rect.maxZ;
+    else outer = dir > 0 ? cw.rect.minZ - 1.65 : cw.rect.maxZ + 1.65;
+  } else {
+    if (line) outer = dir > 0 ? line.rect.minX : line.rect.maxX;
+    else outer = dir > 0 ? cw.rect.minX - 1.65 : cw.rect.maxX + 1.65;
+  }
+  return dir > 0 ? outer - XLINE_GAP - CAR_LENGTH / 2 : outer + XLINE_GAP + CAR_LENGTH / 2;
+}
+
+interface CrossingZone {
+  clusterId: number;   // cruzamento da zona (-1 em zebra de meio de quadra)
+  stopCoord: number;   // centro do carro parado antes da linha
+  exitDist: number;    // distância (a partir do centro) até sair inteiro da zona
+  dStop: number;       // distância (com sinal) até stopCoord
+  committed: boolean;  // para-choque já passou da borda da zebra
+}
+// Cruzamento (cluster) de onde o carro está agora: miolo ou zebra
+// colada nele. -1 se está fora de cruzamento.
+function clusterOfCar(grid: RoadGrid, c: CarState): number {
+  if (!grid.street) return -1;
+  for (const off of [-CAR_LENGTH / 2, 0, CAR_LENGTH / 2]) {
+    const x = c.axis === 'z' ? c.x : c.x + off;
+    const z = c.axis === 'z' ? c.z + off : c.z;
+    const cx = worldToCell(x), cz = worldToCell(z);
+    const info = grid.street.infoAtCell(cx, cz);
+    if (!info) continue;
+    if (info.intersection) return info.clusterId;
+    if (info.char === 'X') {
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nb = grid.street.infoAtCell(cx + dx, cz + dz);
+        if (nb && nb.intersection) return nb.clusterId;
+      }
+    }
+  }
+  return -1;
+}
+// Próxima zona de travessia/cruzamento em que o carro vai entrar (a
+// zebra de entrada, que tem linha de retenção no sentido dele). Null
+// quando a próxima zebra é de saída ou não há zebra à frente.
+function crossingZoneAhead(grid: RoadGrid, c: CarState): CrossingZone | null {
+  if (!grid.street) return null;
+  const lateral = c.axis === 'z' ? c.x : c.z;
+  const longitudinal = c.axis === 'z' ? c.z : c.x;
+  let best: CrossingZone | null = null;
+  for (const cw of grid.street.crosswalks) {
+    if (cw.roadAxis !== c.axis || !cw.stopLines.some(l => l.dir === c.dir)) continue;
+    const latMin = c.axis === 'z' ? cw.rect.minX : cw.rect.minZ;
+    const latMax = c.axis === 'z' ? cw.rect.maxX : cw.rect.maxZ;
+    if (lateral < latMin - 0.6 || lateral > latMax + 0.6) continue;
+    const stopCoord = crosswalkStopCoord(cw, c.axis, c.dir);
+    const dStop = (stopCoord - longitudinal) * c.dir;
+    if (dStop < -(CAR_LENGTH + XLINE_GAP + 1.5)) continue; // já passou
+    if (best && dStop >= best.dStop) continue;
+    const nearEdge = c.axis === 'z'
+      ? (c.dir > 0 ? cw.rect.minZ : cw.rect.maxZ)
+      : (c.dir > 0 ? cw.rect.minX : cw.rect.maxX);
+    let farEdge = c.axis === 'z'
+      ? (c.dir > 0 ? cw.rect.maxZ : cw.rect.minZ)
+      : (c.dir > 0 ? cw.rect.maxX : cw.rect.minX);
+    let clusterId = -1;
+    if (cw.kind === 'intersection' && cw.cells.length) {
+      // Cluster do cruzamento do outro lado da zebra de entrada.
+      const c0 = cw.cells[0];
+      const ex = c.axis === 'z' ? c0.x : c0.x + c.dir;
+      const ez = c.axis === 'z' ? c0.z + c.dir : c0.z;
+      const info = grid.street.infoAtCell(ex, ez) ?? grid.street.infoAtCell(c0.x, c0.z);
+      const cl = info && info.clusterId >= 0 ? grid.street.clusters[info.clusterId] : null;
+      if (cl) {
+        clusterId = cl.id;
+        // Sai inteiro do miolo e também da zebra do outro lado.
+        const clFar = c.axis === 'z'
+          ? (c.dir > 0 ? cellTop(cl.maxZ + 1) : cellTop(cl.minZ))
+          : (c.dir > 0 ? cellLeft(cl.maxX + 1) : cellLeft(cl.minX));
+        farEdge = clFar + c.dir * CS;
+      }
+    }
+    const exitCoord = farEdge + c.dir * (BOX_MARGIN + CAR_LENGTH / 2);
+    const exitDist = (exitCoord - longitudinal) * c.dir;
+    const front = longitudinal + c.dir * CAR_LENGTH / 2;
+    const committed = (front - nearEdge) * c.dir > 0;
+    best = { clusterId, stopCoord, exitDist, dStop, committed };
+  }
+  return best;
+}
+
+// Regra da caixa do cruzamento: cede ao tráfego transversal antes da
+// linha de retenção (nunca no miolo/em cima da zebra) e só entra se
+// couber inteiro depois da zona (não amontoa no cruzamento).
+// Devolve 0..1 (mesma escala de speedScale do stepCar).
+export function boxBrakeScale(grid: RoadGrid, c: CarState, others: CarState[]): number {
+  if (!grid.street || c.turnT > 0 || c.uturnT > 0) return 1;
+  const zone = crossingZoneAhead(grid, c);
+  if (!zone || zone.committed) return 1; // já entrou: sai da zona
+  const fx = c.axis === 'x' ? c.dir : 0, fz = c.axis === 'z' ? c.dir : 0;
+  let yieldCross = false, yieldQueue = false;
+  for (const o of others) {
+    if (o === c) continue;
+    const dx = o.x - c.x, dz = o.z - c.z;
+    const ahead = dx * fx + dz * fz;
+    const side = Math.abs(dx * fz - dz * fx);
+    if (o.axis !== c.axis) {
+      // Só há conflito transversal em cruzamento (zebra de meio de
+      // quadra não recebe carro atravessado).
+      if (zone.clusterId < 0) continue;
+      // Já ocupando o miolo/zebra deste cruzamento: eu cedo.
+      if (clusterOfCar(grid, o) === zone.clusterId) { yieldCross = true; continue; }
+      const oz = crossingZoneAhead(grid, o);
+      if (!oz || oz.clusterId !== zone.clusterId) continue; // outro cruzamento
+      if (oz.committed) { yieldCross = true; continue; }
+      if (o.curSpeed < 0.3) continue; // parado antes de entrar: é ele que cede
+      // Desempata por quem está mais perto de entrar (id desempata).
+      if (oz.dStop < zone.dStop - 0.02 ||
+          (Math.abs(oz.dStop - zone.dStop) <= 0.02 && o.id < c.id)) yieldCross = true;
+    } else if (o.dir === c.dir) {
+      // Fila na mesma faixa: só entra se o carro à frente deixa
+      // espaço para parar inteiro depois da zona.
+      if (ahead <= 0 || side > CAR_WIDTH + 0.35) continue;
+      if (ahead < zone.exitDist + CAR_LENGTH + 1.7) yieldQueue = true;
+    }
+  }
+  return yieldCross || yieldQueue ? rampToStop(zone.dStop) : 1;
+}
+
 // Freio pra pedestre atravessando na zebra à frente: desacelera e para
 // antes da linha de retenção; quem já está sobre a zebra sai dela
 // devagar em vez de parar em cima. Sem pedestre, 1 (sem freio).
@@ -275,14 +431,9 @@ export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
   if (!grid.street || !peds.length) return 1;
   const lateral = c.axis === 'z' ? c.x : c.z;
   const longitudinal = c.axis === 'z' ? c.z : c.x;
-  // Coordenada do CENTRO do carro parado com o para-choque antes
-  // da linha de retenção.
-  const distTo = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
-    const stopCoord = c.dir > 0
-      ? (c.axis === 'z' ? r.minZ : r.minX) - 1.1 - CAR_LENGTH / 2
-      : (c.axis === 'z' ? r.maxZ : r.maxX) + 1.1 + CAR_LENGTH / 2;
-    return (stopCoord - longitudinal) * c.dir;
-  };
+  // Distância até o ponto de parada antes da linha de retenção.
+  const distTo = (cw: Crosswalk) =>
+    (crosswalkStopCoord(cw, c.axis, c.dir) - longitudinal) * c.dir;
   const across = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
     const latMin = c.axis === 'z' ? r.minX : r.minZ;
     const latMax = c.axis === 'z' ? r.maxX : r.maxZ;
@@ -294,7 +445,7 @@ export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
   let firstDist = Infinity;
   for (const cw of grid.street.crosswalks) {
     if (cw.roadAxis !== c.axis || !across(cw.rect)) continue;
-    const d = distTo(cw.rect);
+    const d = distTo(cw);
     if (d < -CAR_LENGTH) continue; // já passou da zebra
     if (d < firstDist) firstDist = d;
   }
@@ -307,7 +458,7 @@ export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
     const r = cw.rect;
     if (ped.x < r.minX - 0.4 || ped.x > r.maxX + 0.4 ||
         ped.z < r.minZ - 0.4 || ped.z > r.maxZ + 0.4) continue;
-    const d = distTo(cw.rect);
+    const d = distTo(cw);
     if (d < -CAR_LENGTH) continue;
     // Zebra do mesmo cruzamento (par a até 24 m: entrada e saída) ou
     // a própria primeira zebra. Zebra de outro cruzamento fica de fora.
@@ -315,8 +466,7 @@ export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
   }
   if (!pedAhead) return 1;
   if (firstDist < 0) return 0.35; // sobre a zebra: sai devagar
-  if (firstDist >= 16) return 1;
-  return firstDist < 0.55 ? 0 : (firstDist - 0.4) / 9;
+  return rampToStop(firstDist);
 }
 
 export type CarStepResult = 'drive' | 'uturn' | 'despawn';

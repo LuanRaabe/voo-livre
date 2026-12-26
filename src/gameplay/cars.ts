@@ -8,7 +8,7 @@
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
 import { cloneAsset, assetMaterial, assetGeometry } from '../assets/glbAssets';
-import { CarState, spawnCar, stepCar, carBrakeScale, carBlinkerSide, CAR_HEIGHT, CAR_LENGTH, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
+import { CarState, spawnCar, stepCar, carBrakeScale, carBlinkerSide, CAR_HEIGHT, CAR_LENGTH, crosswalkBrakeScale, boxBrakeScale, CrossingPedestrian } from './carTraffic';
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
 // Mesma ordem das colunas do atlas do GLB (vermelho vivo primeiro).
 export const CAR_COLORS = [0xe83224, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
@@ -144,7 +144,7 @@ export class Cars {
     // do frame (ordem de atualização não muda o resultado).
     const states = this.cars.map(c => c.state);
     const followScale = new Map<Car, number>();
-    for (const c of this.cars) followScale.set(c, carBrakeScale(c.state, states));
+    for (const c of this.cars) followScale.set(c, carBrakeScale(c.state, states, this.collision));
     for (const c of [...this.cars]) {
       const s = c.state;
       if (Math.hypot(s.x - px, s.z - pz) > CONFIG.npcRadius + 30) {
@@ -155,6 +155,8 @@ export class Cars {
       let speedScale = t < c.splatUntil || t < c.brakeUntil ? 0.22 : 1;
       // Pedestre atravessando na zebra à frente: freia antes da linha.
       speedScale = Math.min(speedScale, crosswalkBrakeScale(this.collision, s, crossingPeds));
+      // Caixa do cruzamento: cede antes da linha e só entra se couber sair.
+      speedScale = Math.min(speedScale, boxBrakeScale(this.collision, s, states));
       // Carro à frente: freia e para com folga antes do para-choque.
       speedScale = Math.min(speedScale, followScale.get(c) ?? 1);
       if (bird) {

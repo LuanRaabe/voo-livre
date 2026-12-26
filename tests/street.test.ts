@@ -4,7 +4,7 @@ import { manifestSchemaError, CELL_LEGEND } from '../src/world/cityTypes';
 import { Collision } from '../src/world/collision';
 import { centerlineDashAt, crosswalkStripes, worldToCell } from '../src/world/street';
 import { PedestrianWalker } from '../src/gameplay/pedestrianRoutes';
-import { crosswalkBrakeScale, spawnCar } from '../src/gameplay/carTraffic';
+import { CAR_LENGTH, boxBrakeScale, carBrakeScale, crosswalkBrakeScale, spawnCar, stepCar } from '../src/gameplay/carTraffic';
 
 const cellAt = (manifest: { cells: string; size: number }, x: number, z: number) =>
   manifest.cells[z * manifest.size + x];
@@ -233,6 +233,114 @@ describe('NPCs obedecem à grid', () => {
     // Para antes da zebra de entrada, não na de saída (meio do cruzamento).
     expect(car!.z + 2.27).toBeLessThanOrEqual(nearStop.rect.maxZ + 0.01);
     expect(car!.z + 2.27).toBeLessThan(far.rect.minZ - 2);
+  });
+
+  // Zebra de boca de cruzamento simples (uma faixa de listras) com
+  // linha de retenção no sentido pedido e o miolo do cruzamento do
+  // outro lado. Devolve também o cluster para achar o cruzamento.
+  function entryInfo(grid: Collision, cw: typeof grid.street.crosswalks[number], dir: 1 | -1) {
+    if (cw.kind !== 'intersection' || cw.segments.length !== 1) return null;
+    const line = cw.stopLines.find((l) => l.dir === dir);
+    if (!line) return null;
+    const axis = cw.roadAxis;
+    const along = axis === 'z'
+      ? (dir > 0 ? cw.rect.maxZ + 1 : cw.rect.minZ - 1)
+      : (dir > 0 ? cw.rect.maxX + 1 : cw.rect.minX - 1);
+    const cx = axis === 'z' ? worldToCell(cw.center.x) : worldToCell(along);
+    const cz = axis === 'z' ? worldToCell(along) : worldToCell(cw.center.z);
+    const info = grid.street.infoAtCell(cx, cz);
+    if (!info || !info.intersection || info.clusterId < 0) return null;
+    return { cw, line, cluster: grid.street.clusters[info.clusterId] };
+  }
+  function entryCrosswalk(grid: Collision, axis: 'z' | 'x', dir: 1 | -1) {
+    for (const cw of grid.street.crosswalks) {
+      if (cw.roadAxis !== axis) continue;
+      const e = entryInfo(grid, cw, dir);
+      if (e) return e;
+    }
+    return null;
+  }
+
+  test('carro não entra no cruzamento se não couber sair (fila para antes da linha)', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    const pick = entryCrosswalk(grid, 'z', 1)!;
+    expect(pick).not.toBeNull();
+    const { cw, line } = pick;
+    const x = grid.street.laneLateralAtWorld(cw.center.x, line.rect.minZ - 10, 'z', 1);
+    // Carro parado no miolo/logo depois da zebra, na mesma faixa.
+    const leader = spawnCar(grid, x, cw.rect.maxZ + 2, 1, 10, 'z')!;
+    const follower = spawnCar(grid, x, line.rect.minZ - 30, 1, 10, 'z')!;
+    expect(leader && follower).toBeTruthy();
+    const rng = () => 0.99; // sempre reto
+    let frontMax = -Infinity;
+    for (let i = 0; i < 300; i++) {
+      const scale = Math.min(
+        carBrakeScale(follower, [leader, follower], grid),
+        boxBrakeScale(grid, follower, [leader, follower]));
+      stepCar(grid, follower, 1 / 30, rng, scale);
+      frontMax = Math.max(frontMax, follower.z + CAR_LENGTH / 2);
+    }
+    // Parou antes da linha de retenção e nunca pisou na zebra.
+    expect(frontMax).toBeLessThanOrEqual(line.rect.minZ - 0.2);
+    expect(grid.cellAt(follower.x, follower.z + CAR_LENGTH / 2)).toBe('V');
+    expect(follower.curSpeed).toBeLessThan(0.1);
+    // Saída liberada: segue e atravessa.
+    for (let i = 0; i < 300; i++) {
+      const scale = Math.min(
+        carBrakeScale(follower, [follower], grid),
+        boxBrakeScale(grid, follower, [follower]));
+      stepCar(grid, follower, 1 / 30, rng, scale);
+    }
+    expect(follower.z).toBeGreaterThan(cw.rect.maxZ + 6);
+  });
+
+  test('tráfego transversal: um cede antes da linha e o outro passa; ninguém para na caixa', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    let pair: { a: NonNullable<ReturnType<typeof entryCrosswalk>>; b: NonNullable<ReturnType<typeof entryCrosswalk>> } | null = null;
+    for (const cwa of grid.street.crosswalks) {
+      if (cwa.roadAxis !== 'z') continue;
+      const pa = entryInfo(grid, cwa, 1);
+      if (!pa) continue;
+      for (const cwb of grid.street.crosswalks) {
+        if (cwb.roadAxis !== 'x') continue;
+        const pb = entryInfo(grid, cwb, 1);
+        if (pb && pb.cluster.id === pa.cluster.id) { pair = { a: pa, b: pb }; break; }
+      }
+      if (pair) break;
+    }
+    expect(pair).not.toBeNull();
+    const { a, b } = pair!;
+    const lineA = a.line, lineB = b.line;
+    const xA = grid.street.laneLateralAtWorld(a.cw.center.x, lineA.rect.minZ - 10, 'z', 1);
+    const zB = grid.street.laneLateralAtWorld(lineB.rect.minX - 10, b.cw.center.z, 'x', 1);
+    const A = spawnCar(grid, xA, lineA.rect.minZ - 10, 1, 10, 'z')!;
+    const B = spawnCar(grid, lineB.rect.minX - 10, zB, 1, 10, 'x')!;
+    expect(A && B).toBeTruthy();
+    // Mesma distância da linha: exatamente um cede (o outro segue).
+    const brakeA = Math.min(carBrakeScale(A, [A, B], grid), boxBrakeScale(grid, A, [A, B]));
+    const brakeB = Math.min(carBrakeScale(B, [A, B], grid), boxBrakeScale(grid, B, [A, B]));
+    expect(brakeA < 1).not.toBe(brakeB < 1);
+    const cars = [A, B];
+    const rng = () => 0.99;
+    let stoppedInBox = 0;
+    for (let f = 0; f < 240; f++) {
+      for (const c of cars) {
+        const scale = Math.min(
+          carBrakeScale(c, cars, grid),
+          boxBrakeScale(grid, c, cars),
+          crosswalkBrakeScale(grid, c, []));
+        stepCar(grid, c, 1 / 30, rng, scale);
+        const info = grid.street.infoAtCell(worldToCell(c.x), worldToCell(c.z));
+        const onZebra = grid.cellAt(c.x + (c.axis === 'x' ? c.dir * 2.15 : 0), c.z + (c.axis === 'z' ? c.dir * 2.15 : 0)) === 'X';
+        if (c.curSpeed < 0.2 && c.turnT === 0 && (info?.intersection || onZebra)) stoppedInBox++;
+      }
+    }
+    // Os dois atravessam e nenhum fica parado no miolo/em cima da zebra.
+    expect(stoppedInBox).toBe(0);
+    expect(A.z).toBeGreaterThan(a.cw.rect.maxZ + 10);
+    expect(B.x).toBeGreaterThan(b.cw.rect.maxX + 10);
   });
 
   test('nenhum prop sólido ou comida em V/X/M nas cidades oficiais e seeds novas', () => {

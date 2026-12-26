@@ -55,6 +55,16 @@ bun run restore-assets # força restauração dos 33 GLBs em assets/ (--force)
 Para publicar `dist-space/` em uma pasta externa de hospedagem, use
 `SPACE_DIR=/caminho/da/pasta bun run build -- --publish` (ou só `SPACE_DIR`).
 
+### Deploy na Vercel
+
+O `vercel.json` da raiz fixa o build estático: framework `null` (Other),
+`bun install --frozen-lockfile`, `bun run build` e saída em `dist-space/`.
+Com o projeto da Vercel ligado a este repositório e a **Production Branch**
+em `main`, todo push/merge na `main` gera um deploy de produção automaticamente.
+A Vercel detecta o `bun.lock` e disponibiliza o Bun no ambiente de build; os
+GLBs são restaurados de `referencias/*.glb.gz.b64` pelo próprio build, sem
+depender de `assets/`, `node_modules/` ou `dist-space/` commitados.
+
 ### De onde vêm os arquivos binários?
 
 Os binários `assets/*.glb` **não são commitados** (estão no `.gitignore`). Eles já

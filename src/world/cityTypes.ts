@@ -33,14 +33,6 @@ export interface ChunkData {
   perches: PerchData[];
 }
 export interface PoiData { kind: string; name: string; x: number; z: number; }
-// Geometria suave das ruas especiais (coordenadas em células, x/z no
-// mesmo espaço da grid): diagonais das ruas em V e centros das
-// rotatórias. A grid continua mandando em colisão/carro/pedestre; isto
-// só deixa o chão (e o minimapa) desenhar pista e calçada sem escada.
-export interface CityFeatures {
-  diagonals: [number, number, number, number][];
-  roundabouts: [number, number][];
-}
 export interface CityManifest {
   schemaVersion: number;
   legend: Record<string, string>;
@@ -49,7 +41,6 @@ export interface CityManifest {
   spawn: { x: number; y: number; z: number; heading: number };
   cells: string; // grid completo (384x384) p/ minimapa, colisão e NPC
   pois: PoiData[];
-  features?: CityFeatures;
   sky: string; fog: string; sun: string; ground: string;
 }
 export interface CityData {

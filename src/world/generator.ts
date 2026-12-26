@@ -26,59 +26,9 @@ const AVENUE_SECTION = ['S', 'V', 'V', 'P', 'V', 'V', 'S'];
 const AVENUE_WIDE_SECTION = ['S', 'V', 'V', 'V', 'P', 'V', 'V', 'V', 'S']; // 3 faixas por sentido
 const BEACH_AVENUE_SECTION = ['S', 'S', 'V', 'V', 'P', 'V', 'V', 'S']; // calçadão largo
 
-// Ruas em níveis (etapa 1): as posições continuam na grade de pitch
-// (alinhadas aos chunks), mas cada linha pode ser avenida, rua comum
-// ou omitida. Linha omitida junta dois quarteirões (superquadra 1x2,
-// 2x2, 3x3). Linha comum que termina numa avenida vira T.
-// Etapa 2 (sorteada pela seed): avenida mais larga (3 faixas por
-// sentido), avenida em S (curva suave que volta ao eixo), ruas em V
-// (duas diagonais abrindo de um cruzamento) e rotatórias.
 interface RoadLine {
   start: number; kind: 'avenue' | 'street';
   wide?: boolean; // avenida com 3 faixas por sentido (seção 9)
-  curve?: { amp: number; from: number; len: number }; // deslocamento lateral suave
-}
-const lineWidth = (k: RoadLine['kind'], wide = false) =>
-  k === 'avenue' ? (wide ? AVENUE_WIDE_SECTION.length : AVENUE_SECTION.length) : STREET_SECTION.length;
-const blockRanges = (roads: RoadLine[], lo: number): [number, number][] => {
-  const out: [number, number][] = [];
-  let cur = lo;
-  for (const r of roads) {
-    if (r.start > cur) out.push([cur, r.start]);
-    cur = Math.max(cur, r.start + lineWidth(r.kind, r.wide));
-  }
-  if (cur < N) out.push([cur, N]);
-  return out;
-};
-// Perfil do S: senoide de um período (0 -> +amp -> 0 -> -amp -> 0) ao
-// longo de `len` células, arredondada para célula. Inclinação máxima
-// ~amp*2*PI/len: com amp 5 e len 192 é 0,16 célula/célula, que o
-// carro acompanha com o alinhamento de faixa.
-const curveShift = (curve: RoadLine['curve'], along: number): number => {
-  if (!curve) return 0;
-  const t = (along - curve.from) / curve.len;
-  if (t <= 0 || t >= 1) return 0;
-  return Math.round(curve.amp * Math.sin(2 * Math.PI * t));
-};
-
-// Ruído de valor suave (2 oitavas) preso só à seed da cidade: a costa
-// ondula em enseadas de ~50 células (200 m) e nunca fica reta.
-function coastNoise(seedText: string): (x: number) => number {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < seedText.length; i++) h = Math.imul(h ^ seedText.charCodeAt(i), 16777619);
-  const seed = h >>> 0;
-  const lat = (i: number) => {
-    let v = Math.imul(i ^ seed, 0x27d4eb2d) >>> 0;
-    v = Math.imul(v ^ (v >>> 15), 0x85ebca6b) >>> 0;
-    v = (v ^ (v >>> 13)) >>> 0;
-    return (v / 4294967296) * 2 - 1;
-  };
-  const smooth = (scale: number, x: number) => {
-    const p = x / scale, i = Math.floor(p), t = p - i;
-    const s = t * t * (3 - 2 * t);
-    return lat(i) * (1 - s) + lat(i + 1) * s;
-  };
-  return (x: number) => Math.max(-1, Math.min(1, smooth(52, x) * 0.75 + smooth(19, x + 7) * 0.35));
 }
 
 export function generateCity(patternId: string, seed: string): { manifest: CityManifest; chunks: ChunkData[] } {
@@ -89,16 +39,11 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const pois: PoiData[] = [];
   const pitch = pat.pitch;
 
-  // Costa orgânica da Orla: mar -> areia (10 a 22 células de largura)
-  // -> calçadão/avenida beira-mar, que continua reta para o trânsito.
+  // Base da Orla em faixas: mar -> areia -> calçadão/avenida -> cidade.
   if (patternId === 'orla') {
-    const noise = coastNoise(seed);
-    for (let x = 0; x < N; x++) {
-      const shore = Math.round(48 + noise(x) * 6); // 42..54
-      for (let z = 0; z < N; z++) {
-        if (z < shore) cells[idx(x, z)] = 'M';
-        else if (z < 64) cells[idx(x, z)] = 'A';
-      }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      if (z < 48) cells[idx(x, z)] = 'M';
+      else if (z < 64) cells[idx(x, z)] = 'A';
     }
   }
 
@@ -121,134 +66,54 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     });
   };
 
-    // Escolhe cada linha da grade: avenida a cada `avenueEvery`
-  // quarteirões; rua comum pode ser omitida (skipChance) para juntar
-  // quarteirões. Linhas `keep` nunca são omitidas. Avenidas podem ser
-  // largas (wideChance) ou em S (curveChance), sorteio pela seed.
-  const makeLines = (lo: number, avenueEvery: number, skipChance: number,
-    keep: (k: number) => boolean,
-    opts: { wideChance?: number; curveChance?: number } = {}): RoadLine[] => {
-    const roads: RoadLine[] = [];
-    let curved = false;
-    for (let k = 0; ; k++) {
-      const start = pitch - 4 + k * pitch;
-      if (start >= N) break;
-      if (start < lo) continue;
-      if (avenueEvery > 0 && k % avenueEvery === 0) {
-        // k=0 fica sempre avenida padrão (seção 5): referência de
-        // largura e de seção S V V P V V S na cidade.
-        const wide = k > 0 && rng.chance(opts.wideChance ?? 0);
-        const road: RoadLine = { start, kind: 'avenue', wide };
-        // No máximo uma avenida em S por eixo: o cruzamento de duas
-        // avenidas em S fica desalinhado e prende carro.
-        if (!curved && k > 0 && rng.chance(opts.curveChance ?? 0)) {
-          const len = 200;
-          road.curve = { amp: rng.chance(0.5) ? 5 : -5, from: rng.int(0, N - len), len };
-          curved = true;
-        }
-        roads.push(road);
-      }
-      else if (keep(k)) roads.push({ start, kind: 'street' });
-      else if (!rng.chance(skipChance)) roads.push({ start, kind: 'street' });
-    }
-    return roads;
-  };
-  const wideChance = patternId === 'centro' ? 0.55 : 0;
-  const curveChance = patternId === 'centro' ? 0.6 : 0;
-  const curveAxis = patternId === 'centro' ? (rng.chance(0.5) ? 'v' : 'h') : 'h';
-  // Retângulos fixos dos POIs (em células): rotatórias, ruas em V e a
-  // avenida nova da Orla não podem cair em cima deles.
+  const verticalBands: number[] = [];
+  for (let start = pitch - 4; start < N; start += pitch) verticalBands.push(start);
+  const horizontalBands: number[] = [];
+  for (let start = pitch - 4; start < N; start += pitch) horizontalBands.push(start);
+  // Retângulos fixos dos POIs (em células): rotatória e avenida larga
+  // nova da Orla não podem cair em cima deles.
   const poiRects: [number, number, number, number][] = patternId === 'orla'
     ? [[164, 72, 20, 8], [68, 100, 16, 16], [224, 72, 20, 12], [196, 164, 24, 24]]
     : [[168, 168, 16, 16], [52, 52, 16, 16], [264, 264, 20, 16], [264, 72, 24, 20], [96, 288, 16, 12]];
 
-  const skipChance = pat.streetSkip;
-  // Orla: beira-mar é avenida certa; as ruas verticais nascem nela (T)
-  // e a rua do píer (k=5) fica sempre. Uma rua horizontal sorteada
-  // (longe de POIs e da praia) vira avenida larga e/ou em S.
-  // Centro: avenidas k%4 e as ruas em k%4==3 (alinhadas às bordas de
-  // chunk) nunca são omitidas; avenidas podem ser largas ou em S.
-  const vRoads = patternId === 'orla'
-    ? makeLines(0, 0, skipChance, k => k === 5)
-    : makeLines(0, 4, skipChance, k => k % 4 === 3,
-      { wideChance, curveChance: curveAxis === 'v' ? curveChance : 0 });
+  // Linhas da grade: todas as bandas viram rua; no Centro, a cada 4
+  // bandas a linha vira avenida, que pode ser larga (seção 9) por
+  // sorteio da seed. Na Orla, a beira-mar é a avenida e uma rua
+  // horizontal longe dos POIs vira avenida larga.
+  const makeLines = (lo: number, avenueEvery: number, wideChance: number): RoadLine[] => {
+    const roads: RoadLine[] = [];
+    for (let k = 0; ; k++) {
+      const start = pitch - 4 + k * pitch;
+      if (start >= N) break;
+      if (start < lo) continue;
+      if (avenueEvery > 0 && k % avenueEvery === 0)
+        roads.push({ start, kind: 'avenue', wide: k > 0 && rng.chance(wideChance) });
+      else roads.push({ start, kind: 'street' });
+    }
+    return roads;
+  };
+  let vRoads: RoadLine[];
   let hRoads: RoadLine[];
   if (patternId === 'orla') {
-    const rest = makeLines(72, 0, skipChance, () => false);
+    vRoads = makeLines(0, 0, 0);
+    const rest = makeLines(72, 0, 0);
     const cand = rest.filter(r => r.start >= 136 &&
+      r.start + AVENUE_WIDE_SECTION.length <= N &&
       !poiRects.some(([, pz, , pd]) => r.start - 5 < pz + pd && r.start + 14 > pz));
     if (cand.length) {
       const pick = rng.pick(cand);
-      const idxR = rest.indexOf(pick);
-      rest[idxR] = {
-        ...pick, kind: 'avenue',
-        wide: rng.chance(0.6),
-        curve: rng.chance(0.5) ? { amp: rng.chance(0.5) ? 4 : -4, from: rng.int(0, N - 200), len: 200 } : undefined,
-      };
+      rest[rest.indexOf(pick)] = { ...pick, kind: 'avenue', wide: true };
     }
     hRoads = [{ start: 64, kind: 'avenue' as const }, ...rest];
   } else {
-    hRoads = makeLines(0, 4, skipChance, k => k % 4 === 3,
-      { wideChance, curveChance: curveAxis === 'h' ? curveChance : 0 });
+    vRoads = makeLines(0, 4, 0.55);
+    hRoads = makeLines(0, 4, 0.55);
   }
-  const blocksX = blockRanges(vRoads, 0);
-  const blocksZ = blockRanges(hRoads, patternId === 'orla' ? 72 : 0);
-
-  // Curva da avenida em S, congelada na faixa das ruas transversais:
-  // dentro de uma rua que cruza, o deslocamento é constante, então o
-  // cruzamento e as zebras ficam alinhados; o desvio acontece nos
-  // quarteirões.
-  const curveArrays = new Map<RoadLine, number[]>();
-  const freezeFor = (r: RoadLine, cross: RoadLine[], ownStart: number): ((along: number) => number) => {
-    const curve = r.curve;
-    const arr = new Array<number>(N).fill(0);
-    if (curve) {
-      for (let i = 0; i < N; i++) arr[i] = curveShift(curve, i);
-      // Congela o deslocamento na faixa de cada rua transversal (com
-      // ponto fixo quando a transversal também é curva): o cruzamento
-      // e as zebras ficam alinhados; o degrau só acontece no bloco.
-      for (const c of cross) {
-        const w = lineWidth(c.kind, c.wide);
-        let shOwn = curveShift(curve, c.start);
-        let shCross = 0;
-        if (c.curve) {
-          shCross = curveShift(c.curve, ownStart);
-          for (let it = 0; it < 4; it++) {
-            shOwn = curveShift(curve, c.start + shCross);
-            shCross = curveShift(c.curve, ownStart + shOwn);
-          }
-        }
-        const off = Math.max(0, Math.min(N - 1, c.start + shCross));
-        const s = curveShift(curve, off);
-        for (let i = Math.max(0, off); i < Math.min(N, off + w); i++) arr[i] = s;
-      }
-    }
-    curveArrays.set(r, arr);
-    return (i: number) => arr[Math.max(0, Math.min(N - 1, i))];
-  };
   const paintLine = (r: RoadLine, vertical: boolean) => {
-    const isBeach = !vertical && r.start === 64;
-    const section = isBeach ? BEACH_AVENUE_SECTION
+    const section = !vertical && r.start === 64 ? BEACH_AVENUE_SECTION
       : r.kind === 'avenue' ? (r.wide ? AVENUE_WIDE_SECTION : AVENUE_SECTION) : STREET_SECTION;
-    if (vertical) {
-      const sh = freezeFor(r, hRoads, r.start);
-      for (let z = patternId === 'orla' ? 71 : 0; z < N; z++) {
-        const startX = r.start + sh(z);
-        section.forEach((type, i) => {
-          const x = startX + i;
-          if (x >= 0 && x < N) vType[idx(x, z)] = type;
-        });
-      }
-    } else {
-      const sh = freezeFor(r, vRoads, r.start);
-      for (let x = 0; x < N; x++) {
-        const startZ = r.start + sh(x);
-        section.forEach((type, i) => {
-          const z = startZ + i;
-          if (z >= 0 && z < N) hType[idx(x, z)] = type;
-        });
-      }
-    }
+    if (vertical) paintVertical(r.start, section, patternId === 'orla' ? 71 : 0, N - 1);
+    else paintHorizontal(r.start, section, 0, N - 1);
   };
   if (patternId === 'orla') {
     // Avenida beira-mar com calçadão; ruas verticais nascem nela (T) e
@@ -278,52 +143,63 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     if (type) cells[idx(x, z)] = type;
   }
 
-  // Pontes de calçada nos degraus da avenida em S: de uma linha para a
-  // outra a calçada anda 1 célula; uma célula S na quina mantém a
-  // calçada contínua (senão o degrau quebra a calçada em pedaços).
-  const sectionLen = (r: RoadLine, vertical: boolean) => {
-    if (!vertical && r.start === 64) return BEACH_AVENUE_SECTION.length;
-    if (r.kind === 'avenue') return (r.wide ? AVENUE_WIDE_SECTION : AVENUE_SECTION).length;
-    return STREET_SECTION.length;
-  };
-  for (const r of [...vRoads, ...hRoads]) {
-    const arr = curveArrays.get(r);
-    if (!arr || !r.curve) continue;
-    const vertical = vRoads.includes(r);
-    const W = sectionLen(r, vertical);
-    const from = vertical ? (patternId === 'orla' ? 71 : 0) : 0;
-    const setS = (along: number, lat: number) => {
-      const x = vertical ? lat : along, z = vertical ? along : lat;
-      if (x < 0 || z < 0 || x >= N || z >= N) return;
-      if (cells[idx(x, z)] === 'C') cells[idx(x, z)] = 'S';
-    };
-    for (let i = from + 1; i < N; i++) {
-      const s0 = arr[i - 1], s1 = arr[i];
-      const ds = s1 - s0;
-      if (ds !== 1 && ds !== -1) continue;
-      if (ds === 1) {
-        setS(i, r.start + s0);
-        setS(i - 1, r.start + s1 + W - 1);
-      } else {
-        setS(i - 1, r.start + s0 - 1);
-        setS(i, r.start + s1 + W - 1);
+  // T da Orla: boca da rua vertical na avenida beira-mar — zebra
+  // atravessando a avenida alinhada com as calçadas da rua e zebra
+  // atravessando a rua alinhada com a calçada sul da avenida.
+  if (patternId === 'orla') {
+    for (const start of verticalBands) {
+      for (const x of [start, start + 3])
+        for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'X';
+      for (const x of [start + 1, start + 2]) {
+        for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'V';
+        cells[idx(x, 71)] = 'X';
       }
+    }
+    // Acesso à praia no meio do quarteirão, entre os T.
+    for (let x = 14; x < N; x += pitch) {
+      if (Math.abs(x - 190) < 6) continue; // píer já tem o T dele
+      for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'X';
     }
   }
 
-  // ---------- rotatórias e ruas em V (sorteadas pela seed) ----------
-  const inPoi = (cx: number, cz: number, pad = 2) =>
-    poiRects.some(([px, pz, pw, pd]) =>
-      cx >= px - pad && cx < px + pw + pad && cz >= pz - pad && cz < pz + pd + pad);
+  // Pontos de interesse sobre os quarteirões (nunca sobre a rua).
+  const stamp = (cx: number, cz: number, w: number, d: number, ch: string, poi?: PoiData) => {
+    for (let z = cz; z < cz + d; z++) for (let x = cx; x < cx + w; x++)
+      if (x >= 0 && z >= 0 && x < N && z < N && cells[idx(x, z)] === 'C')
+        cells[idx(x, z)] = ch;
+    if (poi) pois.push(poi);
+  };
+  const stampPark = (cx: number, cz: number, w: number, d: number, poi: PoiData) => {
+    stamp(cx, cz, w, d, 'P', poi);
+    // Caminho de calçada em cruz pelo parque.
+    const midX = cx + Math.floor(w / 2), midZ = cz + Math.floor(d / 2);
+    for (let x = cx; x < cx + w; x++) if (cells[idx(x, midZ)] === 'P') cells[idx(x, midZ)] = 'S';
+    for (let z = cz; z < cz + d; z++) if (cells[idx(midX, z)] === 'P') cells[idx(midX, z)] = 'S';
+  };
+  if (patternId === 'orla') {
+    // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
+    for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
+    for (let z = 16; z < 24; z++) for (let x = 188; x <= 192; x++) cells[idx(x, z)] = 'I';
+    pois.push({ kind: 'pier', name: 'Píer', x: cellToWorld(190), z: cellToWorld(22) });
+    stamp(164, 72, 20, 8, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(174), z: cellToWorld(76) });
+    stampPark(68, 100, 16, 16, { kind: 'praca', name: 'Praça do bairro', x: cellToWorld(76), z: cellToWorld(108) });
+    stamp(224, 72, 20, 12, 'E', { kind: 'feira', name: 'Feirinha da orla', x: cellToWorld(234), z: cellToWorld(78) });
+    stampPark(196, 164, 24, 24, { kind: 'parque', name: 'Parque', x: cellToWorld(208), z: cellToWorld(176) });
+  } else {
+    stamp(168, 168, 16, 16, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação', x: cellToWorld(176), z: cellToWorld(176) });
+    stampPark(52, 52, 16, 16, { kind: 'praca', name: 'Praça central', x: cellToWorld(60), z: cellToWorld(60) });
+    stamp(264, 264, 20, 16, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(274), z: cellToWorld(272) });
+    stampPark(264, 72, 24, 20, { kind: 'parque', name: 'Parque do centro', x: cellToWorld(276), z: cellToWorld(82) });
+    stamp(96, 288, 16, 12, 'E', { kind: 'feira', name: 'Feira livre', x: cellToWorld(104), z: cellToWorld(294) });
+  }
 
+  // ---------- rotatórias (sorteadas pela seed) ----------
   // Rotatória: anel de pista V de 2 células em volta de uma ilha
   // central P/S (8x8), com aro de calçada S por fora. O anel é um
   // quadrado de 12x12 centrado no cruzamento de duas ruas comuns. As
   // 4 bocas são interseções 2x2 com as ruas: o carro entra, contorna
   // as esquinas e sai numa boca pelas regras de virada existentes.
   const rbRects: [number, number, number, number][] = [];
-  const rbCenters: [number, number][] = [];
-  const diagLines: [number, number, number, number][] = [];
   const paintRoundabout = (vx: number, hz: number) => {
     for (let z = hz - 5; z <= hz + 6; z++) for (let x = vx - 5; x <= vx + 6; x++) {
       if (x < 0 || z < 0 || x >= N || z >= N) continue;
@@ -343,7 +219,6 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       cells[i] = 'S';
     }
     rbRects.push([vx - 6, hz - 6, 14, 14]);
-    rbCenters.push([vx + 1, hz + 1]);
   };
   const rbCands: { vx: number; hz: number }[] = [];
   for (const v of vRoads) for (const h of hRoads) {
@@ -367,206 +242,6 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     rbCands.splice(rbCands.indexOf(pick), 1);
   }
 
-  // Rua em V: duas retas diagonais que abrem em V a partir do centro
-  // de um cruzamento. Pista V de ~2,3 células (9 m) e calçada S em
-  // volta; a calçada cobre o contorno, então V nunca encosta em C/E.
-  const paintRoadSegment = (x0: number, z0: number, x1: number, z1: number) => {
-    const dx = x1 - x0, dz = z1 - z0, len2 = dx * dx + dz * dz;
-    if (len2 < 1) return;
-    const minX = Math.max(0, Math.floor(Math.min(x0, x1) - 3));
-    const maxX = Math.min(N - 1, Math.ceil(Math.max(x0, x1) + 3));
-    const minZ = Math.max(0, Math.floor(Math.min(z0, z1) - 3));
-    const maxZ = Math.min(N - 1, Math.ceil(Math.max(z0, z1) + 3));
-    const marks: [number, number, boolean][] = [];
-    for (let z = minZ; z <= maxZ; z++) for (let x = minX; x <= maxX; x++) {
-      const px = x + 0.5 - x0, pz = z + 0.5 - z0;
-      const t = Math.max(0, Math.min(1, (px * dx + pz * dz) / len2));
-      const d = Math.hypot(px - dx * t, pz - dz * t);
-      if (d <= 2.4) marks.push([x, z, d <= 1.15]);
-    }
-    for (const [x, z, isRoad] of marks) {
-      if (isRoad) continue;
-      const i = idx(x, z);
-      if ('CPSE'.includes(cells[i])) cells[i] = 'S';
-    }
-    for (const [x, z, isRoad] of marks) {
-      if (!isRoad) continue;
-      const i = idx(x, z);
-      if ('CPSE'.includes(cells[i])) cells[i] = 'V';
-    }
-  };
-  // Primeira célula V de uma rua a partir de uma borda, andando na
-  // direção da rua; exige que a pista continue depois (não é beco).
-  const roadFirstV = (x: number, z: number, dx: number, dz: number): [number, number] | null => {
-    for (let k = 0; k < 14; k++) {
-      const cx = x + dx * k, cz = z + dz * k;
-      if (cx < 0 || cz < 0 || cx >= N || cz >= N) return null;
-      const c = cells[idx(cx, cz)];
-      if (c === 'M') return null;
-      if (c === 'V') {
-        const nx = cx + dx, nz = cz + dz;
-        const n = nx >= 0 && nz >= 0 && nx < N && nz < N ? cells[idx(nx, nz)] : '';
-        if (n === 'V' || n === 'P') return [cx, cz];
-        return null;
-      }
-    }
-    return null;
-  };
-  const addV = (): boolean => {
-    const bx = blocksX.filter(([a, b]) => b - a >= 20);
-    const bz = blocksZ.filter(([a, b]) => b - a >= 20);
-    if (!bx.length || !bz.length) return false;
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const [x0b, x1b] = rng.pick(bx), [z0b, z1b] = rng.pick(bz);
-      if (poiRects.some(([px, pz, pw, pd]) =>
-        x0b < px + pw + 3 && x1b > px - 3 && z0b < pz + pd + 3 && z1b > pz - 3)) continue;
-      if (rbRects.some(([rx, rz, rw, rh]) =>
-        x0b < rx + rw + 3 && x1b > rx - 3 && z0b < rz + rh + 3 && z1b > rz - 3)) continue;
-      if (patternId === 'orla' && z0b < 84) continue;
-      const side = rng.pick(['north', 'south', 'west', 'east'] as const);
-      const alongX = side === 'north' || side === 'south'; // base ao longo de x
-      const lo = (alongX ? x0b : z0b) + 4, hi = (alongX ? x1b : z1b) - 5;
-      if (hi - lo < 5) continue;
-      const span = hi - lo;
-      const sep = Math.max(5, rng.range(0.45, 0.8) * span);
-      const mid = rng.range(lo + sep / 2, lo + span - sep / 2);
-      // Perna perto de 45 graus: perna quase paralela a um eixo vira
-      // "rua comprida" na grid (corrida >= 6) e confunde carro/zebra.
-      const depth0 = alongX ? z1b - z0b : x1b - x0b;
-      const ratio = (sep / 2) / Math.max(1, 0.55 * depth0);
-      if (ratio < 0.55 || ratio > 1.8) continue;
-      const dirX = side === 'west' ? -1 : side === 'east' ? 1 : 0;
-      const dirZ = side === 'north' ? 1 : side === 'south' ? -1 : 0;
-      const land = (t: number): [number, number] | null => {
-        const cs = Math.round(t);
-        return alongX
-          ? roadFirstV(cs, side === 'north' ? z1b : z0b - 1, 0, dirZ)
-          : roadFirstV(side === 'west' ? x0b - 1 : x1b, cs, dirX, 0);
-      };
-      const a = land(mid - sep / 2), b = land(mid + sep / 2);
-      if (!a || !b || (a[0] === b[0] && a[1] === b[1])) continue;
-      // Ápice dentro do bloco, mais raso: perna ~45 graus.
-      const depth = alongX ? z1b - z0b : x1b - x0b;
-      const prof = Math.min(40, rng.range(0.3, 0.6) * depth);
-      if ((sep / 2) / Math.max(1, prof) < 0.55 || (sep / 2) / Math.max(1, prof) > 1.8) continue;
-      let ax: number, az: number;
-      if (alongX) {
-        ax = Math.max(x0b + 3, Math.min(x1b - 4, Math.round(mid)));
-        az = side === 'north' ? Math.round(z1b - prof) : Math.round(z0b + prof);
-      } else {
-        az = Math.max(z0b + 3, Math.min(z1b - 4, Math.round(mid)));
-        ax = side === 'west' ? Math.round(x0b + prof) : Math.round(x1b - prof);
-      }
-      if (ax < x0b + 2 || ax > x1b - 3 || az < z0b + 2 || az > z1b - 3) continue;
-      const apex: [number, number] = [ax + 0.5, az + 0.5];
-      const ends: [number, number][] = [[a[0] + 0.5, a[1] + 0.5], [b[0] + 0.5, b[1] + 0.5]];
-      let ok = true;
-      for (const [ex, ez] of ends) {
-        for (let t = 0; t <= 1 && ok; t += 1 / 10) {
-          const x = apex[0] + (ex - apex[0]) * t, z = apex[1] + (ez - apex[1]) * t;
-          if (inPoi(Math.floor(x), Math.floor(z), 2)) { ok = false; break; }
-          if (patternId === 'orla' && z < 80) { ok = false; break; }
-          for (const [rx, rz, rw, rh] of rbRects)
-            if (x >= rx - 1 && x < rx + rw + 1 && z >= rz - 1 && z < rz + rh + 1) { ok = false; break; }
-          if (!ok) break;
-        }
-        if (!ok) break;
-      }
-      if (!ok) continue;
-      for (const [ex, ez] of ends) {
-        paintRoadSegment(apex[0], apex[1], ex, ez);
-        diagLines.push([apex[0], apex[1], ex, ez]);
-      }
-      return true;
-    }
-    return false;
-  };
-  const vCount = rng.int(1, 2);
-  for (let i = 0; i < vCount; i++) addV();
-
-  // Nenhum V encostado em C/E (a calçada diagonal cobre o contorno).
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    if (cells[idx(x, z)] !== 'V') continue;
-    for (const [dx2, dz2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx2, nz = z + dz2;
-      if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-      if ('CE'.includes(cells[idx(nx, nz)])) cells[idx(nx, nz)] = 'S';
-    }
-  }
-
-  // T da Orla: boca da rua vertical na avenida beira-mar — zebra
-  // atravessando a avenida alinhada com as calçadas da rua e zebra
-  // atravessando a rua alinhada com a calçada sul da avenida.
-  if (patternId === 'orla') {
-    // Boca T das ruas verticais na avenida beira-mar.
-    for (const r of vRoads) {
-      if (r.kind !== 'street') continue;
-      const start = r.start;
-      for (const x of [start, start + 3])
-        for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'X';
-      for (const x of [start + 1, start + 2]) {
-        for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'V';
-        cells[idx(x, 71)] = 'X';
-      }
-    }
-    // Acesso à praia no meio do quarteirão, entre os T.
-    for (let x = 14; x < N; x += pitch) {
-      if (Math.abs(x - 190) < 6) continue; // píer já tem o T dele
-      for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'X';
-    }
-  }
-
-  // Pontos de interesse sobre os quarteirões (nunca sobre a rua).
-  // O retângulo pedido é encaixado dentro do quarteirão real: com
-  // quarteirões de tamanhos diferentes, o POI não pode cair na rua.
-  const clampToBlock = (blocks: [number, number][], c: number, len: number): [number, number] | null => {
-    const blk = blocks.find(([a, b]) => c >= a && c < b);
-    if (!blk) return null;
-    const a = Math.max(c, blk[0]), b = Math.min(c + len, blk[1]);
-    return b - a >= 6 ? [a, b] : null;
-  };
-  const stamp = (cx: number, cz: number, w: number, d: number, ch: string, poi?: PoiData) => {
-    const bx = clampToBlock(blocksX, cx, w), bz = clampToBlock(blocksZ, cz, d);
-    if (!bx || !bz) return;
-    for (let z = bz[0]; z < bz[1]; z++) for (let x = bx[0]; x < bx[1]; x++)
-      if (cells[idx(x, z)] === 'C') cells[idx(x, z)] = ch;
-    if (poi) pois.push({ ...poi, x: cellToWorld((bx[0] + bx[1]) / 2), z: cellToWorld((bz[0] + bz[1]) / 2) });
-  };
-  const stampPark = (cx: number, cz: number, w: number, d: number, poi: PoiData) => {
-    const bx = clampToBlock(blocksX, cx, w), bz = clampToBlock(blocksZ, cz, d);
-    if (!bx || !bz) return;
-    stamp(bx[0], bz[0], bx[1] - bx[0], bz[1] - bz[0], 'P', poi);
-    // Caminho de calçada em cruz pelo parque.
-    const midX = Math.floor((bx[0] + bx[1]) / 2), midZ = Math.floor((bz[0] + bz[1]) / 2);
-    for (let x = bx[0]; x < bx[1]; x++) if (cells[idx(x, midZ)] === 'P') cells[idx(x, midZ)] = 'S';
-    for (let z = bz[0]; z < bz[1]; z++) if (cells[idx(midX, z)] === 'P') cells[idx(midX, z)] = 'S';
-    // Estende o caminho em cruz até a calçada da rua nas bordas do
-    // quarteirão: o parque sempre encosta na calçada, mesmo quando o
-    // quarteirão é maior que o retângulo do POI.
-    const blkX = blocksX.find(([a, b]) => midX >= a && midX < b);
-    const blkZ = blocksZ.find(([a, b]) => midZ >= a && midZ < b);
-    if (blkX) for (let x = blkX[0]; x < blkX[1]; x++)
-      if (cells[idx(x, midZ)] === 'C') cells[idx(x, midZ)] = 'S';
-    if (blkZ) for (let z = blkZ[0]; z < blkZ[1]; z++)
-      if (cells[idx(midX, z)] === 'C') cells[idx(midX, z)] = 'S';
-  };
-  if (patternId === 'orla') {
-    // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
-    for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
-    for (let z = 16; z < 24; z++) for (let x = 188; x <= 192; x++) cells[idx(x, z)] = 'I';
-    pois.push({ kind: 'pier', name: 'Píer', x: cellToWorld(190), z: cellToWorld(22) });
-    stamp(164, 72, 20, 8, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(174), z: cellToWorld(76) });
-    stampPark(68, 100, 16, 16, { kind: 'praca', name: 'Praça do bairro', x: cellToWorld(76), z: cellToWorld(108) });
-    stamp(224, 72, 20, 12, 'E', { kind: 'feira', name: 'Feirinha da orla', x: cellToWorld(234), z: cellToWorld(78) });
-    stampPark(196, 164, 24, 24, { kind: 'parque', name: 'Parque', x: cellToWorld(208), z: cellToWorld(176) });
-  } else {
-    stamp(168, 168, 16, 16, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação', x: cellToWorld(176), z: cellToWorld(176) });
-    stampPark(52, 52, 16, 16, { kind: 'praca', name: 'Praça central', x: cellToWorld(60), z: cellToWorld(60) });
-    stamp(264, 264, 20, 16, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(274), z: cellToWorld(272) });
-    stampPark(264, 72, 24, 20, { kind: 'parque', name: 'Parque do centro', x: cellToWorld(276), z: cellToWorld(82) });
-    stamp(96, 288, 16, 12, 'E', { kind: 'feira', name: 'Feira livre', x: cellToWorld(104), z: cellToWorld(294) });
-  }
-
   // Pocket parks em lotes encostados na calçada (acesso garantido).
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
     if (!rng.chance(pat.parkChance)) continue;
@@ -574,10 +249,8 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     for (let z = lz; z < Math.min(N, lz + 6) && allC; z++)
       for (let x = lx; x < Math.min(N, lx + 6); x++) {
         if (cells[idx(x, z)] !== 'C') { allC = false; break; }
-        const isSidewalk = (nx: number, nz: number) =>
-          nx >= 0 && nz >= 0 && nx < N && nz < N && cells[idx(nx, nz)] === 'S';
-        if (isSidewalk(x - 1, z) || isSidewalk(x + 1, z) ||
-            isSidewalk(x, z - 1) || isSidewalk(x, z + 1))
+        if (cells[idx(x - 1, z)] === 'S' || cells[idx(x + 1, z)] === 'S' ||
+            cells[idx(x, z - 1)] === 'S' || cells[idx(x, z + 1)] === 'S')
           touchesSidewalk = true;
       }
     if (!allC || !touchesSidewalk) continue;
@@ -598,7 +271,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     return false;
   };
   for (let z = 2; z < N - 2; z++) for (let x = 2; x < N - 2; x++) {
-    // Rotatória e ruas em V não recebem zebra de meio de quarteirão.
+    // Rotatória não recebe zebra de meio de quarteirão.
     if (rbRects.some(([rx, rz, rw, rh]) => x >= rx && x < rx + rw && z >= rz && z < rz + rh)) continue;
     // Rua vertical: S V V S em x-1..x+2, destino além da calçada.
     if (charAt(x, z) === 'V' && charAt(x + 1, z) === 'V' &&
@@ -790,7 +463,6 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     id: patternId, pattern: patternId, name: pat.name, seed,
     cellSize: CS, size: N, chunkCells: CH, spawn,
     cells: grid, pois,
-    features: { diagonals: diagLines, roundabouts: rbCenters },
     sky: pat.sky, fog: pat.fog, sun: pat.sun, ground: pat.ground,
   };
   return { manifest, chunks };

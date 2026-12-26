@@ -280,11 +280,7 @@ export function stepCar(grid: RoadGrid, c: CarState, dt: number,
         willTurn = true;
       }
     }
-    // Faixa alguns metros à frente: em avenida em S o carro alinha
-    // antes do degrau onde a pista desloca 1 célula.
-    const laneTarget = grid.street
-      ? grid.street.laneLateralAheadWorld(c.x, c.z, c.axis, c.dir, 20)
-      : laneLateralFor(grid, c.x, c.z, c.axis, c.dir);
+    const laneTarget = laneLateralFor(grid, c.x, c.z, c.axis, c.dir);
     const lateral = c.axis === 'z' ? c.x : c.z;
     const align = Math.max(-3.2 * dt, Math.min(3.2 * dt, laneTarget - lateral));
     const candidates: [number, number][] = [
@@ -310,12 +306,8 @@ export function stepCar(grid: RoadGrid, c: CarState, dt: number,
     }
     break;
   }
-  // Pista em curva (avenida em S): o carro acompanha a tangente da faixa.
-  if (grid.street && !c.pendingAxis)
-    c.heading = grid.street.headingAtWorld(c.x, c.z, c.axis, c.dir);
   if (advance <= 0.0001) return 'drive';
   // Bloqueado: tenta virar (entroncamento) antes de retornar.
-  // (o rumo da pista em curva é ajustado no retorno normal abaixo)
   if (tryTurn(grid, c, rng)) return 'drive';
   // Fim da rua simples: retorno girando pra faixa oposta. Em avenida
   // com canteiro não há retorno por cima do canteiro.

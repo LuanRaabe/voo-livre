@@ -388,50 +388,6 @@ export class StreetNetwork {
   laneLateralAtWorld(x: number, z: number, axis: Axis, dir: number): number {
     return this.laneLateralAtCell(worldToCell(x), worldToCell(z), axis, dir);
   }
-  // Faixa alvo alguns metros à frente na mesma via: na avenida em S a
-  // pista desloca 1 célula por degrau e o carro precisa começar a
-  // alinhar antes de chegar no degrau (senão o para-choque encosta na
-  // calçada). Se a via deslocou, procura a pista na lateral vizinha.
-  laneLateralAheadWorld(x: number, z: number, axis: Axis, dir: number, ahead: number): number {
-    const cx = worldToCell(x), cz = worldToCell(z);
-    const cur = this.laneLateralAtCell(cx, cz, axis, dir);
-    const cxa = axis === 'x' ? worldToCell(x + dir * ahead) : cx;
-    const cza = axis === 'z' ? worldToCell(z + dir * ahead) : cz;
-    if (cxa === cx && cza === cz) return cur;
-    const latIdx = axis === 'z' ? cx : cz;
-    for (const d of [0, 1, -1, 2, -2]) {
-      const lx = axis === 'z' ? latIdx + d : cxa;
-      const lz = axis === 'z' ? cza : latIdx + d;
-      if (lx < 0 || lz < 0 || lx >= N || lz >= N) continue;
-      const info = this.infoAtCell(lx, lz);
-      if (!info || info.char !== 'V' || info.intersection) continue;
-      const onAxis = axis === 'z' ? info.vertical : info.horizontal;
-      if (!onAxis) continue;
-      return this.laneLateralAtCell(lx, lz, axis, dir);
-    }
-    return cur;
-  }
-  // Rumo da pista no ponto (em radianos, 0 = +Z, PI/2 = +X). Segue
-  // avenida em S: olha a faixa alguns metros à frente; se ela não
-  // deslocar (rua reta) devolve o rumo do eixo. Em cruzamento ou fora
-  // da pista cai no rumo do eixo.
-  headingAtWorld(x: number, z: number, axis: Axis, dir: number): number {
-    const base = axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-    const ahead = 6;
-    const x2 = axis === 'x' ? x + dir * ahead : x;
-    const z2 = axis === 'z' ? z + dir * ahead : z;
-    const i1 = this.infoAtCell(worldToCell(x), worldToCell(z));
-    const i2 = this.infoAtCell(worldToCell(x2), worldToCell(z2));
-    if (!i1 || !i2 || i1.intersection || i2.intersection ||
-        !'VX'.includes(i2.char)) return base;
-    const lane1 = this.laneLateralAtCell(worldToCell(x), worldToCell(z), axis, dir);
-    const lane2 = this.laneLateralAtCell(worldToCell(x2), worldToCell(z2), axis, dir);
-    const shift = lane2 - lane1;
-    if (Math.abs(shift) > CS * 1.5) return base;
-    if (axis === 'z') return Math.atan2(shift, dir * ahead);
-    return Math.atan2(dir * ahead, shift);
-  }
-
   isMedianCell(cx: number, cz: number): boolean {
     if (this.charAtCell(cx, cz) !== 'P') return false;
     const road = (x: number, z: number) => 'VX'.includes(this.charAtCell(x, z));

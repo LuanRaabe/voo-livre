@@ -8,7 +8,7 @@ import { speciesById } from '../src/birds/species';
 import { newFlight } from '../src/birds/flight';
 import { stepGround, classifySurfaceContact, STAND_HEIGHT } from '../src/birds/ground';
 import { PEDESTRIAN_HEIGHT, PEDESTRIAN_RADIUS } from '../src/gameplay/pedestrians';
-import { CAR_LENGTH, CAR_HEIGHT, spawnCar, stepCar, footprintOnRoad } from '../src/gameplay/carTraffic';
+import { CAR_LENGTH, CAR_HEIGHT, spawnCar, stepCar, carBrakeScale, footprintOnRoad } from '../src/gameplay/carTraffic';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from '../src/gameplay/dynamicCollision';
 import { detectStartleThreat } from '../src/birds/animation';
 import type { ChunkData } from '../src/world/cityTypes';
@@ -81,6 +81,27 @@ describe('carros só na rua', () => {
       expect(despawns).toBeLessThan(8); // só saindo do mundo na borda
     }
   }, 30000);
+});
+
+describe('carros não se atravessam', () => {
+  test('carro freia e para com folga atrás de outro na mesma faixa', () => {
+    const road = { cellAt: (x: number) => (x >= 0 && x < 8 ? 'V' : 'S') };
+    const front = spawnCar(road, 3, 0, 1, 10, 'z')!;
+    const back = spawnCar(road, 3, -8, 1, 12, 'z')!;
+    const rng = () => 0; // sempre reto
+    expect(carBrakeScale(back, [front, back])).toBeLessThan(1);
+    let stopped = false;
+    for (let i = 0; i < 600; i++) {
+      const scale = carBrakeScale(back, [front, back]);
+      if (scale === 0) { stopped = true; break; }
+      stepCar(road, back, 1 / 30, rng, scale);
+    }
+    expect(stopped).toBe(true);
+    expect(front.z - back.z).toBeGreaterThan(CAR_LENGTH + 0.5);
+    // Carro em outra faixa (sentido oposto) não freia.
+    const oncoming = spawnCar(road, 5, -2, -1, 10, 'z')!;
+    expect(carBrakeScale(oncoming, [front, back, oncoming])).toBe(1);
+  });
 });
 
 describe('props sólidos', () => {

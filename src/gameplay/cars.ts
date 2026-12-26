@@ -8,7 +8,7 @@
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
 import { cloneAsset, assetMaterial, assetGeometry } from '../assets/glbAssets';
-import { CarState, spawnCar, stepCar, CAR_HEIGHT, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
+import { CarState, spawnCar, stepCar, carBrakeScale, CAR_HEIGHT, CAR_LENGTH, crosswalkBrakeScale, CrossingPedestrian } from './carTraffic';
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
 // Mesma ordem das colunas do atlas do GLB (vermelho vivo primeiro).
 export const CAR_COLORS = [0xe83224, 0xe8e4da, 0x4a6fa5, 0xd9a441, 0x3f8f83, 0x707880, 0x2b2e33, 0xc97b4a];
@@ -124,11 +124,18 @@ export class Cars {
         Math.random() < 0.5 ? 1 : -1, 8 + Math.random() * 6,
         Math.random() < 0.5 ? 'x' : 'z');
       if (!state) continue;
+      // Não nasce em cima de outro carro.
+      if (this.cars.some(o => Math.hypot(o.state.x - state.x, o.state.z - state.z) < CAR_LENGTH)) continue;
       const { group, variant } = this.makeCar(); this.group.add(group);
       group.position.set(state.x, 0, state.z);
       group.rotation.y = state.heading;
       this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0, spin: 0, px: state.x, pz: state.z, variant });
     }
+    // Freio para carro à frente, calculado com as posições do começo
+    // do frame (ordem de atualização não muda o resultado).
+    const states = this.cars.map(c => c.state);
+    const followScale = new Map<Car, number>();
+    for (const c of this.cars) followScale.set(c, carBrakeScale(c.state, states));
     for (const c of [...this.cars]) {
       const s = c.state;
       if (Math.hypot(s.x - px, s.z - pz) > CONFIG.npcRadius + 30) {
@@ -139,6 +146,8 @@ export class Cars {
       let speedScale = t < c.splatUntil || t < c.brakeUntil ? 0.22 : 1;
       // Pedestre atravessando na zebra à frente: freia antes da linha.
       speedScale = Math.min(speedScale, crosswalkBrakeScale(this.collision, s, crossingPeds));
+      // Carro à frente: freia e para com folga antes do para-choque.
+      speedScale = Math.min(speedScale, followScale.get(c) ?? 1);
       if (bird) {
         const dx = bird.x - s.x, dz = bird.z - s.z;
         const fwdX = s.axis === 'x' ? s.dir : 0, fwdZ = s.axis === 'z' ? s.dir : 0;

@@ -216,6 +216,30 @@ function tryTurn(grid: RoadGrid, c: CarState, rng: () => number): boolean {
   return false;
 }
 
+// Freio para carro à frente: trata cada outro carro como caixa (próprio
+// eixo ou atravessado na virada) e desacelera para parar com folga antes
+// do para-choque dele. Sem carro à frente, 1 (sem freio).
+export function carBrakeScale(c: CarState, others: CarState[]): number {
+  if (c.uturnT > 0) return 1;
+  const fx = c.axis === 'x' ? c.dir : 0, fz = c.axis === 'z' ? c.dir : 0;
+  let scale = 1;
+  const STOP_GAP = 1.6, MIN_GAP = 1.2, LOOK = 20;
+  for (const o of others) {
+    if (o === c) continue;
+    const dx = o.x - c.x, dz = o.z - c.z;
+    const ahead = dx * fx + dz * fz;
+    const side = Math.abs(dx * fz - dz * fx);
+    const halfAlong = (o.axis === c.axis ? CAR_LENGTH : CAR_WIDTH) / 2;
+    const halfLat = (o.axis === c.axis ? CAR_WIDTH : CAR_LENGTH) / 2;
+    if (side > CAR_WIDTH / 2 + halfLat + 0.25) continue;
+    const gap = ahead - CAR_LENGTH / 2 - halfAlong;
+    if (gap > LOOK) continue;
+    if (gap <= STOP_GAP) return 0;
+    scale = Math.min(scale, (gap - MIN_GAP) / 8);
+  }
+  return Math.max(0, scale);
+}
+
 export interface CrossingPedestrian { x: number; z: number; crosswalkId: number; }
 // Freio pra pedestre atravessando na zebra à frente: desacelera e para
 // antes da linha de retenção; quem já está sobre a zebra sai dela

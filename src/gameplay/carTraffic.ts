@@ -388,6 +388,10 @@ function crossingZoneAhead(grid: RoadGrid, c: CarState): CrossingZone | null {
 // Regra da caixa do cruzamento: cede ao tráfego transversal antes da
 // linha de retenção (nunca no miolo/em cima da zebra) e só entra se
 // couber inteiro depois da zona (não amontoa no cruzamento).
+// Prioridade no cruzamento (vale para carro parado ou em movimento):
+// passa primeiro quem está mais perto da linha de retenção, ou seja,
+// quem chegou antes; empate desempata pelo id do carro. Assim só um
+// carro por vez entra em cada conflito e o cruzamento não trava.
 // Devolve 0..1 (mesma escala de speedScale do stepCar).
 export function boxBrakeScale(grid: RoadGrid, c: CarState, others: CarState[]): number {
   if (!grid.street || c.turnT > 0 || c.uturnT > 0) return 1;
@@ -409,8 +413,7 @@ export function boxBrakeScale(grid: RoadGrid, c: CarState, others: CarState[]): 
       const oz = crossingZoneAhead(grid, o);
       if (!oz || oz.clusterId !== zone.clusterId) continue; // outro cruzamento
       if (oz.committed) { yieldCross = true; continue; }
-      if (o.curSpeed < 0.3) continue; // parado antes de entrar: é ele que cede
-      // Desempata por quem está mais perto de entrar (id desempata).
+      // Quem está mais perto da linha passa primeiro; empate pelo id.
       if (oz.dStop < zone.dStop - 0.02 ||
           (Math.abs(oz.dStop - zone.dStop) <= 0.02 && o.id < c.id)) yieldCross = true;
     } else if (o.dir === c.dir) {

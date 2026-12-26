@@ -4,6 +4,7 @@ import { chunksInRadius } from '../src/world/chunkStreamer';
 import { stepFlight, newFlight } from '../src/birds/flight';
 import { speciesById } from '../src/birds/species';
 import { Rng } from '../src/core/rng';
+import { benchPlacements } from '../src/world/props';
 
 describe('gerador de cidade', () => {
   test('determinístico: mesma seed, mesmos arquivos', () => {
@@ -91,6 +92,28 @@ describe('avenidas largas e rotatórias quadradas', () => {
         roundabouts(s.c, s.N), wideAvenues(s.rows), wideAvenues(s.cols),
       ]);
       expect(sig(A)).not.toBe(sig(B));
+    }
+  });
+});
+describe('props sem sobreposição', () => {
+  test('bancos, árvores e palmeiras não nascem um em cima do outro', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { chunks } = generateCity(p, seed);
+      const pts: { x: number; z: number }[] = [];
+      for (const ch of chunks) {
+        const ox = ch.chunk[0] * 32, oz = ch.chunk[1] * 32;
+        for (const pr of ch.props) {
+          if (pr.kind !== 'arvore' && pr.kind !== 'banco' && pr.kind !== 'palmeira') continue;
+          pts.push({ x: (ox + pr.x) * 4, z: (oz + pr.z) * 4 });
+        }
+        for (const b of benchPlacements(ch)) pts.push({ x: ox * 4 + b.x, z: oz * 4 + b.z });
+      }
+      let min = Infinity;
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+        const d = Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z);
+        if (d < min) min = d;
+      }
+      expect(min).toBeGreaterThan(2.5);
     }
   });
 });

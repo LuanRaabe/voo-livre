@@ -360,21 +360,26 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       } else if (curbDirs.length === 1 && !nearX) {
         const [dx, dz] = curbDirs[0];
         const along = dx !== 0 ? cz : cx;
+        // Calçada vizinha do calçadão já tem a fileira de palmeiras:
+        // não planta árvore de rua colada nela.
+        const besidePromenade = net.isPromenadeCell(cx - dx, cz - dz);
         // Árvore de rua na gola junto ao lote, espaçamento regular.
-        if (along % 4 === 0 && !promenade)
+        if (along % 4 === 0 && !promenade && !besidePromenade)
           prop('arvore', gx - dx * 0.3, gz - dz * 0.3);
         // Poste junto ao meio-fio.
         if (along % 6 === 3)
           prop('poste', gx + dx * 0.36, gz + dz * 0.36);
-        // Banco/lixeira perto de parque, praça ou calçadão.
+        // Banco/lixeira perto de parque, praça ou calçadão. Fases
+        // ímpares em relação às árvores (% 4 === 0) pra não nascerem
+        // um em cima do outro.
         const nearPlace = 'PEA'.includes(n) || 'PEA'.includes(s) ||
           'PEA'.includes(w) || 'PEA'.includes(e) || promenade;
-        if (nearPlace && along % 8 === 4)
+        if (nearPlace && along % 8 === 2)
           prop('banco', gx - dx * 0.28, gz - dz * 0.28,
             dx === 1 ? 1 : dx === -1 ? 3 : dz === 1 ? 0 : 2);
         if (nearPlace && along % 8 === 6)
           prop('lixeira', gx - dx * 0.34, gz - dz * 0.34);
-        if (along % 8 === 2 && rng.chance(0.12))
+        if (along % 8 === 1 && rng.chance(0.12))
           food(rng.pick(pat.foods), gx - dx * 0.2, gz - dz * 0.2);
       }
     } else if (char === 'P') {
@@ -384,9 +389,19 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         const along = verticalMedian ? cz : cx;
         if (along % 4 === 0 && !nearX) prop('palmeira', gx, gz);
       } else {
-        if (cx % 3 === 0 && cz % 3 === 0)
+        // Árvore do parque longe da calçada: a árvore de rua já ocupa
+        // a gola da calçada vizinha e as copas se sobreporiam.
+        if (cx % 3 === 0 && cz % 3 === 0 &&
+            n !== 'S' && s !== 'S' && w !== 'S' && e !== 'S')
           prop('arvore', gx + rng.range(-0.2, 0.2), gz + rng.range(-0.2, 0.2));
-        if ((n === 'S' || s === 'S' || w === 'S' || e === 'S') && (cx + cz) % 8 === 4)
+        // Banco só em célula livre de árvore (nem colado numa): a copa
+        // da árvore ocupa quase uma célula inteira.
+        let nearTree = false;
+        for (let dz = -1; dz <= 1 && !nearTree; dz++)
+          for (let dx = -1; dx <= 1; dx++)
+            if ((cx + dx) % 3 === 0 && (cz + dz) % 3 === 0) { nearTree = true; break; }
+        if (!nearTree && (n === 'S' || s === 'S' || w === 'S' || e === 'S') &&
+            (cx + cz) % 8 === 4)
           prop('banco', gx, gz, rng.int(0, 3));
         if (rng.chance(0.004)) food(rng.pick(pat.foods), gx, gz);
       }
@@ -401,7 +416,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (interior) prop('barraca', gx, gz, 0);
       } else {
         if (rng.chance(0.02)) food(rng.pick(pat.foods), gx, gz, 0.6);
-        if ((n === 'S' || s === 'S' || w === 'S' || e === 'S') && (cx + cz) % 8 === 4)
+        let nearTree = false;
+        for (let dz = -1; dz <= 1 && !nearTree; dz++)
+          for (let dx = -1; dx <= 1; dx++)
+            if ((cx + dx) % 6 === 0 && (cz + dz) % 6 === 0) { nearTree = true; break; }
+        if (!nearTree && (n === 'S' || s === 'S' || w === 'S' || e === 'S') &&
+            (cx + cz) % 8 === 4)
           prop('banco', gx, gz, rng.int(0, 3));
         if (cx % 6 === 0 && cz % 6 === 0) prop('arvore', gx, gz);
       }

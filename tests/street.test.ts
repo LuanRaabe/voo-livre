@@ -343,6 +343,76 @@ describe('NPCs obedecem à grid', () => {
     expect(B.x).toBeGreaterThan(b.cw.rect.maxX + 10);
   });
 
+  test('cruzamento de 4 pernas: prioridade por quem chega primeiro; todos passam sem travar', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    type Entry = NonNullable<ReturnType<typeof entryCrosswalk>>;
+    const dirs: ['z' | 'x', 1 | -1][] = [['z', 1], ['z', -1], ['x', 1], ['x', -1]];
+    let pick: Entry[] | null = null;
+    for (const cw of grid.street.crosswalks) {
+      if (cw.roadAxis !== 'z') continue;
+      const e = entryInfo(grid, cw, 1);
+      if (!e) continue;
+      const found: Entry[] = [];
+      for (const [axis, dir] of dirs) {
+        let f: Entry | null = null;
+        for (const c2 of grid.street.crosswalks) {
+          if (c2.roadAxis !== axis) continue;
+          const e2 = entryInfo(grid, c2, dir);
+          if (e2 && e2.cluster.id === e.cluster.id) { f = e2; break; }
+        }
+        if (!f) break;
+        found.push(f);
+      }
+      if (found.length === 4) { pick = found; break; }
+    }
+    expect(pick).not.toBeNull();
+    const entries = pick!;
+    const cars = entries.map((e) => {
+      const axis = e.cw.roadAxis, dir = e.line.dir;
+      const along = axis === 'z'
+        ? (dir > 0 ? e.line.rect.minZ - 8 : e.line.rect.maxZ + 8)
+        : (dir > 0 ? e.line.rect.minX - 8 : e.line.rect.maxX + 8);
+      const cx = axis === 'z' ? e.cw.center.x : along;
+      const cz = axis === 'z' ? along : e.cw.center.z;
+      const lat = grid.street.laneLateralAtWorld(cx, cz, axis, dir);
+      const c = spawnCar(grid, axis === 'z' ? lat : cx, axis === 'z' ? cz : lat, dir, 10, axis);
+      expect(c).toBeTruthy();
+      return c!;
+    });
+    const rng = () => 0.99; // sempre reto
+    const center = entries[0].cw.center;
+    let stoppedInBox = 0, stoppedAtLine = 0;
+    for (let f = 0; f < 450; f++) { // 15 s
+      for (const c of cars) {
+        const scale = Math.min(
+          carBrakeScale(c, cars, grid),
+          boxBrakeScale(grid, c, cars),
+          crosswalkBrakeScale(grid, c, []));
+        stepCar(grid, c, 1 / 30, rng, scale);
+        const near = Math.hypot(c.x - center.x, c.z - center.z) < 24;
+        const info = grid.street.infoAtCell(worldToCell(c.x), worldToCell(c.z));
+        const onZebra = grid.cellAt(c.x + (c.axis === 'x' ? c.dir * 2.15 : 0), c.z + (c.axis === 'z' ? c.dir * 2.15 : 0)) === 'X';
+        if (c.curSpeed < 0.2 && c.turnT === 0 && near) {
+          if (info?.intersection || onZebra) stoppedInBox++;
+          else stoppedAtLine++;
+        }
+      }
+    }
+    // Alguém esperou a vez na linha, ninguém parou no miolo/zebra e os
+    // quatro atravessaram (o cruzamento não vira parada morta).
+    expect(stoppedAtLine).toBeGreaterThan(0);
+    expect(stoppedInBox).toBe(0);
+    entries.forEach((e, i) => {
+      const c = cars[i], axis = e.cw.roadAxis, dir = e.line.dir;
+      const coord = axis === 'z' ? c.z : c.x;
+      const past = axis === 'z'
+        ? (dir > 0 ? e.cw.rect.maxZ + 10 : e.cw.rect.minZ - 10)
+        : (dir > 0 ? e.cw.rect.maxX + 10 : e.cw.rect.minX - 10);
+      expect(dir > 0 ? coord > past : coord < past).toBe(true);
+    });
+  });
+
   test('nenhum prop sólido ou comida em V/X/M nas cidades oficiais e seeds novas', () => {
     for (const [pattern, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01'],
       ['orla', 'seed-nova'], ['centro', 'seed-nova']] as const) {

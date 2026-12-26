@@ -481,9 +481,20 @@ export class ChunkBuilder {
       // Poste de dois globos (no píer, sobre o deck).
       const lampBase = (p: { x: number; z: number }) =>
         localCell(Math.floor(p.x), Math.floor(p.z)) === 'I' ? 1.2 : 0;
+      // Braços do poste (GLB ao longo do X local): na calçada, um globo
+      // fica virado para a pista e o outro para dentro da calçada. No
+      // píer os braços atravessam o deck.
+      const posteRy = (p: { x: number; z: number }) => {
+        const lx = Math.floor(p.x), lz = Math.floor(p.z);
+        if (localCell(lx, lz) !== 'S') return 0;
+        const gx = data.chunk[0] * CH + lx, gz = data.chunk[1] * CH + lz;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+          if ('VX'.includes(charAt(gx + dx, gz + dz))) return Math.atan2(-dz, dx);
+        return 0;
+      };
       addAsset(assetFor('poste'), byKind('poste').map(p => ({
         x: p.x * CS, y: lampBase(p), z: p.z * CS, sx: 1, sy: 1, sz: 1,
-        ry: (p.seed % 4) * Math.PI / 2,
+        ry: posteRy(p),
       })), propShadow);
       // Bancos (JSON + derivados do parque), réguas por variante.
       addAsset(assetFor('banco'), [

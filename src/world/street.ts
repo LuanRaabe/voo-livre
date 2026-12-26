@@ -285,33 +285,42 @@ export class StreetNetwork {
       this.crosswalks.push({
         id, kind: legSide === 'midblock' ? 'midblock' : 'intersection',
         roadAxis, legSide, rect, segments, median, endpoints,
-        stopLines: this.stopLinesFor(rect, segments, roadAxis),
+        stopLines: this.stopLinesFor(rect, segments, roadAxis, legSide),
         center, cells: members.map(m => ({ x: m.x, z: m.z })),
       });
     }
   }
 
-  private stopLinesFor(rect: Rect, segments: Rect[], axis: Axis): { rect: Rect; dir: 1 | -1 }[] {
+  private stopLinesFor(rect: Rect, segments: Rect[], axis: Axis,
+    legSide: Crosswalk['legSide']): { rect: Rect; dir: 1 | -1 }[] {
     const out: { rect: Rect; dir: 1 | -1 }[] = [];
     if (!segments.length) return out;
     const g = 1.1, t = 0.55;
+    const before = { dir: 1 as const, rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } };
+    const after = { dir: -1 as const, rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } };
     if (axis === 'z') {
       const west = segments[0], east = segments[segments.length - 1];
       const westHalf = segments.length === 1
         ? { minX: west.minX, maxX: (west.minX + west.maxX) / 2 } : { minX: west.minX, maxX: west.maxX };
       const eastHalf = segments.length === 1
         ? { minX: (east.minX + east.maxX) / 2, maxX: east.maxX } : { minX: east.minX, maxX: east.maxX };
-      out.push({ dir: 1, rect: { ...westHalf, minZ: rect.minZ - g - t, maxZ: rect.minZ - g } });
-      out.push({ dir: -1, rect: { ...eastHalf, minZ: rect.maxZ + g, maxZ: rect.maxZ + g + t } });
+      before.rect = { ...westHalf, minZ: rect.minZ - g - t, maxZ: rect.minZ - g };
+      after.rect = { ...eastHalf, minZ: rect.maxZ + g, maxZ: rect.maxZ + g + t };
     } else {
       const north = segments[0], south = segments[segments.length - 1];
       const southHalf = segments.length === 1
         ? { minZ: (south.minZ + south.maxZ) / 2, maxZ: south.maxZ } : { minZ: south.minZ, maxZ: south.maxZ };
       const northHalf = segments.length === 1
         ? { minZ: north.minZ, maxZ: (north.minZ + north.maxZ) / 2 } : { minZ: north.minZ, maxZ: north.maxZ };
-      out.push({ dir: 1, rect: { ...southHalf, minX: rect.minX - g - t, maxX: rect.minX - g } });
-      out.push({ dir: -1, rect: { ...northHalf, minX: rect.maxX + g, maxX: rect.maxX + g + t } });
+      before.rect = { ...southHalf, minX: rect.minX - g - t, maxX: rect.minX - g };
+      after.rect = { ...northHalf, minX: rect.maxX + g, maxX: rect.maxX + g + t };
     }
+    // Zebra de boca de cruzamento: a linha de retenção fica só do lado
+    // de fora do cruzamento. A do lado de dentro (voltada para o miolo
+    // do cruzamento) não existe na vida real e riscava o asfalto dele.
+    if (legSide === 'midblock') { out.push(before, after); return out; }
+    const clusterOnMax = axis === 'z' ? legSide === 'north' : legSide === 'west';
+    out.push(clusterOnMax ? before : after);
     return out;
   }
 

@@ -56,10 +56,25 @@ export function benchPlacements(data: ChunkData): BenchPlacement[] {
     // Não nasce em cima nem colado de prop do gerador (árvore etc.).
     const cx = x + 0.5, cz = z + 0.5;
     if (solidProps.some(p => Math.abs(p.x - cx) < 1.5 && Math.abs(p.z - cz) < 1.5)) continue;
+    // Orientação: de frente pra calçada (S) vizinha, nunca pra uma
+    // árvore/palmeira.
+    const dirs: [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const trees = solidProps.filter(p => p.kind === 'arvore' || p.kind === 'palmeira');
+    const blocked = (fx: number, fz: number) => trees.some(t => {
+      const dx = t.x - cx, dz = t.z - cz;
+      const ahead = dx * fx + dz * fz;
+      if (ahead <= 0 || ahead > 1.4) return false;
+      return Math.abs(dx * -fz + dz * fx) < 0.45;
+    });
+    const towardS = [0, 1, 2, 3].filter(q =>
+      cellAt(x + dirs[q][0], z + dirs[q][1]) === 'S');
+    const q = towardS.find(d => !blocked(...dirs[d])) ??
+      [0, 1, 2, 3].find(d => !blocked(...dirs[d]));
+    if (q === undefined) continue;
     out.push({
       x: cx * CS,
       z: cz * CS,
-      rotation: Math.floor(hash2(data.chunk[0] * CH + x, data.chunk[1] * CH + z, 12) * 4) * Math.PI / 2,
+      rotation: q * Math.PI / 2,
       colorIndex: Math.floor(hash2(data.chunk[0] * CH + x, data.chunk[1] * CH + z, 13) * 4),
     });
   }

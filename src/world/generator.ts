@@ -416,13 +416,6 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (interior) prop('barraca', gx, gz, 0);
       } else {
         if (rng.chance(0.02)) food(rng.pick(pat.foods), gx, gz, 0.6);
-        let nearTree = false;
-        for (let dz = -1; dz <= 1 && !nearTree; dz++)
-          for (let dx = -1; dx <= 1; dx++)
-            if ((cx + dx) % 6 === 0 && (cz + dz) % 6 === 0) { nearTree = true; break; }
-        if (!nearTree && (n === 'S' || s === 'S' || w === 'S' || e === 'S') &&
-            (cx + cz) % 8 === 4)
-          prop('banco', gx, gz, rng.int(0, 3));
         if (cx % 6 === 0 && cz % 6 === 0) prop('arvore', gx, gz);
       }
     } else if (char === 'I') {
@@ -436,6 +429,45 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       if (w === 'I' && e === 'I' && cz % 8 === 0) prop('poste', gx, gz);
       if (rng.chance(0.004)) food(rng.pick(['peixe', 'fritas', 'resto']), gx, gz, 1.6);
     }
+  }
+
+  // ---------- orientação dos bancos ----------
+  // Banco só existe em calçada (S) e praça (P). De frente pra pista na
+  // calçada, e pra calçada/praça no parque; nunca de frente pra uma
+  // árvore/palmeira. Fora dessas células ou sem direção livre, sai.
+  const dirs: [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // q * PI/2
+  const treeProps = props.filter(p => p.kind === 'arvore' || p.kind === 'palmeira');
+  for (let bi = props.length - 1; bi >= 0; bi--) {
+    const b = props[bi];
+    if (b.kind !== 'banco') continue;
+    const bx = Math.floor(b.gx), bz = Math.floor(b.gz);
+    const cell = charAt(bx, bz);
+    const cand: number[] = [];
+    if (cell === 'S') {
+      for (let q = 0; q < 4; q++) {
+        const [dx, dz] = dirs[q];
+        if ('VX'.includes(charAt(bx + dx, bz + dz))) cand.push(q);
+      }
+    } else if (cell === 'P') {
+      for (let q = 0; q < 4; q++) {
+        const [dx, dz] = dirs[q];
+        if (charAt(bx + dx, bz + dz) === 'S') cand.push(q);
+      }
+    }
+    if (!cand.length) { props.splice(bi, 1); continue; }
+    const blocked = (q: number) => {
+      const [fx, fz] = dirs[q];
+      return treeProps.some(t => {
+        const dx = t.gx - b.gx, dz = t.gz - b.gz;
+        const ahead = dx * fx + dz * fz;
+        if (ahead <= 0 || ahead > 1.4) return false;
+        return Math.abs(dx * -fz + dz * fx) < 0.45;
+      });
+    };
+    const q = cand.find(d => !blocked(d)) ??
+      [0, 1, 2, 3].find(d => !blocked(d));
+    if (q === undefined) { props.splice(bi, 1); continue; }
+    b.seed = q;
   }
 
   // ---------- monta os chunks ----------

@@ -232,7 +232,7 @@ describe('NPCs obedecem à grid', () => {
     expect(stopped).toBe(true);
     // Para antes da zebra de entrada, não na de saída (meio do cruzamento).
     expect(car!.z + 2.27).toBeLessThanOrEqual(nearStop.rect.maxZ + 0.01);
-    expect(car!.z + 2.27).toBeLessThan(far.stopLines.find(l => l.dir === 1)!.rect.minZ - 2);
+    expect(car!.z + 2.27).toBeLessThan(far.rect.minZ - 2);
   });
 
   test('nenhum prop sólido ou comida em V/X/M nas cidades oficiais e seeds novas', () => {
@@ -253,6 +253,25 @@ describe('NPCs obedecem à grid', () => {
         }
       }
       expect(worldToCell(0)).toBe(192);
+    }
+  });
+
+  test('linha de retenção da zebra de cruzamento não cai dentro do cruzamento', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(p, seed);
+      const grid = new Collision(manifest);
+      let checked = 0;
+      for (const cw of grid.street.crosswalks) {
+        if (cw.kind === 'intersection') expect(cw.stopLines.length).toBe(1);
+        for (const s of cw.stopLines) {
+          const cx = worldToCell((s.rect.minX + s.rect.maxX) / 2);
+          const cz = worldToCell((s.rect.minZ + s.rect.maxZ) / 2);
+          const info = grid.street.infoAtCell(cx, cz);
+          expect(info && info.intersection).toBeFalsy();
+          checked++;
+        }
+      }
+      expect(checked).toBeGreaterThan(100);
     }
   });
 });

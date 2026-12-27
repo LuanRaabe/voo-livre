@@ -1,9 +1,12 @@
 // Iluminação, céu (dome com gradiente), nuvens GLB e ambiente de
-// horizonte/cidade (mar aberto, chão base e skyline em predio-lod).
+// horizonte/cidade (mar aberto e chão base). Build 44: saiu o anel de
+// prédios gigantes de fundo (predio-lod) — a silhueta distante já
+// fecha o horizonte, e a névoa esconde o chão vazio além do mundo.
 import type { Materials } from './materials';
 import type { CityManifest } from './cityTypes';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 import { CONFIG } from '../config';
+import { silhouetteColor } from './farCity';
 
 export const CLOUD_GROUPS = 64;
 
@@ -143,40 +146,15 @@ export class WorldEnvironment {
     skyUniforms.uTop.value.set(manifest.sky).offsetHSL(0.02, 0.28, -0.25);
     skyUniforms.uSunColor.value.set(manifest.sun);
     mats.water.uniforms.uSun.value.set(manifest.sun);
+    // Chão base além do mundo: cinza da silhueta (não grama/areia), pra
+    // dentro da névoa ler como horizonte e não como campo vazio.
     const base = new THREE.Mesh(new THREE.PlaneGeometry(4600, 4600),
-      new THREE.MeshLambertMaterial({ color: manifest.pattern === 'orla' ? 0xe6d3a3 : 0x7d9b6a }));
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(silhouetteColor(manifest.fog)), fog: true }));
     base.rotation.x = -Math.PI / 2; base.position.y = -0.55; envGroup.add(base);
     if (manifest.pattern === 'orla') {
       // Mar aberto além dos chunks, mesmo shader da água da praia.
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(4600, 2500), mats.water);
       sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.28, -576 - 1220); envGroup.add(sea);
-    }
-    // Skyline distante pra fechar o horizonte: módulo "andar" do
-    // kit predio-lod instanciado (build 34 — era caixa colorida por
-    // instância, segunda implementação de prédio).
-    {
-      const count = 110;
-      const inst = instancedAssetMesh('predio-lod', count, 'andar');
-      const d = new THREE.Object3D();
-      const variants: number[] = [];
-      let placed = 0, guard = 0;
-      while (placed < count && guard++ < 800) {
-        const a = Math.random() * Math.PI * 2;
-        const x = Math.cos(a), z = Math.sin(a);
-        if (manifest.pattern === 'orla' && z < -0.32) continue; // lado do mar fica aberto
-        const r = 1000 + Math.random() * 260;
-        const w = 46 + Math.random() * 70, h = 42 + Math.random() * 105;
-        d.position.set(x * r, 0, z * r);
-        // módulo andar: 8,24 × 3,2 × 8,6 m nominais
-        d.scale.set(w / 8.24, h / 3.2, w / 8.6);
-        d.rotation.y = a; d.updateMatrix();
-        inst.setMatrixAt(placed, d.matrix);
-        variants.push(Math.floor(Math.random() * 6));
-        placed++;
-      }
-      inst.count = placed;
-      finishInstanced(inst, variants);
-      envGroup.add(inst);
     }
     scene.add(envGroup);
 

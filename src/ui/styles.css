@@ -93,9 +93,28 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 
 /* ---------- minimapa em jogo ---------- */
 #minimap { position: fixed; z-index: 16; right: 14px; top: 74px; width: 108px; height: 108px;
-  border-radius: 12px; border: 2px solid rgba(255,255,255,.75); box-shadow: 0 6px 16px rgba(10,40,60,.35);
-  image-rendering: pixelated; display: none; }
+  border-radius: 50%; border: 2px solid rgba(255,255,255,.8); box-shadow: 0 6px 16px rgba(10,40,60,.35);
+  display: none; cursor: pointer; touch-action: manipulation; }
 @media (max-width: 640px) { #minimap { width: 76px; height: 76px; top: 128px; } }
+
+/* ---------- mapa completo (clique no minimapa) ---------- */
+#map-view { position: fixed; inset: 0; z-index: 44; display: none; background: #26414f; }
+#map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  touch-action: none; cursor: grab; }
+#map-canvas:active { cursor: grabbing; }
+#map-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px;
+  padding: max(env(safe-area-inset-top, 0px), 10px) 14px 10px;
+  background: linear-gradient(180deg, rgba(16,42,60,.78), rgba(16,42,60,0)); pointer-events: none; }
+#map-title { color: #fff; font-weight: 800; font-size: 1rem; text-shadow: 0 1px 4px rgba(10,40,60,.8);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#map-buttons { margin-left: auto; display: flex; gap: 8px; pointer-events: auto; }
+#map-buttons button { width: 44px; height: 44px; border: none; border-radius: 12px;
+  background: rgba(16,42,60,.72); color: #fff; font-size: 1.15rem; font-weight: 800; }
+#map-hint { position: absolute; left: 50%; transform: translateX(-50%); text-align: center;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 12px);
+  background: rgba(16,42,60,.72); color: #fff; border-radius: 999px; padding: 6px 14px;
+  font-size: .78rem; white-space: nowrap; pointer-events: none; }
+@media (max-width: 640px) { #map-hint { font-size: .68rem; padding: 5px 10px; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; } }
 
 /* ---------- pausa ---------- */
 #pause { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;

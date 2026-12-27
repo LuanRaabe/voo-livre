@@ -12,7 +12,8 @@ import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
-import { drawMinimap } from './world/minimap';
+import { drawPlayerMinimap } from './world/minimap';
+import { MapView } from './ui/mapView';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
 import { createBirdModel } from './birds/birdModel';
@@ -29,6 +30,7 @@ import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
 import { fetchManifest, cityDataFor, generatedCache, isFetchFallback } from './world/cityLoader';
 import { createLightingAndSky, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
+import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
 import { setupOrbitControls } from './camera/orbitControls';
 
@@ -97,6 +99,7 @@ let bots: Bots | null = null;
 const { sun, SUN_DIR, skyUniforms, skyDome } = createLightingAndSky(scene);
 const clouds = new CloudLayer(scene);
 const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
+const farCity = new FarCity(scene);
 const effects = new BirdEffects(scene);
 
 const assetsReady = preloadAssets().then(() => {
@@ -128,7 +131,7 @@ let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
 let currentSel: MenuSelection | null = null;
 let currentManifest: CityManifest | null = null;
-let simTime = 0, flapSoundAt = 0, minimapAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
+let simTime = 0, flapSoundAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
 let flappingNow = false;
 let envTime = 0;
 // Estados de animação (build 5): flare de pouso, decolagem com pulo,
@@ -163,6 +166,22 @@ const BIRD_RADIUS = 0.34; // corpo do pássaro na escala nova
 let dynamicHitAt = 0;
 
 const hud = new Hud(document.body, () => pauseGame(), () => { sound.muted = !sound.muted; return sound.muted; });
+// Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
+const mapView = new MapView(() => closeMap());
+const minimapEl = $('minimap') as HTMLCanvasElement;
+minimapEl.addEventListener('click', () => openMap());
+function openMap() {
+  if (state.state !== 'flying' || !currentManifest) return;
+  state.set('paused'); // mapa aberto pausa o voo; painel de pausa fica escondido
+  mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading });
+  input.clearPressed();
+}
+function closeMap() {
+  if (!mapView.isOpen) return;
+  mapView.close();
+  if (state.state === 'paused') resumeGame();
+  input.clearPressed();
+}
 const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle());
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
@@ -236,6 +255,11 @@ setupOrbitControls({
   },
   pause: () => { pauseGame(); return state.state; },
   resume: () => { resumeGame(); return state.state; },
+  map: {
+    open: () => { openMap(); return mapView.state(); },
+    close: () => { closeMap(); return mapView.state(); },
+    state: () => mapView.state(),
+  },
   setQualityTier: (tier: number) => {
     quality.tier = Math.max(0, Math.min(5, tier));
     applyQuality(quality.settings);
@@ -275,6 +299,8 @@ setupOrbitControls({
       quality: quality.settings,
       chunksActive: streamer ? streamer.activeCount : 0,
       chunksData: streamer ? streamer.dataMap.size : 0,
+      chunksReady: streamer ? streamer.readyCount : 0,
+      farCity: { boxes: farCity.boxCount, builtChunks: farCity.builtChunks },
       position: { x: flight.x, y: flight.y, z: flight.z },
       heading: flight.heading, speed: flight.speed,
       scene: { objects, meshes, instancedMeshes, instances, instancesByAsset },
@@ -320,7 +346,7 @@ function pauseGame() {
   state.set('paused');
   $('pause-stats').textContent =
     `${species.name} na ${currentManifest?.name} (seed ${currentManifest?.seed}) · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros` +
-    ` · modelo ${bird?.kind || '-'} · chunks ${streamer ? streamer.activeCount : 0}/25 · pos ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} · ${isFetchFallback() ? 'fallback' : 'JSON'} · ${BUILD_LABEL}${streamer && streamer.lastError ? ' · erro: ' + streamer.lastError : ''}`;
+    ` · modelo ${bird?.kind || '-'} · chunks ${streamer ? streamer.activeCount : 0}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · pos ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} · ${isFetchFallback() ? 'fallback' : 'JSON'} · ${BUILD_LABEL}${streamer && streamer.lastError ? ' · erro: ' + streamer.lastError : ''}`;
   pauseEl.style.display = 'flex';
 }
 function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
@@ -332,7 +358,7 @@ $('btn-menu').addEventListener('click', () => {
   if (bird) bird.group.visible = false; // nada do voo anterior no menu
   state.set('menu'); menu.setVisible(true);
   hud.setVisible(false); touch.setVisible(false); radar.hide();
-  ($('minimap') as HTMLElement).style.display = 'none';
+  minimapEl.style.display = 'none';
 });
 
 async function startGame(sel: MenuSelection) {
@@ -358,9 +384,16 @@ async function startGame(sel: MenuSelection) {
   save.progressFor(save.data.cityKey).flights++;
 
   worldEnv.rebuild(manifest);
+  farCity.setManifest(manifest);
   collision = new Collision(manifest);
   streamer = new ChunkStreamer(scene, cityDataFor(sel, manifest), builder);
   streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
+  // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
+  // massa monta incremental conforme a pré-leitura (direcional, fundo
+  // em idle) entrega cada chunk — sem esperar o mapa inteiro.
+  streamer.onChunkBuilt = (cx, cz, built) => farCity.setChunkBuilt(cx, cz, built);
+  streamer.onChunkData = (chunk) => farCity.addChunk(chunk);
+  streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z, manifest.spawn.heading);
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 
@@ -385,7 +418,7 @@ async function startGame(sel: MenuSelection) {
   effects.setBlobVisible(true);
   $('loading').style.display = 'none';
   hud.setVisible(true); touch.setVisible(true);
-  ($('minimap') as HTMLElement).style.display = 'block';
+  minimapEl.style.display = 'block';
   state.set('flying');
   hud.toast(`${species.name} na ${manifest.name} — bom voo!`, simTime);
   input.clearPressed();
@@ -458,6 +491,11 @@ function update(dt: number) {
     // No palco de debug o voo não anda: Esc/F2 volta pra tela
     // de onde abriu (menu ou pausa), partida intacta.
     if (input.pressed('Escape') || input.pressed('F2')) closeDebug();
+    return;
+  }
+  if (mapView.isOpen) {
+    // Mapa completo aberto: o voo fica congelado; Esc/P ou o botão fecham.
+    if (input.pressed('Escape') || input.pressed('KeyP')) closeMap();
     return;
   }
   simTime += dt;
@@ -913,12 +951,16 @@ function render(dt: number, alpha = 1) {
   hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');
   hud.tickToast(simTime);
   radar.update(food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5), camera, flight.x, flight.z);
-  if (simTime > minimapAt && currentManifest) {
-    minimapAt = simTime + 0.18;
-    drawMinimap($('minimap') as HTMLCanvasElement, currentManifest, flight);
+  // Minimapa a cada frame (build 47): antes redesenhava a cada 0,18 s
+  // com a posição crua da simulação, andando em trancos enquanto o
+  // jogo voava liso. Agora usa a mesma posição/rumo interpolados do
+  // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
+  // Pausado ele já está desenhado e nada se move, então não redesenha.
+  if (state.state === 'flying' && currentManifest) {
+    drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading });
   }
   hud.debug(debugOn
-    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
+    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
     : null);
   renderer.render(scene, camera);
 }

@@ -4,7 +4,7 @@ import { CONFIG } from './config';
 import { Loop } from './core/loop';
 import { StateMachine } from './core/state';
 import { Input } from './core/input';
-import { Save } from './core/save';
+import { Save, exportSaveJson } from './core/save';
 import { Quality } from './core/quality';
 import { generateCity, PATTERNS } from './world/generator';
 import type { CityManifest } from './world/cityTypes';
@@ -192,7 +192,16 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   return manifest;
 }, () => openDebug('menu'), {
   birdId: save.data.birdId, patternId: save.data.cityKey.split(':')[0],
-});
+}, () => downloadSave());
+// Exportar save: baixa um JSON com todos os dados (sem criptografia).
+function downloadSave() {
+  const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'voo-livre-save.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setManifest(id, m));
 
 // Menu de debug (build 17): palco de modelos/animações por cima

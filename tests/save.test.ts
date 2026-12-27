@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Save, parseSaveData, SAVE_STORAGE_KEY, defaultSaveData, StorageLike } from '../src/core/save';
+import { Save, parseSaveData, exportSaveJson, SAVE_STORAGE_KEY, defaultSaveData, StorageLike } from '../src/core/save';
 
 class MemoryStorage implements StorageLike {
   items = new Map<string, string>();
@@ -54,6 +54,22 @@ describe('Save no navegador', () => {
     const data = parseSaveData(raw);
     expect(data.progress['orla:s1']).toEqual({ bestScore: 50, meals: 0, poopHits: 0, flights: 1 });
     expect(data.progress['orla:s2']).toBeUndefined();
+  });
+
+  test('exporta JSON legível com todos os dados e volta pelo parse', () => {
+    const save = new Save(new MemoryStorage());
+    save.data.birdId = 'sabiá';
+    save.data.cityKey = 'centro:asa-31';
+    const prog = save.progressFor(save.data.cityKey);
+    prog.bestScore = 210; prog.meals = 6; prog.poopHits = 9; prog.flights = 3;
+    const json = exportSaveJson(save.data);
+    expect(json).toContain('\n  "birdId": "sabiá"');
+    const parsed = JSON.parse(json);
+    expect(parsed.version).toBe(1);
+    expect(parsed.birdId).toBe('sabiá');
+    expect(parsed.cityKey).toBe('centro:asa-31');
+    expect(parsed.progress['centro:asa-31']).toEqual({ bestScore: 210, meals: 6, poopHits: 9, flights: 3 });
+    expect(parseSaveData(json)).toEqual(save.data);
   });
 
   test('armazenamento indisponível ou com erro não quebra o jogo', () => {

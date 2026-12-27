@@ -15,7 +15,8 @@ export class Menu {
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
               private onNewCity: (patternId: string) => CityManifest,
               private onDebug: () => void = () => {},
-              initial?: { birdId?: string; patternId?: string }) {
+              initial?: { birdId?: string; patternId?: string },
+              private onExportSave: () => void = () => {}) {
     if (initial?.birdId && SPECIES.some(sp => sp.id === initial.birdId)) this.selection.birdId = initial.birdId;
     if (initial?.patternId && PATTERNS[initial.patternId]) {
       this.selection.patternId = initial.patternId;
@@ -33,6 +34,7 @@ export class Menu {
         <div id="city-cards"></div>
         <div id="menu-actions">
           <button id="btn-new-city">Nova cidade (outra seed)</button>
+          <button id="btn-export-save" title="Baixa um JSON com todo o save deste navegador">Exportar save (JSON)</button>
           <button id="btn-debug" title="Ver cada modelo do jogo e suas animações">Debug · modelos</button>
           <button id="btn-fly">Voar</button>
         </div>
@@ -44,6 +46,7 @@ export class Menu {
     this.renderBirds(); this.renderCities();
     (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => this.onFly({ ...this.selection }));
     (this.el.querySelector('#btn-debug') as HTMLElement).addEventListener('click', () => this.onDebug());
+    (this.el.querySelector('#btn-export-save') as HTMLElement).addEventListener('click', () => this.onExportSave());
     (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
       const manifest = this.onNewCity(this.selection.patternId);
       this.manifests[this.selection.patternId] = manifest;

@@ -46,6 +46,12 @@ export function parseSaveData(raw: string | null): SaveData {
   return data;
 }
 
+// Exportação em JSON legível: leva o SaveData inteiro (versão, último
+// pássaro/cidade e progresso por cidade), sem criptografia.
+export function exportSaveJson(data: SaveData): string {
+  return JSON.stringify(data, null, 2);
+}
+
 function defaultStorage(): StorageLike | null {
   try {
     if (typeof localStorage !== 'undefined') return localStorage;

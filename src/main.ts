@@ -6,6 +6,7 @@ import { StateMachine } from './core/state';
 import { Input } from './core/input';
 import { GamepadInput, padActive } from './core/gamepad';
 import { Save, exportSaveJson } from './core/save';
+import { buildFlightSummary } from './core/flightSummary';
 import { Quality } from './core/quality';
 import { generateCity, PATTERNS } from './world/generator';
 import type { CityManifest } from './world/cityTypes';
@@ -421,7 +422,23 @@ $('btn-resume').addEventListener('click', resumeGame);
 $('btn-debug-pause').addEventListener('click', () => openDebug('paused'));
 $('btn-pause-map').addEventListener('click', () => openMap());
 $('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; tutorial.hide(); if (currentSel) startGame(currentSel); });
+// Build 56: ao sair do voo, monta o resumo, grava o recorde e mostra
+// o resumo na tela inicial do menu.
+function finishFlightSummary() {
+  if (!currentSel) return;
+  const prog = save.progressFor(save.data.cityKey);
+  const summary = buildFlightSummary({
+    birdName: species.name,
+    cityName: currentManifest?.name ?? currentSel.patternId,
+    score, meals, poopHits,
+    previousBest: prog.bestScore,
+  });
+  prog.bestScore = summary.bestScore;
+  save.persist();
+  menu.showFlightSummary(summary);
+}
 $('btn-menu').addEventListener('click', () => {
+  finishFlightSummary();
   pauseEl.style.display = 'none';
   tutorial.hide();
   if (bird) bird.group.visible = false; // nada do voo anterior no menu

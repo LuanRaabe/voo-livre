@@ -8,6 +8,7 @@ import { drawMinimap } from '../world/minimap';
 import type { CityManifest } from '../world/cityTypes';
 import { BUILD_LABEL } from '../core/version';
 import type { SaveData } from '../core/save';
+import { formatFlightSummaryLines, type FlightSummary } from '../core/flightSummary';
 import { InputContext, menuControlsSummary } from './controlHints';
 
 export interface MenuSelection { birdId: string; patternId: string; seed: string; generated: boolean; }
@@ -52,6 +53,11 @@ export class Menu {
           </div>
           <p class="menu-save">Recorde, refeições e acertos ficam salvos neste navegador.</p>
           <p id="save-status" class="menu-save" role="status"></p>
+          <section id="flight-summary" style="display:none" aria-label="Resumo do último voo">
+            <h2>Fim de voo</h2>
+            <p id="flight-summary-title"></p>
+            <ul id="flight-summary-lines"></ul>
+          </section>
           <p class="menu-controls" id="home-controls"></p>
           <p class="build-tag">${BUILD_LABEL}</p>
         </section>
@@ -80,7 +86,10 @@ export class Menu {
       .addEventListener('click', () => this.onDebug());
     (this.el.querySelector('#btn-back-home') as HTMLElement)
       .addEventListener('click', () => this.showHome());
-    (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => this.onFly({ ...this.selection }));
+    (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => {
+      this.hideFlightSummary();
+      this.onFly({ ...this.selection });
+    });
     (this.el.querySelector('#btn-export-save') as HTMLElement).addEventListener('click', () => this.onExportSave());
     const importBtn = this.el.querySelector('#btn-import-save') as HTMLElement;
     const importInput = this.el.querySelector('#import-save-file') as HTMLInputElement;
@@ -122,6 +131,27 @@ export class Menu {
   private showSaveStatus(text: string) {
     const el = this.el.querySelector('#save-status');
     if (el) el.textContent = text;
+  }
+  // Build 56: resumo do último voo na tela inicial. Texto puro
+  // (textContent), sem HTML vindo de dados do save.
+  showFlightSummary(summary: FlightSummary) {
+    const box = this.el.querySelector('#flight-summary') as HTMLElement | null;
+    const title = this.el.querySelector('#flight-summary-title') as HTMLElement | null;
+    const list = this.el.querySelector('#flight-summary-lines') as HTMLElement | null;
+    if (!box || !title || !list) return;
+    const lines = formatFlightSummaryLines(summary);
+    title.textContent = `${summary.newRecord ? 'Novo recorde! ' : ''}Placar ${summary.score} · Recorde ${summary.bestScore}`;
+    list.innerHTML = '';
+    for (const line of lines) {
+      const li = document.createElement('li');
+      li.textContent = line;
+      list.appendChild(li);
+    }
+    box.style.display = 'block';
+  }
+  hideFlightSummary() {
+    const box = this.el.querySelector('#flight-summary') as HTMLElement | null;
+    if (box) box.style.display = 'none';
   }
   showHome() {
     this.screen = 'home';

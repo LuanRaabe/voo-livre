@@ -290,6 +290,12 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   border: 2px solid rgba(255,255,255,.55); border-radius: 14px; padding: 11px 14px; font-weight: 700; }
 .menu-save { color: #cfe9f7; font-size: .84rem; line-height: 1.45; margin: 10px 0 0; }
 #save-status:empty { display: none; }
+/* build 56: resumo de fim de voo no menu */
+#flight-summary { margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.55); color: #fff; }
+#flight-summary h2 { margin: 0 0 6px; }
+#flight-summary-title { margin: 0 0 6px; font-weight: 800; color: #ffd23f; }
+#flight-summary-lines { margin: 0; padding-left: 18px; font-size: .86rem; line-height: 1.5; }
 #select-top { display: flex; align-items: center; gap: 14px; }
 #btn-back-home { background: rgba(255,255,255,.16); color: #fff;
   border: 2px solid rgba(255,255,255,.55); border-radius: 12px;

@@ -189,7 +189,9 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   generatedCache.set(patternId + ':' + seed,
     { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
   return manifest;
-}, () => openDebug('menu'));
+}, () => openDebug('menu'), {
+  birdId: save.data.birdId, patternId: save.data.cityKey.split(':')[0],
+});
 for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setManifest(id, m));
 
 // Menu de debug (build 17): palco de modelos/animações por cima
@@ -381,6 +383,7 @@ async function startGame(sel: MenuSelection) {
   save.data.birdId = sel.birdId;
   save.data.cityKey = sel.patternId + ':' + sel.seed;
   save.progressFor(save.data.cityKey).flights++;
+  save.persist();
 
   worldEnv.rebuild(manifest);
   farCity.setManifest(manifest);
@@ -482,6 +485,7 @@ function onPoopHit(points: number, label: string, x: number, y: number, z: numbe
   if (currentSel) {
     const prog = save.progressFor(save.data.cityKey);
     prog.poopHits++; prog.bestScore = Math.max(prog.bestScore, score);
+    save.persist();
   }
 }
 
@@ -835,6 +839,7 @@ function update(dt: number) {
       if (currentSel) {
         const prog = save.progressFor(save.data.cityKey);
         prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
+        save.persist();
       }
       break;
     }

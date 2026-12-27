@@ -12,7 +12,8 @@ import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
-import { drawMinimap } from './world/minimap';
+import { drawPlayerMinimap } from './world/minimap';
+import { MapView } from './ui/mapView';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
 import { createBirdModel } from './birds/birdModel';
@@ -165,6 +166,21 @@ const BIRD_RADIUS = 0.34; // corpo do pássaro na escala nova
 let dynamicHitAt = 0;
 
 const hud = new Hud(document.body, () => pauseGame(), () => { sound.muted = !sound.muted; return sound.muted; });
+// Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
+const mapView = new MapView(() => closeMap());
+($('minimap') as HTMLElement).addEventListener('click', () => openMap());
+function openMap() {
+  if (state.state !== 'flying' || !currentManifest) return;
+  state.set('paused'); // mapa aberto pausa o voo; painel de pausa fica escondido
+  mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading });
+  input.clearPressed();
+}
+function closeMap() {
+  if (!mapView.isOpen) return;
+  mapView.close();
+  if (state.state === 'paused') resumeGame();
+  input.clearPressed();
+}
 const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle());
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
@@ -238,6 +254,11 @@ setupOrbitControls({
   },
   pause: () => { pauseGame(); return state.state; },
   resume: () => { resumeGame(); return state.state; },
+  map: {
+    open: () => { openMap(); return mapView.state(); },
+    close: () => { closeMap(); return mapView.state(); },
+    state: () => mapView.state(),
+  },
   setQualityTier: (tier: number) => {
     quality.tier = Math.max(0, Math.min(5, tier));
     applyQuality(quality.settings);
@@ -468,6 +489,11 @@ function update(dt: number) {
     // No palco de debug o voo não anda: Esc/F2 volta pra tela
     // de onde abriu (menu ou pausa), partida intacta.
     if (input.pressed('Escape') || input.pressed('F2')) closeDebug();
+    return;
+  }
+  if (mapView.isOpen) {
+    // Mapa completo aberto: o voo fica congelado; Esc/P ou o botão fecham.
+    if (input.pressed('Escape') || input.pressed('KeyP')) closeMap();
     return;
   }
   simTime += dt;
@@ -925,7 +951,7 @@ function render(dt: number, alpha = 1) {
   radar.update(food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5), camera, flight.x, flight.z);
   if (simTime > minimapAt && currentManifest) {
     minimapAt = simTime + 0.18;
-    drawMinimap($('minimap') as HTMLCanvasElement, currentManifest, flight);
+    drawPlayerMinimap($('minimap') as HTMLCanvasElement, currentManifest, flight);
   }
   hud.debug(debugOn
     ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`

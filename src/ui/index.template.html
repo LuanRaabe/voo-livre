@@ -26,6 +26,19 @@
   <button id="btn-debug-pause">Debug · modelos e animações</button>
   <button id="btn-menu">Trocar pássaro / cidade</button>
 </div></div>
+<div id="map-view" aria-hidden="true">
+  <canvas id="map-canvas"></canvas>
+  <div id="map-top">
+    <div id="map-title"></div>
+    <div id="map-buttons">
+      <button id="map-recenter" title="Centralizar no pássaro" aria-label="Centralizar no pássaro">◎</button>
+      <button id="map-zoom-out" title="Zoom menos" aria-label="Zoom menos">−</button>
+      <button id="map-zoom-in" title="Zoom mais" aria-label="Zoom mais">+</button>
+      <button id="map-close" title="Fechar mapa" aria-label="Fechar mapa">✕</button>
+    </div>
+  </div>
+  <div id="map-hint">Arraste para mover o mapa · roda ou pinça para dar zoom · Esc fecha</div>
+</div>
 <div id="error-overlay"></div>
 <!-- URLs versionadas por hash de conteúdo (tools/build.ts): republicar
      muda o nome do arquivo, então o aparelho nunca roda bundle em cache. -->

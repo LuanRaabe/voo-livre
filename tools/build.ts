@@ -51,7 +51,7 @@ for (const f of readdirSync('assets').sort()) {
   assetFiles[name] = `${name}.${hash8(bytes)}.glb`;
   assetsHash += name + hash8(bytes);
 }
-const buildHash = hash8(hashSources('src') + hash8(assetsHash) + hash8(threeBytes));
+const buildHash = hash8(hashSources('src') + hashSources('pwa') + hash8(assetsHash) + hash8(threeBytes));
 const bundleFile = `bundle.${buildHash}.js`;
 
 rmSync('dist-space', { recursive: true, force: true });
@@ -85,6 +85,21 @@ if (html.includes('__THREE_FILE__') || html.includes('__BUNDLE_FILE__')) {
 }
 writeFileSync('dist-space/index.html', html);
 
+// PWA (build 50): manifesto + service worker sem cache na raiz e
+// ícones decodificados de pwa/icons/*.png.b64 (binário não entra
+// no snapshot do GitHub; mesmo padrão dos GLBs em .b64).
+cpSync('pwa/manifest.webmanifest', 'dist-space/manifest.webmanifest');
+cpSync('pwa/sw.js', 'dist-space/sw.js');
+mkdirSync('dist-space/icons', { recursive: true });
+for (const f of readdirSync('pwa/icons').sort()) {
+  if (!f.endsWith('.png.b64')) continue;
+  const png = Buffer.from(readFileSync(`pwa/icons/${f}`, 'utf8'), 'base64');
+  if (png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+    console.error(`ícone PWA inválido: pwa/icons/${f}`); process.exit(1);
+  }
+  writeFileSync(`dist-space/icons/${f.replace(/\.b64$/, '')}`, png);
+}
+
 const publish = process.argv.includes('--publish') || Boolean(process.env.SPACE_DIR);
 if (publish) {
   const spaceDir = process.env.SPACE_DIR || `${process.env.HOME}/workspace/ts-spaces/voo-livre`;
@@ -97,6 +112,9 @@ if (publish) {
   }
   cpSync('dist-space/index.html', `${spaceDir}/index.html`);
   cpSync('dist-space/assets', `${spaceDir}/assets`, { recursive: true });
+  cpSync('dist-space/manifest.webmanifest', `${spaceDir}/manifest.webmanifest`);
+  cpSync('dist-space/sw.js', `${spaceDir}/sw.js`);
+  cpSync('dist-space/icons', `${spaceDir}/icons`, { recursive: true });
   console.log(`build ok (${bundleFile}, ${threeFile}, ${assetBytes.size} GLBs) -> dist-space/ e ${spaceDir}`);
 } else {
   console.log(`build ok (${bundleFile}, ${threeFile}, ${assetBytes.size} GLBs) -> dist-space/`);

@@ -7,7 +7,16 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="icon" href="data:,">
+<!-- PWA (build 50): instalável pela tela inicial, abre em tela
+     cheia e paisagem. Ícones gerados da arte do pombo (pwa/icons). -->
+<meta name="theme-color" content="#173042">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Voo Livre">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <title>Voo Livre</title>
 <style>/*__CSS__*/</style>
 </head>
@@ -20,6 +29,7 @@
   <h2>Pausa</h2>
   <div id="pause-stats"></div>
   <button id="btn-resume">Continuar voando</button>
+  <button id="btn-fullscreen-pause" class="btn-fullscreen" type="button" aria-pressed="false">⛶ Tela cheia</button>
   <button id="btn-pause-map">Minimapa</button>
   <button id="btn-restart">Resetar mapa</button>
   <button id="btn-menu">Menu inicial</button>

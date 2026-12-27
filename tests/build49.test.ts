@@ -150,7 +150,8 @@ describe('menu inicial, cena, tutorial e pausa (build 49)', () => {
     expect(html).not.toContain('pause-help');
     expect(html).not.toContain('pause-credits');
   });
-  test('build 49', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 49');
+  test('build 49 (número atual na build50.test.ts)', () => {
+    const n = Number(src('src/core/version.ts').match(/BUILD_NUMBER = (\d+)/)?.[1]);
+    expect(n).toBeGreaterThanOrEqual(49);
   });
 });

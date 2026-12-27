@@ -52,6 +52,8 @@ import { Hud } from './ui/hud';
 import { controlHint, actionLabel } from './ui/controlHints';
 import { Tutorial } from './ui/tutorial';
 import { BirdPreview } from './ui/birdPreview';
+import { wireFullscreenButtons } from './ui/fullscreen';
+import { registerServiceWorker } from './ui/pwa';
 import { canPeckCell, rollWorm, peckPoseAmount, PECK_DURATION, PECK_COOLDOWN, WORM_SCORE, WORM_HUNGER } from './gameplay/peck';
 import { TouchControls } from './ui/touchControls';
 import {
@@ -225,6 +227,17 @@ menu.onBirdCards = canvases => { if (assetLoaded('pombo')) birdPreview.attach(ca
 assetsReady.then(() => menu.refreshBirdCards());
 // Mini tutorial pós-cena (build 49), uma ação por vez.
 const tutorial = new Tutorial(document.body);
+// Tela cheia (build 50): botão ⛶ no menu inicial e na pausa,
+// trava em paisagem ao entrar e destrava ao sair. Sem suporte
+// (iPhone Safari) ou já instalado como app, o botão some.
+// Entrar/sair redimensiona canvas + HUD/minimapa (widescreen
+// assume em paisagem; sair volta ao normal).
+wireFullscreenButtons(
+  Array.from(document.querySelectorAll<HTMLElement>('.btn-fullscreen')),
+  { onChange: () => { resize(); requestAnimationFrame(resize); } },
+);
+// PWA instalável (build 50): SW mínimo sem cache (src/ui/pwa.ts).
+registerServiceWorker();
 
 // Menu de debug (build 17): palco de modelos/animações por cima
 // do menu ou da pausa, sem tocar no estado da partida. Voltar

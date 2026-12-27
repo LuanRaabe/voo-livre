@@ -120,6 +120,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #pause { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
   background: rgba(13,38,56,.62); padding: 18px; }
 #pause-card { background: #fff; border-radius: 18px; padding: 22px; width: min(360px, 100%);
+  max-height: calc(100dvh - 36px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 10px; box-shadow: 0 18px 44px rgba(0,0,0,.35); }
 #pause-card h2 { margin: 0 0 4px; }
 #pause-card button { border: none; border-radius: 12px; padding: 13px; font-weight: 800; background: #eef4f8; color: #173042; }
@@ -360,4 +361,40 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
     display: block; position: absolute; left: 50%; transform: translateX(-50%);
     bottom: 10px; width: max-content; max-width: calc(100vw - 24px);
     text-align: center; font-size: .76rem; }
+}
+
+/* ---------- build 50: tela cheia + PWA ---------- */
+/* Botão ⛶ no menu inicial, mesmo peso visual do Modelos. */
+#btn-fullscreen-menu { background: rgba(255,255,255,.16); color: #fff;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 16px;
+  padding: 14px; font-weight: 800; font-size: 1.1rem; }
+@media (orientation: landscape) and (pointer: coarse) {
+  #btn-fullscreen-menu { flex: 1; }
+}
+/* Em tela cheia o layout widescreen (paisagem) já assume pelas
+   media queries acima; aqui só garante que a raiz ocupe tudo e
+   nada de barra de rolagem do documento apareça. Sair volta ao
+   normal sem tocar em HUD/minimapa (fixed inset 0). */
+html:fullscreen, html:fullscreen body { width: 100%; height: 100%; background: #8fd3f4; }
+html:fullscreen #game { inset: 0; }
+/* Mini tutorial reposicionado (build 50): topo centro, fora do
+   analógico esquerdo e dos botões da direita. Antes ficava embaixo
+   no centro e cobria o analógico. */
+#tutorial { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 64px);
+  bottom: auto; padding: 0 14px; }
+#tutorial-card { width: min(520px, calc(100vw - 28px)); }
+@media (max-width: 860px) {
+  /* Reserva a faixa do minimapa (canto superior direito). */
+  #tutorial { justify-content: flex-start; padding-right: 104px; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #tutorial { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 70px);
+    padding-left: 14px; padding-right: 104px; }
+  #tutorial-card { width: 100%; }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  /* Centro livre entre HUD/minimapa em cima e polegares embaixo. */
+  #tutorial { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 64px);
+    justify-content: center; padding: 0 14px; }
+  #tutorial-card { width: min(460px, 46vw); }
 }

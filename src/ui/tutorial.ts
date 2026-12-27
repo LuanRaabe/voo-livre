@@ -72,7 +72,9 @@ export class Tutorial {
     this.ctx = ctx;
     this.index = 0;
     this.active = true;
-    this.el.style.display = 'block';
+    // Flex (não block): o cartão centraliza no topo, longe do
+    // analógico esquerdo (build 50).
+    this.el.style.display = 'flex';
     this.render();
   }
   setContext(ctx: InputContext) {

@@ -34,6 +34,7 @@ export class Menu {
           <div id="home-actions">
             <button id="btn-play">Jogar</button>
             <button id="btn-models" title="Ver cada modelo do jogo e suas animações">Modelos</button>
+            <button id="btn-fullscreen-menu" class="btn-fullscreen" type="button" aria-pressed="false" title="Tela cheia em paisagem (widescreen)">⛶ Tela cheia</button>
           </div>
           <p class="menu-controls" id="home-controls"></p>
           <p class="build-tag">${BUILD_LABEL}</p>

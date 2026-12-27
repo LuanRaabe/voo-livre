@@ -99,3 +99,15 @@ export class Save {
     catch { return false; }
   }
 }
+
+// Build 53: grava o recorde da cidade atual no save. Antes o recorde só
+// era gravado ao comer, ciscar ou acertar cocô; agora também vai ao
+// pousar, pausar e fechar a aba. Só sobe o recorde (nunca desce) e
+// preserva os outros contadores. Devolve false se a gravação falhar.
+export function saveBestScore(save: Save, score: number): boolean {
+  if (!Number.isFinite(score) || score < 0) return false;
+  const prog = save.progressFor(save.data.cityKey);
+  const points = Math.floor(score);
+  if (points > prog.bestScore) prog.bestScore = points;
+  return save.persist();
+}

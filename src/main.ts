@@ -5,7 +5,7 @@ import { Loop } from './core/loop';
 import { StateMachine } from './core/state';
 import { Input } from './core/input';
 import { GamepadInput, padActive } from './core/gamepad';
-import { Save, exportSaveJson } from './core/save';
+import { Save, exportSaveJson, saveBestScore } from './core/save';
 import { Quality } from './core/quality';
 import { PATTERNS } from './world/generator';
 import type { CityManifest } from './world/cityTypes';
@@ -419,9 +419,15 @@ setupOrbitControls({
 
 // Pausa
 const pauseEl = $('pause');
+// Build 53: grava o recorde da cidade atual ao pousar, pausar e fechar
+// a aba (antes o placar só ia pro save ao comer/ciscar/acertar cocô).
+function saveCurrentBest() {
+  if (currentSel) saveBestScore(save, score);
+}
 function pauseGame() {
   if (state.state !== 'flying') return;
   state.set('paused');
+  saveCurrentBest(); // pausou: recorde já vai pro save
   $('pause-stats').textContent =
     `${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
   pauseEl.style.display = 'flex';
@@ -922,6 +928,7 @@ function update(dt: number) {
           : s2 > 8 ? 'Pousou no telhado (+5)'
           : s2 > 1.2 ? 'Pousou num poleiro (+5)' : 'Pousou (+5)', simTime);
         sound.chirp();
+        saveCurrentBest(); // pousou: o +5 já entra no recorde salvo
       } else {
         flight.y = Math.max(flight.y, s2 + 0.45); flight.pitch = 0.5; flight.speed *= 0.55;
         hunger.energy = Math.max(0, hunger.energy - 14);
@@ -945,6 +952,7 @@ function update(dt: number) {
           flight.pitch = 0; flight.vy = 0; score += 5;
           hud.toast('Pousou no teto do carro (+5)', simTime);
           sound.chirp();
+          saveCurrentBest(); // pousou no carro: grava o recorde
           break;
         }
         const hit = resolveAabbBody(flight, b, BIRD_RADIUS, dt);
@@ -1253,5 +1261,13 @@ function render(dt: number, alpha = 1) {
     if (view) modelViewer.setView(view);
   }
 }
+
+// Build 53: fechar a aba, trocar de aba ou sair pelo histórico (bfcache)
+// grava o recorde pendente antes de a página sumir.
+window.addEventListener('pagehide', () => saveCurrentBest());
+window.addEventListener('beforeunload', () => saveCurrentBest());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveCurrentBest();
+});
 
 new Loop(CONFIG.fixedStep, update, render).start();

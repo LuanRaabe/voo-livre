@@ -12,16 +12,17 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
-## [1.19.0] - 2026-12-27
+## [1.19.1] - 2026-12-27
 
-**Build 52 — reabrir cidade gerada salva.** A cidade gerada com "Nova
-cidade" agora volta ao abrir o jogo e ao importar um save: o jogo lê a
-seed guardada no save (`padrão:seed`), regenera a mesma cidade a partir
-dela e mostra a seed certa no cartão da cidade. Antes o menu sempre
-voltava à seed oficial e a cidade gerada se perdia ao recarregar a
-página.
+**Build 53 — recorde salvo ao pousar, pausar e fechar a aba.** O
+recorde da cidade agora vai para o save nesses três momentos, não só
+quando o pássaro come, cisca ou acerta cocô. O +5 do pouso (chão,
+telhado, poleiro, água e teto de carro) entra no recorde na hora;
+pausar grava o placar antes de abrir o painel; fechar a aba, trocar de
+aba ou sair pelo histórico grava o recorde pendente antes de a página
+sumir. O recorde só sobe, nunca desce.
 
-### Contabilidade SemVer das builds 1–52
+### Contabilidade SemVer das builds 1–53
 
 A versão foi recalculada build a build a partir da build 1 = `v0.1.0`,
 com o critério do [RELEASE.md](RELEASE.md): **minor** = funcionalidade ou
@@ -29,8 +30,9 @@ conteúdo novo compatível; **patch** = correção, ajuste, refino ou
 infraestrutura sem funcionalidade nova; **major** = quebra de schema, save
 ou escopo. Só houve um major: a build 7 trocou o formato da cidade para o
 schema v2. Conta: base `v0.1.0` + 3 minor + 1 major (`v1.0.0` na build 7)
-+ 19 minor + 28 patch intercalados (patch zera a cada minor) =
-**`v1.19.0`** na build 52. A tag `v0.1.0` publicada na build 50 fica como
++ 19 minor + 29 patch intercalados (patch zera a cada minor) =
+**`v1.19.1`** na build 53. A build 52 (`v1.19.0`, reabrir cidade gerada
+salva) vem da PR #15. A tag `v0.1.0` publicada na build 50 fica como
 registro histórico da primeira release pública; pela contabilidade, a
 build 50 é a `v1.17.0`.
 
@@ -87,14 +89,14 @@ build 50 é a `v1.17.0`.
 | 49 | minor | v1.16.0 | Menu inicial, cena de entrada, tutorial e ciscar |
 | 50 | minor | v1.17.0 | Tela cheia com trava em paisagem e PWA instalável |
 | 51 | minor | v1.18.0 | Save permanente no navegador com exportar/importar JSON |
-| 52 | minor | v1.19.0 | Reabrir cidade gerada salva (seed do save regenerada) |
+| 52 | minor | v1.19.0 | Reabrir cidade gerada salva (seed do save regenerada), na PR #15 |
+| 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba |
 
 ## [1.18.0] - 2026-12-27
 
 **Build 51 — save permanente.** O progresso (recorde, refeições, acertos e
 último pássaro/cidade) agora fica salvo no navegador entre sessões, com
 exportação e importação do save em JSON pelo menu.
-
 
 ## [0.1.0] - 2026-12-27
 
@@ -171,7 +173,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.19.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.19.1...HEAD
+[1.19.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.1
 [1.19.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.0
 [1.18.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.18.0
 [0.1.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v0.1.0

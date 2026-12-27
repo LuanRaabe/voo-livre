@@ -16,9 +16,12 @@ import { FOOD_LABEL, FOOD_ASSET } from '../gameplay/food';
 // Tons de folha (variantes do atlas de arvore/arbusto GLB).
 const LEAF_COLORS = [0x4e8f52, 0x5da05e, 0x3f7f4c, 0x6fae63, 0x7fae57, 0x35704a];
 import { ASSET_METRICS } from '../assets/glbAssets';
+import {
+  CREATURE_ANIMS, CREATURE_VARIANTS, CreatureId,
+} from '../birds/creatureModel';
 
 export type DebugModelKind =
-  'bird' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect';
+  'bird' | 'creature' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
 }
@@ -97,6 +100,49 @@ const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
         metricsNote(sp.id + '-lod'),
       animations,
       variants,
+    },
+  ];
+});
+
+// Build 52: criaturas novas pra aprovação visual — só no debug,
+// ainda não são jogáveis (não entram em SPECIES/menu).
+const creatureModels: DebugModel[] = ([
+  {
+    id: 'galinha', name: 'Galinha (nova)',
+    note: 'Bem rechonchuda, asinhas curtas, crista e barbela ' +
+      'vermelhas, rabo empinado em leque. Skin de 9 ossos como ' +
+      'as aves; bater asinhas é esforço cômico.',
+  },
+  {
+    id: 'dragao', name: 'Dragãozinho (novo)',
+    note: 'Quadrúpede fofo de asas bem largas de membrana, ' +
+      'chifrinhos, barriga clara e rabo com ponta de seta. ' +
+      'Skin própria de 11 ossos (quatro patas).',
+  },
+] as { id: CreatureId; name: string; note: string }[]).flatMap(c => {
+  const animations = CREATURE_ANIMS[c.id].map(a => ({ ...a }));
+  const variants = CREATURE_VARIANTS[c.id].map((v, i) => ({
+    id: String(i), name: v.name, color: v.color,
+  }));
+  const origin = 'GLB procedural no pipeline do carro + animação ' +
+    'por código (build 52)';
+  return [
+    {
+      id: c.id, name: c.name, group: 'Criaturas novas',
+      origin, kind: 'creature' as const, sourceId: c.id,
+      assetId: c.id,
+      note: c.note + ' Só no debug pra aprovação — ainda não é ' +
+        'jogável. ' + metricsNote(c.id),
+      animations, variants,
+    },
+    {
+      id: c.id + '-lod', name: c.name + ' (LOD)',
+      group: 'Criaturas novas',
+      origin, kind: 'creature' as const, sourceId: c.id,
+      assetId: c.id + '-lod', lod: true,
+      note: 'Versão leve do mesmo builder, mesma skin e ' +
+        'animações. ' + metricsNote(c.id + '-lod'),
+      animations, variants,
     },
   ];
 });
@@ -339,7 +385,8 @@ const effectModels: DebugModel[] = [
 ];
 
 export const DEBUG_MODELS: DebugModel[] = [
-  ...birdModels, ...glbModels, ...lodModels, ...extraGlbModels,
+  ...birdModels, ...creatureModels, ...glbModels, ...lodModels,
+  ...extraGlbModels,
   ...foodModels, ...effectModels,
 ];
 export const debugModelById = (id: string) =>

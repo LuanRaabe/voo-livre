@@ -7,11 +7,16 @@
 
 ## Onde está cada modelo hoje
 
-Todos os **33 modelos ativos** do jogo e do menu de debug são `.glb` com atlas de
+Todos os **37 modelos ativos** do jogo e do menu de debug são `.glb` com atlas de
 paleta 256² e AO em `COLOR_0`, listados em `src/assets/glbAssets.ts` (`ASSET_NAMES`):
 
 - **Aves (3 + LODs):** `pombo`, `corvo`, `gaivota` e `pombo-lod`, `corvo-lod`,
   `gaivota-lod` — com skin de 9 ossos e variantes de LOD para bots/anel externo.
+- **Criaturas novas (build 52, só debug p/ aprovação):** `galinha` e
+  `dragao` + LODs — procedurais no pipeline do carro
+  (`tools/assets-pipeline/criaturas.py`), skin própria (9/11 ossos),
+  animações por código em `src/birds/creatureModel.ts`. Ainda não
+  são jogáveis.
 - **Estruturas e props (todos em GLB, nenhum procedural de modelo):** `barraca`,
   `palmeira`, `guarda-sol`, `arvore`, `banco`, `poste`, `predio` (kit térreo +
   andares + topo), `pier` (deck + guarda-corpo separados) e os LODs

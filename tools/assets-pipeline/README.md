@@ -34,6 +34,10 @@ O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
   os antigos (`pombo-model`, `bird-model`, `prop-model`,
   `afk-model`, `meshclean`, `pose-preview`) foram apagados na
   build 34 — não geravam mais nenhum GLB atual.
+- `criaturas.py` — galinha e dragão (build 52, só debug):
+  procedurais no mesmo pipeline, skin própria (9/11 ossos),
+  variantes de cor no atlas e LODs. `preview_criaturas.py` gera a
+  folha de comparação com as aves na mesma escala.
 - `organic.py` — aves e pedestre por decimação controlada
   (cluster de vértices com média de atributos) dos originais
   aprovados, preservando pesos de skin, clips do AFK e a pisada

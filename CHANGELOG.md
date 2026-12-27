@@ -12,6 +12,20 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 52 — criaturas novas no debug (candidata a v1.19.0, minor:
+conteúdo novo).** Galinha bem rechonchuda de asinhas curtas (corpo
+ovo, crista/barbela vermelhas, rabo empinado; skin de 9 ossos como
+as aves) e dragãozinho quadrúpede de asas bem largas de membrana
+(chifrinhos, barriga clara, rabo com ponta de seta; skin própria
+de 11 ossos), gerados proceduralmente no pipeline do carro
+(`tools/assets-pipeline/criaturas.py`, atlas-paleta, AO assado,
+~2,4–2,8k tri + LODs) com 3 variantes de cor cada e animações por
+código (galinha: idle, andar, bater asinhas, ciscar; dragão: idle,
+andar quadrúpede, bater asas, planar). Entram **só no menu de
+debug** pra aprovação visual — ainda não são jogáveis. Folha de
+comparação com pombo/corvo/gaivota na mesma escala em
+`referencias/preview-galinha-dragao.png.b64`.
+
 ## [1.18.0] - 2026-12-27
 
 **Build 51 — save permanente.** O progresso (recorde, refeições, acertos e

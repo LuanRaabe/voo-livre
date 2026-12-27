@@ -3,9 +3,9 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–51
+// VERSION é o SemVer derivado da contabilidade das builds 1–52
 // (tabela no CHANGELOG.md); manter igual ao package.json.
-export const VERSION = '1.18.0';
-export const BUILD_NUMBER = 51;
+export const VERSION = '1.19.0';
+export const BUILD_NUMBER = 52;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

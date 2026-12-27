@@ -11,6 +11,8 @@ export const ASSET_NAMES = [
   'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
   'predio', 'pier', 'pizza', 'comida-praia',
   'pombo', 'corvo', 'gaivota', 'pombo-lod', 'corvo-lod', 'gaivota-lod',
+  // Build 52: criaturas novas (só debug, pra aprovação visual).
+  'galinha', 'galinha-lod', 'dragao', 'dragao-lod',
   'pedestre', 'carro',
   // Build 32: LODs do mundo (anel externo dos chunks) — mesmo
   // builder/atlas dos originais, detalhe cortado (props.py lod=True).

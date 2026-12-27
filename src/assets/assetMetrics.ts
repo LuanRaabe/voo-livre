@@ -385,6 +385,54 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniqueTris": 924,
     "uniquePrimitives": 1
   },
+  "galinha": {
+    "tris": 2396,
+    "verts": 2300,
+    "drawCalls": 1,
+    "variantBandRows": 3,
+    "budget": 2850,
+    "bytes": 87868,
+    "uniqueTris": 2396,
+    "uniquePrimitives": 1,
+    "beforeTris": 0,
+    "beforeChars": 0
+  },
+  "galinha-lod": {
+    "tris": 1116,
+    "verts": 1598,
+    "drawCalls": 1,
+    "variantBandRows": 3,
+    "budget": 1200,
+    "bytes": 59132,
+    "uniqueTris": 1116,
+    "uniquePrimitives": 1,
+    "beforeTris": 0,
+    "beforeChars": 0
+  },
+  "dragao": {
+    "tris": 2793,
+    "verts": 3216,
+    "drawCalls": 1,
+    "variantBandRows": 3,
+    "budget": 2850,
+    "bytes": 118020,
+    "uniqueTris": 2793,
+    "uniquePrimitives": 1,
+    "beforeTris": 0,
+    "beforeChars": 0
+  },
+  "dragao-lod": {
+    "tris": 1146,
+    "verts": 1652,
+    "drawCalls": 1,
+    "variantBandRows": 3,
+    "budget": 1200,
+    "bytes": 61220,
+    "uniqueTris": 1146,
+    "uniquePrimitives": 1,
+    "beforeTris": 0,
+    "beforeChars": 0
+  },
   "pedestre": {
     "tris": 2163,
     "before": 10000,

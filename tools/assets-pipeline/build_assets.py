@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+import criaturas
 import organic
 import pedestre
 import props
@@ -50,6 +51,8 @@ BEFORE = {
     'pier': {'tris': 0, 'embeddedChars': 0},
     'pizza': {'tris': 0, 'embeddedChars': 0},
     'comida-praia': {'tris': 0, 'embeddedChars': 0},
+    'galinha': {'tris': 0, 'embeddedChars': 0},
+    'dragao': {'tris': 0, 'embeddedChars': 0},
 }
 
 
@@ -259,6 +262,15 @@ def main():
         info['budget'] = 1200
         metrics[name + '-lod'] = info
         print(name + '-lod', info)
+
+    # build 52: criaturas novas (galinha/dragao, so debug)
+    for name, builder in criaturas.BUILDERS.items():
+        for lod in (False, True):
+            asset = name + ('-lod' if lod else '')
+            writer, node, info = builder(lod=lod)
+            info['bytes'] = writer.write(ASSETS / f'{asset}.glb', [node])
+            metrics[asset] = info
+            print(asset, info)
 
     # build 39/40: pedestre refeito do zero, ossos refeitos (tools/assets-pipeline/pedestre.py)
     writer, node, info = pedestre.build_pedestrian(target=2300)

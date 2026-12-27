@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verificar:
+    name: Typecheck, testes e build
+    runs-on: ubuntu-latest
+    steps:
+      # Repo SHA-256 (hash de 64 hex): o actions/checkout nao busca
+      # refs sha256 ("couldn't find remote ref <sha>"), entao o
+      # checkout e manual. Repo publico: fetch sem token.
+      - name: Checkout (repo SHA-256)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "${{ github.ref }}"
+          git checkout FETCH_HEAD
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Instalar dependências
+        run: bun install --frozen-lockfile
+
+      - name: Checagem estática
+        run: bun run typecheck
+
+      - name: Testes
+        run: bun test
+
+      - name: Validar cidades oficiais
+        run: bun run validate
+
+      - name: Build
+        run: bun run build

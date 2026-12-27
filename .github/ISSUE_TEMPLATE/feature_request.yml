@@ -1,0 +1,45 @@
+name: Sugestão de melhoria
+description: Ideia de funcionalidade ou melhoria para o jogo
+labels: [melhoria]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de sugerir, confira as **Decisões fechadas** e **Fora de
+        escopo** em [PLANO.md](https://github.com/LuanRaabe/voo-livre/blob/main/PLANO.md): o jogo é sempre
+        singleplayer e a V1 tem escopo fechado (bairro/interior, ilha e
+        arara ficam para a V2).
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qual problema ou incômodo isso resolve?
+      description: Descreva a situação de jogo que motivou a ideia
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: O que você propõe?
+      description: Como funcionaria no jogo (controles, HUD, comportamento)
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área do jogo
+      options:
+        - Voo/física
+        - Cidade/mundo
+        - Aves/bots
+        - Gameplay (comida, cocô, pontos)
+        - Controles/câmera
+        - UI/HUD/áudio
+        - Performance
+        - Ferramentas/build
+        - Outra
+    validations:
+      required: true

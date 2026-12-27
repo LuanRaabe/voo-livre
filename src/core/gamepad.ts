@@ -2,7 +2,7 @@
 // PC, sem instalar nada. Mapeamento padrão (standard mapping):
 // analógico esquerdo vira + pitch (pra cima sobe, igual ao joystick
 // da tela; pousado, pra cima anda pra frente), analógico direito
-// gira a câmera, RT ou A segurando bate asa, B cocô, Y pousa/decola,
+// gira a câmera, RT ou A segurando bate asa, B cocô, X cisca (grama/terra), Y pousa/decola,
 // LB/RB zoom da câmera, Start pausa. O mapeamento é função pura
 // (testável sem navegador); a classe só faz polling + borda dos
 // botões de ação.
@@ -19,6 +19,7 @@ export interface PadState {
   camY: number;   // analógico direito Y (+1 pra baixo, igual arrastar)
   flap: boolean;  // A ou RT segurando
   poop: boolean;  // B
+  peck: boolean;  // X (ciscar na grama/terra)
   land: boolean;  // Y
   zoomIn: boolean;  // RB
   zoomOut: boolean; // LB
@@ -36,7 +37,7 @@ const btn = (pad: PadSnapshot, i: number) => pad.buttons[i]?.pressed ?? false;
 export function mapGamepad(pad: PadSnapshot | null): PadState {
   if (!pad) return {
     connected: false, turn: 0, pitch: 0, camX: 0, camY: 0, flap: false,
-    poop: false, land: false, zoomIn: false, zoomOut: false, start: false,
+    poop: false, peck: false, land: false, zoomIn: false, zoomOut: false, start: false,
   };
   const rt = pad.buttons[7];
   return {
@@ -47,17 +48,24 @@ export function mapGamepad(pad: PadSnapshot | null): PadState {
     camY: applyDeadzone(pad.axes[3] ?? 0),
     flap: btn(pad, 0) || (rt?.pressed ?? false) || (rt?.value ?? 0) > 0.25,
     poop: btn(pad, 1),
+    peck: btn(pad, 2),
     land: btn(pad, 3),
     zoomOut: btn(pad, 4),
     zoomIn: btn(pad, 5),
     start: btn(pad, 9),
   };
 }
+// Algum botão/eixo em uso agora (pra dica trocar pra "controle").
+export function padActive(p: PadState): boolean {
+  return p.connected && (p.flap || p.poop || p.peck || p.land || p.start ||
+    p.zoomIn || p.zoomOut || p.turn !== 0 || p.pitch !== 0 ||
+    p.camX !== 0 || p.camY !== 0);
+}
 export class GamepadInput {
   state: PadState = mapGamepad(null);
-  private prev = { poop: false, land: false, start: false };
+  private prev = { poop: false, peck: false, land: false, start: false };
   // Bordas de subida do último poll (ação de um toque só).
-  pressed = { poop: false, land: false, start: false };
+  pressed = { poop: false, peck: false, land: false, start: false };
   constructor(private onConnectionChange: (connected: boolean) => void = () => {}) {
     // O evento avisa na hora; o poll também detecta (navegador só
     // expõe o controle depois do primeiro botão, em alguns casos).
@@ -72,10 +80,12 @@ export class GamepadInput {
     this.state = mapGamepad(pad);
     this.pressed = {
       poop: this.state.poop && !this.prev.poop,
+      peck: this.state.peck && !this.prev.peck,
       land: this.state.land && !this.prev.land,
       start: this.state.start && !this.prev.start,
     };
-    this.prev = { poop: this.state.poop, land: this.state.land, start: this.state.start };
+    this.prev = { poop: this.state.poop, peck: this.state.peck,
+      land: this.state.land, start: this.state.start };
     if (this.state.connected !== was) this.onConnectionChange(this.state.connected);
     return this.state;
   }

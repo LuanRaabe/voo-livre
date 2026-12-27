@@ -84,8 +84,8 @@ pacote npm instalado — nenhum caminho externo de máquina é necessário.
   sem botão é só animação de vida, sem física.
 - **Teclado:** `A/D` inclina e vira · `W` mergulha / `S` sobe · segurar `Espaço`
   bate asa (soltar plana) · `Shift` mergulho rápido · `E` pousa/decola ·
-  `F` cocô · `Esc`/`P` pausa · `M` som · `` ` `` ou `F9` overlay de debug ·
-  `F2` menu de debug de modelos e animações.
+  `F` cocô · `C` cisca (pousado na grama/terra) · `Esc`/`P` pausa · `M` som ·
+  `` ` `` ou `F9` overlay de debug · `F2` menu de debug de modelos e animações.
 - **Pousado:** `W` anda para frente, `S` ré. Parado por 2 minutos o pássaro dorme
   (sai Zzz); qualquer comando acorda.
 - **Câmera:** arrastar na área livre orbita ao redor do pássaro e o ângulo fica
@@ -101,9 +101,20 @@ pacote npm instalado — nenhum caminho externo de máquina é necessário.
   analógico já acelera muito.
 - **Controle (Gamepad API, build 48):** Bluetooth/USB no celular e no PC.
   Analógico esquerdo vira + pitch (pousado, pra cima anda), direito gira a
-  câmera, `RT` ou `A` segurando bate asa, `B` cocô, `Y` pousa/decola,
-  `LB`/`RB` zoom, `Start` pausa. Zona morta nos analógicos; conectou, os
-  botões de toque somem; desconectou, voltam.
+  câmera, `RT` ou `A` segurando bate asa, `B` cocô, `X` cisca, `Y`
+  pousa/decola, `LB`/`RB` zoom, `Start` pausa. Zona morta nos analógicos;
+  conectou, os botões de toque somem; desconectou, voltam.
+- **Build 49 — entrada e dicas por contexto:** o jogo abre num menu inicial
+  (**Jogar** / **Modelos**); a escolha de pássaro mostra as três aves em 3D
+  animado (modelo real do jogo). Na primeira entrada, cena de apresentação
+  (câmera de frente, céu de fundo, ave chegando rápido, gira pras costas
+  dela e entrega o controle; pulável) seguida de mini tutorial uma ação por
+  vez. As dicas de controle falam a língua do aparelho em uso — teclas no
+  PC, botões/joystick no celular, botões do controle — e trocam ao vivo.
+  Pousado na grama ou na terra dá pra **ciscar** (`C` / botão Ciscar / `X`),
+  com 25% de chance de minhoca. Pausa enxuta: Continuar, Minimapa, Resetar
+  mapa, Menu inicial, Modelos. Copa de árvore/palmeira não tem mais colisão
+  (voa através das folhas; o tronco continua sólido).
 
 ## Estrutura do código
 

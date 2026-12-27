@@ -11,7 +11,8 @@ export class TouchControls {
   el: HTMLElement;
   private visible = false;
   private padConnected = false;
-  constructor(parent: HTMLElement, private input: Input, private onPoop: () => void, private onLand: () => void) {
+  constructor(parent: HTMLElement, private input: Input, private onPoop: () => void, private onLand: () => void,
+              private onPeck: () => void = () => {}) {
     this.el = document.createElement('div');
     this.el.id = 'touch-controls';
     this.el.innerHTML = `
@@ -20,7 +21,8 @@ export class TouchControls {
         <button id="btn-land" aria-label="Pousar ou decolar">Pouso</button>
         <button id="btn-poop" aria-label="Cocô">Cocô</button>
         <button id="btn-flap" aria-label="Bater asas (segurar)">Bater asas</button>
-      </div>`;
+      </div>
+      <button id="btn-peck" aria-label="Ciscar na grama ou na terra">Ciscar</button>`;
     parent.appendChild(this.el);
     const joy = this.el.querySelector('#joystick') as HTMLElement;
     const knob = this.el.querySelector('#joy-knob') as HTMLElement;
@@ -50,8 +52,15 @@ export class TouchControls {
     hold('#btn-flap', v => this.input.touchFlap = v);
     (this.el.querySelector('#btn-poop') as HTMLElement).addEventListener('pointerdown', e => { e.preventDefault(); this.onPoop(); });
     (this.el.querySelector('#btn-land') as HTMLElement).addEventListener('pointerdown', e => { e.preventDefault(); this.onLand(); });
+    (this.el.querySelector('#btn-peck') as HTMLElement).addEventListener('pointerdown', e => { e.preventDefault(); this.onPeck(); });
   }
   setVisible(v: boolean) { this.visible = v; this.apply(); }
+  // Ciscar só aparece pousado na grama/terra (build 49).
+  setPeckVisible(v: boolean) {
+    const b = this.el.querySelector('#btn-peck') as HTMLElement;
+    const show = v ? 'block' : 'none';
+    if (b.style.display !== show) b.style.display = show;
+  }
   setGamepadConnected(v: boolean) { this.padConnected = v; this.apply(); }
   private apply() {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 860;

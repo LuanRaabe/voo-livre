@@ -124,7 +124,7 @@ describe('colisão de props do mundo (migrado de propModels.test.ts)', () => {
     expect(byKind('guarda-sol-topo')[0].surfaceY).toBeCloseTo(3.11, 5);
     expect(byKind('guarda-sol')[0].baseY).toBeGreaterThan(1); // anda por baixo
     expect(byKind('guarda-sol-cadeira').length).toBe(1);
-    expect(byKind('palmeira-copa')[0].surfaceY).toBeCloseTo(6.25, 5);
+    expect(byKind('palmeira-copa').length).toBe(0); // copa sem colisão (build 49)
     expect(byKind('palmeira-tronco').length).toBe(2); // segue a curva
   });
 });

@@ -224,18 +224,18 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
 }, () => downloadSave(), raw => {
   // Importar save: mesma leitura tolerante; inválido não muda nada.
   return save.applyImport(raw) ? save.data : null;
+<<<<<<< HEAD
 }, async (patternId, seed) => {
   // Importar/abrir cidade gerada: mesma seed = mesma cidade. Seed
   // oficial volta pro JSON oficial.
   return seed === PATTERNS[patternId].officialSeed
     ? await fetchManifest(patternId)
     : ensureGeneratedCity(patternId, seed);
-}, () => save.data);
+}, () => save.data, () => { save.clear(); });
 if (savedCity?.generated) {
   const m = ensureGeneratedCity(savedCity.patternId, savedCity.seed);
   if (m) menu.setManifest(savedCity.patternId, m);
 }
->>>>>>> freebuff/progresso-cidade
 // Exportar save: baixa um JSON com todos os dados (sem criptografia).
 function downloadSave() {
   const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });

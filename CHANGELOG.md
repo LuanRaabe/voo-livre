@@ -12,16 +12,16 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
-## [1.20.0] - 2026-12-27
+## [1.21.0] - 2026-12-27
 
-**Build 54 — progresso por cidade no menu.** O menu agora mostra o que
-você já fez em cada cidade. Na tela inicial, a seção "Seu progresso"
-lista as cidades com progresso salvo, da maior pontuação para a menor,
-com recorde, refeições, acertos e voos. Nos cartões de cidade, cada
-cidade mostra o resumo do progresso da seed exibida (ou "Sem voos
-ainda"). O resumo se atualiza ao voltar ao menu e ao importar um save.
+**Build 55 — confirmação ao importar e apagar save.** Importar um save
+agora pede confirmação antes de substituir o save do navegador; cancelar
+deixa tudo como estava, e arquivo inválido continua sendo recusado sem
+perguntar. O menu ganhou o botão "Apagar save": depois de confirmar, ele
+remove o save do navegador, volta o pássaro e a cidade para o padrão e
+mostra o aviso. Cancelar não apaga nada.
 
-### Contabilidade SemVer das builds 1–54
+### Contabilidade SemVer das builds 1–55
 
 A versão foi recalculada build a build a partir da build 1 = `v0.1.0`,
 com o critério do [RELEASE.md](RELEASE.md): **minor** = funcionalidade ou
@@ -29,10 +29,11 @@ conteúdo novo compatível; **patch** = correção, ajuste, refino ou
 infraestrutura sem funcionalidade nova; **major** = quebra de schema, save
 ou escopo. Só houve um major: a build 7 trocou o formato da cidade para o
 schema v2. Conta: base `v0.1.0` + 3 minor + 1 major (`v1.0.0` na build 7)
-+ 20 minor + 29 patch intercalados (patch zera a cada minor) =
-**`v1.20.0`** na build 54. As builds 52 (`v1.19.0`, reabrir cidade gerada
-salva) e 53 (`v1.19.1`, recorde salvo ao pousar, pausar e fechar a aba)
-vêm das PRs #15 e #16. A tag `v0.1.0` publicada na build 50 fica como
++ 21 minor + 29 patch intercalados (patch zera a cada minor) =
+**`v1.21.0`** na build 55. As builds 52 (`v1.19.0`, reabrir cidade gerada
+salva, PR #15), 53 (`v1.19.1`, recorde salvo ao pousar, pausar e fechar a
+aba, PR #16) e 54 (`v1.20.0`, progresso por cidade no menu, PR #17) vêm
+das PRs anteriores. A tag `v0.1.0` publicada na build 50 fica como
 registro histórico da primeira release pública; pela contabilidade, a
 build 50 é a `v1.17.0`.
 
@@ -110,7 +111,8 @@ build 50 é a `v1.17.0`.
 | 51 | minor | v1.18.0 | Save permanente no navegador com exportar/importar JSON |
 | 52 | minor | v1.19.0 | Reabrir cidade gerada salva (seed do save regenerada), na PR #15 |
 | 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba, na PR #16 |
-| 54 | minor | v1.20.0 | Progresso por cidade no menu (recorde, refeições, acertos e voos) |
+| 54 | minor | v1.20.0 | Progresso por cidade no menu, na PR #17 |
+| 55 | minor | v1.21.0 | Confirmação ao importar e apagar save |
 
 ## [0.1.0] - 2026-12-27
 
@@ -187,7 +189,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.20.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.21.0
 [1.20.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.20.0
 [1.19.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.1
 [1.19.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.0

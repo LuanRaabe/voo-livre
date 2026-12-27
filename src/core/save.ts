@@ -111,3 +111,38 @@ export function saveBestScore(save: Save, score: number): boolean {
   if (points > prog.bestScore) prog.bestScore = points;
   return save.persist();
 }
+
+// Build 54: texto curto do progresso de uma cidade para o menu.
+// Aceita progresso ausente ou zerado e devolve a frase de "sem voos".
+export function cityProgressSummary(p: CityProgress | null | undefined): string {
+  const bestScore = p ? count(p.bestScore) : 0;
+  const meals = p ? count(p.meals) : 0;
+  const poopHits = p ? count(p.poopHits) : 0;
+  const flights = p ? count(p.flights) : 0;
+  if (!bestScore && !meals && !poopHits && !flights) return 'Sem voos ainda';
+  const parts = [
+    `Recorde ${bestScore}`,
+    `${meals} ${meals === 1 ? 'refeição' : 'refeições'}`,
+    `${poopHits} ${poopHits === 1 ? 'acerto' : 'acertos'}`,
+    `${flights} ${flights === 1 ? 'voo' : 'voos'}`,
+  ];
+  return parts.join(' · ');
+}
+
+// Build 54: cidades com algum progresso salvo, da maior pontuação
+// para a menor (empate pelo nome da chave). Chaves zeradas ficam de fora.
+export function citiesWithProgress(data: SaveData): { cityKey: string; progress: CityProgress }[] {
+  const out: { cityKey: string; progress: CityProgress }[] = [];
+  for (const [cityKey, p] of Object.entries(data.progress)) {
+    if (!p) continue;
+    const progress: CityProgress = {
+      bestScore: count(p.bestScore), meals: count(p.meals),
+      poopHits: count(p.poopHits), flights: count(p.flights),
+    };
+    if (progress.bestScore || progress.meals || progress.poopHits || progress.flights) {
+      out.push({ cityKey, progress });
+    }
+  }
+  return out.sort((a, b) => b.progress.bestScore - a.progress.bestScore || a.cityKey.localeCompare(b.cityKey));
+}
+}

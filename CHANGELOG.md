@@ -12,17 +12,16 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
-## [1.19.1] - 2026-12-27
+## [1.20.0] - 2026-12-27
 
-**Build 53 — recorde salvo ao pousar, pausar e fechar a aba.** O
-recorde da cidade agora vai para o save nesses três momentos, não só
-quando o pássaro come, cisca ou acerta cocô. O +5 do pouso (chão,
-telhado, poleiro, água e teto de carro) entra no recorde na hora;
-pausar grava o placar antes de abrir o painel; fechar a aba, trocar de
-aba ou sair pelo histórico grava o recorde pendente antes de a página
-sumir. O recorde só sobe, nunca desce.
+**Build 54 — progresso por cidade no menu.** O menu agora mostra o que
+você já fez em cada cidade. Na tela inicial, a seção "Seu progresso"
+lista as cidades com progresso salvo, da maior pontuação para a menor,
+com recorde, refeições, acertos e voos. Nos cartões de cidade, cada
+cidade mostra o resumo do progresso da seed exibida (ou "Sem voos
+ainda"). O resumo se atualiza ao voltar ao menu e ao importar um save.
 
-### Contabilidade SemVer das builds 1–53
+### Contabilidade SemVer das builds 1–54
 
 A versão foi recalculada build a build a partir da build 1 = `v0.1.0`,
 com o critério do [RELEASE.md](RELEASE.md): **minor** = funcionalidade ou
@@ -30,9 +29,29 @@ conteúdo novo compatível; **patch** = correção, ajuste, refino ou
 infraestrutura sem funcionalidade nova; **major** = quebra de schema, save
 ou escopo. Só houve um major: a build 7 trocou o formato da cidade para o
 schema v2. Conta: base `v0.1.0` + 3 minor + 1 major (`v1.0.0` na build 7)
-+ 19 minor + 29 patch intercalados (patch zera a cada minor) =
-**`v1.19.1`** na build 53. A build 52 (`v1.19.0`, reabrir cidade gerada
-salva) vem da PR #15. A tag `v0.1.0` publicada na build 50 fica como
++ 20 minor + 29 patch intercalados (patch zera a cada minor) =
+**`v1.20.0`** na build 54. As builds 52 (`v1.19.0`, reabrir cidade gerada
+salva) e 53 (`v1.19.1`, recorde salvo ao pousar, pausar e fechar a aba)
+vêm das PRs #15 e #16. A tag `v0.1.0` publicada na build 50 fica como
+registro histórico da primeira release pública; pela contabilidade, a
+build 50 é a `v1.17.0`.
+
+## [1.18.0] - 2026-12-27
+
+**Build 51 — save permanente.** O progresso (recorde, refeições, acertos e
+último pássaro/cidade) agora fica salvo no navegador entre sessões, com
+exportação e importação do save em JSON pelo menu.
+
+### Contabilidade SemVer das builds 1–51
+
+A versão foi recalculada build a build a partir da build 1 = `v0.1.0`,
+com o critério do [RELEASE.md](RELEASE.md): **minor** = funcionalidade ou
+conteúdo novo compatível; **patch** = correção, ajuste, refino ou
+infraestrutura sem funcionalidade nova; **major** = quebra de schema, save
+ou escopo. Só houve um major: a build 7 trocou o formato da cidade para o
+schema v2. Conta: base `v0.1.0` + 3 minor + 1 major (`v1.0.0` na build 7)
++ 18 minor + 28 patch intercalados (patch zera a cada minor) =
+**`v1.18.0`** na build 51. A tag `v0.1.0` publicada na build 50 fica como
 registro histórico da primeira release pública; pela contabilidade, a
 build 50 é a `v1.17.0`.
 
@@ -90,13 +109,8 @@ build 50 é a `v1.17.0`.
 | 50 | minor | v1.17.0 | Tela cheia com trava em paisagem e PWA instalável |
 | 51 | minor | v1.18.0 | Save permanente no navegador com exportar/importar JSON |
 | 52 | minor | v1.19.0 | Reabrir cidade gerada salva (seed do save regenerada), na PR #15 |
-| 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba |
-
-## [1.18.0] - 2026-12-27
-
-**Build 51 — save permanente.** O progresso (recorde, refeições, acertos e
-último pássaro/cidade) agora fica salvo no navegador entre sessões, com
-exportação e importação do save em JSON pelo menu.
+| 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba, na PR #16 |
+| 54 | minor | v1.20.0 | Progresso por cidade no menu (recorde, refeições, acertos e voos) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -173,7 +187,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.19.1...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.20.0
 [1.19.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.1
 [1.19.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.0
 [1.18.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.18.0

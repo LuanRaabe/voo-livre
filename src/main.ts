@@ -5,7 +5,7 @@ import { Loop } from './core/loop';
 import { StateMachine } from './core/state';
 import { Input } from './core/input';
 import { GamepadInput, padActive } from './core/gamepad';
-import { Save } from './core/save';
+import { Save, exportSaveJson } from './core/save';
 import { Quality } from './core/quality';
 import { generateCity, PATTERNS } from './world/generator';
 import type { CityManifest } from './world/cityTypes';
@@ -219,7 +219,21 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   generatedCache.set(patternId + ':' + seed,
     { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
   return manifest;
-}, () => openDebug('menu'));
+}, () => openDebug('menu'), {
+  birdId: save.data.birdId, patternId: save.data.cityKey.split(':')[0],
+}, () => downloadSave(), raw => {
+  // Importar save: mesma leitura tolerante; inválido não muda nada.
+  return save.applyImport(raw) ? save.data : null;
+});
+// Exportar save: baixa um JSON com todos os dados (sem criptografia).
+function downloadSave() {
+  const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'voo-livre-save.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setManifest(id, m));
 // Ave 3D animada nos cartões de escolha (build 49).
 const birdPreview = new BirdPreview();
@@ -437,6 +451,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   save.data.birdId = sel.birdId;
   save.data.cityKey = sel.patternId + ':' + sel.seed;
   save.progressFor(save.data.cityKey).flights++;
+  save.persist();
 
   worldEnv.rebuild(manifest);
   farCity.setManifest(manifest);
@@ -593,6 +608,7 @@ function finishPeck() {
     if (currentSel) {
       const prog = save.progressFor(save.data.cityKey);
       prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
+      save.persist();
     }
   } else {
     hud.toast('Ciscou… nada dessa vez.', simTime);
@@ -606,6 +622,7 @@ function onPoopHit(points: number, label: string, x: number, y: number, z: numbe
   if (currentSel) {
     const prog = save.progressFor(save.data.cityKey);
     prog.poopHits++; prog.bestScore = Math.max(prog.bestScore, score);
+    save.persist();
   }
 }
 
@@ -1022,6 +1039,7 @@ function update(dt: number) {
       if (currentSel) {
         const prog = save.progressFor(save.data.cityKey);
         prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
+        save.persist();
       }
       break;
     }

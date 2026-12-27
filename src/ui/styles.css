@@ -285,6 +285,11 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #btn-models { background: rgba(255,255,255,.16); color: #fff;
   border: 2px solid rgba(255,255,255,.55); border-radius: 16px;
   padding: 14px; font-weight: 800; font-size: 1.1rem; }
+#save-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+#save-actions button { flex: 1; min-width: 150px; background: rgba(255,255,255,.16); color: #fff;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 14px; padding: 11px 14px; font-weight: 700; }
+.menu-save { color: #cfe9f7; font-size: .84rem; line-height: 1.45; margin: 10px 0 0; }
+#save-status:empty { display: none; }
 #select-top { display: flex; align-items: center; gap: 14px; }
 #btn-back-home { background: rgba(255,255,255,.16); color: #fff;
   border: 2px solid rgba(255,255,255,.55); border-radius: 12px;

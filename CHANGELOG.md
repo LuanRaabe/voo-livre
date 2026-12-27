@@ -12,6 +12,79 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.18.0] - 2026-12-27
+
+**Build 51 — save permanente.** O progresso (recorde, refeições, acertos e
+último pássaro/cidade) agora fica salvo no navegador entre sessões, com
+exportação e importação do save em JSON pelo menu.
+
+### Contabilidade SemVer das builds 1–51
+
+A versão foi recalculada build a build a partir da build 1 = `v0.1.0`,
+com o critério do [RELEASE.md](RELEASE.md): **minor** = funcionalidade ou
+conteúdo novo compatível; **patch** = correção, ajuste, refino ou
+infraestrutura sem funcionalidade nova; **major** = quebra de schema, save
+ou escopo. Só houve um major: a build 7 trocou o formato da cidade para o
+schema v2. Conta: base `v0.1.0` + 3 minor + 1 major (`v1.0.0` na build 7)
++ 18 minor + 28 patch intercalados (patch zera a cada minor) =
+**`v1.18.0`** na build 51. A tag `v0.1.0` publicada na build 50 fica como
+registro histórico da primeira release pública; pela contabilidade, a
+build 50 é a `v1.17.0`.
+
+| Build | Categoria | Versão | Entrega |
+| ---: | --- | --- | --- |
+| 1 | base | v0.1.0 | V1 jogável: 3 aves × Orla/Centro em grid JSON |
+| 2 | patch | v0.1.1 | Correções de controle e teleporte em prédio |
+| 3 | patch | v0.1.2 | Cache-busting por hash e endurecimento anti-snap |
+| 4 | minor | v0.2.0 | Passe gráfico low-poly (sombra, céu, mar, fachadas) |
+| 5 | minor | v0.3.0 | Animações por estado (flare, decolagem, susto, idle) |
+| 6 | minor | v0.4.0 | Escala coerente, tráfego na rua, props sólidos, colisão dinâmica |
+| 7 | **major** | v1.0.0 | Cidade urbana em grid schema v2 (quebra de formato) |
+| 8 | minor | v1.1.0 | Câmera orbital, idle completo, sono, asas fechadas |
+| 9 | patch | v1.1.1 | Modelo Polyfork e direção de arte |
+| 10 | patch | v1.1.2 | Aves próprias fofas, sem modelo externo |
+| 11 | patch | v1.1.3 | Pombo gerado integrado |
+| 12 | patch | v1.1.4 | Segmentação corrigida e pouso em telhado |
+| 13 | patch | v1.1.5 | Corvo e gaivota gerados completam o trio |
+| 14 | minor | v1.2.0 | Estruturas geradas no mundo (barraca, palmeira, carro, pedestre, guarda-sol) |
+| 15 | patch | v1.2.1 | Correções das aves, voo liso, susto e bonk |
+| 16 | minor | v1.3.0 | Botão de bater asas manda na asa; modelos reconstruídos |
+| 17 | minor | v1.4.0 | Menu de debug de modelos e animações |
+| 18 | patch | v1.4.1 | Aves e props mais lisos |
+| 19 | patch | v1.4.2 | Limpeza de espinhos e tampas das asas |
+| 20 | minor | v1.5.0 | Skinning em malha única com 9 ossos |
+| 21 | patch | v1.5.1 | Correções de cabeça, olhos e pele |
+| 22 | patch | v1.5.2 | Modelos originais completos, sem redução |
+| 23 | minor | v1.6.0 | Comparação AFK no debug e pedestre andando |
+| 24 | patch | v1.6.1 | Auditoria dos modelos contra as referências |
+| 25 | patch | v1.6.2 | Consolidação e pisada do pedestre corrigida |
+| 26 | patch | v1.6.3 | Piloto do carro novo (rejeitado) |
+| 27 | patch | v1.6.4 | Carro hatch arredondado |
+| 28 | patch | v1.6.5 | Rodas do carro piloto girando |
+| 29 | minor | v1.7.0 | Carro piloto aprovado e receita de assets definida |
+| 30 | minor | v1.8.0 | Pipeline GLB + atlas de paleta + AO para todos os assets |
+| 31 | patch | v1.8.1 | Validação completa, pintura orgânica, asa corrigida |
+| 32 | minor | v1.9.0 | Mundo com GLBs instanciados, kit de prédio e LOD por anel |
+| 33 | patch | v1.9.1 | Paridade de cor/textura entre debug e jogo |
+| 34 | minor | v1.10.0 | Fonte única GLB, faxina e GLBs pequenos novos |
+| 35 | patch | v1.10.1 | Píer corrigido (desquantização Int16) |
+| 36 | patch | v1.10.2 | Rodas dos carros corrigidas |
+| 37 | patch | v1.10.3 | Build reproduzível, docs e `main.ts` em módulos |
+| 38 | patch | v1.10.4 | Marcha humana e textura suave do pedestre |
+| 39 | minor | v1.11.0 | Pedestre refeito: textura pintada, rig e clips próprios, 12 roupas |
+| 40 | patch | v1.11.1 | Ossos e pesos do pedestre corrigidos |
+| 41 | patch | v1.11.2 | Câmera manual persiste em voo |
+| 42 | patch | v1.11.3 | Câmera realinha atrás ao andar no chão |
+| 43 | minor | v1.12.0 | Avenidas largas, rotatórias quadradas e tráfego no cruzamento |
+| 44 | minor | v1.13.0 | Silhueta distante da cidade e pré-leitura do mapa |
+| 45 | minor | v1.14.0 | Silhueta incremental, minimapa com rumo e mapa completo |
+| 46 | patch | v1.14.1 | Consolidação do minimapa |
+| 47 | patch | v1.14.2 | Minimapa liso a cada frame |
+| 48 | minor | v1.15.0 | Widescreen, bater asa como empuxo no bico e controle (gamepad) |
+| 49 | minor | v1.16.0 | Menu inicial, cena de entrada, tutorial e ciscar |
+| 50 | minor | v1.17.0 | Tela cheia com trava em paisagem e PWA instalável |
+| 51 | minor | v1.18.0 | Save permanente no navegador com exportar/importar JSON |
+
 ## [0.1.0] - 2026-12-27
 
 Primeira versão pública — **V1 jogável, build 50**. Jogo de voo de pássaro
@@ -87,5 +160,6 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v0.1.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.18.0
 [0.1.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v0.1.0

@@ -7,6 +7,7 @@ import { PATTERNS } from '../world/generator';
 import { drawMinimap } from '../world/minimap';
 import type { CityManifest } from '../world/cityTypes';
 import { BUILD_LABEL } from '../core/version';
+import type { SaveData } from '../core/save';
 import { InputContext, menuControlsSummary } from './controlHints';
 
 export interface MenuSelection { birdId: string; patternId: string; seed: string; generated: boolean; }
@@ -23,7 +24,15 @@ export class Menu {
   onBirdCards: ((canvases: Record<string, HTMLCanvasElement>) => void) | null = null;
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
               private onNewCity: (patternId: string) => CityManifest,
-              private onDebug: () => void = () => {}) {
+              private onDebug: () => void = () => {},
+              initial?: { birdId?: string; patternId?: string },
+              private onExportSave: () => void = () => {},
+              private onImportSave: (raw: string) => SaveData | null = () => null) {
+    if (initial?.birdId && SPECIES.some(sp => sp.id === initial.birdId)) this.selection.birdId = initial.birdId;
+    if (initial?.patternId && PATTERNS[initial.patternId]) {
+      this.selection.patternId = initial.patternId;
+      this.selection.seed = PATTERNS[initial.patternId].officialSeed;
+    }
     this.el = document.createElement('div');
     this.el.id = 'menu';
     this.el.innerHTML = `
@@ -36,6 +45,13 @@ export class Menu {
             <button id="btn-models" title="Ver cada modelo do jogo e suas animações">Modelos</button>
             <button id="btn-fullscreen-menu" class="btn-fullscreen" type="button" aria-pressed="false" title="Tela cheia em paisagem (widescreen)">⛶ Tela cheia</button>
           </div>
+          <div id="save-actions">
+            <button id="btn-export-save" title="Baixa um JSON com todo o save deste navegador">Exportar save (JSON)</button>
+            <button id="btn-import-save" title="Lê um JSON exportado e substitui o save deste navegador">Importar save (JSON)</button>
+            <input id="import-save-file" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p class="menu-save">Recorde, refeições e acertos ficam salvos neste navegador.</p>
+          <p id="save-status" class="menu-save" role="status"></p>
           <p class="menu-controls" id="home-controls"></p>
           <p class="build-tag">${BUILD_LABEL}</p>
         </section>
@@ -65,12 +81,47 @@ export class Menu {
     (this.el.querySelector('#btn-back-home') as HTMLElement)
       .addEventListener('click', () => this.showHome());
     (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => this.onFly({ ...this.selection }));
+    (this.el.querySelector('#btn-export-save') as HTMLElement).addEventListener('click', () => this.onExportSave());
+    const importBtn = this.el.querySelector('#btn-import-save') as HTMLElement;
+    const importInput = this.el.querySelector('#import-save-file') as HTMLInputElement;
+    importBtn.addEventListener('click', () => importInput.click());
+    importInput.addEventListener('change', async () => {
+      const file = importInput.files?.[0];
+      importInput.value = ''; // permite escolher o mesmo arquivo de novo
+      if (!file) return;
+      let raw: string;
+      try { raw = await file.text(); } catch {
+        this.showSaveStatus('Não consegui ler o arquivo. O save atual não mudou.');
+        return;
+      }
+      const data = this.onImportSave(raw);
+      if (!data) {
+        this.showSaveStatus('Arquivo de save inválido. O save atual não mudou.');
+        return;
+      }
+      if (SPECIES.some(sp => sp.id === data.birdId)) this.selection.birdId = data.birdId;
+      // O menu só restaura o padrão; a seed gerada do import fica no
+      // save, mas não é recriada aqui (mesma regra do save ao abrir).
+      const [patternId] = data.cityKey.split(':');
+      if (PATTERNS[patternId]) {
+        this.selection.patternId = patternId;
+        this.selection.seed = PATTERNS[patternId].officialSeed;
+        this.selection.generated = false;
+      }
+      this.renderBirds(); this.renderCities();
+      const cities = Object.keys(data.progress).length;
+      this.showSaveStatus(`Save importado: ${cities} ${cities === 1 ? 'cidade' : 'cidades'} de progresso.`);
+    });
     (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
       const manifest = this.onNewCity(this.selection.patternId);
       this.manifests[this.selection.patternId] = manifest;
       this.selection.seed = manifest.seed; this.selection.generated = true;
       this.renderCities();
     });
+  }
+  private showSaveStatus(text: string) {
+    const el = this.el.querySelector('#save-status');
+    if (el) el.textContent = text;
   }
   showHome() {
     this.screen = 'home';

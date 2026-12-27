@@ -1,8 +1,10 @@
 // Props sólidos do mundo miúdo: AABBs com base e topo, derivados dos
 // mesmos dados que o chunkBuilder desenha (props do JSON + bancos
 // derivados das células de praça). Lógica pura, testável sem Three.js.
-// baseY permite copa de árvore/guarda-sol: anda por baixo, bate
-// voando na altura da copa e pousa em cima.
+// baseY permite copa de guarda-sol: anda por baixo, bate voando na
+// altura da copa e pousa em cima. Copa de árvore/palmeira NÃO tem
+// colisão (build 49, pedido do Luan): voa através das folhas; só o
+// tronco continua sólido (e pousável no topo dele).
 import { CONFIG } from '../config';
 import type { ChunkData } from './cityTypes';
 
@@ -30,15 +32,52 @@ export interface BenchPlacement { x: number; z: number; rotation: number; colorI
 // e a colisão usa as mesmas; bancos de calçada vêm como prop do JSON.
 export function benchPlacements(data: ChunkData): BenchPlacement[] {
   const out: BenchPlacement[] = [];
-  for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) {
-    if (data.cells[z * CH + x] !== 'P') continue;
+  const solid = new Set(['arvore', 'palmeira', 'banco', 'poste', 'lixeira', 'barraca', 'guarda-sol']);
+  const solidProps = data.props.filter(p => solid.has(p.kind));
+  const cellAt = (x: number, z: number) => data.cells[z * CH + x];
+  const road = (x: number, z: number) => 'VX'.includes(cellAt(x, z));
+  const picked = (x: number, z: number) => {
     const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
-    if (hash2(gx, gz, 7) > 0.08) continue;
+    const h = hash2(gx, gz, 7);
+    if (h > 0.08) return false;
+    // Mínimo local do hash: dois bancos derivados nunca ficam colados.
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const nx = x + dx, nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= CH || nz >= CH) return false;
+      if (hash2(gx + dx, gz + dz, 7) <= h) return false;
+    }
+    return true;
+  };
+  for (let z = 1; z < CH - 1; z++) for (let x = 1; x < CH - 1; x++) {
+    if (cellAt(x, z) !== 'P') continue;
+    // Canteiro central de avenida é estreito e já tem palmeiras.
+    if ((road(x - 1, z) && road(x + 1, z)) ||
+        (road(x, z - 1) && road(x, z + 1))) continue;
+    if (!picked(x, z)) continue;
+    // Não nasce em cima nem colado de prop do gerador (árvore etc.).
+    const cx = x + 0.5, cz = z + 0.5;
+    if (solidProps.some(p => Math.abs(p.x - cx) < 1.5 && Math.abs(p.z - cz) < 1.5)) continue;
+    // Orientação: de frente pra calçada (S) vizinha, nunca pra uma
+    // árvore/palmeira.
+    const dirs: [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const trees = solidProps.filter(p => p.kind === 'arvore' || p.kind === 'palmeira');
+    const blocked = (fx: number, fz: number) => trees.some(t => {
+      const dx = t.x - cx, dz = t.z - cz;
+      const ahead = dx * fx + dz * fz;
+      if (ahead <= 0 || ahead > 1.4) return false;
+      return Math.abs(dx * -fz + dz * fx) < 0.45;
+    });
+    const towardS = [0, 1, 2, 3].filter(q =>
+      cellAt(x + dirs[q][0], z + dirs[q][1]) === 'S');
+    const q = towardS.find(d => !blocked(...dirs[d])) ??
+      [0, 1, 2, 3].find(d => !blocked(...dirs[d]));
+    if (q === undefined) continue;
     out.push({
-      x: (x + 0.5) * CS,
-      z: (z + 0.5) * CS,
-      rotation: Math.floor(hash2(gx, gz, 12) * 4) * Math.PI / 2,
-      colorIndex: Math.floor(hash2(gx, gz, 13) * 4),
+      x: cx * CS,
+      z: cz * CS,
+      rotation: q * Math.PI / 2,
+      colorIndex: Math.floor(hash2(data.chunk[0] * CH + x, data.chunk[1] * CH + z, 13) * 4),
     });
   }
   return out;
@@ -168,19 +207,17 @@ export function propBoxesForChunk(data: ChunkData): SolidBox[] {
         break;
       }
       case 'arvore': {
-        const s = 2.0 + (p.seed % 10) / 7; // mesmo s do builder
+        // Só o tronco (build 49): a copa é atravessável voando.
         out.push(box(x, z, 0.6, 0.6, 0, 3.8, 'arvore-tronco'));
-        out.push(box(x, z, s * 1.9, s * 1.9, 3.3, 4.9 + s * 0.8, 'arvore-copa'));
         break;
       }
       case 'palmeira': {
         // Modelo gerado (build 24: proporção da referência): tronco
         // grosso curvo, copa Ø~5 m a 4,55 m, topo ~6,2 m. Duas caixas
-        // de tronco seguem a curva.
+        // de tronco seguem a curva; a copa não colide (build 49).
         const [lx, lz] = palmLeanDir(p.seed);
         out.push(box(x, z, 1.0, 1.0, 0, 2.0, 'palmeira-tronco'));
         out.push(box(x + lx * 0.5, z + lz * 0.5, 0.8, 0.8, 1.7, 4.5, 'palmeira-tronco'));
-        out.push(box(x + lx * 0.3, z + lz * 0.3, 5.0, 5.0, 4.1, 6.25, 'palmeira-copa'));
         break;
       }
       case 'poste': {

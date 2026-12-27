@@ -5,7 +5,8 @@
 // pedestres, props e validador leem os tipos da grid daqui.
 //
 // Seções: rua comum S V V S (calçada 4 m, pista 8 m em duas faixas,
-// calçada 4 m); avenida S V V P V V S (canteiro central de 4 m).
+// calçada 4 m); avenida S V V P V V S (canteiro central de 4 m) e
+// avenida larga S V V V P V V V S (3 faixas por sentido).
 import { CONFIG } from '../config';
 import type { CityManifest } from './cityTypes';
 
@@ -165,6 +166,19 @@ export class StreetNetwork {
         clusterId: -1, crosswalkId: -1,
       });
     }
+    // Célula de pista entre duas células de cruzamento (o canteiro central
+    // no meio do encontro de uma avenida com uma rua) também é miolo de
+    // cruzamento: a corrida curta do canteiro não a classificava como
+    // interseção e a linha central da rua era desenhada dentro do encontro.
+    for (let pass = 0; pass < 3; pass++) {
+      for (const info of this.infos) {
+        if (info.char !== 'V' || info.intersection) continue;
+        const n = this.infoAtCell(info.x, info.z - 1), s = this.infoAtCell(info.x, info.z + 1);
+        const w = this.infoAtCell(info.x - 1, info.z), e = this.infoAtCell(info.x + 1, info.z);
+        if ((n?.intersection && s?.intersection) || (w?.intersection && e?.intersection))
+          info.intersection = true;
+      }
+    }
   }
 
   private buildClusters() {
@@ -243,9 +257,12 @@ export class StreetNetwork {
       for (const m of members) m.crosswalkId = id;
       // Refúgio: célula X sobre o canteiro (vizinhos no eixo do
       // tráfego são P), sem listras.
+      // Basta um vizinho P no eixo da via: na boca do cruzamento o
+      // canteiro termina no asfalto de um dos lados, mas a célula X
+      // continua sendo o refúgio (sem listra e sem linha de retenção).
       const refuge = members.filter(m => roadAxis === 'z'
-        ? this.charAtCell(m.x, m.z - 1) === 'P' && this.charAtCell(m.x, m.z + 1) === 'P'
-        : this.charAtCell(m.x - 1, m.z) === 'P' && this.charAtCell(m.x + 1, m.z) === 'P');
+        ? this.charAtCell(m.x, m.z - 1) === 'P' || this.charAtCell(m.x, m.z + 1) === 'P'
+        : this.charAtCell(m.x - 1, m.z) === 'P' || this.charAtCell(m.x + 1, m.z) === 'P');
       const refugeSet = new Set(refuge.map(m => m.z * N + m.x));
       const segments: Rect[] = [];
       const stripeCells = members.filter(m => !refugeSet.has(m.z * N + m.x))
@@ -284,33 +301,42 @@ export class StreetNetwork {
       this.crosswalks.push({
         id, kind: legSide === 'midblock' ? 'midblock' : 'intersection',
         roadAxis, legSide, rect, segments, median, endpoints,
-        stopLines: this.stopLinesFor(rect, segments, roadAxis),
+        stopLines: this.stopLinesFor(rect, segments, roadAxis, legSide),
         center, cells: members.map(m => ({ x: m.x, z: m.z })),
       });
     }
   }
 
-  private stopLinesFor(rect: Rect, segments: Rect[], axis: Axis): { rect: Rect; dir: 1 | -1 }[] {
+  private stopLinesFor(rect: Rect, segments: Rect[], axis: Axis,
+    legSide: Crosswalk['legSide']): { rect: Rect; dir: 1 | -1 }[] {
     const out: { rect: Rect; dir: 1 | -1 }[] = [];
     if (!segments.length) return out;
     const g = 1.1, t = 0.55;
+    const before = { dir: 1 as const, rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } };
+    const after = { dir: -1 as const, rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } };
     if (axis === 'z') {
       const west = segments[0], east = segments[segments.length - 1];
       const westHalf = segments.length === 1
         ? { minX: west.minX, maxX: (west.minX + west.maxX) / 2 } : { minX: west.minX, maxX: west.maxX };
       const eastHalf = segments.length === 1
         ? { minX: (east.minX + east.maxX) / 2, maxX: east.maxX } : { minX: east.minX, maxX: east.maxX };
-      out.push({ dir: 1, rect: { ...westHalf, minZ: rect.minZ - g - t, maxZ: rect.minZ - g } });
-      out.push({ dir: -1, rect: { ...eastHalf, minZ: rect.maxZ + g, maxZ: rect.maxZ + g + t } });
+      before.rect = { ...westHalf, minZ: rect.minZ - g - t, maxZ: rect.minZ - g };
+      after.rect = { ...eastHalf, minZ: rect.maxZ + g, maxZ: rect.maxZ + g + t };
     } else {
       const north = segments[0], south = segments[segments.length - 1];
       const southHalf = segments.length === 1
         ? { minZ: (south.minZ + south.maxZ) / 2, maxZ: south.maxZ } : { minZ: south.minZ, maxZ: south.maxZ };
       const northHalf = segments.length === 1
         ? { minZ: north.minZ, maxZ: (north.minZ + north.maxZ) / 2 } : { minZ: north.minZ, maxZ: north.maxZ };
-      out.push({ dir: 1, rect: { ...southHalf, minX: rect.minX - g - t, maxX: rect.minX - g } });
-      out.push({ dir: -1, rect: { ...northHalf, minX: rect.maxX + g, maxX: rect.maxX + g + t } });
+      before.rect = { ...southHalf, minX: rect.minX - g - t, maxX: rect.minX - g };
+      after.rect = { ...northHalf, minX: rect.maxX + g, maxX: rect.maxX + g + t };
     }
+    // Zebra de boca de cruzamento: a linha de retenção fica só do lado
+    // de fora do cruzamento. A do lado de dentro (voltada para o miolo
+    // do cruzamento) não existe na vida real e riscava o asfalto dele.
+    if (legSide === 'midblock') { out.push(before, after); return out; }
+    const clusterOnMax = axis === 'z' ? legSide === 'north' : legSide === 'west';
+    out.push(clusterOnMax ? before : after);
     return out;
   }
 
@@ -325,29 +351,33 @@ export class StreetNetwork {
   }
 
   // Grupo da via no eixo perpendicular: células V/X da mesma via mais
-  // o canteiro P entre as pistas da avenida. Rua simples = 2 células,
-  // avenida = 5 (V V P V V).
+  // o canteiro P entre as pistas. Rua simples = 2 células, avenida =
+  // 5 (V V P V V), avenida larga = 9 (V V V P V V V).
   roadGroupSpan(cx: number, cz: number, axis: Axis): number[] {
     const at = (i: number) => axis === 'z' ? this.infoAtCell(i, cz) : this.infoAtCell(cx, i);
     const isLane = (i: number) => {
       const info = at(i);
-      if (!info || (info.char !== 'V' && info.char !== 'X')) return false;
-      if (axis === 'z' ? info.vertical : info.horizontal) return true;
-      return info.char === 'X' && info.crosswalkId >= 0 &&
-        this.crosswalks[info.crosswalkId].roadAxis === axis;
+      if (!info) return false;
+      // Faixa de pedestre só conta como pista quando é da travessia que
+      // corta a via no eixo pedido: na avenida larga as colunas X nas
+      // calçadas têm corrida >= 6 e não podem virar "faixa" da rua.
+      if (info.char === 'X')
+        return info.crosswalkId >= 0 && this.crosswalks[info.crosswalkId].roadAxis === axis;
+      return info.char === 'V' && (axis === 'z' ? info.vertical : info.horizontal);
     };
     const cur = axis === 'z' ? cx : cz;
-    // Reconhece a seção da via no eixo perpendicular: S V V S (2) ou
-    // S V V P V V S (5, canteiro pode virar V/X no cruzamento/T).
-    for (const len of [5, 4, 2]) {
+    // Reconhece a seção de pista da via no eixo perpendicular: V V (2),
+    // S V V P V V S (5) ou V V V P V V V (7, avenida larga; o canteiro
+    // pode virar V/X no cruzamento/T). Largura maior primeiro.
+    for (const len of [7, 5, 4, 2]) {
       for (let lo = cur - len + 1; lo <= cur; lo++) {
         const hi = lo + len - 1;
+        const mid = len >= 5 ? lo + (len - 1) / 2 : -1;
         let ok = true;
         for (let i = lo; i <= hi; i++) {
           const info = at(i);
           if (!info) { ok = false; break; }
-          const middle = len === 5 && i === lo + 2;
-          if (middle) {
+          if (i === mid) {
             if (!'VXP'.includes(info.char)) { ok = false; break; }
           } else if (!isLane(i)) { ok = false; break; }
         }
@@ -383,7 +413,6 @@ export class StreetNetwork {
   laneLateralAtWorld(x: number, z: number, axis: Axis, dir: number): number {
     return this.laneLateralAtCell(worldToCell(x), worldToCell(z), axis, dir);
   }
-
   isMedianCell(cx: number, cz: number): boolean {
     if (this.charAtCell(cx, cz) !== 'P') return false;
     const road = (x: number, z: number) => 'VX'.includes(this.charAtCell(x, z));

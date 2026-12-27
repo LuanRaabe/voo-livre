@@ -78,17 +78,60 @@ pacote npm instalado — nenhum caminho externo de máquina é necessário.
 
 ## Controles
 
+- **Física do voo (build 48):** bater asa é empuxo na direção do bico, não
+  elevador — bico reto acelera no padrão, bico pra cima sobe mas acelera
+  pouco (gravidade cobra velocidade), bico pra baixo acelera muito (empuxo +
+  gravidade). Soltar plana perdendo velocidade; mergulhar sem bater ganha
+  pela gravidade, subir sem bater perde até o stall. Segurar o botão bate
+  sempre (animação + empuxo contínuos, gastando energia); o ciclo automático
+  sem botão é só animação de vida, sem física.
 - **Teclado:** `A/D` inclina e vira · `W` mergulha / `S` sobe · segurar `Espaço`
   bate asa (soltar plana) · `Shift` mergulho rápido · `E` pousa/decola ·
-  `F` cocô · `Esc`/`P` pausa · `M` som · `` ` `` ou `F9` overlay de debug ·
-  `F2` menu de debug de modelos e animações.
+  `F` cocô · `C` cisca (pousado na grama/terra) · `Esc`/`P` pausa · `M` som ·
+  `` ` `` ou `F9` overlay de debug · `F2` menu de debug de modelos e animações.
 - **Pousado:** `W` anda para frente, `S` ré. Parado por 2 minutos o pássaro dorme
   (sai Zzz); qualquer comando acorda.
 - **Câmera:** arrastar na área livre orbita ao redor do pássaro e o ângulo fica
   onde o jogador deixar voando (build 41); pousado e parado também fica, mas ao
   voltar a andar no chão ela realinha suavemente pras costas do pássaro, com o
   zoom preservado (build 42). Roda/pinça dá zoom; toque duplo reseta.
-- **Celular:** joystick virtual + botões Asa / Cocô / Pouso / Mergulho.
+- **Celular:** paisagem (widescreen) é o ideal — analógico esquerdo no canto
+  inferior (vira + sobe/mergulha), botão grande **Bater asas** no canto
+  inferior direito, **Cocô** ao lado e **Pouso** acima dele, centro livre pra
+  câmera; minimapa no canto superior direito, energia/fome/velocidade no
+  superior esquerdo, pausa no topo centro. Em retrato o mesmo arranjo
+  funciona, mais apertado. Sem botão de mergulho: bico pra baixo no
+  analógico já acelera muito.
+- **Controle (Gamepad API, build 48):** Bluetooth/USB no celular e no PC.
+  Analógico esquerdo vira + pitch (pousado, pra cima anda), direito gira a
+  câmera, `RT` ou `A` segurando bate asa, `B` cocô, `X` cisca, `Y`
+  pousa/decola, `LB`/`RB` zoom, `Start` pausa. Zona morta nos analógicos;
+  conectou, os botões de toque somem; desconectou, voltam.
+- **Build 49 — entrada e dicas por contexto:** o jogo abre num menu inicial
+  (**Jogar** / **Modelos**); a escolha de pássaro mostra as três aves em 3D
+  animado (modelo real do jogo). Na primeira entrada, cena de apresentação
+  (câmera de frente, céu de fundo, ave chegando rápido, gira pras costas
+  dela e entrega o controle; pulável) seguida de mini tutorial uma ação por
+  vez. As dicas de controle falam a língua do aparelho em uso — teclas no
+  PC, botões/joystick no celular, botões do controle — e trocam ao vivo.
+  Pousado na grama ou na terra dá pra **ciscar** (`C` / botão Ciscar / `X`),
+  com 25% de chance de minhoca. Pausa enxuta: Continuar, Minimapa, Resetar
+  mapa, Menu inicial, Modelos. Copa de árvore/palmeira não tem mais colisão
+  (voa através das folhas; o tronco continua sólido).
+- **Build 50 — tela cheia + PWA:** botão **⛶ Tela cheia** no menu inicial e
+  na pausa (Fullscreen API na raiz do documento, que contém jogo + menu +
+  HUD; ao entrar trava a orientação em paisagem/widescreen, ao sair
+  destrava e o layout volta ao normal). Navegador sem fullscreen de
+  elemento (iPhone Safari) esconde o botão — lá o caminho é instalar como
+  app. **PWA instalável:** `manifest.webmanifest` (nome Voo Livre, display
+  fullscreen, orientação paisagem, ícones 192/512/maskable gerados da arte
+  do pombo em `pwa/icons/*.png.b64`, decodificados pelo build) — no Chrome
+  Android, menu ⋮ → Instalar app / Adicionar à tela inicial; no iOS,
+  Compartilhar → Adicionar à Tela de Início. Service worker mínimo
+  (`pwa/sw.js`) **sem cache nenhum**: só repassa a rede e apaga caches
+  antigos, pra build nova nunca ficar presa atrás de SW (bundle/GLBs já
+  têm hash no nome). Mini tutorial reposicionado pro topo centro, fora do
+  analógico esquerdo e dos botões, em paisagem e retrato.
 
 ## Estrutura do código
 
@@ -108,6 +151,7 @@ src/
   debug/           # catálogo, visualizador de modelos e animações de debug
   audio/           # sons procedurais
 data/cities/       # cidades oficiais pré-geradas (manifest + 144 chunks por padrão)
+pwa/               # manifesto, service worker sem cache e ícones (.png.b64)
 tools/             # build, servidor local, restore-assets, gerador/validador,
                    # gerador da cidade e pipelines Python atuais de GLB
 tests/             # testes em bun:test

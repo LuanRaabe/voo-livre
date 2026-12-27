@@ -7,7 +7,16 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="icon" href="data:,">
+<!-- PWA (build 50): instalável pela tela inicial, abre em tela
+     cheia e paisagem. Ícones gerados da arte do pombo (pwa/icons). -->
+<meta name="theme-color" content="#173042">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Voo Livre">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <title>Voo Livre</title>
 <style>/*__CSS__*/</style>
 </head>
@@ -19,13 +28,27 @@
 <div id="pause"><div id="pause-card">
   <h2>Pausa</h2>
   <div id="pause-stats"></div>
-  <p id="pause-help">Câmera: arrasta na área livre pra ver o pássaro de outro ângulo — voando ela fica onde tu deixar; pousado, ao voltar a andar ela retorna pras costas dele · pinça/roda dá zoom · toque duplo volta pra trás. Pousado ele anda com W/S ou joystick pra cima/baixo; parado, faz gestos e em 2 min dorme.</p>
-  <p id="pause-credits">Pombo, corvo, gaivota, barraca, palmeira, carro, pedestre e guarda-sol gerados a partir de referências próprias; aves e pedestre animados por código, com rig/clips próprios.</p>
   <button id="btn-resume">Continuar voando</button>
-  <button id="btn-restart">Recomeçar o voo</button>
-  <button id="btn-debug-pause">Debug · modelos e animações</button>
-  <button id="btn-menu">Trocar pássaro / cidade</button>
+  <button id="btn-fullscreen-pause" class="btn-fullscreen" type="button" aria-pressed="false">⛶ Tela cheia</button>
+  <button id="btn-pause-map">Minimapa</button>
+  <button id="btn-restart">Resetar mapa</button>
+  <button id="btn-menu">Menu inicial</button>
+  <button id="btn-debug-pause" class="pause-secondary">Modelos e animações</button>
 </div></div>
+<div id="intro-skip" style="display:none"><button id="btn-skip-intro">Pular cena ▸</button></div>
+<div id="map-view" aria-hidden="true">
+  <canvas id="map-canvas"></canvas>
+  <div id="map-top">
+    <div id="map-title"></div>
+    <div id="map-buttons">
+      <button id="map-recenter" title="Centralizar no pássaro" aria-label="Centralizar no pássaro">◎</button>
+      <button id="map-zoom-out" title="Zoom menos" aria-label="Zoom menos">−</button>
+      <button id="map-zoom-in" title="Zoom mais" aria-label="Zoom mais">+</button>
+      <button id="map-close" title="Fechar mapa" aria-label="Fechar mapa">✕</button>
+    </div>
+  </div>
+  <div id="map-hint">Arraste para mover o mapa · roda ou pinça para dar zoom · Esc fecha</div>
+</div>
 <div id="error-overlay"></div>
 <!-- URLs versionadas por hash de conteúdo (tools/build.ts): republicar
      muda o nome do arquivo, então o aparelho nunca roda bundle em cache. -->

@@ -4,6 +4,7 @@ import { CONFIG } from './config';
 import { Loop } from './core/loop';
 import { StateMachine } from './core/state';
 import { Input } from './core/input';
+import { GamepadInput, padActive } from './core/gamepad';
 import { Save } from './core/save';
 import { Quality } from './core/quality';
 import { generateCity, PATTERNS } from './world/generator';
@@ -12,7 +13,8 @@ import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
-import { drawMinimap } from './world/minimap';
+import { drawPlayerMinimap } from './world/minimap';
+import { MapView } from './ui/mapView';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
 import { createBirdModel } from './birds/birdModel';
@@ -29,6 +31,7 @@ import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
 import { fetchManifest, cityDataFor, generatedCache, isFetchFallback } from './world/cityLoader';
 import { createLightingAndSky, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
+import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
 import { setupOrbitControls } from './camera/orbitControls';
 
@@ -46,6 +49,12 @@ import { Menu, MenuSelection } from './ui/menu';
 import { ModelViewer } from './debug/modelViewer';
 import { DEBUG_MODELS } from './debug/catalog';
 import { Hud } from './ui/hud';
+import { controlHint, actionLabel } from './ui/controlHints';
+import { Tutorial } from './ui/tutorial';
+import { BirdPreview } from './ui/birdPreview';
+import { wireFullscreenButtons } from './ui/fullscreen';
+import { registerServiceWorker } from './ui/pwa';
+import { canPeckCell, rollWorm, peckPoseAmount, PECK_DURATION, PECK_COOLDOWN, WORM_SCORE, WORM_HUNGER } from './gameplay/peck';
 import { TouchControls } from './ui/touchControls';
 import {
   preloadAssets, assetsError, ASSET_NAMES, assetLoaded,
@@ -97,6 +106,7 @@ let bots: Bots | null = null;
 const { sun, SUN_DIR, skyUniforms, skyDome } = createLightingAndSky(scene);
 const clouds = new CloudLayer(scene);
 const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
+const farCity = new FarCity(scene);
 const effects = new BirdEffects(scene);
 
 const assetsReady = preloadAssets().then(() => {
@@ -105,6 +115,7 @@ const assetsReady = preloadAssets().then(() => {
   // Debug pode ter sido selecionado antes do preload: troca o
   // estado "carregando" pelo modelo real (build 31).
   modelViewer.refreshAfterAssets();
+  menu.refreshBirdCards(); // ave 3D dos cartões entra quando o GLB chega
   if (assetsError) hud.toast('Algum modelo não carregou — veja o debug', simTime);
 });
 const food = new FoodSystem(); scene.add(food.group);
@@ -128,7 +139,7 @@ let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
 let currentSel: MenuSelection | null = null;
 let currentManifest: CityManifest | null = null;
-let simTime = 0, flapSoundAt = 0, minimapAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
+let simTime = 0, flapSoundAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
 let flappingNow = false;
 let envTime = 0;
 // Estados de animação (build 5): flare de pouso, decolagem com pulo,
@@ -161,9 +172,46 @@ let zzzAt = 0, rippleAt = 0;
 let flapTakeoffArmed = true;
 const BIRD_RADIUS = 0.34; // corpo do pássaro na escala nova
 let dynamicHitAt = 0;
+// Build 49: cena de entrada + tutorial só na primeira entrada da
+// sessão; ciscar com timer/cooldown próprios.
+let hasFlownOnce = false;
+const intro = { active: false, t: 0, dur: 3.4 };
+let peckT = -1; // >=0: ciscando (segundos decorridos)
+let peckCooldown = 0;
+let mapReturnTo: 'flying' | 'paused' = 'flying';
 
 const hud = new Hud(document.body, () => pauseGame(), () => { sound.muted = !sound.muted; return sound.muted; });
-const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle());
+// Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
+const mapView = new MapView(() => closeMap());
+const minimapEl = $('minimap') as HTMLCanvasElement;
+minimapEl.addEventListener('click', () => openMap());
+function openMap() {
+  if ((state.state !== 'flying' && state.state !== 'paused') || !currentManifest) return;
+  mapReturnTo = state.state === 'paused' ? 'paused' : 'flying';
+  state.set('paused'); // mapa aberto pausa o voo; painel de pausa fica escondido
+  $('pause').style.display = 'none';
+  mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading });
+  input.clearPressed();
+}
+function closeMap() {
+  if (!mapView.isOpen) return;
+  mapView.close();
+  // Veio da pausa (botão Minimapa): volta pra pausa, não pro voo.
+  if (mapReturnTo === 'paused' && state.state === 'paused')
+    $('pause').style.display = 'flex';
+  else if (state.state === 'paused') resumeGame();
+  input.clearPressed();
+}
+const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle(), () => tryPeck());
+// Controle (build 48): conectou, os botões da tela somem;
+// desconectou, voltam. Poll a cada passo da simulação (update).
+const gamepad = new GamepadInput(connected => {
+  touch.setGamepadConnected(connected);
+  if (connected) input.device = 'gamepad';
+  if (state.state === 'flying')
+    hud.toast(connected ? 'Controle conectado' : 'Controle desconectado', simTime);
+});
+let padCamDragging = false;
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
   const seed = words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(10 + Math.random() * 90);
@@ -173,6 +221,23 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   return manifest;
 }, () => openDebug('menu'));
 for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setManifest(id, m));
+// Ave 3D animada nos cartões de escolha (build 49).
+const birdPreview = new BirdPreview();
+menu.onBirdCards = canvases => { if (assetLoaded('pombo')) birdPreview.attach(canvases); };
+assetsReady.then(() => menu.refreshBirdCards());
+// Mini tutorial pós-cena (build 49), uma ação por vez.
+const tutorial = new Tutorial(document.body);
+// Tela cheia (build 50): botão ⛶ no menu inicial e na pausa,
+// trava em paisagem ao entrar e destrava ao sair. Sem suporte
+// (iPhone Safari) ou já instalado como app, o botão some.
+// Entrar/sair redimensiona canvas + HUD/minimapa (widescreen
+// assume em paisagem; sair volta ao normal).
+wireFullscreenButtons(
+  Array.from(document.querySelectorAll<HTMLElement>('.btn-fullscreen')),
+  { onChange: () => { resize(); requestAnimationFrame(resize); } },
+);
+// PWA instalável (build 50): SW mínimo sem cache (src/ui/pwa.ts).
+registerServiceWorker();
 
 // Menu de debug (build 17): palco de modelos/animações por cima
 // do menu ou da pausa, sem tocar no estado da partida. Voltar
@@ -226,7 +291,15 @@ setupOrbitControls({
   start: (patternId: string, birdId = 'pombo') => startGame({
     birdId, patternId,
     seed: PATTERNS[patternId].officialSeed, generated: false,
-  }),
+  }, { skipIntro: true }),
+  // Build 49: cena/tutorial/ciscar/menu inicial inspecionáveis.
+  intro: () => ({ active: intro.active, t: intro.t, hasFlownOnce }),
+  skipIntro: () => { finishIntro(); return intro.active; },
+  tutorial: () => ({ active: tutorial.active, step: tutorial.currentId }),
+  peck: () => { tryPeck(); return { pecking: peckT >= 0, canPeck: canPeckNow(),
+    cell: collision ? collision.cellAt(flight.x, flight.z) : null }; },
+  menuScreen: () => menu.screen,
+  device: () => input.device,
   teleport: (x: number, y: number, z: number, heading = 0) => {
     flight.x = x; flight.y = y; flight.z = z; flight.heading = heading;
     prevFlight = { ...flight };
@@ -236,6 +309,11 @@ setupOrbitControls({
   },
   pause: () => { pauseGame(); return state.state; },
   resume: () => { resumeGame(); return state.state; },
+  map: {
+    open: () => { openMap(); return mapView.state(); },
+    close: () => { closeMap(); return mapView.state(); },
+    state: () => mapView.state(),
+  },
   setQualityTier: (tier: number) => {
     quality.tier = Math.max(0, Math.min(5, tier));
     applyQuality(quality.settings);
@@ -275,6 +353,8 @@ setupOrbitControls({
       quality: quality.settings,
       chunksActive: streamer ? streamer.activeCount : 0,
       chunksData: streamer ? streamer.dataMap.size : 0,
+      chunksReady: streamer ? streamer.readyCount : 0,
+      farCity: { boxes: farCity.boxCount, builtChunks: farCity.builtChunks },
       position: { x: flight.x, y: flight.y, z: flight.z },
       heading: flight.heading, speed: flight.speed,
       scene: { objects, meshes, instancedMeshes, instances, instancesByAsset },
@@ -319,23 +399,24 @@ function pauseGame() {
   if (state.state !== 'flying') return;
   state.set('paused');
   $('pause-stats').textContent =
-    `${species.name} na ${currentManifest?.name} (seed ${currentManifest?.seed}) · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros` +
-    ` · modelo ${bird?.kind || '-'} · chunks ${streamer ? streamer.activeCount : 0}/25 · pos ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} · ${isFetchFallback() ? 'fallback' : 'JSON'} · ${BUILD_LABEL}${streamer && streamer.lastError ? ' · erro: ' + streamer.lastError : ''}`;
+    `${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
   pauseEl.style.display = 'flex';
 }
 function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
 $('btn-resume').addEventListener('click', resumeGame);
 $('btn-debug-pause').addEventListener('click', () => openDebug('paused'));
-$('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; if (currentSel) startGame(currentSel); });
+$('btn-pause-map').addEventListener('click', () => openMap());
+$('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; tutorial.hide(); if (currentSel) startGame(currentSel); });
 $('btn-menu').addEventListener('click', () => {
   pauseEl.style.display = 'none';
+  tutorial.hide();
   if (bird) bird.group.visible = false; // nada do voo anterior no menu
-  state.set('menu'); menu.setVisible(true);
+  state.set('menu'); menu.showHome(); menu.setVisible(true);
   hud.setVisible(false); touch.setVisible(false); radar.hide();
-  ($('minimap') as HTMLElement).style.display = 'none';
+  minimapEl.style.display = 'none';
 });
 
-async function startGame(sel: MenuSelection) {
+async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {}) {
   sound.init();
   state.set('loading');
   $('loading').style.display = 'flex';
@@ -358,9 +439,16 @@ async function startGame(sel: MenuSelection) {
   save.progressFor(save.data.cityKey).flights++;
 
   worldEnv.rebuild(manifest);
+  farCity.setManifest(manifest);
   collision = new Collision(manifest);
   streamer = new ChunkStreamer(scene, cityDataFor(sel, manifest), builder);
   streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
+  // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
+  // massa monta incremental conforme a pré-leitura (direcional, fundo
+  // em idle) entrega cada chunk — sem esperar o mapa inteiro.
+  streamer.onChunkBuilt = (cx, cz, built) => farCity.setChunkBuilt(cx, cz, built);
+  streamer.onChunkData = (chunk) => farCity.addChunk(chunk);
+  streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z, manifest.spawn.heading);
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 
@@ -384,12 +472,47 @@ async function startGame(sel: MenuSelection) {
   followCam.snap(flight.x, flight.y, flight.z, flight.heading);
   effects.setBlobVisible(true);
   $('loading').style.display = 'none';
-  hud.setVisible(true); touch.setVisible(true);
-  ($('minimap') as HTMLElement).style.display = 'block';
   state.set('flying');
-  hud.toast(`${species.name} na ${manifest.name} — bom voo!`, simTime);
+  peckT = -1; peckCooldown = 0;
+  // Cena de entrada (build 49): só na primeira entrada da sessão.
+  // Câmera de frente, céu de fundo, ave chegando rápido; depois ela
+  // gira pras costas dele e o jogador assume, com o mini tutorial.
+  const firstEntry = !hasFlownOnce && !opts.skipIntro;
+  hasFlownOnce = true;
+  if (firstEntry) {
+    intro.active = true; intro.t = 0;
+    flight.speed = 30;
+    hud.setVisible(false); touch.setVisible(false);
+    minimapEl.style.display = 'none';
+    $('intro-skip').style.display = 'block';
+  } else {
+    hud.setVisible(true); touch.setVisible(true);
+    minimapEl.style.display = 'block';
+    const portraitTouch = window.innerHeight > window.innerWidth &&
+      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    hud.toast(portraitTouch
+      ? 'Dica: gira o celular — em paisagem sobra espaço pra voar'
+      : `${species.name} na ${manifest.name} — bom voo!`, simTime);
+  }
   input.clearPressed();
 }
+
+// Fim da cena de entrada (natural ou pulada): câmera atrás do
+// pássaro, HUD de volta e mini tutorial uma ação por vez.
+function finishIntro() {
+  if (!intro.active) return;
+  intro.active = false;
+  $('intro-skip').style.display = 'none';
+  flight.speed = species.cruise;
+  prevFlight = { ...flight };
+  followCam.resetOrbit();
+  followCam.snap(flight.x, flight.y, flight.z, flight.heading);
+  hud.setVisible(true); touch.setVisible(true);
+  minimapEl.style.display = 'block';
+  input.clearPressed();
+  tutorial.start(input.device);
+}
+$('btn-skip-intro').addEventListener('click', finishIntro);
 
 // Superfície de chão incluindo teto de carro: pousado no teto, o
 // stepGround enxerga o carro como chão (e sair da borda cai).
@@ -412,6 +535,7 @@ function tryPoop() {
   if (state.state !== 'flying' || mode === 'landed' || poop.cooldown > 0) return;
   const vx = Math.sin(flight.heading) * flight.speed, vz = Math.cos(flight.heading) * flight.speed;
   poop.drop(flight.x, flight.y, flight.z, vx, vz);
+  tutorial.complete('poop');
   hunger.hunger = Math.max(0, hunger.hunger - 1.2);
   sound.splat();
 }
@@ -419,6 +543,8 @@ function tryLandToggle() {
   if (state.state !== 'flying' || !collision) return;
   if (takeoff.phase === 'crouch') return; // já agachando pra pular
   if (mode === 'landed') {
+    tutorial.complete('takeoff');
+    peckT = -1; // decolar cancela a ciscada
     // Decolagem com pulo: agacha ~0,12 s e só então sai do chão
     // (o impulso é aplicado no update, quando justJumped dispara).
     startTakeoff(takeoff, true);
@@ -443,6 +569,36 @@ function tryLandToggle() {
   }
 }
 
+// Ciscar (build 49): só pousado na grama (P) ou terra/areia (A),
+// no chão mesmo (não em cima de banco/telhado sobre a grama).
+function canPeckNow(): boolean {
+  return state.state === 'flying' && mode === 'landed' && !!collision &&
+    canPeckCell(collision.cellAt(flight.x, flight.z)) &&
+    surfaceWithCars(flight.x, flight.z, flight.y) <= 0.6 && !swimmingNow;
+}
+function tryPeck() {
+  if (!canPeckNow() || peckT >= 0 || peckCooldown > 0 || takeoff.phase === 'crouch') return;
+  peckT = 0;
+  idle.idleTime = 0; idle.gesture = null; idle.sleeping = false;
+}
+function finishPeck() {
+  peckT = -1;
+  peckCooldown = PECK_COOLDOWN;
+  tutorial.complete('peck');
+  if (rollWorm()) {
+    hunger.eat(WORM_HUNGER);
+    score += WORM_SCORE; meals++;
+    hud.toast(`+${WORM_SCORE} minhoca! Achou ciscando.`, simTime);
+    sound.chirp();
+    if (currentSel) {
+      const prog = save.progressFor(save.data.cityKey);
+      prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
+    }
+  } else {
+    hud.toast('Ciscou… nada dessa vez.', simTime);
+  }
+}
+
 function onPoopHit(points: number, label: string, x: number, y: number, z: number) {
   score += points; poopHits++;
   hud.toast(`+${points} cocô no ${label}!`, simTime);
@@ -454,10 +610,41 @@ function onPoopHit(points: number, label: string, x: number, y: number, z: numbe
 }
 
 function update(dt: number) {
+  input.pad = gamepad.poll();
+  // Dica por contexto (build 49): controle em uso assume a dica;
+  // tecla/toque trocam de volta (listeners no Input).
+  if (padActive(input.pad)) input.device = 'gamepad';
+  if (document.body.dataset.device !== input.device)
+    document.body.dataset.device = input.device;
+  menu.setContext(input.device);
+  tutorial.setContext(input.device);
+  // Cena de entrada: ave voa reto e rápido, jogador ainda sem
+  // controle; qualquer tecla/botão pula direto pro tutorial.
+  if (intro.active) {
+    simTime += dt;
+    intro.t += dt;
+    prevFlight = { ...flight };
+    flight.x += Math.sin(flight.heading) * flight.speed * dt;
+    flight.z += Math.cos(flight.heading) * flight.speed * dt;
+    flight.y += Math.sin(intro.t * 2.2) * 1.6 * dt;
+    flight.pitch = Math.sin(intro.t * 2.2) * 0.05;
+    flight.bank = Math.sin(intro.t * 1.4) * 0.12;
+    flappingNow = true; flapEnvelope = 1; flapPhysics = 1;
+    if (intro.t >= intro.dur || input.anyPressed() ||
+        gamepad.pressed.poop || gamepad.pressed.land ||
+        gamepad.pressed.peck || gamepad.pressed.start)
+      finishIntro();
+    return;
+  }
   if (state.state === 'debug') {
     // No palco de debug o voo não anda: Esc/F2 volta pra tela
     // de onde abriu (menu ou pausa), partida intacta.
     if (input.pressed('Escape') || input.pressed('F2')) closeDebug();
+    return;
+  }
+  if (mapView.isOpen) {
+    // Mapa completo aberto: o voo fica congelado; Esc/P, Start ou o botão fecham.
+    if (input.pressed('Escape') || input.pressed('KeyP') || gamepad.pressed.start) closeMap();
     return;
   }
   simTime += dt;
@@ -467,15 +654,39 @@ function update(dt: number) {
     else if (state.state === 'flying') { pauseGame(); openDebug('paused'); }
     return;
   }
-  if (input.pressed('Escape') || input.pressed('KeyP')) {
+  if (input.pressed('Escape') || input.pressed('KeyP') || gamepad.pressed.start) {
     if (state.state === 'flying') pauseGame(); else if (state.state === 'paused') resumeGame();
   }
   if (input.pressed('KeyM')) sound.muted = !sound.muted;
   if (input.pressed('Backquote') || input.pressed('F9')) debugOn = !debugOn;
   if (state.state !== 'flying' || !collision || !bird) return;
   prevFlight = { ...flight }; // p/ interpolar o render (build 15)
-  if (input.pressed('KeyF')) tryPoop();
-  if (input.pressed('KeyE')) tryLandToggle();
+  if (input.pressed('KeyF') || gamepad.pressed.poop) tryPoop();   // F ou B
+  if (input.pressed('KeyE') || gamepad.pressed.land) tryLandToggle(); // E ou Y
+  if (input.pressed('KeyC') || gamepad.pressed.peck) tryPeck();   // C ou X: ciscar
+  // Tutorial (build 49): passos detectados pelo uso real.
+  if (tutorial.active) {
+    if (input.flap) tutorial.complete('flap');
+    if (Math.abs(input.turn) > 0.35) tutorial.complete('turn');
+    if (Math.abs(input.pitch) > 0.45) tutorial.complete('pitch');
+    if (followCam.dragging || followCam.orbitYaw !== 0 || followCam.zoom !== 1 ||
+        (input.pad && (input.pad.camX !== 0 || input.pad.camY !== 0 ||
+        input.pad.zoomIn || input.pad.zoomOut))) tutorial.complete('camera');
+    if (mode === 'landed') tutorial.complete('land');
+    if (mode === 'landed' && Math.abs(groundSpeed) > 0.9) tutorial.complete('walk');
+  }
+  // Câmera no controle: analógico direito gira (igual arrastar),
+  // LB/RB dão zoom. Soltou o analógico, o arrasto termina (senão o
+  // realinhamento no chão ficaria suspenso pra sempre).
+  if (input.pad?.connected) {
+    const { camX, camY, zoomIn, zoomOut } = input.pad;
+    if (camX !== 0 || camY !== 0) {
+      followCam.dragBy(camX * dt * 340, camY * dt * 260);
+      padCamDragging = true;
+    } else if (padCamDragging) { followCam.endDrag(); padCamDragging = false; }
+    if (zoomIn !== zoomOut)
+      followCam.zoomBy(Math.exp((zoomOut ? 1 : -1) * 1.6 * dt));
+  } else if (padCamDragging) { followCam.endDrag(); padCamDragging = false; }
 
   const surf = surfaceWithCars(flight.x, flight.z, flight.y);
   settleRemaining = Math.max(0, settleRemaining - dt);
@@ -520,7 +731,10 @@ function update(dt: number) {
           else settleSpeed = 0;
           settleSpeed = Math.max(0, settleSpeed - 16 * dt);
         }
-        mode = stepGround(flight, mode, input.turn, input.walk, groundSurface, dt);
+        // Ciscando ele fica no lugar bicando o chão (build 49).
+        mode = peckT >= 0
+          ? stepGround(flight, mode, 0, 0, groundSurface, dt)
+          : stepGround(flight, mode, input.turn, input.walk, groundSurface, dt);
         if (was === 'falling' && mode === 'landed') {
           sound.thud();
           settleDuration = 0.36; settleRemaining = settleDuration; settleSpeed = 2.5;
@@ -533,7 +747,7 @@ function update(dt: number) {
       flapPhysics = 0;
       flare += (0 - flare) * Math.min(1, dt * 6);
       hunger.update(dt, false, species.staminaDrain);
-      // Mundo miúdo no chão: copa de árvore empurra na queda;
+      // Mundo miúdo no chão: tronco empurra na queda (copa não, build 49);
       // pedestre se assusta e carro freia ao encostar andando.
       if (mode === 'falling') collision.resolve(flight, BIRD_RADIUS);
       if (peds) for (const b of peds.bodies(simTime)) {
@@ -744,6 +958,16 @@ function update(dt: number) {
     }
   }
 
+  // Ciscada em andamento: completa -> sorteia a minhoca (25%).
+  peckCooldown = Math.max(0, peckCooldown - dt);
+  if (peckT >= 0) {
+    if (mode !== 'landed') peckT = -1;
+    else {
+      peckT += dt;
+      if (peckT >= PECK_DURATION) finishPeck();
+    }
+  }
+
   // --- Build 8: caminhada sincronizada, nado, idle e sono ---
   swimmingNow = mode === 'landed' && collision.cellAt(flight.x, flight.z) === 'M';
   {
@@ -759,7 +983,7 @@ function update(dt: number) {
   const hasBirdInput =
     Math.abs(input.turn) > 0.14 || Math.abs(input.walk) > 0.14 ||
     input.flap || input.dive || Math.abs(groundSpeed) > 0.35 ||
-    settleRemaining > 0 || takeoff.phase !== 'idle';
+    settleRemaining > 0 || takeoff.phase !== 'idle' || peckT >= 0;
   idleStep = stepIdle(idle, dt, {
     active: mode === 'landed',
     swimming: swimmingNow,
@@ -851,6 +1075,9 @@ function render(dt: number, alpha = 1) {
   }
   if (state.state === 'menu' || state.state === 'loading') {
     const t = performance.now() / 1000;
+    // Cartões de escolha com a ave 3D batendo asa (build 49).
+    if (state.state === 'menu' && menu.screen === 'select')
+      birdPreview.update(t, dt, menu.selection.birdId);
     camera.position.set(Math.sin(t * 0.05) * 90, 52, Math.cos(t * 0.05) * 90);
     camera.lookAt(0, 26, 0);
     bots?.update(dt, t, 0, 0, collision ?? undefined);
@@ -888,7 +1115,8 @@ function render(dt: number, alpha = 1) {
     crouch: takeoffStep.crouch, burst: takeoffStep.burst,
     burstProgress: takeoffStep.progress, startle: startleStep.factor,
     bonk: bonkStep.factor,
-    squash: settle.squash, legStep: settle.legStep, peck: 0,
+    squash: settle.squash, legStep: settle.legStep,
+    peck: peckT >= 0 ? peckPoseAmount(peckT) : 0,
     speed: flight.speed, groundSpeed, walkPhase,
     swimming: swimmingNow, idlePose: idleStep.pose,
   }), dt);
@@ -898,6 +1126,40 @@ function render(dt: number, alpha = 1) {
   const surf = surfaceWithCars(flight.x, flight.z, flight.y);
   effects.updateBlob(rx, flight.z, surf, flight.y);
 
+  // Dica por contexto + botão Ciscar só na grama/terra (build 49).
+  {
+    const peckable = canPeckNow();
+    touch.setPeckVisible(peckable);
+    const situation = mode === 'landed' ? (peckable ? 'landed-peck' : 'landed') : 'flying';
+    hud.setHint(controlHint(input.device, situation),
+      `pousado · ${actionLabel(input.device, 'land')} ou ${actionLabel(input.device, 'flap')} decola` +
+      (peckable ? ` · ${actionLabel(input.device, 'peck')} cisca` : ''));
+  }
+  if (intro.active) {
+    // Cena de entrada: câmera de frente e um pouco abaixo — atrás
+    // da ave só céu. Ela chega rápido, passa perto e a câmera gira
+    // ao redor até as costas dela, revelando a cidade.
+    const f = { x: Math.sin(rHeading), z: Math.cos(rHeading) };
+    const p = Math.min(1, intro.t / intro.dur);
+    const swing = Math.max(0, (p - 0.52) / 0.48); // 0 de frente, 1 atrás
+    const ease = swing * swing * (3 - 2 * swing);
+    const angle = Math.PI * ease; // gira pelo lado direito
+    const dist = p < 0.52 ? 26 - 19 * (p / 0.52) : 7 - 1.8 * ease;
+    const dirX = f.x * Math.cos(angle) - f.z * Math.sin(angle);
+    const dirZ = f.z * Math.cos(angle) + f.x * Math.sin(angle);
+    camera.position.set(
+      rx + dirX * dist,
+      ry - 3.2 + 5.3 * ease + Math.sin(intro.t * 1.7) * 0.25,
+      rz + dirZ * dist);
+    camera.lookAt(rx + f.x * 6 * ease, ry + 0.4, rz + f.z * 6 * ease);
+    const targetFov = 62 + 16 * Math.sin(Math.PI * Math.min(1, p * 1.15));
+    if (Math.abs(camera.fov - targetFov) > 0.1) {
+      camera.fov = targetFov; camera.updateProjectionMatrix();
+    }
+    sound.setWind(flight.speed, true);
+    renderer.render(scene, camera);
+    return;
+  }
   followCam.update(dt, { x: rx, y: ry, z: rz }, rHeading, rPitch, flight.speed,
     mode === 'landed' || mode === 'falling', {
       now: simTime,
@@ -913,12 +1175,16 @@ function render(dt: number, alpha = 1) {
   hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');
   hud.tickToast(simTime);
   radar.update(food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5), camera, flight.x, flight.z);
-  if (simTime > minimapAt && currentManifest) {
-    minimapAt = simTime + 0.18;
-    drawMinimap($('minimap') as HTMLCanvasElement, currentManifest, flight);
+  // Minimapa a cada frame (build 47): antes redesenhava a cada 0,18 s
+  // com a posição crua da simulação, andando em trancos enquanto o
+  // jogo voava liso. Agora usa a mesma posição/rumo interpolados do
+  // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
+  // Pausado ele já está desenhado e nada se move, então não redesenha.
+  if (state.state === 'flying' && currentManifest) {
+    drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading });
   }
   hud.debug(debugOn
-    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
+    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
     : null);
   renderer.render(scene, camera);
 }
@@ -936,7 +1202,7 @@ function render(dt: number, alpha = 1) {
     startGame({
       birdId: params.get('ave') || 'pombo', patternId,
       seed: PATTERNS[patternId].officialSeed, generated: false,
-    }).then(() => {
+    }, { skipIntro: true }).then(() => {
       const num = (k: string, dflt: number) => {
         const v = parseFloat(params.get(k) || '');
         return Number.isFinite(v) ? v : dflt;

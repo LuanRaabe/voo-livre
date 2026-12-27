@@ -8,7 +8,7 @@ import { speciesById } from '../src/birds/species';
 import { newFlight } from '../src/birds/flight';
 import { stepGround, classifySurfaceContact, STAND_HEIGHT } from '../src/birds/ground';
 import { PEDESTRIAN_HEIGHT, PEDESTRIAN_RADIUS } from '../src/gameplay/pedestrians';
-import { CAR_LENGTH, CAR_HEIGHT, spawnCar, stepCar, footprintOnRoad } from '../src/gameplay/carTraffic';
+import { CAR_LENGTH, CAR_HEIGHT, spawnCar, stepCar, carBrakeScale, carBlinkerSide, footprintOnRoad, TURN_SPEED } from '../src/gameplay/carTraffic';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from '../src/gameplay/dynamicCollision';
 import { detectStartleThreat } from '../src/birds/animation';
 import type { ChunkData } from '../src/world/cityTypes';
@@ -83,6 +83,108 @@ describe('carros só na rua', () => {
   }, 30000);
 });
 
+describe('carros: rampa de velocidade, virada em curva e seta', () => {
+  test('acelera devagar depois de parar e freia forte', () => {
+    const road = { cellAt: (x: number) => (x >= 0 && x < 8 ? 'V' : 'S') };
+    const car = spawnCar(road, 3, 0, 1, 10, 'z')!;
+    car.curSpeed = 0;
+    stepCar(road, car, 1 / 30, () => 0, 1);
+    expect(car.curSpeed).toBeGreaterThan(0);
+    expect(car.curSpeed).toBeLessThan(1); // não sai na velocidade máxima
+    for (let i = 0; i < 30; i++) stepCar(road, car, 1 / 30, () => 0, 1);
+    expect(car.curSpeed).toBeGreaterThan(2);
+    expect(car.curSpeed).toBeLessThan(10);
+    for (let i = 0; i < 150; i++) stepCar(road, car, 1 / 30, () => 0, 1);
+    expect(car.curSpeed).toBeCloseTo(10, 1);
+    stepCar(road, car, 1 / 30, () => 0, 0); // freio total
+    expect(car.curSpeed).toBeLessThan(10);
+    expect(car.curSpeed).toBeGreaterThan(7); // freia forte, mas não trava o carro na hora
+  });
+
+  test('virada em curva: heading muda aos poucos, freia antes e seta certa', () => {
+    const grid = { cellAt: (x: number, z: number) => (x >= 0 && x < 8) || (z >= 0 && z < 8) ? 'V' : 'S' };
+    const car = spawnCar(grid, 2, -6, 1, 10, 'z')!;
+    expect(carBlinkerSide(car)).toBeNull();
+    // Plano de virada à direita (-x) na faixa z=2.
+    car.pendingAxis = 'x'; car.pendingDir = -1; car.pendingAt = 2;
+    expect(carBlinkerSide(car)).toBe('right');
+    const rng = () => 0.99; // não planeja outra virada
+    const headings: number[] = [];
+    let turnFrames = 0;
+    for (let i = 0; i < 300; i++) {
+      stepCar(grid, car, 1 / 30, rng, 1);
+      expect(footprintOnRoad(grid, car.x, car.z, car.axis)).toBe(true);
+      headings.push(car.heading);
+      if (car.turnT > 0) {
+        turnFrames++;
+        expect(car.curSpeed).toBeLessThanOrEqual(TURN_SPEED + 1e-6);
+        expect(carBlinkerSide(car)).toBe('right');
+      }
+      if (turnFrames > 0 && car.turnT === 0) break;
+    }
+    expect(turnFrames).toBeGreaterThan(20); // virada dura vários frames, não 1
+    // Nenhum salto grande de heading entre frames.
+    for (let i = 1; i < headings.length; i++) {
+      let d = Math.abs(headings[i] - headings[i - 1]);
+      if (d > Math.PI) d = Math.PI * 2 - d;
+      expect(d).toBeLessThan(0.5);
+    }
+    expect(car.axis).toBe('x');
+    expect(car.dir).toBe(-1);
+    expect(car.heading).toBeCloseTo(-Math.PI / 2, 3);
+    expect(carBlinkerSide(car)).toBeNull();
+  });
+});
+
+describe('carros não se atravessam', () => {
+  test('carro freia e para com folga atrás de outro na mesma faixa', () => {
+    const road = { cellAt: (x: number) => (x >= 0 && x < 8 ? 'V' : 'S') };
+    const front = spawnCar(road, 3, 0, 1, 10, 'z')!;
+    const back = spawnCar(road, 3, -8, 1, 12, 'z')!;
+    const rng = () => 0; // sempre reto
+    expect(carBrakeScale(back, [front, back])).toBeLessThan(1);
+    // O da frente não pode frear pelo de trás.
+    expect(carBrakeScale(front, [front, back])).toBe(1);
+    // Anda junto: o de trás segue o da frente sem encostar.
+    for (let i = 0; i < 150; i++) {
+      const scaleF = carBrakeScale(front, [front, back]);
+      const scaleB = carBrakeScale(back, [front, back]);
+      stepCar(road, front, 1 / 30, rng, scaleF);
+      stepCar(road, back, 1 / 30, rng, scaleB);
+      expect(front.z - back.z).toBeGreaterThan(CAR_LENGTH);
+    }
+    expect(front.z).toBeGreaterThan(10); // o da frente andou
+    // Agora o da frente para de vez: o de trás para com folga.
+    let stopped = false;
+    for (let i = 0; i < 600; i++) {
+      const scaleB = carBrakeScale(back, [front, back]);
+      if (scaleB === 0) { stopped = true; break; }
+      stepCar(road, back, 1 / 30, rng, scaleB);
+    }
+    expect(stopped).toBe(true);
+    expect(front.z - back.z).toBeGreaterThan(CAR_LENGTH + 0.5);
+    // Carro em outra faixa (sentido oposto) não freia.
+    const oncoming = spawnCar(road, 5, -2, -1, 10, 'z')!;
+    expect(carBrakeScale(oncoming, [front, back, oncoming])).toBe(1);
+  });
+
+  test('impasse em cruzamento: um cede e o outro passa', () => {
+    const road = { cellAt: (x: number) => (x >= 0 && x < 8 ? 'V' : 'S') };
+    const hroad = { cellAt: (_x: number, z: number) => (z >= 0 && z < 8 ? 'V' : 'S') };
+    const ns = spawnCar(road, 3, 0, 1, 10, 'z')!;      // rumo +Z, para em z=0
+    const ew = spawnCar(hroad, 0, 3, 1, 10, 'x')!;      // rumo +X, parado em x=0
+    ew.z = 3.0; // quase colado na frente do ns (z=0)
+    // Ainda não parados há tempo: cada um freia pelo outro.
+    expect(carBrakeScale(ns, [ns, ew])).toBe(0);
+    expect(carBrakeScale(ew, [ns, ew])).toBe(0);
+    // Depois de 1,5 s parados, só o de menor id ignora o outro.
+    ns.blockedT = 2; ew.blockedT = 2;
+    const [a, b] = ns.id < ew.id ? [ns, ew] : [ew, ns];
+    expect(carBrakeScale(a, [ns, ew])).toBeGreaterThan(0);
+    expect(carBrakeScale(b, [ns, ew])).toBe(0);
+  });
+});
+
 describe('props sólidos', () => {
   const { manifest } = generateCity('orla', 'fortaleza-01');
   const chunk: ChunkData = {
@@ -130,20 +232,25 @@ describe('props sólidos', () => {
     const chair = newFlight(49.35, STAND_HEIGHT, 15.26, 0);   // cadeira bloqueia andando
     expect(collision.resolve(chair, 0.34)).toBe(true);
   });
-  test('palmeira gerada: tronco curvo sólido e copa pousável', () => {
+  test('palmeira gerada: tronco curvo sólido, copa sem colisão (build 49)', () => {
     // Seed 0 inclina pra -x: base em (80,64), meio do tronco ~79,58.
     const base = newFlight(79.4, 1.5, 64, Math.PI / 2);
     expect(collision.resolve(base, 0.34)).toBe(true);
     const mid = newFlight(79.58, 4, 64, Math.PI / 2);
     expect(collision.resolve(mid, 0.34)).toBe(true);
-    expect(collision.surfaceAt(79.75, 64, 9)).toBeCloseTo(6.25, 5); // copa
+    // Copa atravessável: superfície é o topo do tronco, não 6,25.
+    expect(collision.surfaceAt(79.75, 64, 9)).toBeLessThan(6.25);
+    const inCanopy = newFlight(81.5, 5.5, 64, Math.PI / 2);   // dentro das folhas
+    expect(collision.resolve(inCanopy, 0.34)).toBe(false);
     const under = newFlight(81.5, STAND_HEIGHT, 64, 0);       // sob a copa, longe do tronco
     expect(collision.resolve(under, 0.34)).toBe(false);
   });
-  test('árvore e poste têm tronco sólido; banco também', () => {
+  test('árvore e poste têm tronco sólido; copa da árvore não colide (build 49)', () => {
     const trunk = newFlight(79.4, 1.5, 16, Math.PI / 2);
     expect(collision.resolve(trunk, 0.34)).toBe(true);
-    expect(collision.surfaceAt(80, 16, 9)).toBeGreaterThan(5); // copa é poleiro
+    const inCanopy = newFlight(81.2, 5.2, 16, Math.PI / 2);   // dentro da copa
+    expect(collision.resolve(inCanopy, 0.34)).toBe(false);
+    expect(collision.surfaceAt(80, 16, 9)).toBeCloseTo(3.8, 5); // topo do tronco
     const pole = newFlight(15.5, 3, 64, Math.PI / 2);
     expect(collision.resolve(pole, 0.34)).toBe(true);
     expect(collision.surfaceAt(32, 32, 3)).toBeCloseTo(1.05, 5); // banco do JSON

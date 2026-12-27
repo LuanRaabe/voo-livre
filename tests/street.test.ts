@@ -4,7 +4,7 @@ import { manifestSchemaError, CELL_LEGEND } from '../src/world/cityTypes';
 import { Collision } from '../src/world/collision';
 import { centerlineDashAt, crosswalkStripes, worldToCell } from '../src/world/street';
 import { PedestrianWalker } from '../src/gameplay/pedestrianRoutes';
-import { crosswalkBrakeScale, spawnCar } from '../src/gameplay/carTraffic';
+import { CAR_LENGTH, boxBrakeScale, carBrakeScale, crosswalkBrakeScale, spawnCar, stepCar } from '../src/gameplay/carTraffic';
 
 const cellAt = (manifest: { cells: string; size: number }, x: number, z: number) =>
   manifest.cells[z * manifest.size + x];
@@ -192,6 +192,227 @@ describe('NPCs obedecem à grid', () => {
     expect(crosswalkBrakeScale(grid, car, [])).toBe(1); // pedestre saiu: retoma
   });
 
+  test('pedestre na zebra do outro lado do cruzamento: carro para antes do cruzamento', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    const cws = grid.street.crosswalks;
+    let near = null as typeof cws[number] | null;
+    let far = null as typeof cws[number] | null;
+    for (const a of cws) {
+      if (a.roadAxis !== 'z' || a.segments.length !== 1) continue;
+      if (a.segments[0].maxX - a.segments[0].minX !== 8) continue;
+      // Zebra da mesma rua mais adiante (lado de saída do cruzamento).
+      for (const b of cws) {
+        if (b === a || b.roadAxis !== 'z' || b.segments.length !== 1) continue;
+        if (Math.abs(b.center.x - a.center.x) > 0.01) continue;
+        const dz = b.center.z - a.center.z;
+        if (dz < 6 || dz > 30) continue;
+        // a precisa ser a primeira zebra à frente (nenhuma no meio).
+        const between = cws.some(o => o !== a && o !== b && o.roadAxis === 'z' &&
+          Math.abs(o.center.x - a.center.x) < 0.01 &&
+          o.center.z > a.center.z + 0.5 && o.center.z < b.center.z - 0.5);
+        if (between) continue;
+        near = a; far = b; break;
+      }
+      if (near) break;
+    }
+    expect(near).not.toBeNull();
+    expect(far).not.toBeNull();
+    near = near!; far = far!;
+    const car = spawnCar(grid, near.center.x - 2, near.center.z - 34, 1, 10, 'z');
+    expect(car).not.toBeNull();
+    const ped = { x: car!.x, z: far.center.z, crosswalkId: far.id };
+    const nearStop = near.stopLines.find(l => l.dir === 1)!;
+    let stopped = false;
+    for (let i = 0; i < 1200; i++) {
+      const scale = crosswalkBrakeScale(grid, car!, [ped]);
+      if (scale === 0) { stopped = true; break; }
+      car!.z += car!.speed * scale * (1 / 30);
+    }
+    expect(stopped).toBe(true);
+    // Para antes da zebra de entrada, não na de saída (meio do cruzamento).
+    expect(car!.z + 2.27).toBeLessThanOrEqual(nearStop.rect.maxZ + 0.01);
+    expect(car!.z + 2.27).toBeLessThan(far.rect.minZ - 2);
+  });
+
+  // Zebra de boca de cruzamento simples (uma faixa de listras) com
+  // linha de retenção no sentido pedido e o miolo do cruzamento do
+  // outro lado. Devolve também o cluster para achar o cruzamento.
+  function entryInfo(grid: Collision, cw: typeof grid.street.crosswalks[number], dir: 1 | -1) {
+    if (cw.kind !== 'intersection' || cw.segments.length !== 1) return null;
+    const line = cw.stopLines.find((l) => l.dir === dir);
+    if (!line) return null;
+    const axis = cw.roadAxis;
+    const along = axis === 'z'
+      ? (dir > 0 ? cw.rect.maxZ + 1 : cw.rect.minZ - 1)
+      : (dir > 0 ? cw.rect.maxX + 1 : cw.rect.minX - 1);
+    const cx = axis === 'z' ? worldToCell(cw.center.x) : worldToCell(along);
+    const cz = axis === 'z' ? worldToCell(along) : worldToCell(cw.center.z);
+    const info = grid.street.infoAtCell(cx, cz);
+    if (!info || !info.intersection || info.clusterId < 0) return null;
+    return { cw, line, cluster: grid.street.clusters[info.clusterId] };
+  }
+  function entryCrosswalk(grid: Collision, axis: 'z' | 'x', dir: 1 | -1) {
+    for (const cw of grid.street.crosswalks) {
+      if (cw.roadAxis !== axis) continue;
+      const e = entryInfo(grid, cw, dir);
+      if (e) return e;
+    }
+    return null;
+  }
+
+  test('carro não entra no cruzamento se não couber sair (fila para antes da linha)', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    const pick = entryCrosswalk(grid, 'z', 1)!;
+    expect(pick).not.toBeNull();
+    const { cw, line } = pick;
+    const x = grid.street.laneLateralAtWorld(cw.center.x, line.rect.minZ - 10, 'z', 1);
+    // Carro parado no miolo/logo depois da zebra, na mesma faixa.
+    const leader = spawnCar(grid, x, cw.rect.maxZ + 2, 1, 10, 'z')!;
+    const follower = spawnCar(grid, x, line.rect.minZ - 30, 1, 10, 'z')!;
+    expect(leader && follower).toBeTruthy();
+    const rng = () => 0.99; // sempre reto
+    let frontMax = -Infinity;
+    for (let i = 0; i < 300; i++) {
+      const scale = Math.min(
+        carBrakeScale(follower, [leader, follower], grid),
+        boxBrakeScale(grid, follower, [leader, follower]));
+      stepCar(grid, follower, 1 / 30, rng, scale);
+      frontMax = Math.max(frontMax, follower.z + CAR_LENGTH / 2);
+    }
+    // Parou antes da linha de retenção e nunca pisou na zebra.
+    expect(frontMax).toBeLessThanOrEqual(line.rect.minZ - 0.2);
+    expect(grid.cellAt(follower.x, follower.z + CAR_LENGTH / 2)).toBe('V');
+    expect(follower.curSpeed).toBeLessThan(0.1);
+    // Saída liberada: segue e atravessa.
+    for (let i = 0; i < 300; i++) {
+      const scale = Math.min(
+        carBrakeScale(follower, [follower], grid),
+        boxBrakeScale(grid, follower, [follower]));
+      stepCar(grid, follower, 1 / 30, rng, scale);
+    }
+    expect(follower.z).toBeGreaterThan(cw.rect.maxZ + 6);
+  });
+
+  test('tráfego transversal: um cede antes da linha e o outro passa; ninguém para na caixa', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    let pair: { a: NonNullable<ReturnType<typeof entryCrosswalk>>; b: NonNullable<ReturnType<typeof entryCrosswalk>> } | null = null;
+    for (const cwa of grid.street.crosswalks) {
+      if (cwa.roadAxis !== 'z') continue;
+      const pa = entryInfo(grid, cwa, 1);
+      if (!pa) continue;
+      for (const cwb of grid.street.crosswalks) {
+        if (cwb.roadAxis !== 'x') continue;
+        const pb = entryInfo(grid, cwb, 1);
+        if (pb && pb.cluster.id === pa.cluster.id) { pair = { a: pa, b: pb }; break; }
+      }
+      if (pair) break;
+    }
+    expect(pair).not.toBeNull();
+    const { a, b } = pair!;
+    const lineA = a.line, lineB = b.line;
+    const xA = grid.street.laneLateralAtWorld(a.cw.center.x, lineA.rect.minZ - 10, 'z', 1);
+    const zB = grid.street.laneLateralAtWorld(lineB.rect.minX - 10, b.cw.center.z, 'x', 1);
+    const A = spawnCar(grid, xA, lineA.rect.minZ - 10, 1, 10, 'z')!;
+    const B = spawnCar(grid, lineB.rect.minX - 10, zB, 1, 10, 'x')!;
+    expect(A && B).toBeTruthy();
+    // Mesma distância da linha: exatamente um cede (o outro segue).
+    const brakeA = Math.min(carBrakeScale(A, [A, B], grid), boxBrakeScale(grid, A, [A, B]));
+    const brakeB = Math.min(carBrakeScale(B, [A, B], grid), boxBrakeScale(grid, B, [A, B]));
+    expect(brakeA < 1).not.toBe(brakeB < 1);
+    const cars = [A, B];
+    const rng = () => 0.99;
+    let stoppedInBox = 0;
+    for (let f = 0; f < 240; f++) {
+      for (const c of cars) {
+        const scale = Math.min(
+          carBrakeScale(c, cars, grid),
+          boxBrakeScale(grid, c, cars),
+          crosswalkBrakeScale(grid, c, []));
+        stepCar(grid, c, 1 / 30, rng, scale);
+        const info = grid.street.infoAtCell(worldToCell(c.x), worldToCell(c.z));
+        const onZebra = grid.cellAt(c.x + (c.axis === 'x' ? c.dir * 2.15 : 0), c.z + (c.axis === 'z' ? c.dir * 2.15 : 0)) === 'X';
+        if (c.curSpeed < 0.2 && c.turnT === 0 && (info?.intersection || onZebra)) stoppedInBox++;
+      }
+    }
+    // Os dois atravessam e nenhum fica parado no miolo/em cima da zebra.
+    expect(stoppedInBox).toBe(0);
+    expect(A.z).toBeGreaterThan(a.cw.rect.maxZ + 10);
+    expect(B.x).toBeGreaterThan(b.cw.rect.maxX + 10);
+  });
+
+  test('cruzamento de 4 pernas: prioridade por quem chega primeiro; todos passam sem travar', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    const grid = new Collision(manifest);
+    type Entry = NonNullable<ReturnType<typeof entryCrosswalk>>;
+    const dirs: ['z' | 'x', 1 | -1][] = [['z', 1], ['z', -1], ['x', 1], ['x', -1]];
+    let pick: Entry[] | null = null;
+    for (const cw of grid.street.crosswalks) {
+      if (cw.roadAxis !== 'z') continue;
+      const e = entryInfo(grid, cw, 1);
+      if (!e) continue;
+      const found: Entry[] = [];
+      for (const [axis, dir] of dirs) {
+        let f: Entry | null = null;
+        for (const c2 of grid.street.crosswalks) {
+          if (c2.roadAxis !== axis) continue;
+          const e2 = entryInfo(grid, c2, dir);
+          if (e2 && e2.cluster.id === e.cluster.id) { f = e2; break; }
+        }
+        if (!f) break;
+        found.push(f);
+      }
+      if (found.length === 4) { pick = found; break; }
+    }
+    expect(pick).not.toBeNull();
+    const entries = pick!;
+    const cars = entries.map((e) => {
+      const axis = e.cw.roadAxis, dir = e.line.dir;
+      const along = axis === 'z'
+        ? (dir > 0 ? e.line.rect.minZ - 8 : e.line.rect.maxZ + 8)
+        : (dir > 0 ? e.line.rect.minX - 8 : e.line.rect.maxX + 8);
+      const cx = axis === 'z' ? e.cw.center.x : along;
+      const cz = axis === 'z' ? along : e.cw.center.z;
+      const lat = grid.street.laneLateralAtWorld(cx, cz, axis, dir);
+      const c = spawnCar(grid, axis === 'z' ? lat : cx, axis === 'z' ? cz : lat, dir, 10, axis);
+      expect(c).toBeTruthy();
+      return c!;
+    });
+    const rng = () => 0.99; // sempre reto
+    const center = entries[0].cw.center;
+    let stoppedInBox = 0, stoppedAtLine = 0;
+    for (let f = 0; f < 450; f++) { // 15 s
+      for (const c of cars) {
+        const scale = Math.min(
+          carBrakeScale(c, cars, grid),
+          boxBrakeScale(grid, c, cars),
+          crosswalkBrakeScale(grid, c, []));
+        stepCar(grid, c, 1 / 30, rng, scale);
+        const near = Math.hypot(c.x - center.x, c.z - center.z) < 24;
+        const info = grid.street.infoAtCell(worldToCell(c.x), worldToCell(c.z));
+        const onZebra = grid.cellAt(c.x + (c.axis === 'x' ? c.dir * 2.15 : 0), c.z + (c.axis === 'z' ? c.dir * 2.15 : 0)) === 'X';
+        if (c.curSpeed < 0.2 && c.turnT === 0 && near) {
+          if (info?.intersection || onZebra) stoppedInBox++;
+          else stoppedAtLine++;
+        }
+      }
+    }
+    // Alguém esperou a vez na linha, ninguém parou no miolo/zebra e os
+    // quatro atravessaram (o cruzamento não vira parada morta).
+    expect(stoppedAtLine).toBeGreaterThan(0);
+    expect(stoppedInBox).toBe(0);
+    entries.forEach((e, i) => {
+      const c = cars[i], axis = e.cw.roadAxis, dir = e.line.dir;
+      const coord = axis === 'z' ? c.z : c.x;
+      const past = axis === 'z'
+        ? (dir > 0 ? e.cw.rect.maxZ + 10 : e.cw.rect.minZ - 10)
+        : (dir > 0 ? e.cw.rect.maxX + 10 : e.cw.rect.minX - 10);
+      expect(dir > 0 ? coord > past : coord < past).toBe(true);
+    });
+  });
+
   test('nenhum prop sólido ou comida em V/X/M nas cidades oficiais e seeds novas', () => {
     for (const [pattern, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01'],
       ['orla', 'seed-nova'], ['centro', 'seed-nova']] as const) {
@@ -210,6 +431,72 @@ describe('NPCs obedecem à grid', () => {
         }
       }
       expect(worldToCell(0)).toBe(192);
+    }
+  });
+
+  test('linha de retenção da zebra de cruzamento não cai dentro do cruzamento', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(p, seed);
+      const grid = new Collision(manifest);
+      let checked = 0;
+      for (const cw of grid.street.crosswalks) {
+        if (cw.kind === 'intersection') expect(cw.stopLines.length).toBe(1);
+        for (const s of cw.stopLines) {
+          const cx = worldToCell((s.rect.minX + s.rect.maxX) / 2);
+          const cz = worldToCell((s.rect.minZ + s.rect.maxZ) / 2);
+          const info = grid.street.infoAtCell(cx, cz);
+          expect(info && info.intersection).toBeFalsy();
+          checked++;
+        }
+      }
+      expect(checked).toBeGreaterThan(100);
+    }
+  });
+
+  test('linha de retenção e listras não invadem canteiro/grama; cruzamento não tem ilha de grama', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(p, seed);
+      const grid = new Collision(manifest);
+      for (const cw of grid.street.crosswalks) {
+        for (const s of cw.stopLines) {
+          for (const f of [0.05, 0.5, 0.95]) {
+            const x = s.rect.minX + (s.rect.maxX - s.rect.minX) * f;
+            const z = s.rect.minZ + (s.rect.maxZ - s.rect.minZ) * f;
+            const cx = worldToCell(x), cz = worldToCell(z);
+            if (cx < 0 || cz < 0 || cx >= manifest.size || cz >= manifest.size) continue;
+            expect(cellAt(manifest, cx, cz)).not.toBe('P');
+          }
+        }
+        for (const r of crosswalkStripes(cw)) {
+          const x = (r.minX + r.maxX) / 2, z = (r.minZ + r.maxZ) / 2;
+          expect(cellAt(manifest, worldToCell(x), worldToCell(z))).not.toBe('P');
+        }
+      }
+      const S = manifest.size;
+      for (let z = 1; z < S - 1; z++) for (let x = 1; x < S - 1; x++) {
+        if (cellAt(manifest, x, z) !== 'P') continue;
+        const road = (cx: number, cz: number) => 'VX'.includes(cellAt(manifest, cx, cz));
+        expect(road(x + 1, z) && road(x - 1, z) && road(x, z + 1) && road(x, z - 1)).toBe(false);
+      }
+    }
+  });
+
+  test('todo miolo de cruzamento é marcado como interseção (inclusive a coluna do canteiro no encontro com rua)', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(p, seed);
+      const grid = new Collision(manifest);
+      for (const c of grid.street.clusters) {
+        for (let z = c.minZ; z <= c.maxZ; z++) for (let x = c.minX; x <= c.maxX; x++) {
+          const info = grid.street.infoAtCell(x, z)!;
+          if (info.char !== 'V') continue;
+          expect(info.intersection).toBe(true);
+        }
+      }
+      // Existe encontro de avenida com rua na cidade: o canteiro é interrompido.
+      expect(grid.street.clusters.some((c) => {
+        const w = c.maxX - c.minX + 1, h = c.maxZ - c.minZ + 1;
+        return (w >= 5 && h === 2) || (w === 2 && h >= 5);
+      })).toBe(true);
     }
   });
 });

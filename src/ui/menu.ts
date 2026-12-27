@@ -1,9 +1,13 @@
-// Tela de escolha: pássaro + padrão de cidade, minimapa do grid, seed.
+// Menu inicial (build 49): primeira tela é um menu de verdade —
+// Jogar ou Modelos (debug) — e só depois a escolha de pássaro
+// (3D animado, birdPreview) + cidade. Antes o jogo abria direto
+// na tela de seleção.
 import { SPECIES } from '../birds/species';
 import { PATTERNS } from '../world/generator';
 import { drawMinimap } from '../world/minimap';
 import type { CityManifest } from '../world/cityTypes';
 import { BUILD_LABEL } from '../core/version';
+import { InputContext, menuControlsSummary } from './controlHints';
 
 export interface MenuSelection { birdId: string; patternId: string; seed: string; generated: boolean; }
 const STAT_LABELS: [string, string][] = [['velocidade', 'Velocidade'], ['agilidade', 'Agilidade'], ['planeio', 'Planeio'], ['fome', 'Apetite']];
@@ -11,7 +15,12 @@ const STAT_LABELS: [string, string][] = [['velocidade', 'Velocidade'], ['agilida
 export class Menu {
   el: HTMLElement;
   selection: MenuSelection = { birdId: 'pombo', patternId: 'orla', seed: PATTERNS.orla.officialSeed, generated: false };
+  screen: 'home' | 'select' = 'home';
   private manifests: Record<string, CityManifest> = {};
+  private ctx: InputContext = 'keyboard';
+  // Main liga o preview 3D depois do preload dos GLBs; chamado a
+  // cada re-render dos cartões pra religar os canvases novos.
+  onBirdCards: ((canvases: Record<string, HTMLCanvasElement>) => void) | null = null;
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
               private onNewCity: (patternId: string) => CityManifest,
               private onDebug: () => void = () => {}) {
@@ -19,24 +28,43 @@ export class Menu {
     this.el.id = 'menu';
     this.el.innerHTML = `
       <div id="menu-inner">
-        <h1>Voo Livre</h1>
-        <p class="menu-sub">Escolhe o pássaro e a cidade. Come, plana e acerta cocô em quem passar.</p>
-        <h2>Pássaro</h2>
-        <div id="bird-cards"></div>
-        <h2>Cidade</h2>
-        <div id="city-cards"></div>
-        <div id="menu-actions">
-          <button id="btn-new-city">Nova cidade (outra seed)</button>
-          <button id="btn-debug" title="Ver cada modelo do jogo e suas animações">Debug · modelos</button>
-          <button id="btn-fly">Voar</button>
-        </div>
-        <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa sem parar; soltar plana (sem apertar, ele alterna bater/planar sozinho, só animação de vida) · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro e ela fica no ângulo que tu deixar voando; pousado, ao voltar a andar ela retorna pras costas dele (pinça/roda = zoom, toque duplo volta pra trás). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
-        <p class="build-tag">${BUILD_LABEL}</p>
+        <section id="menu-home">
+          <h1>Voo Livre</h1>
+          <p class="menu-sub">Um pássaro, uma cidade estilo Fortaleza e o céu inteiro. Come, plana, cisca atrás de minhoca e acerta cocô em quem passar.</p>
+          <div id="home-actions">
+            <button id="btn-play">Jogar</button>
+            <button id="btn-models" title="Ver cada modelo do jogo e suas animações">Modelos</button>
+            <button id="btn-fullscreen-menu" class="btn-fullscreen" type="button" aria-pressed="false" title="Tela cheia em paisagem (widescreen)">⛶ Tela cheia</button>
+          </div>
+          <p class="menu-controls" id="home-controls"></p>
+          <p class="build-tag">${BUILD_LABEL}</p>
+        </section>
+        <section id="menu-select" style="display:none">
+          <div id="select-top">
+            <button id="btn-back-home" aria-label="Voltar ao menu inicial">← Menu</button>
+            <h1 class="select-title">Quem vai voar?</h1>
+          </div>
+          <h2>Pássaro</h2>
+          <div id="bird-cards"></div>
+          <h2>Cidade</h2>
+          <div id="city-cards"></div>
+          <div id="menu-actions">
+            <button id="btn-new-city">Nova cidade (outra seed)</button>
+            <button id="btn-fly">Voar</button>
+          </div>
+          <p class="menu-controls" id="select-controls"></p>
+          <p class="build-tag">${BUILD_LABEL}</p>
+        </section>
       </div>`;
     parent.appendChild(this.el);
-    this.renderBirds(); this.renderCities();
+    this.renderBirds(); this.renderCities(); this.renderControls();
+    (this.el.querySelector('#btn-play') as HTMLElement)
+      .addEventListener('click', () => this.showSelect());
+    (this.el.querySelector('#btn-models') as HTMLElement)
+      .addEventListener('click', () => this.onDebug());
+    (this.el.querySelector('#btn-back-home') as HTMLElement)
+      .addEventListener('click', () => this.showHome());
     (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => this.onFly({ ...this.selection }));
-    (this.el.querySelector('#btn-debug') as HTMLElement).addEventListener('click', () => this.onDebug());
     (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
       const manifest = this.onNewCity(this.selection.patternId);
       this.manifests[this.selection.patternId] = manifest;
@@ -44,12 +72,47 @@ export class Menu {
       this.renderCities();
     });
   }
+  showHome() {
+    this.screen = 'home';
+    (this.el.querySelector('#menu-home') as HTMLElement).style.display = 'block';
+    (this.el.querySelector('#menu-select') as HTMLElement).style.display = 'none';
+    this.el.scrollTop = 0;
+  }
+  showSelect() {
+    this.screen = 'select';
+    (this.el.querySelector('#menu-home') as HTMLElement).style.display = 'none';
+    (this.el.querySelector('#menu-select') as HTMLElement).style.display = 'block';
+    this.el.scrollTop = 0;
+    this.notifyBirdCards();
+  }
+  // Dica na língua do aparelho atual (build 49).
+  setContext(ctx: InputContext) {
+    if (ctx === this.ctx) return;
+    this.ctx = ctx;
+    this.renderControls();
+  }
+  private renderControls() {
+    const text = menuControlsSummary(this.ctx);
+    for (const id of ['#home-controls', '#select-controls']) {
+      const el = this.el.querySelector(id);
+      if (el) el.textContent = text;
+    }
+  }
   setManifest(patternId: string, manifest: CityManifest) {
     this.manifests[patternId] = manifest;
     if (this.selection.patternId === patternId && !this.selection.generated) this.selection.seed = manifest.seed;
     this.renderCities();
   }
   setVisible(v: boolean) { this.el.style.display = v ? 'block' : 'none'; }
+  refreshBirdCards() { this.notifyBirdCards(); }
+  private notifyBirdCards() {
+    if (!this.onBirdCards) return;
+    const canvases: Record<string, HTMLCanvasElement> = {};
+    this.el.querySelectorAll<HTMLCanvasElement>('canvas.bird-3d').forEach(c => {
+      canvases[c.dataset.bird!] = c;
+    });
+    this.onBirdCards(canvases);
+  }
   private renderBirds() {
     const wrap = this.el.querySelector('#bird-cards')!;
     wrap.innerHTML = '';
@@ -61,21 +124,24 @@ export class Menu {
       const headC = hex(sp.colors.head), beakC = hex(sp.colors.beak);
       const bellyC = hex(sp.colors.belly), legC = hex(sp.colors.leg);
       const eyeC = hex(sp.colors.eye), tailC = hex(sp.colors.tail);
-      // Silhueta fofa de perfil, igual ao modelo novo: corpo gordinho,
-      // cabeça grande, asa dobrada sobre o flanco e pezinhos.
+      // Silhueta fofa de perfil: reserva enquanto o modelo 3D não
+      // carrega (o canvas 3D animado cobre ela quando está pronto).
       const beakTip = sp.id === 'pombo' ? 106 : 112;
       card.innerHTML = `
-        <svg viewBox="0 0 120 54" class="bird-svg" aria-hidden="true">
-          <path d="M10 38 L34 29 L36 42 L14 45Z" fill="${tailC}" stroke="#40586b" stroke-width="1.5"/>
-          <ellipse cx="58" cy="32" rx="27" ry="15" fill="${bodyC}" stroke="#40586b" stroke-width="1.5" transform="rotate(-7 58 32)"/>
-          <ellipse cx="64" cy="38" rx="17" ry="9" fill="${bellyC}"/>
-          <path d="M38 24 Q64 14 80 29 Q62 43 42 39 Q34 31 38 24Z" fill="${covertC}" stroke="#40586b" stroke-width="1.4"/>
-          <circle cx="85" cy="19" r="11.5" fill="${headC}" stroke="#40586b" stroke-width="1.5"/>
-          <path d="M95 16 L${beakTip} 20 L95 24Z" fill="${beakC}" stroke="#40586b" stroke-width="1"/>
-          <circle cx="88" cy="17" r="2.4" fill="${eyeC}"/>
-          <circle cx="88.8" cy="16.2" r="0.8" fill="#fff"/>
-          <path d="M56 46 L56 51 M52 51 L60 51 M68 46 L68 51 M64 51 L72 51" stroke="${legC}" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+        <span class="bird-stage">
+          <canvas class="bird-3d" data-bird="${sp.id}" width="360" height="240" aria-hidden="true"></canvas>
+          <svg viewBox="0 0 120 54" class="bird-svg" aria-hidden="true">
+            <path d="M10 38 L34 29 L36 42 L14 45Z" fill="${tailC}" stroke="#40586b" stroke-width="1.5"/>
+            <ellipse cx="58" cy="32" rx="27" ry="15" fill="${bodyC}" stroke="#40586b" stroke-width="1.5" transform="rotate(-7 58 32)"/>
+            <ellipse cx="64" cy="38" rx="17" ry="9" fill="${bellyC}"/>
+            <path d="M38 24 Q64 14 80 29 Q62 43 42 39 Q34 31 38 24Z" fill="${covertC}" stroke="#40586b" stroke-width="1.4"/>
+            <circle cx="85" cy="19" r="11.5" fill="${headC}" stroke="#40586b" stroke-width="1.5"/>
+            <path d="M95 16 L${beakTip} 20 L95 24Z" fill="${beakC}" stroke="#40586b" stroke-width="1"/>
+            <circle cx="88" cy="17" r="2.4" fill="${eyeC}"/>
+            <circle cx="88.8" cy="16.2" r="0.8" fill="#fff"/>
+            <path d="M56 46 L56 51 M52 51 L60 51 M68 46 L68 51 M64 51 L72 51" stroke="${legC}" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </span>
         <strong>${sp.name}</strong>
         <span class="tagline">${sp.tagline}</span>
         ${STAT_LABELS.map(([k, label]) => `
@@ -83,6 +149,7 @@ export class Menu {
       card.addEventListener('click', () => { this.selection.birdId = sp.id; this.renderBirds(); });
       wrap.appendChild(card);
     }
+    this.notifyBirdCards();
   }
   private renderCities() {
     const wrap = this.el.querySelector('#city-cards')!;

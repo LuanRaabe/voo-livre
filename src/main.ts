@@ -192,7 +192,10 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   return manifest;
 }, () => openDebug('menu'), {
   birdId: save.data.birdId, patternId: save.data.cityKey.split(':')[0],
-}, () => downloadSave());
+}, () => downloadSave(), raw => {
+  // Importar save: mesma leitura tolerante; inválido não muda nada.
+  return save.applyImport(raw) ? save.data : null;
+});
 // Exportar save: baixa um JSON com todos os dados (sem criptografia).
 function downloadSave() {
   const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });

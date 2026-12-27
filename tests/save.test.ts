@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Save, parseSaveData, exportSaveJson, SAVE_STORAGE_KEY, defaultSaveData, StorageLike } from '../src/core/save';
+import { Save, parseSaveData, exportSaveJson, importSaveJson, SAVE_STORAGE_KEY, defaultSaveData, StorageLike } from '../src/core/save';
 
 class MemoryStorage implements StorageLike {
   items = new Map<string, string>();
@@ -70,6 +70,44 @@ describe('Save no navegador', () => {
     expect(parsed.cityKey).toBe('centro:asa-31');
     expect(parsed.progress['centro:asa-31']).toEqual({ bestScore: 210, meals: 6, poopHits: 9, flights: 3 });
     expect(parseSaveData(json)).toEqual(save.data);
+  });
+
+  test('importa JSON exportado e usa a mesma leitura tolerante', () => {
+    const raw = JSON.stringify({
+      version: 1, birdId: 'andorinha', cityKey: 'orla:s1',
+      progress: { 'orla:s1': { bestScore: 80, meals: 2, poopHits: -1, flights: 3.7 } },
+    });
+    const data = importSaveJson(raw)!;
+    expect(data.birdId).toBe('andorinha');
+    expect(data.cityKey).toBe('orla:s1');
+    expect(data.progress['orla:s1']).toEqual({ bestScore: 80, meals: 2, poopHits: 0, flights: 3 });
+  });
+
+  test('importação inválida não muda o save atual', () => {
+    const storage = new MemoryStorage();
+    const save = new Save(storage);
+    save.data.birdId = 'sabiá';
+    save.progressFor('orla:s1').bestScore = 42;
+    expect(save.persist()).toBe(true);
+    for (const bad of ['{quebrado', '[]', JSON.stringify({ version: 9, birdId: 'x' }), '']) {
+      expect(importSaveJson(bad)).toBeNull();
+      expect(save.applyImport(bad)).toBe(false);
+    }
+    expect(save.data.birdId).toBe('sabiá');
+    expect(save.data.progress['orla:s1'].bestScore).toBe(42);
+  });
+
+  test('applyImport grava no armazenamento', () => {
+    const storage = new MemoryStorage();
+    const save = new Save(storage);
+    const raw = exportSaveJson({
+      version: 1, birdId: 'pombo', cityKey: 'centro:asa-31',
+      progress: { 'centro:asa-31': { bestScore: 90, meals: 1, poopHits: 2, flights: 4 } },
+    });
+    expect(save.applyImport(raw)).toBe(true);
+    const reloaded = new Save(storage);
+    expect(reloaded.data).toEqual(save.data);
+    expect(reloaded.data.progress['centro:asa-31'].bestScore).toBe(90);
   });
 
   test('armazenamento indisponível ou com erro não quebra o jogo', () => {

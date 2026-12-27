@@ -52,6 +52,18 @@ export function exportSaveJson(data: SaveData): string {
   return JSON.stringify(data, null, 2);
 }
 
+// Leitura de um save importado: exige JSON de objeto com a versão
+// conhecida; os campos passam pela mesma leitura tolerante do save do
+// navegador. Devolve null se o texto não for um save válido.
+export function importSaveJson(raw: string): SaveData | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  if ((parsed as any).version !== 1) return null;
+  return parseSaveData(raw);
+}
+
 function defaultStorage(): StorageLike | null {
   try {
     if (typeof localStorage !== 'undefined') return localStorage;
@@ -69,6 +81,15 @@ export class Save {
   progressFor(cityKey: string): CityProgress {
     if (!this.data.progress[cityKey]) this.data.progress[cityKey] = { bestScore: 0, meals: 0, poopHits: 0, flights: 0 };
     return this.data.progress[cityKey];
+  }
+  // Aplica um save importado; se o texto for inválido, o save atual
+  // fica intacto. Devolve false nesse caso.
+  applyImport(raw: string): boolean {
+    const data = importSaveJson(raw);
+    if (!data) return false;
+    this.data = data;
+    this.persist();
+    return true;
   }
   // Grava o estado atual; devolve false se não houver armazenamento ou
   // a gravação falhar, sem interromper a partida.

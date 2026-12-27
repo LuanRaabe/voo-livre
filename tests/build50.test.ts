@@ -191,7 +191,7 @@ describe('tutorial fora do analógico (build 50)', () => {
     // Causa raiz: abrir como block encostava o cartão à esquerda.
     expect(src('src/ui/tutorial.ts')).toContain("this.el.style.display = 'flex'");
   });
-  test('build 51', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 51');
+  test('build 53', () => {
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 53');
   });
 });

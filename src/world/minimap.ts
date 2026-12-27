@@ -60,15 +60,47 @@ export function clampMapZoom(z: number): number {
   return Math.max(MAP_ZOOM_MIN, Math.min(MAP_ZOOM_MAX, z));
 }
 
+// Janela do mapa base que o minimapa recorta por frame (build 47):
+// quadrado ao redor do pássaro grande o bastante pra cobrir o círculo
+// visível em qualquer rotação (lado = diagonal do círculo + margem),
+// em vez de desenhar a cidade inteira girada (922x922 px) a cada
+// redraw. sx/sy/dx/dy são fracionários de propósito: arredondar pra
+// célula/pixel faria o mapa andar em trancos de 4 m; com offset
+// sub-pixel o blit desliza liso junto com o voo. Perto da borda a
+// janela trava dentro do mapa e o dx/dy compensa, sem mudar a
+// correspondência célula -> pixel.
+export function minimapWindow(
+  sizeCells: number, cellSize: number, player: { x: number; z: number }, pxPerMeter: number,
+): { sx: number; sy: number; sw: number; sh: number; dx: number; dy: number; dw: number; dh: number } {
+  const win = Math.min(sizeCells, Math.ceil((MINIMAP_VIEW_RADIUS * 2 * Math.SQRT2) / cellSize) + 2);
+  const pcx = player.x / cellSize + sizeCells / 2; // pássaro em células
+  const pcz = player.z / cellSize + sizeCells / 2;
+  const sx = Math.max(0, Math.min(sizeCells - win, pcx - win / 2));
+  const sy = Math.max(0, Math.min(sizeCells - win, pcz - win / 2));
+  const cellPx = cellSize * pxPerMeter;
+  return {
+    sx, sy, sw: win, sh: win,
+    dx: (sx - pcx) * cellPx, dy: (sy - pcz) * cellPx,
+    dw: win * cellPx, dh: win * cellPx,
+  };
+}
+
+const ctxCache = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+
 // Minimapa em jogo: pedaço do mapa ao redor do pássaro, girando com o
 // rumo dele (o pombo aponta sempre pra cima). POIs entram como pontos.
+// Desenhado a cada frame do render (build 47), com a mesma posição
+// interpolada do pássaro/câmera — custo é um blit recortado de
+// ~278x278 px do mapa pré-renderizado, sem throttle.
 export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, player: MapPlayer) {
-  const g = canvas.getContext('2d');
-  if (!g) return;
+  let g = ctxCache.get(canvas);
+  if (!g) {
+    g = canvas.getContext('2d') ?? undefined;
+    if (!g) return;
+    ctxCache.set(canvas, g);
+  }
   const size = canvas.width, half = size / 2;
-  const N = manifest.size, CS = manifest.cellSize, world = N * CS;
   const scale = half / MINIMAP_VIEW_RADIUS; // px por metro
-  const base = baseMap(manifest);
 
   g.save();
   g.beginPath(); g.arc(half, half, half - 1, 0, Math.PI * 2); g.clip();
@@ -76,22 +108,24 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
 
   // No referencial girado, mundo +x/+z viram +x/+y do canvas; a rotação
   // (heading + PI) leva o avanço do pássaro pra cima da tela.
+  const w = minimapWindow(manifest.size, manifest.cellSize, player, scale);
   g.save();
   g.translate(half, half);
   g.rotate(Math.PI + player.heading);
   g.imageSmoothingEnabled = true;
-  const offX = -(player.x / CS + N / 2) * CS * scale;
-  const offZ = -(player.z / CS + N / 2) * CS * scale;
-  g.drawImage(base, offX, offZ, world * scale, world * scale);
+  g.drawImage(baseMap(manifest), w.sx, w.sy, w.sw, w.sh, w.dx, w.dy, w.dw, w.dh);
   g.restore();
 
   g.fillStyle = '#e63946';
   g.strokeStyle = '#fff';
   g.lineWidth = 1.5;
+  const c = Math.cos(player.heading), s = Math.sin(player.heading);
   for (const poi of manifest.pois) {
-    const p = minimapProject(player.x, player.z, player.heading, poi.x, poi.z, scale, half);
-    if (Math.hypot(p.x - half, p.y - half) > half - 5) continue;
-    g.beginPath(); g.arc(p.x, p.y, Math.max(2.2, size * 0.017), 0, Math.PI * 2);
+    const ddx = poi.x - player.x, ddz = poi.z - player.z;
+    const px = half + scale * (-c * ddx + s * ddz);
+    const py = half + scale * (-s * ddx - c * ddz);
+    if (Math.hypot(px - half, py - half) > half - 5) continue;
+    g.beginPath(); g.arc(px, py, Math.max(2.2, size * 0.017), 0, Math.PI * 2);
     g.fill(); g.stroke();
   }
 

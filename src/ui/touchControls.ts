@@ -1,18 +1,28 @@
-// Celular: joystick virtual + botões (paisagem é o ideal, retrato funciona).
+// Celular (build 48): layout pensado pra paisagem (widescreen) —
+// polegares nos cantos inferiores, centro livre pra câmera
+// (arrastar/pinça). Analógico esquerdo vira + pitch; botão grande
+// BATER ASAS no canto inferior direito, Cocô menor ao lado e Pouso
+// acima dele. Em retrato o mesmo arranjo funciona (só mais
+// apertado); o jogo sugere girar. Sem botão de mergulho: bico pra
+// baixo no analógico já acelera muito (física nova). Com controle
+// conectado os botões somem; desconectou, voltam.
 import type { Input } from '../core/input';
 export class TouchControls {
   el: HTMLElement;
-  constructor(parent: HTMLElement, private input: Input, private onPoop: () => void, private onLand: () => void) {
+  private visible = false;
+  private padConnected = false;
+  constructor(parent: HTMLElement, private input: Input, private onPoop: () => void, private onLand: () => void,
+              private onPeck: () => void = () => {}) {
     this.el = document.createElement('div');
     this.el.id = 'touch-controls';
     this.el.innerHTML = `
-      <div id="joystick"><div id="joy-knob"></div></div>
+      <div id="joystick" aria-label="Analógico: virar e subir ou mergulhar"><div id="joy-knob"></div></div>
       <div id="touch-buttons">
-        <button id="btn-dive" aria-label="Mergulho">▼</button>
-        <button id="btn-poop" aria-label="Cocô">Cocô</button>
         <button id="btn-land" aria-label="Pousar ou decolar">Pouso</button>
-        <button id="btn-flap" aria-label="Bater asas">Asa</button>
-      </div>`;
+        <button id="btn-poop" aria-label="Cocô">Cocô</button>
+        <button id="btn-flap" aria-label="Bater asas (segurar)">Bater asas</button>
+      </div>
+      <button id="btn-peck" aria-label="Ciscar na grama ou na terra">Ciscar</button>`;
     parent.appendChild(this.el);
     const joy = this.el.querySelector('#joystick') as HTMLElement;
     const knob = this.el.querySelector('#joy-knob') as HTMLElement;
@@ -40,12 +50,24 @@ export class TouchControls {
       b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
     };
     hold('#btn-flap', v => this.input.touchFlap = v);
-    hold('#btn-dive', v => this.input.touchDive = v);
     (this.el.querySelector('#btn-poop') as HTMLElement).addEventListener('pointerdown', e => { e.preventDefault(); this.onPoop(); });
     (this.el.querySelector('#btn-land') as HTMLElement).addEventListener('pointerdown', e => { e.preventDefault(); this.onLand(); });
+    (this.el.querySelector('#btn-peck') as HTMLElement).addEventListener('pointerdown', e => { e.preventDefault(); this.onPeck(); });
   }
-  setVisible(v: boolean) {
+  setVisible(v: boolean) { this.visible = v; this.apply(); }
+  // Ciscar só aparece pousado na grama/terra (build 49).
+  setPeckVisible(v: boolean) {
+    const b = this.el.querySelector('#btn-peck') as HTMLElement;
+    const show = v ? 'block' : 'none';
+    if (b.style.display !== show) b.style.display = show;
+  }
+  setGamepadConnected(v: boolean) { this.padConnected = v; this.apply(); }
+  private apply() {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 860;
-    this.el.style.display = v && isTouch ? 'block' : 'none';
+    const show = this.visible && isTouch && !this.padConnected;
+    this.el.style.display = show ? 'block' : 'none';
+    if (!show) { // some no meio do toque: não deixa asa/joystick presos
+      this.input.touchFlap = false; this.input.joyX = 0; this.input.joyY = 0;
+    }
   }
 }

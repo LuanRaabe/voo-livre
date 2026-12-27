@@ -232,20 +232,25 @@ describe('props sólidos', () => {
     const chair = newFlight(49.35, STAND_HEIGHT, 15.26, 0);   // cadeira bloqueia andando
     expect(collision.resolve(chair, 0.34)).toBe(true);
   });
-  test('palmeira gerada: tronco curvo sólido e copa pousável', () => {
+  test('palmeira gerada: tronco curvo sólido, copa sem colisão (build 49)', () => {
     // Seed 0 inclina pra -x: base em (80,64), meio do tronco ~79,58.
     const base = newFlight(79.4, 1.5, 64, Math.PI / 2);
     expect(collision.resolve(base, 0.34)).toBe(true);
     const mid = newFlight(79.58, 4, 64, Math.PI / 2);
     expect(collision.resolve(mid, 0.34)).toBe(true);
-    expect(collision.surfaceAt(79.75, 64, 9)).toBeCloseTo(6.25, 5); // copa
+    // Copa atravessável: superfície é o topo do tronco, não 6,25.
+    expect(collision.surfaceAt(79.75, 64, 9)).toBeLessThan(6.25);
+    const inCanopy = newFlight(81.5, 5.5, 64, Math.PI / 2);   // dentro das folhas
+    expect(collision.resolve(inCanopy, 0.34)).toBe(false);
     const under = newFlight(81.5, STAND_HEIGHT, 64, 0);       // sob a copa, longe do tronco
     expect(collision.resolve(under, 0.34)).toBe(false);
   });
-  test('árvore e poste têm tronco sólido; banco também', () => {
+  test('árvore e poste têm tronco sólido; copa da árvore não colide (build 49)', () => {
     const trunk = newFlight(79.4, 1.5, 16, Math.PI / 2);
     expect(collision.resolve(trunk, 0.34)).toBe(true);
-    expect(collision.surfaceAt(80, 16, 9)).toBeGreaterThan(5); // copa é poleiro
+    const inCanopy = newFlight(81.2, 5.2, 16, Math.PI / 2);   // dentro da copa
+    expect(collision.resolve(inCanopy, 0.34)).toBe(false);
+    expect(collision.surfaceAt(80, 16, 9)).toBeCloseTo(3.8, 5); // topo do tronco
     const pole = newFlight(15.5, 3, 64, Math.PI / 2);
     expect(collision.resolve(pole, 0.34)).toBe(true);
     expect(collision.surfaceAt(32, 32, 3)).toBeCloseTo(1.05, 5); // banco do JSON

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { generateCity } from '../src/world/generator';
 import { FAR_GROUND_COLORS, farBoxes, silhouetteColor } from '../src/world/farCity';
 import { ChunkStreamer } from '../src/world/chunkStreamer';
+import { CONFIG } from '../src/config';
 import type { ChunkData } from '../src/world/cityTypes';
 
 describe('silhueta distante (build 43)', () => {
@@ -40,6 +41,17 @@ describe('silhueta distante (build 43)', () => {
 
   test('FAR_GROUND_COLORS cobre todos os tipos de célula', () => {
     for (const c of 'CVSXPAIME') expect(typeof FAR_GROUND_COLORS[c]).toBe('string');
+  });
+
+  test('chão distante é cinza neutro (sem verde de grama) e a névoa fecha antes da borda do mundo', () => {
+    for (const c of 'CVSXPAIME') {
+      const hex = FAR_GROUND_COLORS[c];
+      expect(/^#[0-9a-f]{6}$/.test(hex)).toBe(true);
+      const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(20);
+    }
+    expect(CONFIG.fogFar).toBeLessThanOrEqual(768);
+    expect(CONFIG.fogNear).toBeLessThan(CONFIG.fogFar);
   });
 
   test('streamer pré-lê todos os chunks do cache (sem fetch extra no raio)', async () => {

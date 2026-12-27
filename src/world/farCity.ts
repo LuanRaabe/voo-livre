@@ -7,11 +7,12 @@
 import { CONFIG, WORLD_SIZE } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 
-// Cores apagadas do chão distante (sem textura de célula, só a mancha
-// do tipo de quadra); cinza pro predominante, azul acinzentado pro mar.
+// Cores do chão distante (sem textura de célula, só a mancha do tipo de
+// quadra): cinzas neutros, sem verde de grama nem areia berrante, pra
+// fora do raio 3D ler como massa cinza dentro da névoa (build 44).
 export const FAR_GROUND_COLORS: Record<string, string> = {
-  C: '#8f979d', V: '#6f777e', S: '#a4aaaf', X: '#b8bdc1',
-  P: '#8b978d', A: '#b6b0a2', I: '#9a958f', M: '#7c9db1', E: '#a19d96',
+  C: '#8f979d', V: '#878e94', S: '#9aa0a5', X: '#a3a8ac',
+  P: '#929896', A: '#a09e99', I: '#97928d', M: '#8a949b', E: '#9b9893',
 };
 
 // Cinza da silhueta: cor da névoa puxada um pouco pro cinza escuro,

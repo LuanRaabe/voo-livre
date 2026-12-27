@@ -7,8 +7,8 @@ export const CONFIG = {
   buildBudgetMs: 4,      // orçamento de montagem de chunk por frame
   maxPixelRatio: 1.5,
   fixedStep: 1 / 60,
-  fogNear: 300,
-  fogFar: 1080,
+  fogNear: 200,
+  fogFar: 740, // névoa fecha antes da borda do mundo (768 m do centro): sem chão vazio visível
   npcRadius: 190,
   foodRadarRange: 420,
   prefetchConcurrency: 8, // chunks pré-lidos em paralelo (mapa inteiro em memória)

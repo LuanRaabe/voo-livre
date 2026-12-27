@@ -12,11 +12,19 @@ jobs:
     name: Verificar, buildar e publicar release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Repo SHA-256 (hash de 64 hex): o actions/checkout nao busca
+      # refs sha256 ("couldn't find remote ref <sha>"), entao o
+      # checkout e manual. Repo publico: fetch sem token.
+      - name: Checkout (repo SHA-256)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "${{ github.ref }}"
+          git checkout FETCH_HEAD
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.4
 
       - name: Conferir versão do package.json com a tag
         run: |

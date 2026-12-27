@@ -12,6 +12,18 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 53 — referências Hunyuan da galinha e do dragão (cota
+bloqueou a geração).** Luan pediu refazer as duas criaturas pelo
+Hunyuan3D, como pombo/corvo/gaivota. Referências 3/4 novas no mesmo
+estilo facetado das aves em `referencias/galinha-referencia.png.b64`
+e `referencias/dragao-referencia.png.b64` (manifesto atualizado).
+Tentativa de geração no Hunyuan3D-2.1 (Hugging Face, Gen Shape) em
+2026-12-27: **cota ZeroGPU estourada** — 90 s pedidos contra 70 s
+restantes na sessão anônima, liberação em ~22 h. Sem PRO: os modelos
+procedurais da build 52 ficam como estão até a cota liberar (ou
+gerar logado na conta gratuita); aí entram pelo mesmo pipeline
+(limpeza, ~2.850 tri, atlas-paleta, skin 9/11 ossos, LOD, debug).
+
 **Build 52 — criaturas novas no debug (candidata a v1.19.0, minor:
 conteúdo novo).** Galinha bem rechonchuda de asinhas curtas (corpo
 ovo, crista/barbela vermelhas, rabo empinado; skin de 9 ossos como

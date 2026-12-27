@@ -16,7 +16,12 @@ paleta 256² e AO em `COLOR_0`, listados em `src/assets/glbAssets.ts` (`ASSET_NA
   `dragao` + LODs — procedurais no pipeline do carro
   (`tools/assets-pipeline/criaturas.py`), skin própria (9/11 ossos),
   animações por código em `src/birds/creatureModel.ts`. Ainda não
-  são jogáveis.
+  são jogáveis. **Refazer pelo Hunyuan3D-2.1** (pedido do Luan,
+  build 53): referências 3/4 prontas em
+  `referencias/galinha-referencia.png.b64` e
+  `referencias/dragao-referencia.png.b64`; geração barrada pela cota
+  ZeroGPU em 2026-12-27 (90 s pedidos × 70 s restantes, anônimo) —
+  procedural fica até liberar, sem PRO.
 - **Estruturas e props (todos em GLB, nenhum procedural de modelo):** `barraca`,
   `palmeira`, `guarda-sol`, `arvore`, `banco`, `poste`, `predio` (kit térreo +
   andares + topo), `pier` (deck + guarda-corpo separados) e os LODs

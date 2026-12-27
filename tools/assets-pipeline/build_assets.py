@@ -51,8 +51,8 @@ BEFORE = {
     'pier': {'tris': 0, 'embeddedChars': 0},
     'pizza': {'tris': 0, 'embeddedChars': 0},
     'comida-praia': {'tris': 0, 'embeddedChars': 0},
-    'galinha': {'tris': 0, 'embeddedChars': 0},
-    'dragao': {'tris': 0, 'embeddedChars': 0},
+    'galinha': {'tris': 10000, 'embeddedChars': 0},
+    'dragao': {'tris': 10000, 'embeddedChars': 0},
 }
 
 
@@ -263,7 +263,7 @@ def main():
         metrics[name + '-lod'] = info
         print(name + '-lod', info)
 
-    # build 52: criaturas novas (galinha/dragao, so debug)
+    # build 54: criaturas novas Hunyuan (galinha/dragao, so debug)
     for name, builder in criaturas.BUILDERS.items():
         for lod in (False, True):
             asset = name + ('-lod' if lod else '')

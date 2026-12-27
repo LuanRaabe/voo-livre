@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Folha de comparação das criaturas (build 52): galinha e dragão
+"""Folha de comparação das criaturas (build 54): galinha e dragão
 lado a lado com pombo/corvo/gaivota na MESMA escala (provar a
 mesma família visual), poses das animações do debug e variantes
 de cor. Rasterizador simples (painter + lambert), sem GPU, no
@@ -95,8 +95,8 @@ def _rot(axis, deg):
 
 
 def pose_positions(model, rotations):
-    """rotations: {osso: [(eixo, graus), ...]} — skin rígida pelo
-    osso dominante (criaturas têm peso 1 por parte)."""
+    """rotations: {osso: [(eixo, graus), ...]} — skinning pelos
+    pesos do GLB, como no jogo."""
     gltf = model['gltf']
     nodes = gltf['nodes']
     parents = {}
@@ -126,15 +126,20 @@ def pose_positions(model, rotations):
         skin.append(world(node_idx, True) @ np.linalg.inv(
             world(node_idx, False)))
     pos = model['pos']
-    dom = model['joints'][np.arange(len(pos)),
-                          np.argmax(model['weights'], axis=1)].astype(int)
-    out = pos.copy()
-    for j, m in enumerate(skin):
-        mask = dom == j
-        if mask.any():
-            hom = np.concatenate([pos[mask], np.ones((mask.sum(), 1))],
-                                 axis=1)
-            out[mask] = (m @ hom.T).T[:, :3]
+    # skinning com os pesos completos (build 54: pesos harmônicos
+    # suaves; só o osso dominante rasgaria as juntas na folha)
+    hom = np.concatenate([pos, np.ones((len(pos), 1))], axis=1)
+    joints = model['joints'].astype(int)
+    weights = model['weights']
+    weights = weights / np.maximum(weights.sum(axis=1, keepdims=True),
+                                   1e-9)
+    out = np.zeros_like(pos)
+    for k in range(4):
+        for j, m in enumerate(skin):
+            mask = joints[:, k] == j
+            if mask.any():
+                out[mask] += weights[mask, k:k + 1] * \
+                    (m @ hom[mask].T).T[:, :3]
     return out
 
 
@@ -196,7 +201,7 @@ def main():
     img = Image.new('RGB', (W, H), (233, 239, 243))
     draw = ImageDraw.Draw(img)
     title_f, label_f, small_f = font(34), font(25), font(20)
-    draw.text((36, 22), 'Voo Livre — criaturas novas (build 52)',
+    draw.text((36, 22), 'Voo Livre — criaturas novas (build 54, Hunyuan3D)',
               fill=(23, 48, 66), font=title_f)
     draw.text((36, 66), 'mesma escala · mesma família visual · '
               'só menu de debug, pra aprovação',
@@ -218,7 +223,7 @@ def main():
         pos[:, 1] -= pos[:, 1].min()
         cell = (xs[i], 140, xs[i + 1], 520)
         render_cell(draw, cell, pos, m['tris'], face_colors(m), 320)
-        draw.text((cell[0] + (120 if i == 4 else 12), 496), label, fill=(23, 48, 66),
+        draw.text((cell[0] + (215 if i == 4 else 12), 496), label, fill=(23, 48, 66),
                   font=label_f)
     # régua de altura 0,5 m
     draw.line([W - 60, 486, W - 60, 486 - 160], fill=(23, 48, 66),
@@ -231,18 +236,18 @@ def main():
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
     poses = [
         ('galinha', 'Galinha ciscando',
-         {'head': [(X, 58)], 'body': [(X, 10)], 'tail': [(X, -14)],
-          'legR': [(X, 30)]}, 0),
+         {'head': [(X, 55)], 'body': [(X, 13)], 'tail': [(X, 18)],
+          'legR': [(X, 50)]}, 0),
         ('galinha', 'Galinha batendo asinhas',
-         {'wingRInner': [(Z, 58)], 'wingROuter': [(Z, 38)],
-          'wingLInner': [(Z, -58)], 'wingLOuter': [(Z, -38)],
+         {'wingRInner': [(Z, 68)], 'wingROuter': [(Z, 42)],
+          'wingLInner': [(Z, -68)], 'wingLOuter': [(Z, -42)],
           'head': [(X, -12)], 'legR': [(X, 18)], 'legL': [(X, 18)]},
          0.14),
         ('dragao', 'Dragão andando',
-         {'legFR': [(X, -28)], 'legBL': [(X, -28)],
-          'legFL': [(X, 28)], 'legBR': [(X, 28)],
-          'wingRInner': [(Z, -40)], 'wingROuter': [(Z, -22)],
-          'wingLInner': [(Z, 40)], 'wingLOuter': [(Z, 22)],
+         {'legFR': [(X, -32)], 'legBL': [(X, -32)],
+          'legFL': [(X, 32)], 'legBR': [(X, 32)],
+          'wingRInner': [(Z, -26)], 'wingROuter': [(Z, -17)],
+          'wingLInner': [(Z, 26)], 'wingLOuter': [(Z, 17)],
           'tail': [(Y, 12)], 'head': [(X, 6)]}, 0),
         ('dragao', 'Dragão planando',
          {'wingRInner': [(Z, 6)], 'wingROuter': [(Z, 16)],

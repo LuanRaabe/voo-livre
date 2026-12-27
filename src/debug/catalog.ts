@@ -104,7 +104,7 @@ const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
   ];
 });
 
-// Build 52: criaturas novas pra aprovação visual — só no debug,
+// Build 54: criaturas novas pra aprovação visual — só no debug,
 // ainda não são jogáveis (não entram em SPECIES/menu).
 const creatureModels: DebugModel[] = ([
   {
@@ -124,8 +124,8 @@ const creatureModels: DebugModel[] = ([
   const variants = CREATURE_VARIANTS[c.id].map((v, i) => ({
     id: String(i), name: v.name, color: v.color,
   }));
-  const origin = 'GLB procedural no pipeline do carro + animação ' +
-    'por código (build 52)';
+  const origin = 'GLB Hunyuan3D decimado no pipeline das aves + ' +
+    'animação por código (build 54)';
   return [
     {
       id: c.id, name: c.name, group: 'Criaturas novas',
@@ -140,7 +140,7 @@ const creatureModels: DebugModel[] = ([
       group: 'Criaturas novas',
       origin, kind: 'creature' as const, sourceId: c.id,
       assetId: c.id + '-lod', lod: true,
-      note: 'Versão leve do mesmo builder, mesma skin e ' +
+      note: 'Versão leve do mesmo modelo, mesma skin e ' +
         'animações. ' + metricsNote(c.id + '-lod'),
       animations, variants,
     },

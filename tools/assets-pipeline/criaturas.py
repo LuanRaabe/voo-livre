@@ -1,480 +1,645 @@
 #!/usr/bin/env python3
-"""Criaturas novas (build 52): galinha rechonchuda de asinhas curtas
-e dragãozinho quadrúpede de asas bem largas, na identidade do jogo
-(low-poly fofo, cores chapadas, atlas-paleta 256², AO assado em
-COLOR_0, 1 material, GLB fonte única debug+jogo).
+"""Criaturas novas (build 54): galinha rechonchuda de asinhas
+curtas e dragãozinho quadrúpede de asas bem largas, refeitos pelo
+Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem textura) a partir das
+referências 3/4 da build 53 — mesma rota das aves, substituindo
+os procedurais da build 52.
 
-Rota de geração: procedural no pipeline do carro (glblib), como os
-props aprovados — sem gastar o último rig grátis do AFK nem depender
-de cota do Hunyuan. Skin própria por criatura (galinha: os mesmos
-9 ossos das aves; dragão: 11 ossos quadrúpede), pesos rígidos por
-parte com raízes embutidas no corpo (junta limpa, sem membrana).
-Animação por código em src/birds/creatureModel.ts, como as aves.
-Entram só no menu de debug pra aprovação visual — não são jogáveis
-ainda (espécies/menu intactos).
+Pipeline (o mesmo das aves, organic.py): limpeza da malha crua
+(solda de vértices, degenerados, cascas soltas, espinhos),
+skin própria por pesos harmônicos a partir de sementes
+geométricas (galinha 9 ossos como as aves; dragão 11, quatro
+patas), pose de repouso canônica (asinha dobrada no flanco;
+asa do dragão aberta na horizontal, como o repouso das aves —
+a geração entrega a galinha de asinhas abertas e o dragão de
+asas erguidas), decimação por cluster com partição por osso
+dominante até ~2.800 tri (LOD ~1.100), pintura por classe
+geométrica em atlas-paleta 256² de cores chapadas com 3
+variantes, AO assado em COLOR_0, 1 material, GLB fonte única
+debug+jogo. Animação por código em src/birds/creatureModel.ts,
+como as aves. Entram só no menu de debug pra aprovação visual —
+não são jogáveis ainda (espécies/menu intactos).
+
+Originais do Hunyuan versionados em
+referencias/{galinha,dragao}-hunyuan.glb.b64 (+ MANIFESTO.json);
+é deles que este script regenera, sem depender de cota/login.
 
 Uso: python3 tools/assets-pipeline/criaturas.py
 Escreve assets/{galinha,dragao}{,-lod}.glb, as cópias versionadas
-referencias/*.glb.gz.b64 e imprime as métricas (assetMetrics.ts).
+referencias/*.glb.gz.b64 e imprime as métricas (assetMetrics.ts
+é atualizado pelo build_assets.py, que importa BUILDERS).
 """
 import base64
 import gzip
 import json
 import math
+import struct
 from pathlib import Path
 
-from glblib import Atlas, GlbWriter, Mesh, rot_matrix
+import numpy as np
+
+from glblib import Atlas, GlbWriter
+from organic import decimate_to, smooth_normals, top4_weights
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / 'assets'
 REF = ROOT / 'referencias'
 BUDGET = 2850        # mesmo orçamento das aves (~2,8k tri)
 LOD_BUDGET = 1200
+TARGET = 2800        # alvo da decimação (tolerância de 3% do organic)
+LOD_TARGET = 1100
+BUILD = 54
 
 
-def _norm(v):
-    length = math.hypot(*v) or 1.0
-    return tuple(x / length for x in v)
+# ------------------------------------------------------------------
+# Leitura e limpeza da malha crua do Hunyuan
+# ------------------------------------------------------------------
+def load_original(name):
+    """GLB original versionado em referencias/ (base64)."""
+    raw = base64.b64decode(
+        (REF / f'{name}-hunyuan.glb.b64').read_text())
+    json_len = struct.unpack('<I', raw[12:16])[0]
+    gltf = json.loads(raw[20:20 + json_len])
+    bin_start = 20 + json_len + 8
+
+    def accessor(idx):
+        acc = gltf['accessors'][idx]
+        view = gltf['bufferViews'][acc['bufferView']]
+        comps = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[acc['type']]
+        dtype = {5126: '<f4', 5125: '<u4', 5123: '<u2'}[
+            acc['componentType']]
+        start = bin_start + view.get('byteOffset', 0) \
+            + acc.get('byteOffset', 0)
+        return np.frombuffer(raw, dtype=dtype,
+                             count=acc['count'] * comps,
+                             offset=start).reshape(acc['count'], comps)
+
+    prim = gltf['meshes'][0]['primitives'][0]
+    pos = accessor(prim['attributes']['POSITION']).astype(float)
+    tris = accessor(prim['indices']).ravel().reshape(-1, 3).astype(int)
+    return pos, tris
 
 
-def _cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0])
+def _edges(tris):
+    edges = set()
+    for a, b, c in tris:
+        for x, y in ((a, b), (b, c), (c, a)):
+            edges.add(tuple(sorted((int(x), int(y)))))
+    return np.array(sorted(edges))
 
 
-class Part(Mesh):
-    """Uma parte rígida de um osso: primitivas do glblib + cone
-    direcionado e polígono extrudado (crista, membrana, seta)."""
+def cleanup(pos, tris):
+    """Solda vértices duplicados, remove triângulos degenerados,
+    fica com a maior casca e apara espinhos (vértice muito longe
+    do centroide dos vizinhos volta metade do caminho)."""
+    key = np.round(pos / 1e-5).astype(np.int64)
+    _, first, inverse = np.unique(key, axis=0, return_index=True,
+                                   return_inverse=True)
+    pos = pos[first]
+    tris = inverse[tris]
+    keep = ((tris[:, 0] != tris[:, 1]) & (tris[:, 1] != tris[:, 2])
+            & (tris[:, 0] != tris[:, 2]))
+    tris = tris[keep]
+    # maior componente conexa (cascas soltas fora)
+    parent = list(range(len(pos)))
 
-    def __init__(self, lod=False, ao_top=0.6):
-        super().__init__(ao_base=0.70, ao_top=ao_top)
-        self.lod = lod
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
 
-    def _seg(self, seg, rings):
-        # orçamento das aves (~2,8k tri): esfera cheia nasce com
-        # seg-2/rings-2 do pedido; LOD corta de verdade (< metade).
-        if self.lod:
-            return max(5, seg - 6), max(4, rings - 4)
-        return max(5, seg - 2), max(4, rings - 2)
-
-    def ell(self, center, radii, uv, seg=10, rings=8, rot=None, ao=1.0):
-        seg, rings = self._seg(seg, rings)
-        self.sphere(center, radii, uv, seg=seg, rings=rings, rot=rot,
-                    ao_extra=ao)
-
-    def cyl(self, center, r_bottom, r_top, height, uv, seg=8, rot=None):
-        seg = max(5, seg - 4) if self.lod else max(6, seg - 1)
-        self.cylinder(center, r_bottom, r_top, height, uv, seg=seg,
-                      rot=rot, cap_top=True, cap_bottom=True)
-
-    def tube_pts(self, points, radii, uv, seg=8):
-        seg = max(4, seg - 4) if self.lod else max(6, seg - 1)
-        self.tube(points, radii, uv, seg=seg)
-
-    def cone_dir(self, base, direction, length, r0, r1, uv, seg=8,
-                 flatten=1.0):
-        """Cone/trco ao longo de uma direção (bico, chifre, garra,
-        espinho). flatten achata um eixo da seção (bico/espinho)."""
-        seg = max(4, seg - 3) if self.lod else seg
-        d = _norm(direction)
-        up = (0, 1, 0) if abs(d[1]) < 0.9 else (1, 0, 0)
-        u = _norm(_cross(d, up))
-        v = _cross(u, d)
-        tip = tuple(base[i] + d[i] * length for i in range(3))
-
-        def ring(center, r):
-            pts = []
-            for k in range(seg):
-                a = k / seg * 2 * math.pi
-                off = tuple(u[i] * math.cos(a) * r
-                            + v[i] * math.sin(a) * r * flatten
-                            for i in range(3))
-                pts.append(tuple(center[i] + off[i] for i in range(3)))
-            return pts
-
-        rb, rt = ring(base, r0), ring(tip, max(r1, 0.0015))
-        for k in range(seg):
-            k1 = (k + 1) % seg
-            mid = tuple((rb[k][i] + rt[k][i]) / 2 for i in range(3))
-            axis = tuple((base[i] + tip[i]) / 2 for i in range(3))
-            outward = tuple(mid[i] - axis[i] for i in range(3))
-            self.quad([rb[k], rb[k1], rt[k1], rt[k]], [uv] * 4, outward)
-        # tampa da base (embutida no corpo, mas fecha a malha)
-        for k in range(seg):
-            k1 = (k + 1) % seg
-            self.tri([base, rb[k1], rb[k]], [uv] * 3)
-        if r1 > 0.004:
-            for k in range(seg):
-                k1 = (k + 1) % seg
-                self.tri([tip, rt[k], rt[k1]], [uv] * 3)
-
-    def extrude(self, pts, normal, thick, uv):
-        """Polígono plano com espessura (crista, membrana da asa,
-        pena do rabo, ponta de seta). Tampas em leque do centroide:
-        serve pra forma em estrela (membrana recortada)."""
-        n = _norm(normal)
-        half = thick / 2
-        front = [tuple(p[i] + n[i] * half for i in range(3)) for p in pts]
-        back = [tuple(p[i] - n[i] * half for i in range(3)) for p in pts]
-        cf = tuple(sum(p[i] for p in front) / len(front) for i in range(3))
-        cb = tuple(sum(p[i] for p in back) / len(back) for i in range(3))
-        for k in range(len(pts)):
-            k1 = (k + 1) % len(pts)
-            self.tri([cf, front[k], front[k1]], [uv] * 3)
-            self.tri([cb, back[k1], back[k]], [uv] * 3)
-            outward = _cross(n, tuple(pts[k1][i] - pts[k][i]
-                                      for i in range(3)))
-            self.quad([front[k], front[k1], back[k1], back[k]],
-                      [uv] * 4, outward)
+    for a, b in _edges(tris):
+        ra, rb = find(int(a)), find(int(b))
+        if ra != rb:
+            parent[ra] = rb
+    roots = np.array([find(i) for i in range(len(pos))])
+    values, counts = np.unique(roots, return_counts=True)
+    mask = roots == values[np.argmax(counts)]
+    remap = -np.ones(len(pos), dtype=int)
+    remap[mask] = np.arange(mask.sum())
+    pos = pos[mask]
+    tris = remap[tris]
+    tris = tris[(tris >= 0).all(axis=1)]
+    # espinhos: desvio do centroide dos vizinhos muito acima do
+    # típico da malha (mediana ~0,01-0,013 nas duas criaturas)
+    edges = _edges(tris)
+    acc = np.zeros_like(pos)
+    cnt = np.zeros(len(pos))
+    np.add.at(acc, edges[:, 0], pos[edges[:, 1]])
+    np.add.at(acc, edges[:, 1], pos[edges[:, 0]])
+    np.add.at(cnt, edges[:, 0], 1)
+    np.add.at(cnt, edges[:, 1], 1)
+    centroid = acc / np.maximum(cnt, 1)[:, None]
+    dev = np.linalg.norm(pos - centroid, axis=1)
+    spike = dev > 0.055
+    pos = pos.copy()
+    pos[spike] = (pos[spike] + centroid[spike]) / 2
+    return pos, tris
 
 
-def _write_creature(name, bones, parents, pivots, parts, atlas,
-                    budget, route, lod):
-    """Funde as partes (pesos rígidos por osso) numa malha única
-    com skin e escreve o GLB (float, como as aves)."""
-    positions, normals, uvs, colors, index = [], [], [], [], []
-    joints, weights = [], []
-    for bone_idx, bone in enumerate(bones):
-        part = parts[bone]
-        p, n, u, c, idx = part.finish(crease_deg=58)
-        base = len(positions)
-        positions += p
-        normals += n
-        uvs += u
-        colors += c
-        index += [i + base for i in idx]
-        joints += [(bone_idx, 0, 0, 0)] * len(p)
-        weights += [(1.0, 0.0, 0.0, 0.0)] * len(p)
-    # pivôs locais (relativos ao pai) + inverse bind por translação
-    local, world = [], []
-    for i, pivot in enumerate(pivots):
-        if parents[i] < 0:
-            local.append(list(pivot))
-            world.append(list(pivot))
-        else:
-            local.append([pivot[j] - pivots[parents[i]][j]
-                          for j in range(3)])
-            world.append(list(pivot))
-    w = GlbWriter(atlas.png(),
-                  generator='voo-livre assets-pipeline (build 52)')
-    mesh_idx, tris = w.add_mesh(
-        name, positions, normals, uvs, colors, index,
-        joints=joints, weights=weights, quantized=False)
-    bone_nodes = [w.add_node(b, translation=local[i])
-                  for i, b in enumerate(bones)]
-    for i in range(len(bones)):
-        if parents[i] >= 0:
-            w.nodes[bone_nodes[parents[i]]].setdefault(
-                'children', []).append(bone_nodes[i])
-    ibm = []
-    for pivot in world:
-        m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
-             -pivot[0], -pivot[1], -pivot[2], 1]
-        ibm += m
-    import struct
-    ibm_view = w.add_view(struct.pack('<%df' % len(ibm), *ibm))
-    ibm_acc = w.add_accessor(ibm_view, 5126, len(bones), 'MAT4')
-    w.skins.append({'name': name + '-skin', 'joints': bone_nodes,
-                    'inverseBindMatrices': ibm_acc,
-                    'skeleton': bone_nodes[0]})
-    mesh_node = w.add_node(name, mesh=mesh_idx, skin=0,
-                           children=[bone_nodes[0]])
-    w.extras = {'build': 52, 'tris': tris, 'drawCalls': 1,
-                'atlas': '256x256 paleta compartilhada',
-                'ao': 'COLOR_0 assado por vértice',
-                'bones': bones, 'variantBandRows': atlas.band,
-                'budget': budget, 'lod': lod, 'route': route}
-    info = {'tris': tris, 'verts': len(positions), 'drawCalls': 1,
-            'variantBandRows': atlas.band, 'budget': budget}
-    return w, mesh_node, info
+# ------------------------------------------------------------------
+# Skin: pesos harmônicos a partir de sementes geométricas
+# ------------------------------------------------------------------
+def harmonic_weights(pos, tris, seed_label, nb):
+    """Pesos suaves por difusão harmônica no grafo da malha
+    (sementes = 1 no osso, resto resolve Laplace por gradiente
+    conjugado pré-condicionado, numpy puro). Potência 1,5
+    concentra o peso perto da semente sem criar dobra dura."""
+    n = len(pos)
+    edges = _edges(tris)
+    dist = np.linalg.norm(pos[edges[:, 0]] - pos[edges[:, 1]], axis=1)
+    w = 1.0 / np.maximum(dist, 1e-4)
+    diag = np.zeros(n)
+    np.add.at(diag, edges[:, 0], w)
+    np.add.at(diag, edges[:, 1], w)
+    fixed = seed_label >= 0
+    free = ~fixed
+    pos_in_free = -np.ones(n, dtype=int)
+    pos_in_free[free] = np.arange(free.sum())
+    inner = free[edges[:, 0]] & free[edges[:, 1]]
+    ei = pos_in_free[edges[inner, 0]]
+    ej = pos_in_free[edges[inner, 1]]
+    ew = w[inner]
+
+    def matvec(x):
+        y = diag[free][:, None] * x
+        np.add.at(y, ei, -ew[:, None] * x[ej])
+        np.add.at(y, ej, -ew[:, None] * x[ei])
+        return y
+
+    seed_onehot = np.zeros((n, nb))
+    seed_onehot[fixed] = np.eye(nb)[seed_label[fixed]]
+    rhs = np.zeros((free.sum(), nb))
+    m1 = free[edges[:, 0]] & fixed[edges[:, 1]]
+    np.add.at(rhs, pos_in_free[edges[m1, 0]],
+              w[m1][:, None] * seed_onehot[edges[m1, 1]])
+    m2 = fixed[edges[:, 0]] & free[edges[:, 1]]
+    np.add.at(rhs, pos_in_free[edges[m2, 1]],
+              w[m2][:, None] * seed_onehot[edges[m2, 0]])
+    x = np.zeros_like(rhs)
+    r = rhs - matvec(x)
+    minv = 1.0 / diag[free][:, None]
+    z = r * minv
+    p = z.copy()
+    rz = np.sum(r * z)
+    rhs_norm = np.linalg.norm(rhs) + 1e-12
+    for _ in range(3000):
+        ap = matvec(p)
+        alpha = rz / np.sum(p * ap)
+        x += alpha * p
+        r -= alpha * ap
+        if np.linalg.norm(r) / rhs_norm < 1e-8:
+            break
+        z = r * minv
+        rz_new = np.sum(r * z)
+        p = z + (rz_new / rz) * p
+        rz = rz_new
+    weights = np.zeros((n, nb))
+    weights[fixed] = seed_onehot[fixed]
+    weights[free] = x
+    weights = np.clip(weights, 0, None) ** 1.5
+    weights[weights < 0.015] = 0
+    return weights / np.maximum(weights.sum(axis=1, keepdims=True),
+                                 1e-9)
+
+
+def _smoothstep(x, lo, hi):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _rot_about(pos, pivot, axis, angle_rad, factor):
+    """Rotaciona em torno de um pivô com ângulo escalado por
+    vértice (factor 0..1): dobra suave na raiz da asa."""
+    a = np.asarray(axis, float)
+    a = a / np.linalg.norm(a)
+    theta = angle_rad * factor
+    rel = pos - np.asarray(pivot, float)
+    cos = np.cos(theta)[:, None]
+    sin = np.sin(theta)[:, None]
+    cross = np.cross(np.broadcast_to(a, rel.shape), rel)
+    dot = (rel @ a)[:, None]
+    return np.asarray(pivot, float) + rel * cos + cross * sin \
+        + a * dot * (1 - cos)
+
+
+def _seg_dist(points, a, b):
+    a = np.asarray(a, float)
+    b = np.asarray(b, float)
+    t = np.clip(((points - a) @ (b - a)) / np.sum((b - a) ** 2), 0, 1)
+    return np.linalg.norm(points - (a + t[:, None] * (b - a)), axis=1)
+
+
+def _ell(pos, center, radii):
+    return np.sum(((pos - np.array(center)) / np.array(radii)) ** 2,
+                  axis=1)
 
 
 # ------------------------------------------------------------------
 # Galinha rechonchuda, asinhas curtas (9 ossos, como as aves)
+# Coordenadas das sementes/regras: espaço normalizado do Hunyuan
+# (x lateral, y cima, z frente; caixa ~[-1,1]³). Marcos medidos:
+# crista y~0,99, olhos (±0,27, 0,50, 0,58), bico z~0,97,
+# ponta da asinha (±0,89, -0,28, 0,22), rabo z~-0,95 y~-0,75,
+# pés y~-0,98.
 # ------------------------------------------------------------------
 GALINHA_BONES = ['body', 'head', 'wingRInner', 'wingROuter',
                  'wingLInner', 'wingLOuter', 'tail', 'legR', 'legL']
 GALINHA_PARENTS = [-1, 0, 0, 2, 0, 4, 0, 0, 0]
-GALINHA_PIVOTS = [(0, 0.32, 0), (0, 0.46, 0.15),
-                  (0.16, 0.41, 0.04), (0.23, 0.35, -0.07),
-                  (-0.16, 0.41, 0.04), (-0.23, 0.35, -0.07),
-                  (0, 0.43, -0.19), (0.09, 0.17, 0.02),
-                  (-0.09, 0.17, 0.02)]
+# pivôs no espaço final (metros, pés no chão, +z frente)
+GALINHA_PIVOTS = [(0, 0.30, 0.02), (0, 0.48, 0.16),
+                  (0.19, 0.39, 0.10), (0.24, 0.26, 0.0),
+                  (-0.19, 0.39, 0.10), (-0.24, 0.26, 0.0),
+                  (0, 0.15, -0.16), (0.08, 0.09, 0.11),
+                  (-0.08, 0.09, 0.11)]
 # variantes: branca / caramelo / cinza-azulada (corpo, asa/rabo, barriga)
 GALINHA_VARIANTS = [
     [0xf6f1e7, 0xd99a55, 0x9fb0c0],
     [0xdcc7a4, 0xa96f36, 0x71869c],
     [0xfffaf0, 0xf3d9ae, 0xdbe4ec],
 ]
+GALINHA_FIXED = [('crista', 0xd64550), ('bico', 0xf2a03d),
+                 ('anel', 0xf27a1a), ('olho', 0x1c1a17),
+                 ('bochecha', 0xf2a7a0)]
+GALINHA_SCALE = 0.392     # altura final ~0,78 m
+GALINHA_XSTRETCH = 1.12   # ovo mais rechonchudo de frente
 
 
-def build_galinha(lod=False):
-    atlas = Atlas(GALINHA_VARIANTS)
-    for name, color in [('crista', 0xd64550), ('bico', 0xf2a03d),
-                        ('bico-escuro', 0xd97f26), ('olho', 0x1c1a17),
-                        ('brilho', 0xffffff), ('bochecha', 0xf2a7a0)]:
-        atlas.color(name, color)
-    body_uv = atlas.uv_variant(0)
-    wing_uv = atlas.uv_variant(1)
-    belly_uv = atlas.uv_variant(2)
-    red = atlas.uv_fixed('crista')
-    beak = atlas.uv_fixed('bico')
-    beak_dark = atlas.uv_fixed('bico-escuro')
-    eye = atlas.uv_fixed('olho')
-    glint = atlas.uv_fixed('brilho')
-    cheek = atlas.uv_fixed('bochecha')
-    parts = {b: Part(lod=lod, ao_top=0.55) for b in GALINHA_BONES}
+def _galinha_seeds(pos):
+    x, y, z = pos[:, 0], pos[:, 1], pos[:, 2]
+    label = -np.ones(len(pos), dtype=int)
 
-    # corpo ovo gordo, peito pra frente/baixo, rabo empinado
-    p = parts['body']
-    p.ell((0, 0.33, -0.03), (0.205, 0.195, 0.235), body_uv,
-          seg=14, rings=10, rot=rot_matrix(rx=-14))
-    p.ell((0, 0.27, 0.13), (0.165, 0.155, 0.14), belly_uv,
-          seg=11, rings=8)
-    p.ell((0, 0.42, -0.16), (0.16, 0.14, 0.15), body_uv, seg=11, rings=8)
-    p.ell((0, 0.45, 0.12), (0.115, 0.12, 0.115), body_uv, seg=10, rings=8)
-    for s in (1, -1):  # coxinhas de pena
-        p.ell((s * 0.11, 0.19, 0.03), (0.09, 0.10, 0.11), body_uv,
-              seg=10, rings=8)
+    def seed(i, mask):
+        label[mask & (label < 0)] = i
 
-    # cabeça: crista, barbela, bico curto, olhos grandes
-    p = parts['head']
-    p.ell((0, 0.53, 0.19), (0.115, 0.11, 0.115), body_uv, seg=11, rings=8)
-    p.ell((0, 0.49, 0.23), (0.10, 0.085, 0.09), belly_uv, seg=10, rings=8)
-    comb = [(0, 0.60, 0.275), (0, 0.71, 0.25), (0, 0.685, 0.19),
-            (0, 0.73, 0.16), (0, 0.685, 0.105), (0, 0.715, 0.06),
-            (0, 0.64, 0.035), (0, 0.59, 0.10), (0, 0.59, 0.19)]
-    p.extrude(comb, (1, 0, 0), 0.034, red)
-    for s in (1, -1):
-        p.ell((s * 0.036, 0.415, 0.265), (0.028, 0.052, 0.036), red,
-              seg=8, rings=6)
-    p.cone_dir((0, 0.518, 0.282), (0, -0.16, 1), 0.088, 0.043, 0.006,
-               beak, seg=9, flatten=0.62)
-    p.cone_dir((0, 0.488, 0.278), (0, -0.34, 1), 0.062, 0.033, 0.005,
-               beak_dark, seg=8, flatten=0.5)
-    for s in (1, -1):
-        p.ell((s * 0.082, 0.555, 0.262), (0.030, 0.035, 0.027), eye,
-              seg=9, rings=7, ao=1.2)
-        if not lod:
-            p.ell((s * 0.092, 0.572, 0.285), (0.010, 0.012, 0.008),
-                  glint, seg=6, rings=5, ao=1.2)
-            p.ell((s * 0.098, 0.498, 0.248), (0.016, 0.027, 0.036),
-                  cheek, seg=7, rings=5)
+    # prioridade: ponta da asa > asa > pernas > rabo > corpo > cabeça
+    seed(3, (x > 0.70) & (y > -0.42) & (y < 0.02)
+         & (z > -0.15) & (z < 0.60))
+    seed(5, (x < -0.70) & (y > -0.42) & (y < 0.02)
+         & (z > -0.15) & (z < 0.60))
+    seed(2, (x > 0.47) & (x < 0.68) & (y > -0.32) & (y < 0.04)
+         & (z > -0.05) & (z < 0.55))
+    seed(4, (x < -0.47) & (x > -0.68) & (y > -0.32) & (y < 0.04)
+         & (z > -0.05) & (z < 0.55))
+    seed(7, (x > 0.04) & (x < 0.38) & (y < -0.80)
+         & (z > -0.02) & (z < 0.65))
+    seed(8, (x < -0.04) & (x > -0.38) & (y < -0.80)
+         & (z > -0.02) & (z < 0.65))
+    seed(6, (z < -0.60) & (y > -0.98) & (y < -0.42)
+         & (np.abs(x) < 0.36))
+    seed(0, (np.abs(x) < 0.52) & (y > -0.78) & (y < 0.10)
+         & (z > -0.45) & (z < 0.82))
+    seed(1, _ell(pos, (0, 0.52, 0.42), (0.32, 0.32, 0.36)) < 0.42)
+    seed(1, (y > 0.78) & (np.abs(x) < 0.12))
+    seed(1, (z > 0.68) & (y > 0.16) & (np.abs(x) < 0.20))
+    return label
 
-    # asinhas curtas coladas no flanco, pontinhas de pena atrás
-    for s, inner, outer in [(1, 'wingRInner', 'wingROuter'),
-                            (-1, 'wingLInner', 'wingLOuter')]:
-        parts[inner].ell((s * 0.185, 0.41, 0.03), (0.055, 0.085, 0.11),
-                         wing_uv, seg=10, rings=8,
-                         rot=rot_matrix(rz=s * -8))
-        p = parts[outer]
-        p.ell((s * 0.228, 0.335, -0.06), (0.046, 0.105, 0.155), wing_uv,
-              seg=12, rings=9, rot=rot_matrix(rx=18, rz=s * 8))
-        tips = [(0.27, -0.155), (0.295, -0.185)] if not lod else \
-            [(0.285, -0.17)]
-        for y, z in tips:
-            p.ell((s * 0.232, y, z), (0.034, 0.068, 0.09), body_uv,
-                  seg=8, rings=6, rot=rot_matrix(rx=38, rz=s * 6))
 
-    # rabo empinado em leque
-    p = parts['tail']
-    for i, yaw in enumerate([-26, 0, 26] if lod else [-34, -17, 0, 17, 34]):
-        a = math.radians(yaw)
-        axis = _norm((math.sin(a) * 0.62, 0.78, -math.cos(a) * 0.62))
-        side = _norm(_cross(axis, (0, 0, 1))) if abs(axis[2]) < 0.99 \
-            else (1, 0, 0)
-        base = (math.sin(a) * 0.03, 0.44, -0.20)
-        length = 0.25 - abs(yaw) * 0.0012
-        width = 0.042
-        pts = []
-        for t, wdt in [(0, 0.35), (0.45, 1.0), (0.8, 0.82), (1.0, 0.12)]:
-            c = tuple(base[j] + axis[j] * length * t for j in range(3))
-            pts.append(tuple(c[j] + side[j] * width * wdt
-                             for j in range(3)))
-        for t, wdt in [(0.8, 0.82), (0.45, 1.0), (0, 0.35)]:
-            c = tuple(base[j] + axis[j] * length * t for j in range(3))
-            pts.append(tuple(c[j] - side[j] * width * wdt
-                             for j in range(3)))
-        normal = _cross(axis, side)
-        p.extrude(pts, normal, 0.02, wing_uv if i % 2 == 0 else body_uv)
+def _galinha_prepose(pos, weights):
+    """Asinha aberta da geração -> dobrada no flanco (repouso)."""
+    pos = pos.copy()
+    for side, inner, outer in [(1, 2, 3), (-1, 4, 5)]:
+        factor = _smoothstep(weights[:, inner] + weights[:, outer],
+                             0.12, 0.85)
+        shoulder = (side * 0.44, 0.0, 0.25)
+        pos = _rot_about(pos, shoulder, (0, 1, 0),
+                         math.radians(side * 22), factor)
+        pos = _rot_about(pos, shoulder, (0, 0, 1),
+                         math.radians(-side * 50), factor)
+        outer_factor = _smoothstep(weights[:, outer], 0.15, 0.85)
+        elbow = (side * 0.60, -0.30, 0.10)
+        pos = _rot_about(pos, elbow, (0, 0, 1),
+                         math.radians(-side * 14), outer_factor)
+    return pos
 
-    # perninhas curtas laranja, pés de três dedos
-    for s, leg in [(1, 'legR'), (-1, 'legL')]:
-        p = parts[leg]
-        p.cyl((s * 0.09, 0.09, 0.02), 0.015, 0.019, 0.17, beak, seg=7)
-        for yaw in (-36, 0, 36):
-            a = math.radians(yaw)
-            end = (s * 0.09 + math.sin(a) * 0.085, 0.013,
-                   0.03 + math.cos(a) * 0.085)
-            p.tube_pts([(s * 0.09, 0.02, 0.03), end], [0.0135, 0.009],
-                       beak, seg=6)
-        p.tube_pts([(s * 0.09, 0.02, 0.02), (s * 0.09, 0.013, -0.035)],
-                   [0.012, 0.008], beak, seg=6)
 
-    return _write_creature(
-        'galinha', GALINHA_BONES, GALINHA_PARENTS, GALINHA_PIVOTS,
-        parts, atlas, LOD_BUDGET if lod else BUDGET,
-        'procedural no pipeline do carro (criaturas.py): corpo ovo, '
-        'skin própria de 9 ossos, atlas-paleta com 3 variantes',
-        lod)
+def _galinha_paint(centers, normals, dominant, norm):
+    """Classe de cor por face. `norm` = centroide de volta ao
+    espaço normalizado do Hunyuan (regras nos marcos medidos)."""
+    x, y, z = norm[:, 0], norm[:, 1], norm[:, 2]
+    cls = np.array(['body'] * len(centers), dtype=object)
+    cls[np.isin(dominant, [2, 3, 4, 5, 6])] = 'wing'
+    cls[(dominant == 0) & (normals[:, 2] > 0.30) & (z > 0.30)
+        & (y < 0.28) & (np.abs(x) < 0.45)] = 'belly'
+    cls[(dominant == 1) & (normals[:, 2] > 0.45) & (z > 0.45)
+        & (y < 0.22) & (np.abs(x) < 0.40)] = 'belly'
+    cls[np.isin(dominant, [7, 8])] = 'bico'          # pernas/pés
+    cls[(dominant == 1) & (y > 0.74)
+        & (np.abs(x) < 0.13)] = 'crista'             # crista
+    cls[(dominant == 1) & (z > 0.74) & (y > 0.10) & (y < 0.38)
+        & (np.abs(x) < 0.10)] = 'crista'             # barbela
+    cls[(dominant == 1) & (z > 0.74) & (y >= 0.38) & (y < 0.62)
+        & (np.abs(x) < 0.20)] = 'bico'               # bico
+    for side in (1, -1):
+        cheek = np.linalg.norm(
+            norm - np.array([side * 0.33, 0.32, 0.55]), axis=1)
+        cls[(dominant == 1) & (cheek < 0.11)] = 'bochecha'
+        eye = np.linalg.norm(
+            norm - np.array([side * 0.27, 0.50, 0.58]), axis=1)
+        cls[eye < 0.14] = 'anel'
+        cls[eye < 0.09] = 'olho'
+    return cls
 
 
 # ------------------------------------------------------------------
 # Dragãozinho quadrúpede, asas bem largas (11 ossos)
+# Marcos medidos (normalizado): ponta da asa (±0,90, 0,63, 0,60),
+# ombro (±0,27, -0,10, 0,54), focinho z~0,99, olhos
+# (±0,155, 0,16, 0,83), chifres y~0,36, patas dianteiras z~0,52,
+# traseiras z~0,12, rabo z~-0,99, pés y~-0,65.
 # ------------------------------------------------------------------
 DRAGAO_BONES = ['body', 'head', 'wingRInner', 'wingROuter',
                 'wingLInner', 'wingLOuter', 'tail',
                 'legFR', 'legFL', 'legBR', 'legBL']
 DRAGAO_PARENTS = [-1, 0, 0, 2, 0, 4, 0, 0, 0, 0, 0]
-DRAGAO_PIVOTS = [(0, 0.40, 0), (0, 0.54, 0.32),
-                 (0.13, 0.54, 0.08), (0.60, 0.74, 0.0),
-                 (-0.13, 0.54, 0.08), (-0.60, 0.74, 0.0),
-                 (0, 0.44, -0.32),
-                 (0.14, 0.32, 0.22), (-0.14, 0.32, 0.22),
-                 (0.15, 0.32, -0.24), (-0.15, 0.32, -0.24)]
+DRAGAO_PIVOTS = [(0, 0.28, 0.24), (0, 0.54, 0.51),
+                 (0.22, 0.45, 0.44), (0.62, 0.58, 0.47),
+                 (-0.22, 0.45, 0.44), (-0.62, 0.58, 0.47),
+                 (0, 0.22, -0.12),
+                 (0.16, 0.27, 0.43), (-0.16, 0.27, 0.43),
+                 (0.20, 0.30, 0.10), (-0.20, 0.30, 0.10)]
 # variantes: verde / azul / coral (corpo, barriga, membrana)
 DRAGAO_VARIANTS = [
     [0x4da862, 0x5486cf, 0xdd6353],
     [0xf3e5b8, 0xd8e9f7, 0xf7ddc0],
-    [0xa9deb2, 0xb4d2f2, 0xf6b3a6],
+    [0x35a852, 0x7fb2e5, 0xf0937f],
 ]
+DRAGAO_FIXED = [('chifre', 0xf6ead2), ('anel', 0xf27a1a),
+                ('olho', 0x1c1a17), ('lingua', 0xe87a8a)]
+DRAGAO_SCALE = 0.82       # envergadura final ~2,05 m
 
 
-def build_dragao(lod=False):
-    atlas = Atlas(DRAGAO_VARIANTS)
-    for name, color in [('chifre', 0xf6ead2), ('olho', 0x1c1a17),
-                        ('brilho', 0xffffff), ('narina', 0x3a2e28)]:
-        atlas.color(name, color)
-    body_uv = atlas.uv_variant(0)
-    belly_uv = atlas.uv_variant(1)
-    memb_uv = atlas.uv_variant(2)
-    horn = atlas.uv_fixed('chifre')
-    eye = atlas.uv_fixed('olho')
-    glint = atlas.uv_fixed('brilho')
-    dark = atlas.uv_fixed('narina')
-    parts = {b: Part(lod=lod, ao_top=0.75) for b in DRAGAO_BONES}
+def _dragao_seeds(pos):
+    x, y, z = pos[:, 0], pos[:, 1], pos[:, 2]
+    label = -np.ones(len(pos), dtype=int)
 
-    # tronco fofo de quatro patas, barriga clara, espinhos nas costas
-    p = parts['body']
-    p.ell((0, 0.42, -0.02), (0.20, 0.19, 0.31), body_uv,
-          seg=13, rings=9)
-    p.ell((0, 0.44, 0.20), (0.175, 0.17, 0.17), body_uv, seg=11, rings=8)
-    p.ell((0, 0.43, -0.22), (0.185, 0.175, 0.17), body_uv,
-          seg=11, rings=8)
-    p.ell((0, 0.318, 0.08), (0.145, 0.135, 0.28), belly_uv,
-          seg=11, rings=8)
-    if not lod:
-        p.ell((0, 0.51, 0.28), (0.135, 0.13, 0.135), body_uv, seg=9, rings=7)
-    spikes = [(0.22, 0.585), (0.09, 0.605), (-0.04, 0.61),
-              (-0.17, 0.595), (-0.29, 0.565)]
-    for z, y in (spikes[::2] if lod else spikes):
-        p.cone_dir((0, y, z), (0, 1, -0.38), 0.095, 0.036, 0.005,
-                   horn, seg=5, flatten=0.45)
+    def seed(i, mask):
+        label[mask & (label < 0)] = i
 
-    # cabeça grande e fofa: focinho, chifrinhos, orelhas de membrana
-    p = parts['head']
-    p.ell((0, 0.58, 0.44), (0.155, 0.14, 0.16), body_uv, seg=12, rings=9)
-    p.ell((0, 0.525, 0.575), (0.115, 0.09, 0.115), body_uv,
-          seg=10, rings=8)
-    if not lod:
-        p.ell((0, 0.475, 0.55), (0.10, 0.055, 0.11), belly_uv, seg=9, rings=7)
-    for s in (1, -1):
-        p.ell((s * 0.10, 0.625, 0.545), (0.037, 0.043, 0.033), eye,
-              seg=9, rings=7, ao=1.2)
-        if not lod:
-            p.ell((s * 0.112, 0.645, 0.572), (0.012, 0.014, 0.009),
-                  glint, seg=6, rings=5, ao=1.2)
-            p.ell((s * 0.042, 0.558, 0.672), (0.014, 0.011, 0.010),
-                  dark, seg=6, rings=5)
-            p.cone_dir((s * 0.072, 0.478, 0.628), (0, -1, 0.18), 0.038,
-                       0.013, 0.003, horn, seg=6)
-        p.cone_dir((s * 0.085, 0.695, 0.405), (s * 0.34, 0.78, -0.55),
-                   0.175, 0.039, 0.006, horn, seg=6)
-        if not lod:
-            ear = [(s * 0.14, 0.63, 0.43), (s * 0.25, 0.69, 0.33),
-                   (s * 0.205, 0.56, 0.29), (s * 0.145, 0.52, 0.38)]
-            p.extrude(ear, (s * 0.8, 0.2, 0.55), 0.016, memb_uv)
+    # prioridade: asa > patas > rabo > corpo > cabeça
+    seed(3, (x > 0.66) & (y > -0.25) & (z > 0.35) & (z < 0.80))
+    seed(5, (x < -0.66) & (y > -0.25) & (z > 0.35) & (z < 0.80))
+    seed(2, (x > 0.30) & (x < 0.56) & (y > -0.28) & (y < 0.34)
+         & (z > 0.38) & (z < 0.78))
+    seed(4, (x < -0.30) & (x > -0.56) & (y > -0.28) & (y < 0.34)
+         & (z > 0.38) & (z < 0.78))
+    seed(7, (x > 0.08) & (x < 0.34) & (y < -0.44)
+         & (z > 0.36) & (z < 0.75))
+    seed(8, (x < -0.08) & (x > -0.34) & (y < -0.44)
+         & (z > 0.36) & (z < 0.75))
+    seed(9, (x > 0.10) & (x < 0.38) & (y < -0.38)
+         & (z > -0.04) & (z < 0.32))
+    seed(10, (x < -0.10) & (x > -0.38) & (y < -0.38)
+         & (z > -0.04) & (z < 0.32))
+    seed(6, (z < -0.28) & (y > -0.65) & (y < -0.12)
+         & (np.abs(x) < 0.18))
+    seed(0, (np.abs(x) < 0.28) & (y > -0.58) & (y < 0.08)
+         & (z > -0.05) & (z < 0.70))
+    seed(1, (z > 0.70) & (y > -0.14) & (np.abs(x) < 0.32))
+    seed(1, (z > 0.60) & (y > 0.04) & (np.abs(x) < 0.30))
+    seed(1, (y > 0.28) & (z > 0.42) & (np.abs(x) < 0.34))
+    return label
 
-    # asas bem largas: braço + dedos + membrana recortada
-    for s, inner, outer in [(1, 'wingRInner', 'wingROuter'),
-                            (-1, 'wingLInner', 'wingLOuter')]:
-        p = parts[inner]
-        if not lod:
-            p.ell((s * 0.15, 0.55, 0.08), (0.078, 0.072, 0.092), body_uv,
-                  seg=9, rings=7)
-        p.tube_pts([(s * 0.13, 0.56, 0.10), (s * 0.37, 0.69, 0.06),
-                    (s * 0.60, 0.74, 0.0)], [0.05, 0.042, 0.034],
-                   body_uv, seg=7)
-        memb_in = [(s * 0.16, 0.56, 0.15), (s * 0.38, 0.68, 0.08),
-                   (s * 0.60, 0.74, 0.0), (s * 0.52, 0.55, -0.20),
-                   (s * 0.38, 0.50, -0.30), (s * 0.24, 0.44, -0.34),
-                   (s * 0.15, 0.47, -0.18)]
-        p.extrude(memb_in, (0, 1, 0.25), 0.013, memb_uv)
-        p = parts[outer]
-        p.tube_pts([(s * 0.60, 0.74, 0.0), (s * 0.84, 0.845, -0.06),
-                    (s * 1.04, 0.88, -0.14)], [0.032, 0.024, 0.013],
-                   body_uv, seg=7)
-        p.tube_pts([(s * 0.60, 0.74, 0.0), (s * 0.78, 0.66, -0.20),
-                    (s * 0.90, 0.58, -0.36)], [0.026, 0.02, 0.011],
-                   body_uv, seg=7)
-        if not lod:
-            p.tube_pts([(s * 0.60, 0.74, 0.0), (s * 0.67, 0.58, -0.28),
-                        (s * 0.69, 0.48, -0.42)], [0.021, 0.015, 0.009],
-                       body_uv, seg=7)
-        memb_out = [(s * 0.60, 0.74, 0.0), (s * 0.84, 0.845, -0.06),
-                    (s * 1.04, 0.88, -0.14), (s * 0.97, 0.70, -0.30),
-                    (s * 0.90, 0.58, -0.36), (s * 0.79, 0.52, -0.44),
-                    (s * 0.69, 0.48, -0.42), (s * 0.52, 0.55, -0.20)]
-        p.extrude(memb_out, (0, 1, 0.25), 0.013, memb_uv)
 
-    # quatro patas com garrinhas claras
-    for s, leg, front in [(1, 'legFR', True), (-1, 'legFL', True),
-                          (1, 'legBR', False), (-1, 'legBL', False)]:
-        p = parts[leg]
-        if front:
-            p.ell((s * 0.15, 0.25, 0.23), (0.066, 0.115, 0.078), body_uv,
-                  seg=8, rings=7)
-            p.cyl((s * 0.15, 0.105, 0.24), 0.040, 0.052, 0.20, body_uv,
-                  seg=7)
-            foot = (s * 0.15, 0.038, 0.285)
+def _dragao_prepose(pos, weights):
+    """Asas erguidas da geração -> abertas na horizontal
+    (repouso das aves; idle/andar dobram por animação)."""
+    pos = pos.copy()
+    for side, inner, outer in [(1, 2, 3), (-1, 4, 5)]:
+        factor = _smoothstep(weights[:, inner] + weights[:, outer],
+                             0.12, 0.85)
+        shoulder = (side * 0.27, -0.10, 0.54)
+        pos = _rot_about(pos, shoulder, (0, 0, 1),
+                         math.radians(-side * 56), factor)
+        outer_factor = _smoothstep(weights[:, outer], 0.15, 0.85)
+        wrist = (side * 0.78, 0.16, 0.58)
+        pos = _rot_about(pos, wrist, (0, 0, 1),
+                         math.radians(side * 10), outer_factor)
+    return pos
+
+
+def _dragao_arm_points(side, transform):
+    """Polilinha do braço da asa no espaço final (pra separar
+    membrana de braço na pintura): ombro -> pulso -> ponta,
+    transformada pela mesma pré-pose + escala."""
+    shoulder = np.array([side * 0.27, -0.10, 0.54])
+    wrist = np.array([side * 0.62, 0.38, 0.58])
+    tip = np.array([side * 0.90, 0.63, 0.60])
+    pts = np.array([shoulder, wrist, tip])
+    pts = _rot_about(pts, shoulder, (0, 0, 1),
+                     math.radians(-side * 56), np.ones(3))
+    pts[1:] = _rot_about(pts[1:], (side * 0.78, 0.16, 0.58),
+                         (0, 0, 1), math.radians(side * 10),
+                         np.ones(2))
+    return transform(pts)
+
+
+def _dragao_paint(centers, normals, dominant, norm, arm_points):
+    x, y, z = norm[:, 0], norm[:, 1], norm[:, 2]
+    cls = np.array(['body'] * len(centers), dtype=object)
+    # barriga/garganta claras
+    cls[np.isin(dominant, [0, 1]) & (np.abs(x) < 0.24) & (y < 0.04)
+        & (z > 0.10)
+        & ((normals[:, 2] > 0.28) | (normals[:, 1] < -0.35))] = 'belly'
+    # membrana: asa longe do braço; orelhas e ponta de seta
+    for side, bones in [(1, [2, 3]), (-1, [4, 5])]:
+        arm = arm_points(side)
+        dist = np.minimum(_seg_dist(centers, arm[0], arm[1]),
+                          _seg_dist(centers, arm[1], arm[2]))
+        cls[np.isin(dominant, bones) & (dist > 0.085)] = 'memb'
+    cls[(dominant == 1) & (np.abs(x) > 0.23) & (y > 0.10)
+        & (y < 0.40) & (z > 0.42) & (z < 0.78)] = 'memb'
+    cls[(dominant == 6) & (z < -0.80)] = 'memb'
+    # chifres, espinhos do dorso e garras em creme
+    cls[(dominant == 1) & (y > 0.28) & (z > 0.44)
+        & ((np.abs(x) > 0.07) | (y > 0.34))] = 'chifre'
+    spine_y = 0.10 + (z - 0.45) * (-0.48 / 1.15)
+    cls[np.isin(dominant, [0, 6]) & (np.abs(x) < 0.09)
+        & (y > spine_y - 0.02) & (z < 0.48)] = 'chifre'
+    cls[np.isin(dominant, [7, 8]) & (y < -0.56) & (z > 0.58)] = 'chifre'
+    cls[np.isin(dominant, [9, 10]) & (y < -0.56)
+        & (z > 0.18)] = 'chifre'
+    # boca/língua
+    cls[(dominant == 1) & (z > 0.88) & (y > -0.12) & (y < 0.02)
+        & (np.abs(x) < 0.12)] = 'lingua'
+    for side in (1, -1):
+        eye = np.linalg.norm(
+            norm - np.array([side * 0.155, 0.16, 0.83]), axis=1)
+        cls[eye < 0.095] = 'anel'
+        cls[eye < 0.058] = 'olho'
+    # asa nunca herda cor de chifre/boca por difusão de peso
+    wing = np.isin(dominant, [2, 3, 4, 5])
+    cls[wing & ~np.isin(cls, ['memb'])] = 'body'
+    return cls
+
+
+SPECIES = {
+    'galinha': {
+        'bones': GALINHA_BONES, 'parents': GALINHA_PARENTS,
+        'pivots': GALINHA_PIVOTS, 'variants': GALINHA_VARIANTS,
+        'fixed': GALINHA_FIXED, 'scale': GALINHA_SCALE,
+        'xstretch': GALINHA_XSTRETCH, 'seeds': _galinha_seeds,
+        'prepose': _galinha_prepose,
+        'classes': {'body': ('variant', 0), 'wing': ('variant', 1),
+                    'belly': ('variant', 2)},
+        'route': 'Hunyuan3D-2.1 Gen Shape (10.000 tri) -> limpeza '
+                 '-> skin harmônica de 9 ossos -> decimação '
+                 'cluster, atlas-paleta cores chapadas, 3 variantes',
+    },
+    'dragao': {
+        'bones': DRAGAO_BONES, 'parents': DRAGAO_PARENTS,
+        'pivots': DRAGAO_PIVOTS, 'variants': DRAGAO_VARIANTS,
+        'fixed': DRAGAO_FIXED, 'scale': DRAGAO_SCALE,
+        'xstretch': 1.0, 'seeds': _dragao_seeds,
+        'prepose': _dragao_prepose,
+        'classes': {'body': ('variant', 0), 'belly': ('variant', 1),
+                    'memb': ('variant', 2)},
+        'route': 'Hunyuan3D-2.1 Gen Shape (10.000 tri) -> limpeza '
+                 '-> skin harmônica quadrúpede de 11 ossos -> '
+                 'decimação cluster, atlas-paleta cores chapadas, '
+                 '3 variantes',
+    },
+}
+
+
+def build_creature(name, lod=False):
+    cfg = SPECIES[name]
+    bones = cfg['bones']
+    pos, tris = load_original(name)
+    before = len(tris)
+    pos, tris = cleanup(pos, tris)
+    weights = harmonic_weights(pos, tris, cfg['seeds'](pos),
+                               len(bones))
+    posed = cfg['prepose'](pos, weights)
+    scale = cfg['scale']
+    stretch = np.array([scale * cfg['xstretch'], scale, scale])
+    y_min = posed[:, 1].min()
+    x_center = (posed[:, 0].min() + posed[:, 0].max()) / 2
+
+    def transform(points):
+        out = points * stretch
+        out = out.copy()
+        out[:, 0] -= x_center * stretch[0]
+        out[:, 1] -= y_min * scale
+        return out
+
+    def inverse(points):
+        out = points.copy()
+        out[:, 0] = out[:, 0] / stretch[0] + x_center
+        out[:, 1] = out[:, 1] / scale + y_min
+        out[:, 2] = out[:, 2] / scale
+        return out
+
+    final = transform(posed)
+    target = LOD_TARGET if lod else TARGET
+    verts, faces, attrs, _inv, _src = decimate_to(
+        final, tris, target, {'weights': weights},
+        partition=weights.argmax(axis=1))
+    dec_weights = attrs['weights']
+    normals = smooth_normals(verts, faces)
+    centers = verts[faces].mean(axis=1)
+    a, b, c = verts[faces[:, 0]], verts[faces[:, 1]], verts[faces[:, 2]]
+    face_normals = np.cross(b - a, c - a)
+    face_normals /= np.maximum(
+        np.linalg.norm(face_normals, axis=1, keepdims=True), 1e-9)
+    dominant = dec_weights[faces[:, 0]].argmax(axis=1)
+    norm_centers = inverse(centers)
+    if name == 'galinha':
+        cls = _galinha_paint(centers, face_normals, dominant,
+                             norm_centers)
+    else:
+        cls = _dragao_paint(
+            centers, face_normals, dominant, norm_centers,
+            lambda side: _dragao_arm_points(side, transform))
+
+    atlas = Atlas(cfg['variants'])
+    for fixed_name, color in cfg['fixed']:
+        atlas.color(fixed_name, color)
+    class_uv = {}
+    for class_name in set(cls):
+        kind = cfg['classes'].get(class_name)
+        if kind is not None:
+            class_uv[class_name] = atlas.uv_variant(kind[1])
         else:
-            p.ell((s * 0.175, 0.27, -0.25), (0.088, 0.135, 0.115),
-                  body_uv, seg=8, rings=7, rot=rot_matrix(rx=14))
-            p.cyl((s * 0.175, 0.105, -0.22), 0.043, 0.055, 0.20, body_uv,
-                  seg=7)
-            foot = (s * 0.175, 0.038, -0.175)
-        p.ell(foot, (0.062, 0.037, 0.088), body_uv, seg=8, rings=7)
-        for dx in (() if lod else (-0.036, 0, 0.036)):
-            p.cone_dir((foot[0] + dx, 0.032, foot[2] + 0.072),
-                       (dx * 2.2, -0.28, 1), 0.048, 0.0135, 0.003,
-                       horn, seg=6)
+            class_uv[class_name] = atlas.uv_fixed(class_name)
 
-    # rabo longo com ponta de seta
-    p = parts['tail']
-    p.tube_pts([(0, 0.44, -0.30), (0, 0.42, -0.52), (0, 0.405, -0.74),
-                (0, 0.44, -0.93)], [0.105, 0.082, 0.054, 0.030],
-               body_uv, seg=8)
-    for z, y in ([] if lod else
-                 [(-0.45, 0.50), (-0.62, 0.475), (-0.79, 0.455)]):
-        p.cone_dir((0, y, z), (0, 1, -0.38), 0.072, 0.028, 0.004,
-                   horn, seg=6, flatten=0.45)
-    arrow = [(0, 0.575, -0.965), (0.095, 0.45, -0.965),
-             (0.037, 0.45, -0.965), (0.037, 0.345, -0.965),
-             (-0.037, 0.345, -0.965), (-0.037, 0.45, -0.965),
-             (-0.095, 0.45, -0.965)]
-    p.extrude(arrow, (0, 0, 1), 0.026, memb_uv)
+    # AO assado: altura + face virada pra baixo mais escura
+    height = max(verts[:, 1].max(), 1e-6)
+    ao = np.clip(0.74 + 0.26 * verts[:, 1] / height, 0.70, 1.0)
+    ao = ao * (0.88 + 0.12 * np.maximum(0, normals[:, 1]))
+    joints, skin_weights = top4_weights(dec_weights)
 
-    return _write_creature(
-        'dragao', DRAGAO_BONES, DRAGAO_PARENTS, DRAGAO_PIVOTS,
-        parts, atlas, LOD_BUDGET if lod else BUDGET,
-        'procedural no pipeline do carro (criaturas.py): quadrúpede '
-        'de asas largas, skin própria de 11 ossos, atlas-paleta com '
-        '3 variantes',
-        lod)
+    # cantos deduplicados por (vértice, classe da face), como as
+    # aves: nenhum triângulo interpola UV entre células distantes
+    corner_map = {}
+    pos_out, nor_out, uv_out, ao_out = [], [], [], []
+    joint_out, weight_out, index = [], [], []
+    for face_i, face in enumerate(faces):
+        for vi in face:
+            key = (int(vi), cls[face_i])
+            ci = corner_map.get(key)
+            if ci is None:
+                ci = len(pos_out)
+                corner_map[key] = ci
+                pos_out.append(tuple(verts[vi]))
+                nor_out.append(tuple(normals[vi]))
+                uv_out.append(class_uv[cls[face_i]])
+                ao_out.append(float(ao[vi]))
+                joint_out.append(tuple(int(j) for j in joints[vi]))
+                weight_out.append(
+                    tuple(float(w) for w in skin_weights[vi]))
+            index.append(ci)
+
+    writer = GlbWriter(
+        atlas.png(),
+        generator=f'voo-livre assets-pipeline (build {BUILD})')
+    mesh_idx, tris_out = writer.add_mesh(
+        name, pos_out, nor_out, uv_out, ao_out, index,
+        joints=joint_out, weights=weight_out, quantized=False)
+    pivots = cfg['pivots']
+    parents = cfg['parents']
+    bone_nodes = []
+    for i, bone in enumerate(bones):
+        if parents[i] < 0:
+            local = list(pivots[i])
+        else:
+            local = [pivots[i][j] - pivots[parents[i]][j]
+                     for j in range(3)]
+        bone_nodes.append(writer.add_node(bone, translation=local))
+    for i in range(len(bones)):
+        if parents[i] >= 0:
+            writer.nodes[bone_nodes[parents[i]]].setdefault(
+                'children', []).append(bone_nodes[i])
+    ibm = []
+    for pivot in pivots:
+        ibm += [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
+                -pivot[0], -pivot[1], -pivot[2], 1]
+    ibm_view = writer.add_view(struct.pack('<%df' % len(ibm), *ibm))
+    ibm_acc = writer.add_accessor(ibm_view, 5126, len(bones), 'MAT4')
+    writer.skins.append({'name': name + '-skin', 'joints': bone_nodes,
+                         'inverseBindMatrices': ibm_acc,
+                         'skeleton': bone_nodes[0]})
+    mesh_node = writer.add_node(name, mesh=mesh_idx, skin=0,
+                                children=[bone_nodes[0]])
+    budget = LOD_BUDGET if lod else BUDGET
+    writer.extras = {'build': BUILD, 'tris': tris_out, 'drawCalls': 1,
+                     'atlas': '256x256 paleta compartilhada',
+                     'ao': 'COLOR_0 assado por vértice',
+                     'bones': bones,
+                     'variantBandRows': atlas.band,
+                     'budget': budget, 'lod': lod,
+                     'route': cfg['route']}
+    info = {'tris': tris_out, 'verts': len(pos_out), 'drawCalls': 1,
+            'variantBandRows': atlas.band, 'budget': budget,
+            'before': before}
+    return writer, mesh_node, info
 
 
-BUILDERS = {'galinha': build_galinha, 'dragao': build_dragao}
+BUILDERS = {
+    'galinha': lambda lod=False: build_creature('galinha', lod),
+    'dragao': lambda lod=False: build_creature('dragao', lod),
+}
 
 
 def main():
@@ -488,7 +653,7 @@ def main():
             info['bytes'] = writer.write(path, [node])
             info['uniqueTris'] = info['tris']
             info['uniquePrimitives'] = 1
-            info['beforeTris'] = 0
+            info['beforeTris'] = info.pop('before')
             info['beforeChars'] = 0
             metrics[asset] = info
             # cópia versionada (binário fora do Git, como os outros)

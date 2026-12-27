@@ -12,16 +12,13 @@ paleta 256² e AO em `COLOR_0`, listados em `src/assets/glbAssets.ts` (`ASSET_NA
 
 - **Aves (3 + LODs):** `pombo`, `corvo`, `gaivota` e `pombo-lod`, `corvo-lod`,
   `gaivota-lod` — com skin de 9 ossos e variantes de LOD para bots/anel externo.
-- **Criaturas novas (build 52, só debug p/ aprovação):** `galinha` e
-  `dragao` + LODs — procedurais no pipeline do carro
-  (`tools/assets-pipeline/criaturas.py`), skin própria (9/11 ossos),
-  animações por código em `src/birds/creatureModel.ts`. Ainda não
-  são jogáveis. **Refazer pelo Hunyuan3D-2.1** (pedido do Luan,
-  build 53): referências 3/4 prontas em
-  `referencias/galinha-referencia.png.b64` e
-  `referencias/dragao-referencia.png.b64`; geração barrada pela cota
-  ZeroGPU em 2026-12-27 (90 s pedidos × 70 s restantes, anônimo) —
-  procedural fica até liberar, sem PRO.
+- **Criaturas novas (build 54, só debug p/ aprovação):** `galinha` e
+  `dragao` + LODs — gerados no Hunyuan3D-2.1 a partir das
+  referências 3/4 (`referencias/*-referencia.png.b64`; originais
+  em `referencias/*-hunyuan.glb.b64`) e decimados no pipeline das
+  aves (`tools/assets-pipeline/criaturas.py`), skin própria
+  (9/11 ossos), animações por código em
+  `src/birds/creatureModel.ts`. Ainda não são jogáveis.
 - **Estruturas e props (todos em GLB, nenhum procedural de modelo):** `barraca`,
   `palmeira`, `guarda-sol`, `arvore`, `banco`, `poste`, `predio` (kit térreo +
   andares + topo), `pier` (deck + guarda-corpo separados) e os LODs

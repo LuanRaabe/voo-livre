@@ -1,8 +1,8 @@
-// Criaturas novas (build 52): galinha rechonchuda de asinhas
+// Criaturas novas (build 54): galinha rechonchuda de asinhas
 // curtas e dragãozinho quadrúpede de asas bem largas, só no menu
-// de debug pra aprovação visual. GLB procedural do pipeline do
-// carro (skin própria, atlas-paleta, orçamento das aves) e
-// animações por código como função pura de pose.
+// de debug pra aprovação visual. GLB do Hunyuan3D decimado no
+// pipeline das aves (skin própria, atlas-paleta, orçamento das
+// aves) e animações por código como função pura de pose.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { ASSET_NAMES } from '../src/assets/glbAssets';
@@ -33,7 +33,7 @@ function parseGlb(name: string) {
   return { buf, gltf, pos, bbox };
 }
 
-describe('criaturas novas no debug (build 52)', () => {
+describe('criaturas novas no debug (build 54)', () => {
   test('catálogo: galinha e dragão + LODs, sem virar jogável', () => {
     for (const id of ['galinha', 'galinha-lod', 'dragao', 'dragao-lod']) {
       const m = DEBUG_MODELS.find(x => x.id === id)!;
@@ -64,7 +64,8 @@ describe('criaturas novas no debug (build 52)', () => {
       const prim = gltf.meshes[0].primitives[0];
       expect(prim.attributes.JOINTS_0, id).toBeDefined();
       expect(prim.attributes.WEIGHTS_0, id).toBeDefined();
-      expect(gltf.extras.build, id).toBe(52);
+      expect(gltf.extras.build, id).toBe(54);
+      expect(gltf.extras.route, id).toContain('Hunyuan3D');
       expect(ASSET_METRICS[id].tris, id).toBeLessThanOrEqual(2850);
       expect(ASSET_METRICS[id + '-lod'].tris, id)
         .toBeLessThan(ASSET_METRICS[id].tris / 2);

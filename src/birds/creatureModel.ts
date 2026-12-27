@@ -1,10 +1,11 @@
-// Criaturas novas (build 52): galinha rechonchuda de asinhas
-// curtas e dragãozinho quadrúpede de asas bem largas. GLBs
-// procedurais do pipeline do carro (tools/assets-pipeline/
-// criaturas.py) com skin própria — galinha com os mesmos 9 ossos
-// das aves, dragão com 11 (quatro patas) — e animação por código,
-// como as aves. Por enquanto só existem no menu de debug, pra
-// aprovação visual: não são espécies jogáveis (species.ts intacto).
+// Criaturas novas (build 54): galinha rechonchuda de asinhas
+// curtas e dragãozinho quadrúpede de asas bem largas. GLBs do
+// Hunyuan3D decimados no pipeline das aves (tools/assets-
+// pipeline/criaturas.py) com skin própria — galinha com os
+// mesmos 9 ossos das aves, dragão com 11 (quatro patas) — e
+// animação por código, como as aves. Por enquanto só existem
+// no menu de debug, pra aprovação visual: não são espécies
+// jogáveis (species.ts intacto).
 import { cloneAsset, applyVariantUV } from '../assets/glbAssets';
 
 export type CreatureId = 'galinha' | 'dragao';

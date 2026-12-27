@@ -12,6 +12,24 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 54 — galinha e dragão pelo Hunyuan3D (candidata a v1.19.0,
+mesmo minor da build 52).** Com o login do Luan no Hugging Face, os
+dois GLBs saíram do Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem
+textura) e substituem os procedurais da build 52 pelo mesmo
+pipeline das aves (`tools/assets-pipeline/criaturas.py`): limpeza
+da malha crua, skin própria por pesos harmônicos (galinha 9 ossos
+como as aves; dragão quadrúpede 11 ossos), pose de repouso
+canônica (asinha dobrada no flanco; asa do dragão aberta na
+horizontal), decimação por cluster até ~2,8k tri + LODs ~1,1k,
+pintura por classe geométrica em atlas-paleta de cores chapadas
+(galinha branca de crista vermelha e bico laranja; dragão verde
+de barriga clara e asas de membrana) com 3 variantes cada e AO
+assado. Originais versionados em
+`referencias/{galinha,dragao}-hunyuan.glb.b64` (+ manifesto).
+Seguem **só no menu de debug** pra aprovação visual — ainda não
+são jogáveis. Folha de comparação nova com pombo/corvo/gaivota na
+mesma escala em `referencias/preview-galinha-dragao.png.b64`.
+
 **Build 53 — referências Hunyuan da galinha e do dragão (cota
 bloqueou a geração).** Luan pediu refazer as duas criaturas pelo
 Hunyuan3D, como pombo/corvo/gaivota. Referências 3/4 novas no mesmo

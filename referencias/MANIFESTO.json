@@ -420,6 +420,11 @@
   "sha256": "979a97f1f2c5e3e52d04ee2c81a4f22d1ca66eb3f89f46b1dabbc24f0b3b2358"
  },
  {
+  "arquivo": "dragao-hunyuan.glb",
+  "bytes": 180256,
+  "sha256": "21adefdadac8a7a861b85194d4b685c98f8b7bbeac10b53843524a79e9a9c0e2"
+ },
+ {
   "arquivo": "dragao-referencia.png",
   "bytes": 1064964,
   "sha256": "d560390ea845c4a5dcf1ac70ff8ae6b8eb895a9911f2a0683b78f0b0832c9aa8"
@@ -458,6 +463,11 @@
   "arquivo": "gaivota-referencia-34.png",
   "bytes": 631671,
   "sha256": "2934679e8c502bfaeccf75bc6a91262acaf5892d00a8e27843a59e71766d32b7"
+ },
+ {
+  "arquivo": "galinha-hunyuan.glb",
+  "bytes": 180836,
+  "sha256": "84392d269fd05e35068f60abd76013fef9011fca653659c0aa2cd0c5ecb2559b"
  },
  {
   "arquivo": "galinha-referencia.png",

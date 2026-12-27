@@ -4,6 +4,9 @@
 // troca pro 3D acontece longe, sem o mapa terminar no ar.
 // Tudo sai dos dados da cidade (manifest + chunks): nada é sorteado
 // em tempo de jogo e o custo é 1 malha instanciada + 1 plano.
+// Build 45: a silhueta monta incremental, chunk a chunk conforme a
+// pré-leitura avança (sem esperar os 144), e esconder/restaurar um
+// chunk sobe pra GPU só o trecho de matrizes dele (updateRange).
 import { CONFIG, WORLD_SIZE } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 
@@ -58,6 +61,7 @@ export class FarCity {
   private built = new Set<string>();
   private fogHex = '#bfe6f7';
   private count = 0;
+  private capacity = 0;
 
   constructor(private scene: any) {}
 
@@ -66,7 +70,7 @@ export class FarCity {
 
   // Chão distante (a partir do grid do manifest) + estado limpo. Pode
   // ser chamado antes dos chunks chegarem: a silhueta dos prédios entra
-  // depois em setChunks().
+  // depois, chunk a chunk, em addChunk().
   setManifest(manifest: CityManifest): void {
     this.dispose();
     this.fogHex = manifest.fog;
@@ -94,38 +98,77 @@ export class FarCity {
     this.scene.add(this.group);
   }
 
-  // Monta a malha única de caixas cinza com todos os prédios da cidade.
-  // Chunk já construído em 3D nasce com as caixas escondidas.
+  // Silhueta de um chunk, assim que o dado dele chega (pré-leitura ou
+  // fetch do raio): a massa cinza nasce perto e cresce pra longe, sem
+  // esperar o mapa inteiro. Chunk já construído em 3D entra escondido.
+  // Repetir o mesmo chunk é no-op (a pré-leitura e o fetch dividem o
+  // mesmo cache no streamer, mas a guarda aqui é barata).
+  addChunk(chunk: ChunkData): void {
+    if (!this.group) return;
+    const key = chunk.chunk[0] + ',' + chunk.chunk[1];
+    if (this.boxes.has(key)) return;
+    const list = farBoxes(chunk);
+    this.boxes.set(key, list);
+    this.range.set(key, this.count);
+    if (!list.length) return;
+    this.ensureCapacity(this.count + list.length);
+    const start = this.count;
+    this.count += list.length;
+    this.writeChunk(this.mesh, key, this.built.has(key), new THREE.Object3D());
+    this.mesh.count = this.count;
+    this.markRange(start, list.length);
+  }
+
+  // Monta a silhueta inteira de uma vez (compat: testes e qualquer
+  // chamador que já tenha todos os chunks na mão).
   setChunks(chunks: ChunkData[]): void {
     if (!this.group) return;
     this.clearSilhouette();
-    const boxes = new Map<string, FarBox[]>();
-    const range = new Map<string, number>();
-    let total = 0;
-    for (const ch of chunks) {
-      const list = farBoxes(ch);
-      if (!list.length) continue;
-      const key = ch.chunk[0] + ',' + ch.chunk[1];
-      boxes.set(key, list); range.set(key, total);
-      total += list.length;
+    for (const ch of chunks) this.addChunk(ch);
+  }
+
+  // Buffer de instâncias cresce dobrando (começa em 1024 caixas: a
+  // cidade inteira tem ~1,3–1,7 mil), copiando as matrizes já escritas.
+  // Recriar a malha só acontece nessas dobras — no máximo 1–2 vezes
+  // por cidade — e o upload cheio dela é o buffer novo nascendo.
+  private ensureCapacity(needed: number): void {
+    if (this.mesh && this.capacity >= needed) return;
+    const capacity = Math.max(1024, this.capacity * 2, needed);
+    let geo = this.mesh?.geometry;
+    let mat = this.mesh?.material;
+    if (!geo) {
+      geo = new THREE.BoxGeometry(1, 1, 1);
+      geo.translate(0, 0.5, 0);
+      mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(silhouetteColor(this.fogHex)), fog: true });
     }
-    this.boxes = boxes; this.range = range; this.count = total;
-    if (!total) return;
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    geo.translate(0, 0.5, 0);
-    const mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(silhouetteColor(this.fogHex)), fog: true });
-    const mesh = new THREE.InstancedMesh(geo, mat, total);
+    const mesh = new THREE.InstancedMesh(geo, mat, capacity);
     mesh.name = 'cidade-silhueta';
+    // Sem frustum culling de propósito: são ~1,3–1,7 mil caixas numa
+    // malha só (1 draw call, ~20 mil triângulos) e a esfera envolvente
+    // é a cidade inteira (1,5 km) — a câmera está dentro dela quase
+    // sempre, então o culling nunca dispararia; separar por chunk
+    // trocaria 1 draw call por até 144.
     mesh.frustumCulled = false;
     mesh.castShadow = false; mesh.receiveShadow = false;
-    const d = new THREE.Object3D();
-    for (const key of boxes.keys()) {
-      this.writeChunk(mesh, key, this.built.has(key), d);
+    if (this.mesh) {
+      mesh.instanceMatrix.array.set(
+        this.mesh.instanceMatrix.array.subarray(0, this.count * 16));
+      this.group.remove(this.mesh);
     }
-    mesh.instanceMatrix.needsUpdate = true;
+    mesh.count = this.count;
     this.mesh = mesh;
+    this.capacity = capacity;
     this.group.add(mesh);
+  }
+
+  // Upload parcial: só o trecho de matrizes do chunk que mudou
+  // (16 floats por caixa), em vez do buffer inteiro (~100 KB) a cada
+  // fronteira de chunk cruzada.
+  private markRange(start: number, length: number): void {
+    const attr = this.mesh.instanceMatrix;
+    if (attr.addUpdateRange) attr.addUpdateRange(start * 16, length * 16);
+    attr.needsUpdate = true;
   }
 
   // O 3D do chunk entrou na cena (true) ou saiu do raio (false):
@@ -136,7 +179,7 @@ export class FarCity {
     if (built) this.built.add(key); else this.built.delete(key);
     if (!this.mesh || !this.range.has(key)) return;
     this.writeChunk(this.mesh, key, built, new THREE.Object3D());
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.markRange(this.range.get(key)!, this.boxes.get(key)!.length);
   }
 
   private writeChunk(mesh: any, key: string, built: boolean, d: any): void {
@@ -162,7 +205,7 @@ export class FarCity {
       if (this.mesh.material) this.mesh.material.dispose();
       this.mesh = null;
     }
-    this.boxes.clear(); this.range.clear(); this.count = 0;
+    this.boxes.clear(); this.range.clear(); this.count = 0; this.capacity = 0;
   }
 
   dispose(): void {

@@ -324,7 +324,7 @@ function pauseGame() {
   state.set('paused');
   $('pause-stats').textContent =
     `${species.name} na ${currentManifest?.name} (seed ${currentManifest?.seed}) · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros` +
-    ` · modelo ${bird?.kind || '-'} · chunks ${streamer ? streamer.activeCount : 0}/25 · pos ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} · ${isFetchFallback() ? 'fallback' : 'JSON'} · ${BUILD_LABEL}${streamer && streamer.lastError ? ' · erro: ' + streamer.lastError : ''}`;
+    ` · modelo ${bird?.kind || '-'} · chunks ${streamer ? streamer.activeCount : 0}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · pos ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} · ${isFetchFallback() ? 'fallback' : 'JSON'} · ${BUILD_LABEL}${streamer && streamer.lastError ? ' · erro: ' + streamer.lastError : ''}`;
   pauseEl.style.display = 'flex';
 }
 function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
@@ -366,11 +366,12 @@ async function startGame(sel: MenuSelection) {
   collision = new Collision(manifest);
   streamer = new ChunkStreamer(scene, cityDataFor(sel, manifest), builder);
   streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
-  // Silhueta distante: chunk que entra no 3D some da massa cinza;
-  // pré-leitura do mapa inteiro em segundo plano alimenta ambos.
+  // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
+  // massa monta incremental conforme a pré-leitura (direcional, fundo
+  // em idle) entrega cada chunk — sem esperar o mapa inteiro.
   streamer.onChunkBuilt = (cx, cz, built) => farCity.setChunkBuilt(cx, cz, built);
-  streamer.onAllChunks = (chunks) => farCity.setChunks(chunks);
-  streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z);
+  streamer.onChunkData = (chunk) => farCity.addChunk(chunk);
+  streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z, manifest.spawn.heading);
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 
@@ -928,7 +929,7 @@ function render(dt: number, alpha = 1) {
     drawMinimap($('minimap') as HTMLCanvasElement, currentManifest, flight);
   }
   hud.debug(debugOn
-    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/25 · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
+    ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`
     : null);
   renderer.render(scene, camera);
 }

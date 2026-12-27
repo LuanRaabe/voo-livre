@@ -29,6 +29,7 @@ import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
 import { fetchManifest, cityDataFor, generatedCache, isFetchFallback } from './world/cityLoader';
 import { createLightingAndSky, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
+import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
 import { setupOrbitControls } from './camera/orbitControls';
 
@@ -97,6 +98,7 @@ let bots: Bots | null = null;
 const { sun, SUN_DIR, skyUniforms, skyDome } = createLightingAndSky(scene);
 const clouds = new CloudLayer(scene);
 const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
+const farCity = new FarCity(scene);
 const effects = new BirdEffects(scene);
 
 const assetsReady = preloadAssets().then(() => {
@@ -275,6 +277,8 @@ setupOrbitControls({
       quality: quality.settings,
       chunksActive: streamer ? streamer.activeCount : 0,
       chunksData: streamer ? streamer.dataMap.size : 0,
+      chunksReady: streamer ? streamer.readyCount : 0,
+      farCity: { boxes: farCity.boxCount, builtChunks: farCity.builtChunks },
       position: { x: flight.x, y: flight.y, z: flight.z },
       heading: flight.heading, speed: flight.speed,
       scene: { objects, meshes, instancedMeshes, instances, instancesByAsset },
@@ -358,9 +362,15 @@ async function startGame(sel: MenuSelection) {
   save.progressFor(save.data.cityKey).flights++;
 
   worldEnv.rebuild(manifest);
+  farCity.setManifest(manifest);
   collision = new Collision(manifest);
   streamer = new ChunkStreamer(scene, cityDataFor(sel, manifest), builder);
   streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
+  // Silhueta distante: chunk que entra no 3D some da massa cinza;
+  // pré-leitura do mapa inteiro em segundo plano alimenta ambos.
+  streamer.onChunkBuilt = (cx, cz, built) => farCity.setChunkBuilt(cx, cz, built);
+  streamer.onAllChunks = (chunks) => farCity.setChunks(chunks);
+  streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z);
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 

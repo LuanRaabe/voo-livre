@@ -11,6 +11,7 @@ export const CONFIG = {
   fogFar: 1080,
   npcRadius: 190,
   foodRadarRange: 420,
+  prefetchConcurrency: 8, // chunks pré-lidos em paralelo (mapa inteiro em memória)
 };
 export const WORLD_SIZE = CONFIG.cellSize * CONFIG.cityCells; // 1536
 export const CHUNK_SIZE = CONFIG.cellSize * CONFIG.chunkCells; // 128

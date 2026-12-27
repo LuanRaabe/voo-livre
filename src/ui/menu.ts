@@ -7,7 +7,7 @@ import { PATTERNS } from '../world/generator';
 import { drawMinimap } from '../world/minimap';
 import type { CityManifest } from '../world/cityTypes';
 import { BUILD_LABEL } from '../core/version';
-import type { SaveData } from '../core/save';
+import { importSaveJson, type SaveData } from '../core/save';
 import { InputContext, menuControlsSummary } from './controlHints';
 
 export interface MenuSelection { birdId: string; patternId: string; seed: string; generated: boolean; }
@@ -27,7 +27,10 @@ export class Menu {
               private onDebug: () => void = () => {},
               initial?: { birdId?: string; patternId?: string },
               private onExportSave: () => void = () => {},
-              private onImportSave: (raw: string) => SaveData | null = () => null) {
+              private onImportSave: (raw: string) => SaveData | null = () => null,
+              private onDeleteSave: () => void = () => {},
+              private confirmFn: (message: string) => boolean = m =>
+                typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(m) : false) {
     if (initial?.birdId && SPECIES.some(sp => sp.id === initial.birdId)) this.selection.birdId = initial.birdId;
     if (initial?.patternId && PATTERNS[initial.patternId]) {
       this.selection.patternId = initial.patternId;
@@ -48,6 +51,7 @@ export class Menu {
           <div id="save-actions">
             <button id="btn-export-save" title="Baixa um JSON com todo o save deste navegador">Exportar save (JSON)</button>
             <button id="btn-import-save" title="Lê um JSON exportado e substitui o save deste navegador">Importar save (JSON)</button>
+            <button id="btn-delete-save" title="Apaga o save deste navegador depois de confirmar">Apagar save</button>
             <input id="import-save-file" type="file" accept=".json,application/json" hidden>
           </div>
           <p class="menu-save">Recorde, refeições e acertos ficam salvos neste navegador.</p>
@@ -94,6 +98,17 @@ export class Menu {
         this.showSaveStatus('Não consegui ler o arquivo. O save atual não mudou.');
         return;
       }
+      // Build 55: só confirma depois de saber que o arquivo é um save
+      // válido; cancelar deixa o save atual intacto.
+      if (!importSaveJson(raw)) {
+        this.showSaveStatus('Arquivo de save inválido. O save atual não mudou.');
+        return;
+      }
+      const ok = this.confirmFn('Importar este save? Isso substitui o save atual deste navegador.');
+      if (!ok) {
+        this.showSaveStatus('Importação cancelada. O save atual não mudou.');
+        return;
+      }
       const data = this.onImportSave(raw);
       if (!data) {
         this.showSaveStatus('Arquivo de save inválido. O save atual não mudou.');
@@ -111,6 +126,21 @@ export class Menu {
       this.renderBirds(); this.renderCities();
       const cities = Object.keys(data.progress).length;
       this.showSaveStatus(`Save importado: ${cities} ${cities === 1 ? 'cidade' : 'cidades'} de progresso.`);
+    });
+    // Build 55: apagar o save pede confirmação e volta tudo ao começo.
+    (this.el.querySelector('#btn-delete-save') as HTMLElement).addEventListener('click', () => {
+      const ok = this.confirmFn('Apagar o save deste navegador? Recorde, refeições e acertos por cidade serão perdidos.');
+      if (!ok) {
+        this.showSaveStatus('Nada foi apagado.');
+        return;
+      }
+      this.onDeleteSave();
+      this.selection.birdId = 'pombo';
+      this.selection.patternId = 'orla';
+      this.selection.seed = PATTERNS.orla.officialSeed;
+      this.selection.generated = false;
+      this.renderBirds(); this.renderCities();
+      this.showSaveStatus('Save apagado. O jogo voltou ao começo.');
     });
     (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
       const manifest = this.onNewCity(this.selection.patternId);

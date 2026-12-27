@@ -288,6 +288,8 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #save-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 #save-actions button { flex: 1; min-width: 150px; background: rgba(255,255,255,.16); color: #fff;
   border: 2px solid rgba(255,255,255,.55); border-radius: 14px; padding: 11px 14px; font-weight: 700; }
+/* build 55: botão de apagar save com destaque de ação destrutiva */
+#btn-delete-save { border-color: rgba(255,160,140,.85) !important; color: #ffe2d9 !important; }
 .menu-save { color: #cfe9f7; font-size: .84rem; line-height: 1.45; margin: 10px 0 0; }
 #save-status:empty { display: none; }
 #select-top { display: flex; align-items: center; gap: 14px; }

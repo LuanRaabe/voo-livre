@@ -12,6 +12,7 @@ export interface SaveData {
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 export const SAVE_STORAGE_KEY = 'voo-livre:save';
 
@@ -97,5 +98,21 @@ export class Save {
     if (!this.storage) return false;
     try { this.storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.data)); return true; }
     catch { return false; }
+  }
+  // Build 55: apaga o save e volta ao padrão. Remove a chave do
+  // armazenamento quando dá; sem removeItem (ou sem armazenamento),
+  // tenta gravar o padrão e devolve false se não houver onde gravar.
+  clear(): boolean {
+    this.data = defaultSaveData();
+    if (!this.storage) return false;
+    try {
+      if (typeof this.storage.removeItem === 'function') this.storage.removeItem(SAVE_STORAGE_KEY);
+      else this.storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.data));
+      return true;
+    } catch { return false; }
+  }
+  // Build 55: true quando há qualquer progresso salvo por cidade.
+  hasProgress(): boolean {
+    return Object.values(this.data.progress).some(p => p && (p.bestScore > 0 || p.meals > 0 || p.poopHits > 0 || p.flights > 0));
   }
 }

@@ -12,6 +12,7 @@ export interface SaveData {
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 export const SAVE_STORAGE_KEY = 'voo-livre:save';
 
@@ -98,4 +99,66 @@ export class Save {
     try { this.storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.data)); return true; }
     catch { return false; }
   }
+  // Build 55: apaga o save e volta ao padrão. Remove a chave do
+  // armazenamento quando dá; sem removeItem (ou sem armazenamento),
+  // tenta gravar o padrão e devolve false se não houver onde gravar.
+  clear(): boolean {
+    this.data = defaultSaveData();
+    if (!this.storage) return false;
+    try {
+      if (typeof this.storage.removeItem === 'function') this.storage.removeItem(SAVE_STORAGE_KEY);
+      else this.storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.data));
+      return true;
+    } catch { return false; }
+  }
+  // Build 55: true quando há qualquer progresso salvo por cidade.
+  hasProgress(): boolean {
+    return Object.values(this.data.progress).some(p => p && (p.bestScore > 0 || p.meals > 0 || p.poopHits > 0 || p.flights > 0));
+  }
+}
+
+// Build 53: grava o recorde da cidade atual no save. Antes o recorde só
+// era gravado ao comer, ciscar ou acertar cocô; agora também vai ao
+// pousar, pausar e fechar a aba. Só sobe o recorde (nunca desce) e
+// preserva os outros contadores. Devolve false se a gravação falhar.
+export function saveBestScore(save: Save, score: number): boolean {
+  if (!Number.isFinite(score) || score < 0) return false;
+  const prog = save.progressFor(save.data.cityKey);
+  const points = Math.floor(score);
+  if (points > prog.bestScore) prog.bestScore = points;
+  return save.persist();
+}
+
+// Build 54: texto curto do progresso de uma cidade para o menu.
+// Aceita progresso ausente ou zerado e devolve a frase de "sem voos".
+export function cityProgressSummary(p: CityProgress | null | undefined): string {
+  const bestScore = p ? count(p.bestScore) : 0;
+  const meals = p ? count(p.meals) : 0;
+  const poopHits = p ? count(p.poopHits) : 0;
+  const flights = p ? count(p.flights) : 0;
+  if (!bestScore && !meals && !poopHits && !flights) return 'Sem voos ainda';
+  const parts = [
+    `Recorde ${bestScore}`,
+    `${meals} ${meals === 1 ? 'refeição' : 'refeições'}`,
+    `${poopHits} ${poopHits === 1 ? 'acerto' : 'acertos'}`,
+    `${flights} ${flights === 1 ? 'voo' : 'voos'}`,
+  ];
+  return parts.join(' · ');
+}
+
+// Build 54: cidades com algum progresso salvo, da maior pontuação
+// para a menor (empate pelo nome da chave). Chaves zeradas ficam de fora.
+export function citiesWithProgress(data: SaveData): { cityKey: string; progress: CityProgress }[] {
+  const out: { cityKey: string; progress: CityProgress }[] = [];
+  for (const [cityKey, p] of Object.entries(data.progress)) {
+    if (!p) continue;
+    const progress: CityProgress = {
+      bestScore: count(p.bestScore), meals: count(p.meals),
+      poopHits: count(p.poopHits), flights: count(p.flights),
+    };
+    if (progress.bestScore || progress.meals || progress.poopHits || progress.flights) {
+      out.push({ cityKey, progress });
+    }
+  }
+  return out.sort((a, b) => b.progress.bestScore - a.progress.bestScore || a.cityKey.localeCompare(b.cityKey));
 }

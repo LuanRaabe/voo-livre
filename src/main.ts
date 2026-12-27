@@ -5,9 +5,10 @@ import { Loop } from './core/loop';
 import { StateMachine } from './core/state';
 import { Input } from './core/input';
 import { GamepadInput, padActive } from './core/gamepad';
-import { Save, exportSaveJson } from './core/save';
+import { Save, exportSaveJson, saveBestScore } from './core/save';
+import { buildFlightSummary } from './core/flightSummary';
 import { Quality } from './core/quality';
-import { generateCity, PATTERNS } from './world/generator';
+import { PATTERNS } from './world/generator';
 import type { CityManifest } from './world/cityTypes';
 import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
@@ -29,7 +30,7 @@ import {
 } from './birds/animation';
 import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
-import { fetchManifest, cityDataFor, generatedCache, isFetchFallback } from './world/cityLoader';
+import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCity, parseCityKey } from './world/cityLoader';
 import { createLightingAndSky, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
 import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
@@ -212,19 +213,29 @@ const gamepad = new GamepadInput(connected => {
     hud.toast(connected ? 'Controle conectado' : 'Controle desconectado', simTime);
 });
 let padCamDragging = false;
+// Cidade salva (build 52): restaura o padrão e a seed do save, e
+// regenera a cidade gerada quando a seed não é a oficial.
+const savedCity = parseCityKey(save.data.cityKey);
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
   const seed = words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(10 + Math.random() * 90);
-  const { manifest, chunks } = generateCity(patternId, seed);
-  generatedCache.set(patternId + ':' + seed,
-    { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
-  return manifest;
+  return ensureGeneratedCity(patternId, seed)!;
 }, () => openDebug('menu'), {
-  birdId: save.data.birdId, patternId: save.data.cityKey.split(':')[0],
+  birdId: save.data.birdId, patternId: savedCity?.patternId ?? 'orla', seed: savedCity?.seed,
 }, () => downloadSave(), raw => {
   // Importar save: mesma leitura tolerante; inválido não muda nada.
   return save.applyImport(raw) ? save.data : null;
-});
+}, async (patternId, seed) => {
+  // Importar/abrir cidade gerada: mesma seed = mesma cidade. Seed
+  // oficial volta pro JSON oficial.
+  return seed === PATTERNS[patternId].officialSeed
+    ? await fetchManifest(patternId)
+    : ensureGeneratedCity(patternId, seed);
+}, () => save.data, () => { save.clear(); });
+if (savedCity?.generated) {
+  const m = ensureGeneratedCity(savedCity.patternId, savedCity.seed);
+  if (m) menu.setManifest(savedCity.patternId, m);
+}
 // Exportar save: baixa um JSON com todos os dados (sem criptografia).
 function downloadSave() {
   const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });
@@ -409,9 +420,15 @@ setupOrbitControls({
 
 // Pausa
 const pauseEl = $('pause');
+// Build 53: grava o recorde da cidade atual ao pousar, pausar e fechar
+// a aba (antes o placar só ia pro save ao comer/ciscar/acertar cocô).
+function saveCurrentBest() {
+  if (currentSel) saveBestScore(save, score);
+}
 function pauseGame() {
   if (state.state !== 'flying') return;
   state.set('paused');
+  saveCurrentBest(); // pausou: recorde já vai pro save
   $('pause-stats').textContent =
     `${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
   pauseEl.style.display = 'flex';
@@ -421,7 +438,23 @@ $('btn-resume').addEventListener('click', resumeGame);
 $('btn-debug-pause').addEventListener('click', () => openDebug('paused'));
 $('btn-pause-map').addEventListener('click', () => openMap());
 $('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; tutorial.hide(); if (currentSel) startGame(currentSel); });
+// Build 56: ao sair do voo, monta o resumo, grava o recorde e mostra
+// o resumo na tela inicial do menu.
+function finishFlightSummary() {
+  if (!currentSel) return;
+  const prog = save.progressFor(save.data.cityKey);
+  const summary = buildFlightSummary({
+    birdName: species.name,
+    cityName: currentManifest?.name ?? currentSel.patternId,
+    score, meals, poopHits,
+    previousBest: prog.bestScore,
+  });
+  prog.bestScore = summary.bestScore;
+  save.persist();
+  menu.showFlightSummary(summary);
+}
 $('btn-menu').addEventListener('click', () => {
+  finishFlightSummary();
   pauseEl.style.display = 'none';
   tutorial.hide();
   if (bird) bird.group.visible = false; // nada do voo anterior no menu
@@ -443,8 +476,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   if (cars) { cars.clear(); scene.remove(cars.group); }
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
 
-  const manifest = sel.generated && generatedCache.has(sel.patternId + ':' + sel.seed)
-    ? generatedCache.get(sel.patternId + ':' + sel.seed)!.manifest
+  const manifest = sel.generated
+    ? ensureGeneratedCity(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
     : await fetchManifest(sel.patternId);
   currentSel = sel; currentManifest = manifest;
   species = speciesById(sel.birdId);
@@ -912,6 +945,7 @@ function update(dt: number) {
           : s2 > 8 ? 'Pousou no telhado (+5)'
           : s2 > 1.2 ? 'Pousou num poleiro (+5)' : 'Pousou (+5)', simTime);
         sound.chirp();
+        saveCurrentBest(); // pousou: o +5 já entra no recorde salvo
       } else {
         flight.y = Math.max(flight.y, s2 + 0.45); flight.pitch = 0.5; flight.speed *= 0.55;
         hunger.energy = Math.max(0, hunger.energy - 14);
@@ -935,6 +969,7 @@ function update(dt: number) {
           flight.pitch = 0; flight.vy = 0; score += 5;
           hud.toast('Pousou no teto do carro (+5)', simTime);
           sound.chirp();
+          saveCurrentBest(); // pousou no carro: grava o recorde
           break;
         }
         const hit = resolveAabbBody(flight, b, BIRD_RADIUS, dt);
@@ -1243,5 +1278,13 @@ function render(dt: number, alpha = 1) {
     if (view) modelViewer.setView(view);
   }
 }
+
+// Build 53: fechar a aba, trocar de aba ou sair pelo histórico (bfcache)
+// grava o recorde pendente antes de a página sumir.
+window.addEventListener('pagehide', () => saveCurrentBest());
+window.addEventListener('beforeunload', () => saveCurrentBest());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveCurrentBest();
+});
 
 new Loop(CONFIG.fixedStep, update, render).start();

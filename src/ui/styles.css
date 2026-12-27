@@ -288,8 +288,23 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #save-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 #save-actions button { flex: 1; min-width: 150px; background: rgba(255,255,255,.16); color: #fff;
   border: 2px solid rgba(255,255,255,.55); border-radius: 14px; padding: 11px 14px; font-weight: 700; }
+/* build 55: botão de apagar save com destaque de ação destrutiva */
+#btn-delete-save { border-color: rgba(255,160,140,.85) !important; color: #ffe2d9 !important; }
 .menu-save { color: #cfe9f7; font-size: .84rem; line-height: 1.45; margin: 10px 0 0; }
+/* build 54: progresso por cidade no menu */
+.city-progress { font-size: .76rem; color: #2a6f8f; font-weight: 700; }
+#home-progress { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.progress-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  background: rgba(255,255,255,.14); border-radius: 10px; padding: 8px 12px; color: #fff; font-size: .82rem; }
+.progress-row strong { font-size: .9rem; }
+.progress-row span { color: #cfe9f7; }
 #save-status:empty { display: none; }
+/* build 56: resumo de fim de voo no menu */
+#flight-summary { margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.55); color: #fff; }
+#flight-summary h2 { margin: 0 0 6px; }
+#flight-summary-title { margin: 0 0 6px; font-weight: 800; color: #ffd23f; }
+#flight-summary-lines { margin: 0; padding-left: 18px; font-size: .86rem; line-height: 1.5; }
 #select-top { display: flex; align-items: center; gap: 14px; }
 #btn-back-home { background: rgba(255,255,255,.16); color: #fff;
   border: 2px solid rgba(255,255,255,.55); border-radius: 12px;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Criaturas jogáveis (build 56): galinha rechonchuda de asinhas
+"""Criaturas jogáveis (build 57): galinha rechonchuda de asinhas
 curtas e dragãozinho quadrúpede de asas bem largas, refeitos pelo
 Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem textura) a partir das
 referências 3/4 da build 53 — mesma rota das aves, substituindo
@@ -36,6 +36,20 @@ corpo, x +0,68 -> -0,17): os clips de voo do AFK têm o ângulo
 da asa remapeado no pipeline pra batida no plano horizontal
 (ponta sobe/desce, membrana deitada), idle/andar intactos.
 
+Build 57 (pedido do Luan: "escalar as asas do dragão e
+deixar o dobro do tamanho"): bake na malha antes da
+decimação — envergadura 2x ao longo do eixo ombro->ponta
+da pose bind e corda 1,45x, com fator suave pelo peso de
+asa (corpo/patas/cabeça intactos; escala uniforme no osso
+do ombro foi testada e esparramava a asa fechada pelo
+chão). Textura repintada por texel já nas proporções
+novas (veias/braço proporcionais, UV da asa remapeado),
+planeio ~3,5 m de envergadura. Asa dobrada ganha tuck
+extra (wing_1 Z±30° no Idle/Walk) pra fechar atrás das
+costas sem arrastar no chão, e o arco da batida encurta
+(-34°..44° -> 4°..36°) pra ponta 2x mais longe não
+varrer o chão decolando.
+
 Originais versionados em referencias/{galinha,dragao}-hunyuan
 .glb.b64 e o rig AFK em referencias/afk/dragao-afk.glb.gz.b64
 (+ MANIFESTO.json); é deles que este script regenera, sem
@@ -67,7 +81,7 @@ BUDGET = 2850        # mesmo orçamento das aves (~2,8k tri)
 LOD_BUDGET = 1200
 TARGET = 2760        # alvo da decimação (tolerância de 3% do organic)
 LOD_TARGET = 1100
-BUILD = 56
+BUILD = 57
 
 
 # ------------------------------------------------------------------
@@ -489,8 +503,14 @@ DRAGAO_VARIANTS = [
     dict(body=0xdd6353, shade=0xa83a32, belly=0xf7ddc0,
          membrane=0xf7ab90, membrane_tip=0xd95f4e, arm=0xc9503f),
 ]
-DRAGAO_SCALE = 0.82       # envergadura final ~2,05 m
+DRAGAO_SCALE = 0.82       # corpo; asa escalada abaixo (build 57)
 DRAGAO_WING_BONES = [2, 3, 4, 5, 6, 7]
+# Build 57: asa com o dobro de envergadura (bake na malha).
+# Span 2x ao longo do eixo ombro->ponta da pose bind, corda
+# 1,45x no perpendicular — área ~2,9x sem dobrar a espessura
+# do braço nem transformar a membrana numa vela quadrada.
+DRAGAO_WING_SPAN = 2.0
+DRAGAO_WING_CHORD = 1.45
 
 
 def _dragao_colors(verts, normals, weights, norm, pal,
@@ -535,34 +555,37 @@ def _dragao_colors(verts, normals, weights, norm, pal,
         arm = arm_polylines[side]
         for a, b in zip(arm, arm[1:]):
             arm_dist = np.minimum(arm_dist, _seg_dist(verts, a, b))
+        # build 57: veias acompanham a asa 2x (comprimento na
+        # corda nova, largura proporcional pra não sumir entre
+        # texels do chart — a pintura é refeita, não esticada)
         for a in arm[2:5]:
-            b = a + np.array([side * 0.04, -0.30, -0.04])
+            b = a + np.array([side * 0.07, -0.44, -0.06])
             vein_dist = np.minimum(vein_dist,
                                    _seg_dist(verts, a, b))
-            b2 = a + np.array([side * 0.16, -0.30, -0.10])
+            b2 = a + np.array([side * 0.28, -0.44, -0.15])
             vein2_dist = np.minimum(vein2_dist,
                                     _seg_dist(verts, a, b2))
     membrane = (_hard(wing_w, 0.38, 0.10)
-                * _hard(arm_dist, 0.062, 0.018))
+                * _hard(arm_dist, 0.084, 0.024))
     color = _mix(color, pal['membrane'], membrane)
     finger_w = weights[:, [4, 7]].sum(axis=1)
     color = _mix(color, pal['membrane_tip'],
                  membrane * _hard(
                      np.maximum(finger_w,
-                                np.abs(verts[:, 0]) - 0.55),
+                                (np.abs(verts[:, 0]) - 0.55) / 1.85),
                      0.42, 0.10) * 0.8)
     # Nervuras da membrana entre as veias: sombra suave em
-    # leque a partir do ombro.
+    # leque a partir do ombro (centro na ponta nova da asa).
     fan = 0.5 + 0.5 * np.sin(np.arctan2(
-        np.abs(verts[:, 0]) - 0.12, 0.92 - verts[:, 1]) * 22.0)
+        np.abs(verts[:, 0]) - 0.12, 1.70 - verts[:, 1]) * 22.0)
     color *= (1 - membrane * 0.07 * fan)[:, None]
     color = _mix(color, pal['arm'],
                  _hard(wing_w, 0.42, 0.10)
-                 * (1 - _hard(arm_dist, 0.048, 0.014)))
+                 * (1 - _hard(arm_dist, 0.065, 0.019)))
     color = _mix(color, pal['arm'],
-                 membrane * _mask(vein_dist, 0.006, 0.016) * 0.85)
+                 membrane * _mask(vein_dist, 0.011, 0.029) * 0.85)
     color = _mix(color, pal['arm'],
-                 membrane * _mask(vein2_dist, 0.004, 0.011) * 0.5)
+                 membrane * _mask(vein2_dist, 0.007, 0.020) * 0.5)
     # Orelhas e ponta de seta do rabo na cor da membrana.
     ear = (_hard(weights[:, 1], 0.45, 0.12)
            * _hard(np.abs(x), 0.26, 0.03)
@@ -697,11 +720,12 @@ def _uv_coords(name, verts):
             1 - clip((y - 0.28) / 0.62)])
         tail = np.column_stack([
             clip((z + 0.86) / 0.82), 1 - clip(y / 0.38)])
-        # asa na pose bind do AFK (erguida): u = envergadura
-        # lateral, v = altura (ponta em cima, membrana embaixo)
+        # asa na pose bind do AFK (erguida, build 57 com o
+        # dobro de envergadura): u = envergadura lateral,
+        # v = altura (ponta em cima, membrana embaixo)
         wing = np.column_stack([
-            clip((np.abs(x) - 0.12) / 0.88),
-            clip((0.92 - y) / 1.02)])
+            clip((np.abs(x) - 0.12) / 1.30),
+            clip((1.72 - y) / 1.85)])
         leg_centers = [(0.16, 0.43), (-0.16, 0.43),
                        (0.20, 0.10), (-0.20, 0.10)]
         leg_h = 0.32
@@ -1116,6 +1140,51 @@ def _quat_matrix(q):
         [0, 0, 0, 1.0]])
 
 
+def _dragao_scale_wings(final, group_weights, arm_polylines):
+    """Build 57: asas com o dobro de envergadura, bake na
+    malha bind (antes da decimação/pintura).
+
+    Cada vértice de asa anda ao longo do eixo ombro->ponta
+    da pose bind (erguida, ~45° pra cima/fora) até dobrar a
+    coordenada de envergadura, e 1,45x no perpendicular
+    (corda). O fator é suave pelo peso de grupo da asa, então
+    a raiz funde no corpo sem rasgar e corpo/patas/cabeça
+    ficam intactos. Os ossos/clips AFK não mudam: o skinning
+    carrega os vértices mais longe do ombro, e bater/fechar/
+    planar seguem os mesmos ângulos com a ponta 2x mais
+    longe. A polilinha do braço (pintura da membrana) recebe
+    a mesma transformação com fator cheio.
+    """
+    out = final.copy()
+    scaled_arms = {}
+    for side, cols in [(1, [2, 3, 4]), (-1, [5, 6, 7])]:
+        shoulder = arm_polylines[side][0]
+        wing_w = group_weights[:, cols].sum(axis=1)
+        # eixo ombro->ponta medido na malha (vértice de asa
+        # mais lateral), projetado no plano frontal
+        tip = final[(wing_w > 0.9)
+                    & (np.sign(final[:, 0]) == side)]
+        tip = tip[np.argmax(np.abs(tip[:, 0]))]
+        axis = tip - shoulder
+        axis[2] = 0
+        axis = axis / np.linalg.norm(axis)
+
+        def displace(points, factor):
+            rel = points - shoulder
+            span_coord = np.maximum(rel @ axis, 0)
+            perp = rel - np.outer(rel @ axis, axis)
+            return points + factor[:, None] * (
+                (DRAGAO_WING_SPAN - 1) * np.outer(span_coord, axis)
+                + (DRAGAO_WING_CHORD - 1) * perp)
+
+        factor = _smoothstep(wing_w, 0.15, 0.85)
+        out = displace(out, factor)
+        arm = arm_polylines[side]
+        scaled_arms[side] = displace(
+            arm.copy(), np.ones(len(arm)))
+    return out, scaled_arms
+
+
 def build_dragao_afk(lod=False):
     gltf, accessor, pos, tris, full, joint_nodes, joint_names, \
         ibm = _load_afk_dragon()
@@ -1174,10 +1243,19 @@ def build_dragao_afk(lod=False):
         arm_polylines[side] = transform(np.array(pts))
 
     final = transform(pos)
+    # build 57: asa 2x na malha bind; a coordenada anatômica
+    # (normalizada, pré-escala) viaja como atributo da
+    # decimação pra pintura continuar nos marcos medidos
+    # (olho/chifre/barriga) sem a asa gigante vazar pras
+    # máscaras do corpo.
+    norm_attr = inverse(final)
+    final, arm_polylines = _dragao_scale_wings(
+        final, group_weights, arm_polylines)
     target = LOD_TARGET if lod else TARGET
     verts, faces, attrs, _inv, _src = decimate_to(
         final, tris, target,
-        {'weights': full, 'groups': group_weights},
+        {'weights': full, 'groups': group_weights,
+         'norm': norm_attr},
         partition=group_weights.argmax(axis=1))
     dec_full = np.clip(attrs['weights'], 0, None)
     dec_full /= np.maximum(dec_full.sum(axis=1, keepdims=True), 1e-9)
@@ -1185,7 +1263,7 @@ def build_dragao_afk(lod=False):
     dec_groups /= np.maximum(dec_groups.sum(axis=1, keepdims=True),
                               1e-9)
     normals = smooth_normals(verts, faces)
-    norm_verts = inverse(verts)
+    norm_verts = attrs['norm']
     face_groups = dec_groups[faces].mean(axis=1)
     face_charts, corner_uv = _face_uvs(
         'dragao', verts, faces, face_groups, DRAGAO_GROUPS)
@@ -1196,7 +1274,10 @@ def build_dragao_afk(lod=False):
         lambda v, n, w, nv, pal: _dragao_colors(
             v, n, w, nv, pal, arm_polylines),
         DRAGAO_VARIANTS, tile)
-    height = max(verts[:, 1].max(), 1e-6)
+    # AO pela altura do corpo (~1,05 m até a ponta da asa
+    # antiga erguida): a asa 2x da build 57 não escurece o
+    # corpo inteiro só por subir mais alto no bind.
+    height = min(max(verts[:, 1].max(), 1e-6), 1.05)
     ao = np.clip(0.74 + 0.26 * verts[:, 1] / height, 0.70, 1.0)
     ao = ao * (0.88 + 0.12 * np.maximum(0, normals[:, 1]))
     joints, skin_weights = top4_weights(dec_full)
@@ -1375,9 +1456,14 @@ def build_dragao_afk(lod=False):
 
     # clip -> (ângulo-alvo mínimo, máximo) da asa em graus:
     # batida ampla no plano horizontal; planeio em V leve.
-    WING_REMAP = {'Fly Flap': (-34.0, 44.0),
-                  'Take Off': (-34.0, 44.0),
-                  'Land': (-34.0, 44.0),
+    # Build 57: com a ponta 2x mais longe, o arco angular
+    # da batida encurta (-34°..44° -> 4°..36°): o curso da
+    # ponta continua amplo em metros, mas ela não varre
+    # 0,6 m abaixo do corpo/chão decolando nem sobe em V
+    # fechado — asa grande bate mais raso, como albatroz.
+    WING_REMAP = {'Fly Flap': (4.0, 36.0),
+                  'Take Off': (4.0, 36.0),
+                  'Land': (4.0, 36.0),
                   'Fly Glide': (8.0, 20.0)}
     wing_corrected = {}
     for clip_name, (phi_lo, phi_hi) in WING_REMAP.items():
@@ -1453,18 +1539,25 @@ def build_dragao_afk(lod=False):
                 # ~20 cm abaixo do chão nos clips de chão (+22°
                 # local levanta a cadeia) e a asa do Idle/Walk
                 # fica meio aberta (ombro Z24 + wing_1 Y18 fecha
-                # junto ao corpo, span 1,62 -> 1,20 m no Idle).
+                # junto ao corpo). Build 57: a asa 2x dobrada
+                # esparramava pelo chão com só isso (span Idle
+                # 1,69 m, ponta atrás do rabo arrastando); o
+                # tuck extra wing_1 Z±30° levanta a asa dobrada
+                # atrás das costas (span Idle ~1,15 m, ponta
+                # sem afundar abaixo da sola).
                 clip_offsets = {}
                 if clip_name in ('Idle', 'Walk', 'Take Off', 'Land'):
-                    clip_offsets['tail_1'] = ((1, 0, 0), 22)
+                    clip_offsets['tail_1'] = [((1, 0, 0), 22)]
                 if clip_name in ('Idle', 'Walk'):
                     clip_offsets.update({
-                        'shoulder_l': ((0, 0, 1), 24),
-                        'shoulder_r': ((0, 0, 1), -24),
-                        'wing_1_l': ((0, 1, 0), -18),
-                        'wing_1_r': ((0, 1, 0), 18)})
-                if joint_name in clip_offsets:
-                    axis, degrees = clip_offsets[joint_name]
+                        'shoulder_l': [((0, 0, 1), 24)],
+                        'shoulder_r': [((0, 0, 1), -24)],
+                        'wing_1_l': [((0, 1, 0), -18),
+                                     ((0, 0, 1), 30)],
+                        'wing_1_r': [((0, 1, 0), 18),
+                                     ((0, 0, 1), -30)]})
+                for axis, degrees in clip_offsets.get(
+                        joint_name, []):
                     half = math.radians(degrees) / 2
                     dq = np.array([axis[0] * math.sin(half),
                                    axis[1] * math.sin(half),
@@ -1515,9 +1608,11 @@ def build_dragao_afk(lod=False):
         'budget': budget, 'lod': lod,
         'route': 'Hunyuan3D-2.1 Gen Shape (10.000 tri) -> rig '
                  'afk.ai tipo dragon (99 ossos, clips Idle/Walk/'
-                 'Fly Flap/Fly Glide/Take Off/Land) -> decimação '
-                 'cluster preservando pesos, UV contínuo por '
-                 'charts + textura pintada embutida (3 tiles)'}
+                 'Fly Flap/Fly Glide/Take Off/Land) -> asa 2x '
+                 'bake na malha (envergadura 2x, corda 1,45x, '
+                 'build 57) -> decimação cluster preservando '
+                 'pesos, UV contínuo por charts + textura '
+                 'pintada embutida (3 tiles)'}
     info = {'tris': tris_out, 'verts': len(pos_out), 'drawCalls': 1,
             'variantBandRows': 0, 'variantGrid': [3, 1],
             'budget': budget, 'before': before}

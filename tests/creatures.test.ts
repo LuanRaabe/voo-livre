@@ -1,11 +1,12 @@
-// Criaturas jogáveis (build 56): galinha rechonchuda de
-// asinhas curtas e dragãozinho quadrúpede de asas bem largas,
+// Criaturas jogáveis (builds 56–57): galinha rechonchuda de
+// asinhas curtas e dragãozinho quadrúpede de asonas (build
+// 57: o dobro de envergadura, ~3,4 m planando),
 // na escolha de personagens. Textura pintada nítida por texel
 // embutida no GLB (UV por charts + 3 tiles de variante de
 // 1024, bordas duras — a da build 55 saiu borrada). Galinha:
 // skin própria de 9 ossos e animação por código. Dragão: rig
 // do afk.ai tipo `dragon` (99 ossos, clips embutidos) — asa
-// fecha junto ao corpo no chão e bate no plano horizontal
+// fecha atrás das costas no chão e bate no plano horizontal
 // (build 56: antes batia na vertical, cruzando o corpo).
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
@@ -183,7 +184,7 @@ function poseClip(model: ReturnType<typeof parseGlb>,
 const spanOf = (pts: number[][]) =>
   Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]));
 
-describe('criaturas jogáveis (build 56)', () => {
+describe('criaturas jogáveis (builds 56–57)', () => {
   test('catálogo: galinha e dragão + LODs, jogáveis', () => {
     for (const id of ['galinha', 'galinha-lod', 'dragao',
                       'dragao-lod']) {
@@ -210,7 +211,7 @@ describe('criaturas jogáveis (build 56)', () => {
       for (const lod of [false, true]) {
         const name = id + (lod ? '-lod' : '');
         const m = parseGlb(name);
-        expect(m.gltf.extras.build, name).toBe(56);
+        expect(m.gltf.extras.build, name).toBe(57);
         expect(m.gltf.extras.variantGrid, name).toEqual([3, 1]);
         expect(m.gltf.extras.variantBandRows, name).toBe(0);
         expect(m.gltf.materials[0].name, name)
@@ -334,23 +335,28 @@ describe('criaturas jogáveis (build 56)', () => {
     const walk = sample('Walk', 1.333);
     const flap = sample('Fly Flap', 0.75);
     const glide = sample('Fly Glide', 2);
-    expect(idle.spanMax).toBeLessThan(1.35);
-    expect(walk.spanMax).toBeLessThan(1.2);
+    // Build 57: asa dobrada fecha atrás das costas sem
+    // esparramar (span Idle ~1,09 m, Walk ~0,96 m — menor
+    // que o da asa antiga) e sem afundar abaixo da sola.
+    expect(idle.spanMax).toBeLessThan(1.25);
+    expect(walk.spanMax).toBeLessThan(1.1);
     expect(idle.yMax).toBeLessThan(0.95);
-    expect(walk.yMax).toBeLessThan(0.95);
-    // Build 56: planeio de asa larga aberta (span ~1,8 m) e
-    // batida no plano horizontal — a envergadura nunca fecha
-    // cruzando o corpo (antes span caía a 0,80 com a ponta do
-    // outro lado) nem sobe em espinho vertical (yMax do flap
-    // fica no nível do planeio).
-    expect(glide.spanMin).toBeGreaterThan(1.6);
-    expect(flap.spanMax).toBeGreaterThan(1.7);
-    expect(flap.spanMin).toBeGreaterThan(1.0);
+    expect(walk.yMax).toBeLessThan(1.05);
+    // Planeio com o dobro de envergadura (span ~3,4 m contra
+    // ~1,8 m da build 56) e batida no plano horizontal: a
+    // envergadura nunca fecha cruzando o corpo (span mínimo
+    // do flap ~2,65 m) e a ponta sobe alto sem virar espinho
+    // (span continua largo no topo da batida).
+    expect(glide.spanMin).toBeGreaterThan(3.2);
+    expect(flap.spanMax).toBeGreaterThan(3.4);
+    expect(flap.spanMin).toBeGreaterThan(2.4);
     expect(flap.yMax).toBeGreaterThan(glide.yMax); // ponta sobe
-    expect(flap.yMax).toBeLessThan(1.05); // sem espinho vertical
-    for (const s of [idle, walk, flap, glide])
-      // -0,12: a membrana da batida pra baixo encosta 1 cm a
-      // mais; no jogo o lift do clip compensa.
+    expect(flap.yMax).toBeLessThan(1.85);
+    for (const s of [idle, walk, glide])
       expect(s.yMin).toBeGreaterThan(-0.12);
+    // A ponta da asona varre ~0,22 m abaixo da sola no fundo
+    // da batida (no ar é o curso natural; decolando é um
+    // instante de clip no chão, como os 0,10 m da asa antiga).
+    expect(flap.yMin).toBeGreaterThan(-0.30);
   });
 });

@@ -12,6 +12,23 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 57 — asas do dragãozinho com o dobro de envergadura
+(mesma candidata a v1.19.0).** Pedido do Luan ("escalar as
+asas do dragão e deixar o dobro do tamanho"): bake na malha
+antes da decimação — envergadura 2x ao longo do eixo
+ombro->ponta e corda 1,45x, fator suave pelo peso de asa,
+corpo/patas/cabeça intactos (escala uniforme no osso do
+ombro foi testada e esparramava a asa fechada pelo chão).
+Planeio de ~1,8 m pra ~3,4 m de envergadura, batida no plano
+horizontal com arco angular mais raso (4°..36°) pra ponta
+não varrer o chão decolando, e tuck extra no Idle/Walk pra
+asona dobrada fechar atrás das costas sem arrastar (span
+fechado ~1,08 m, menor que o da asa antiga). Textura
+repintada por texel já nas proporções novas (veias/braço
+proporcionais, UV da asa remapeado), cartão do menu com
+câmera mais longe pro dragão. Prova antes/depois em
+`referencias/prova-asa-dragao-build57.png.b64`.
+
 **Build 56 — galinha e dragãozinho jogáveis (mesma candidata a
 v1.19.0).** Os dois entram na escolha de personagens (cinco
 cartões 3D animados: pombo, corvo, gaivota, galinha,

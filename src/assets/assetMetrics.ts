@@ -420,8 +420,8 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
       "uniquePrimitives": 1
   },
   "dragao": {
-      "tris": 2686,
-      "verts": 1405,
+      "tris": 2761,
+      "verts": 1334,
       "drawCalls": 1,
       "variantBandRows": 0,
       "variantGrid": [
@@ -430,15 +430,15 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
       ],
       "budget": 2850,
       "before": 10000,
-      "bytes": 550760,
+      "bytes": 534004,
       "beforeTris": 10000,
       "beforeChars": 0,
-      "uniqueTris": 2686,
+      "uniqueTris": 2761,
       "uniquePrimitives": 1
   },
   "dragao-lod": {
-      "tris": 1102,
-      "verts": 603,
+      "tris": 1106,
+      "verts": 553,
       "drawCalls": 1,
       "variantBandRows": 0,
       "variantGrid": [
@@ -447,10 +447,10 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
       ],
       "budget": 1200,
       "before": 10000,
-      "bytes": 384596,
+      "bytes": 378524,
       "beforeTris": 10000,
       "beforeChars": 0,
-      "uniqueTris": 1102,
+      "uniqueTris": 1106,
       "uniquePrimitives": 1
   },
   "pedestre": {

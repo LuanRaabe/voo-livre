@@ -119,11 +119,12 @@ const creatureModels: DebugModel[] = ([
   },
   {
     id: 'dragao', name: 'Dragãozinho',
-    note: 'Quadrúpede fofo de asas bem largas de membrana, ' +
-      'chifrinhos, barriga de placas e rabo com ponta de seta. ' +
-      'Rig do afk.ai tipo dragon (99 ossos, clips Idle/Walk/' +
-      'Fly Flap/Fly Glide): asa fecha junto ao corpo no chão, ' +
-      'bate no plano horizontal e plana em V leve (build 56).',
+    note: 'Quadrúpede fofo de asonas de membrana (build 57: ' +
+      'o dobro de envergadura, ~3,4 m planando), chifrinhos, ' +
+      'barriga de placas e rabo com ponta de seta. Rig do ' +
+      'afk.ai tipo dragon (99 ossos, clips Idle/Walk/Fly Flap/' +
+      'Fly Glide): asa fecha atrás das costas no chão, bate ' +
+      'no plano horizontal e plana em V leve.',
   },
 ] as { id: CreatureId; name: string; note: string }[]).flatMap(c => {
   const animations = CREATURE_ANIMS[c.id].map(a => ({ ...a }));

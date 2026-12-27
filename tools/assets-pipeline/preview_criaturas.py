@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Folha de comparação dos personagens (build 56): galinha e dragão
+"""Folha de comparação dos personagens (build 57): galinha e dragão
 lado a lado com pombo/corvo/gaivota na MESMA escala (provar a
 mesma família visual), poses das animações do debug (asa do
 dragão fechada, batendo e aberta) e variantes de cor.
@@ -395,10 +395,10 @@ def main():
     img = Image.new('RGB', (W, H), (233, 239, 243))
     draw = ImageDraw.Draw(img)
     title_f, label_f, small_f = font(34), font(25), font(20)
-    draw.text((36, 22), 'Voo Livre — cinco personagens jogáveis (build 56)',
+    draw.text((36, 22), 'Voo Livre — cinco personagens jogáveis (build 57)',
               fill=(23, 48, 66), font=title_f)
     draw.text((36, 66), 'mesma escala · textura pintada nítida por texel no GLB · '
-              'asa do dragão batendo no plano horizontal',
+              'dragão com o dobro de envergadura (~3,4 m planando)',
               fill=(90, 113, 133), font=small_f)
 
     # linha 1: família completa, mesma escala
@@ -423,7 +423,7 @@ def main():
                     m['ao'] * 255,
                     255 if name == 'dragao' else 320, uv=m['uv'],
                     atlas=m['atlas'])
-        draw.text((cell[0] + (150 if i == 4 else 12), 500), label, fill=(23, 48, 66),
+        draw.text((cell[0] + (320 if i == 4 else 12), 500), label, fill=(23, 48, 66),
                   font=label_f)
     # régua de altura 0,5 m
     draw.line([W - 60, 486, W - 60, 486 - 160], fill=(23, 48, 66),
@@ -463,7 +463,9 @@ def main():
         cell = (36 + i * cell_w2, 580, 36 + (i + 1) * cell_w2, 980)
         render_cell(img, draw, cell, pos, m['tris'],
                     m['ao'] * 255,
-                    215 if name == 'dragao' else 250, uv=m['uv'],
+                    # build 57: asona de 3,4 m pede escala menor
+                    # pra caber na célula (antes 215 px/m)
+                    100 if name == 'dragao' else 250, uv=m['uv'],
                     atlas=m['atlas'])
         draw.text((cell[0] + 12, 954), label, fill=(23, 48, 66),
                   font=label_f)

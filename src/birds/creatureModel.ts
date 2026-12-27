@@ -39,13 +39,13 @@ export const CREATURE_ANIMS: Record<CreatureId, CreatureAnimDef[]> = {
   ],
   dragao: [
     { id: 'idle', name: 'Idle (asas fechadas)', duration: 2,
-      description: 'Clip Idle do rig AFK: asas fechadas junto ao corpo, respiração e rabo balançando.' },
+      description: 'Clip Idle do rig AFK: asonas fechadas atrás das costas, respiração e rabo balançando.' },
     { id: 'andar', name: 'Andar (quadrúpede)', duration: 1.33,
-      description: 'Clip Walk do rig AFK: marcha de quatro patas com as asas fechadas no flanco.' },
-    { id: 'bater-asas', name: 'Bater asas largas', duration: 1.36,
-      description: 'Clip Fly Flap do rig AFK (desacelerado): batida ampla pra cima e pra baixo, sem espinho.' },
+      description: 'Clip Walk do rig AFK: marcha de quatro patas com as asonas fechadas atrás das costas.' },
+    { id: 'bater-asas', name: 'Bater asonas', duration: 1.36,
+      description: 'Clip Fly Flap do rig AFK (desacelerado): batida ampla no plano horizontal, ponta 2x mais longe (build 57).' },
     { id: 'planar', name: 'Planar', duration: 2,
-      description: 'Clip Fly Glide do rig AFK: asas bem largas abertas em V leve, planando.' },
+      description: 'Clip Fly Glide do rig AFK: asonas abertas em V leve, ~3,4 m de envergadura planando.' },
   ],
 };
 

@@ -4,8 +4,15 @@
 // (build 13: valores casados com os modelos gerados — corvo maior/
 // robusto, gaivota de asas mais longas); pedestre ~1,73 m, carro
 // 4,3 m. Arcade legível, não milimétrico.
+// Build 56: galinha e dragãozinho viram personagens jogáveis —
+// mesmo trilho de dados/física das aves (empuxo na direção do
+// bico, build 48), parâmetros próprios declarados abaixo e
+// modelo via adaptador em creatureModel.ts (kind 'criatura').
 export interface Species {
   id: string; name: string; tagline: string;
+  kind: 'ave' | 'criatura';
+  walkSpeed: number;   // m/s andando no chão (ré = metade)
+  bodyRadius: number;  // raio do corpo nas colisões dinâmicas
   cruise: number; maxSpeed: number; minSpeed: number;
   turnRate: number; flapPower: number; sink: number; staminaDrain: number;
   // Ritmo da batida e do ciclo automático de vida (build 15/16):
@@ -20,7 +27,7 @@ export interface Species {
 }
 export const SPECIES: Species[] = [
   {
-    id: 'pombo', name: 'Pombo', tagline: 'Equilibrado, dono da praça. Vive de pizza e batata frita.',
+    id: 'pombo', name: 'Pombo', kind: 'ave', walkSpeed: 3.4, bodyRadius: 0.34, tagline: 'Equilibrado, dono da praça. Vive de pizza e batata frita.',
     cruise: 16, maxSpeed: 27, minSpeed: 8, turnRate: 1.15, flapPower: 7.5, sink: 1.15, staminaDrain: 8,
     diet: ['pizza', 'fritas', 'pipoca', 'fruta'], waterLanding: false, scale: 0.52, wingspan: 1.75,
     flapHz: 5.4, burstBeats: [4, 7], glideTime: [0.7, 1.4], // pombo: bounding clássico
@@ -29,7 +36,7 @@ export const SPECIES: Species[] = [
     stats: { velocidade: 3, agilidade: 3, planeio: 3, fome: 3 },
   },
   {
-    id: 'corvo', name: 'Corvo', tagline: 'Ágil e esperto. Come de tudo, sem frescura.',
+    id: 'corvo', name: 'Corvo', kind: 'ave', walkSpeed: 3.4, bodyRadius: 0.34, tagline: 'Ágil e esperto. Come de tudo, sem frescura.',
     cruise: 18, maxSpeed: 31, minSpeed: 7, turnRate: 1.55, flapPower: 9, sink: 1.35, staminaDrain: 10,
     diet: ['pizza', 'fritas', 'pipoca', 'fruta', 'peixe', 'resto'], waterLanding: false, scale: 0.57, wingspan: 1.96,
     flapHz: 3.9, burstBeats: [3, 5], glideTime: [0.9, 1.8], // corvo: batida lenta e funda
@@ -38,13 +45,42 @@ export const SPECIES: Species[] = [
     stats: { velocidade: 4, agilidade: 5, planeio: 2, fome: 5 },
   },
   {
-    id: 'gaivota', name: 'Gaivota', tagline: 'Rápida, plana pra sempre e pousa na água. Peixe é com ela.',
+    id: 'gaivota', name: 'Gaivota', kind: 'ave', walkSpeed: 3.4, bodyRadius: 0.34, tagline: 'Rápida, plana pra sempre e pousa na água. Peixe é com ela.',
     cruise: 22, maxSpeed: 37, minSpeed: 10, turnRate: 0.85, flapPower: 6.5, sink: 0.65, staminaDrain: 6,
     diet: ['peixe', 'resto', 'fritas'], waterLanding: true, scale: 0.64, wingspan: 2.10,
     flapHz: 3.3, burstBeats: [2, 4], glideTime: [1.6, 3.2], // gaivota: plana pra sempre
     colors: { body: 0xf4f6f8, wing: 0xc9d4dd, head: 0xffffff, neck: 0xf4f6f8, beak: 0xf2b134, tail: 0xe8edf1, tip: 0x2d3748,
       belly: 0xffffff, covert: 0xdbe4ec, primary: 0x2d3748, accent: 0xd64550, eye: 0x20242a, leg: 0xe8a0a8 },
     stats: { velocidade: 5, agilidade: 2, planeio: 5, fome: 3 },
+  },
+  {
+    // Galinha rechonchuda de asinhas curtas: voo curto e
+    // esforçado — empuxo fraco (flapPower 4,2 contra 7,5 do
+    // pombo), cansa rápido (dreno 20, ~5 s de batida cheia) e
+    // plana mal (sink 2,6, o pior do elenco). No chão rebola
+    // devagar e cisca atrás de minhoca; adora pipoca (milho).
+    id: 'galinha', name: 'Galinha', kind: 'criatura', walkSpeed: 2.3, bodyRadius: 0.32,
+    tagline: 'Rechonchuda e esforçada. Voa pouco, cisca muito e adora pipoca.',
+    cruise: 11, maxSpeed: 17, minSpeed: 7.5, turnRate: 1.35, flapPower: 4.2, sink: 2.6, staminaDrain: 20,
+    diet: ['pipoca', 'fruta', 'fritas'], waterLanding: false, scale: 0.85, wingspan: 0.62,
+    flapHz: 8.5, burstBeats: [6, 10], glideTime: [0.25, 0.6], // asinha curta: frenética, quase não plana
+    colors: { body: 0xf7f2e8, wing: 0xd8c3a5, head: 0xf7f2e8, neck: 0xd92f3c, beak: 0xf29a24, tail: 0xd8c3a5, tip: 0x9fb0c0,
+      belly: 0xfffaf0, covert: 0xe6d7bd, primary: 0x9fb0c0, accent: 0xd92f3c, eye: 0xf27a1a, leg: 0xf07d18 },
+    stats: { velocidade: 2, agilidade: 3, planeio: 1, fome: 4 },
+  },
+  {
+    // Dragãozinho quadrúpede de asas bem largas: voo forte
+    // (flapPower 10,5, o maior do elenco) e planeio longo
+    // (sink 0,55, melhor que a gaivota), dreno baixo. No chão
+    // anda de quatro com as asas fechadas. Come de tudo.
+    id: 'dragao', name: 'Dragãozinho', kind: 'criatura', walkSpeed: 3.0, bodyRadius: 0.46,
+    tagline: 'Quadrúpede de asas bem largas. Voo forte, planeio longo, come de tudo.',
+    cruise: 20, maxSpeed: 34, minSpeed: 8, turnRate: 1.0, flapPower: 10.5, sink: 0.55, staminaDrain: 5,
+    diet: ['pizza', 'fritas', 'pipoca', 'fruta', 'peixe', 'resto'], waterLanding: false, scale: 1, wingspan: 1.8,
+    flapHz: 1.7, burstBeats: [2, 3], glideTime: [2.2, 4.0], // asa larga: batida lenta, planeio longo
+    colors: { body: 0x43b45e, wing: 0x63c96f, head: 0x43b45e, neck: 0xf3e5b8, beak: 0x2e8f4e, tail: 0x2a9d7a, tip: 0x2a9d7a,
+      belly: 0xf3e5b8, covert: 0x63c96f, primary: 0x2a9d7a, accent: 0xf6ead2, eye: 0xf27a1a, leg: 0x2e8f4e },
+    stats: { velocidade: 5, agilidade: 2, planeio: 5, fome: 5 },
   },
 ];
 export const speciesById = (id: string) => SPECIES.find(s => s.id === id) || SPECIES[0];

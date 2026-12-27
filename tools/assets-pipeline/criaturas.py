@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Criaturas novas (build 55): galinha rechonchuda de asinhas
+"""Criaturas jogáveis (build 56): galinha rechonchuda de asinhas
 curtas e dragãozinho quadrúpede de asas bem largas, refeitos pelo
 Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem textura) a partir das
 referências 3/4 da build 53 — mesma rota das aves, substituindo
@@ -16,13 +16,25 @@ Fly Glide/Take Off/Land — idle/andar fecham a asa junto ao
 corpo, bater/planar abrem no sentido certo, sem espinho).
 Decimação por cluster com partição por grupo de osso dominante
 até ~2.800 tri (LOD ~1.100) preservando os pesos, UV contínuo
-por charts de parte do corpo e textura pintada/assada embutida
-no GLB (3 tiles de variante, sampler com mipmaps; nada de
-classe chapada por triângulo), AO assado em COLOR_0, 1 material,
-GLB fonte única debug+jogo. Galinha anima por código e o dragão
-pelos clips, em src/birds/creatureModel.ts. Entram só no menu
-de debug pra aprovação visual — não são jogáveis ainda
-(espécies/menu intactos).
+por charts de parte do corpo e textura pintada embutida no GLB
+(3 tiles de variante, sampler com mipmaps), AO assado em
+COLOR_0, 1 material, GLB fonte única debug+jogo. Galinha anima
+por código e o dragão pelos clips, em
+src/birds/creatureModel.ts; desde a build 56 os dois são
+personagens jogáveis (espécies em src/birds/species.ts).
+
+Build 56 (correções do Luan no aparelho): a textura da build 55
+saiu sem definição — o campo de cor era suave POR VÉRTICE da
+malha decimada, assado em tile 512 com blur. Agora a pintura é
+analítica POR TEXEL (posição/normal/pesos interpolados no
+raster, cor avaliada em cada texel com bordas duras e detalhe
+pintado: penas/escamas em fileiras, placas da barriga, veias
+da membrana, olho/crista/barbela/chifres nítidos), tile 1024
+(LOD 512), sem blur e sem vazar cor entre charts/tiles. E a
+asa do dragão batia na vertical (ponta cruzando por cima do
+corpo, x +0,68 -> -0,17): os clips de voo do AFK têm o ângulo
+da asa remapeado no pipeline pra batida no plano horizontal
+(ponta sobe/desce, membrana deitada), idle/andar intactos.
 
 Originais versionados em referencias/{galinha,dragao}-hunyuan
 .glb.b64 e o rig AFK em referencias/afk/dragao-afk.glb.gz.b64
@@ -55,7 +67,7 @@ BUDGET = 2850        # mesmo orçamento das aves (~2,8k tri)
 LOD_BUDGET = 1200
 TARGET = 2760        # alvo da decimação (tolerância de 3% do organic)
 LOD_TARGET = 1100
-BUILD = 55
+BUILD = 56
 
 
 # ------------------------------------------------------------------
@@ -263,6 +275,22 @@ def _mask(distance, inner, outer):
     return 1 - _smoothstep(distance, inner, outer)
 
 
+# Build 56: pintura por texel com borda DURA (transição de
+# ~0,01 no espaço normalizado ≈ 2-3 texels do tile 1024) — é o
+# que dá a definição das aves (cor chapada com fronteira nítida)
+# sem voltar ao triângulo pintado: a fronteira é da pintura,
+# não da aresta da malha.
+def _hard(x, edge, width=0.012):
+    """0 abaixo de edge-width, 1 acima de edge+width."""
+    return _smoothstep(x, edge - width, edge + width)
+
+
+def _rows(phase, width=0.10):
+    """Linha fina periódica: 1 na crista da fase (fract ~0)."""
+    frac = np.abs(phase - np.round(phase))
+    return 1 - _smoothstep(frac, width * 0.4, width)
+
+
 # ------------------------------------------------------------------
 # Galinha rechonchuda, asinhas curtas (9 ossos, como as aves)
 # Coordenadas das sementes/regras: espaço normalizado do Hunyuan
@@ -344,73 +372,92 @@ def _galinha_prepose(pos, weights):
 
 
 def _galinha_colors(verts, normals, weights, norm, pal):
-    """Campo de cor suave por vértice da galinha.
+    """Pintura nítida da galinha, avaliada POR TEXEL (build 56).
 
-    `norm` é a posição de volta ao espaço normalizado do Hunyuan
-    (marcos anatômicos medidos); `verts`/`weights` são a malha
-    decimada final. O campo é assado numa textura contínua por
-    charts — fronteira de cor é gradiente na textura, nunca a
-    aresta de um triângulo pintado.
+    `norm` é a posição no espaço normalizado do Hunyuan (marcos
+    anatômicos medidos), interpolada no raster do bake — não é
+    mais cor por vértice da malha decimada. Bordas duras
+    (_hard/_mask estreito), fileiras de penas pintadas, olho com
+    anel/pupila/brilho definidos (a calota 3D do olhos.glb entra
+    por cima no runtime, como nas aves).
     """
     x, y, z = norm[:, 0], norm[:, 1], norm[:, 2]
     color = np.tile(_rgb(pal['body']), (len(verts), 1))
-    # Penugem: dorso/laterais mais frios, peito claro, fileiras
-    # suaves de penas descendo pelo corpo ovo.
-    shade = (0.34 * _smoothstep(-normals[:, 2], -0.15, 0.75)
-             + 0.22 * _smoothstep(-y, -0.15, 0.85)
-             + 0.16 * _smoothstep(np.abs(x), 0.28, 0.58))
-    color = _mix(color, pal['shade'], shade)
-    feather_rows = 0.5 + 0.5 * np.sin(
-        y * 15.0 + np.abs(x) * 4.0 + z * 2.0)
-    color *= (0.965 + 0.035 * feather_rows)[:, None]
-    belly = (_smoothstep(normals[:, 2], 0.12, 0.72)
-             * _mask(np.abs(x), 0.30, 0.52)
-             * _smoothstep(-y, -0.42, 0.18)
-             * _smoothstep(z, 0.05, 0.48))
-    color = _mix(color, pal['belly'], belly * 0.92)
-    # Asinhas e rabo acompanham o peso de skin: a cor nasce na
-    # raiz e escurece pra ponta, sem salto entre faces vizinhas.
+    # Dorso/laterais mais frios, com fronteira definida.
+    shade = np.clip(
+        0.55 * _hard(-normals[:, 2], 0.05, 0.22)
+        + 0.30 * _hard(-y, 0.25, 0.30)
+        + 0.25 * _hard(np.abs(x), 0.42, 0.16), 0, 1)
+    color = _mix(color, pal['shade'], shade * 0.85)
+    # Fileiras de penas: arcos escalonados descendo o corpo ovo,
+    # linha de sombra na borda de cada fileira + separação
+    # vertical alternada — detalhe pintado, não gradiente.
+    row_phase = y * 6.5 + np.abs(x) * 1.1
+    scallop = _rows(row_phase + 0.16 * np.sin(x * 9.0), 0.13)
+    feather_sep = _rows(x * 5.0 + np.floor(row_phase) * 0.5, 0.07)
+    body_area = 1 - _hard(y, 0.30, 0.10)
+    color *= (1 - body_area * (0.13 * scallop
+                               + 0.05 * feather_sep))[:, None]
+    # Peito/barriga claros com borda nítida.
+    belly = (_hard(normals[:, 2], 0.30, 0.16)
+             * (1 - _hard(np.abs(x), 0.40, 0.07))
+             * _hard(-y, -0.28, 0.10)
+             * _hard(z, 0.22, 0.10))
+    color = _mix(color, pal['belly'], belly)
+    # Asinhas e rabo pelo peso de skin, com barras de pena
+    # pintadas (2 faixas escuras atravessando a asinha).
     wing_w = weights[:, [2, 3, 4, 5]].sum(axis=1)
     tail_w = weights[:, 6]
-    color = _mix(color, pal['wing'],
-                 _smoothstep(wing_w + tail_w * 0.9, 0.18, 0.82))
+    wing_area = _hard(wing_w + tail_w * 0.9, 0.42, 0.10)
+    color = _mix(color, pal['wing'], wing_area)
     tip = np.maximum(weights[:, [3, 5]].sum(axis=1),
-                     tail_w * _smoothstep(-z, 0.55, 0.95))
-    color = _mix(color, pal['wing_tip'],
-                 _smoothstep(tip, 0.25, 0.9) * 0.78)
-    # Pernas/pés laranja pelo peso das pernas.
+                     tail_w * _hard(-z, 0.72, 0.08))
+    color = _mix(color, pal['wing_tip'], _hard(tip, 0.45, 0.10))
+    bars = _rows(y * 9.0 + z * 2.0, 0.16) * wing_area
+    color *= (1 - 0.16 * bars)[:, None]
+    # Pernas/pés laranja com anéis de escama pintados.
     leg_w = weights[:, [7, 8]].sum(axis=1)
-    color = _mix(color, 0xf07d18, _smoothstep(leg_w, 0.2, 0.85))
-    # Crista e barbela vermelhas com borda macia.
-    crest = (_smoothstep(y, 0.72, 0.83)
-             * _mask(np.abs(x), 0.05, 0.12)
-             * _smoothstep(weights[:, 1], 0.25, 0.8))
-    wattle = (_smoothstep(z, 0.72, 0.83)
-              * _mask(np.abs(x), 0.035, 0.085)
-              * _mask(np.abs(y - 0.24), 0.07, 0.14))
-    color = _mix(color, 0xd92f3c, np.maximum(crest, wattle))
+    leg_area = _hard(leg_w, 0.45, 0.10)
+    color = _mix(color, 0xf07d18, leg_area)
+    color *= (1 - leg_area * 0.18 * _rows(y * 26.0, 0.22))[:, None]
+    # Crista: vermelha viva, lóbulos com sombra na base e
+    # contorno escuro fino onde encosta na cabeça.
+    crest = (_hard(y, 0.76, 0.025)
+             * (1 - _hard(np.abs(x), 0.085, 0.02))
+             * _hard(weights[:, 1], 0.35, 0.12))
+    wattle = (_hard(z, 0.78, 0.025)
+              * (1 - _hard(np.abs(x), 0.060, 0.018))
+              * (1 - _hard(np.abs(y - 0.24), 0.105, 0.025)))
+    red = np.maximum(crest, wattle)
+    color = _mix(color, 0xd92f3c, red)
     color = _mix(color, 0xf0564f,
-                 np.maximum(crest, wattle)
-                 * _smoothstep(y, 0.78, 0.98) * 0.45)
-    # Bico laranja-amarelo, mais claro na ponta.
-    beak = (_smoothstep(z, 0.62, 0.78)
-            * _mask(np.abs(x), 0.11, 0.22)
-            * _mask(np.abs(y - 0.50), 0.11, 0.20))
+                 red * _hard(y, 0.88, 0.05) * 0.55)
+    color *= (1 - red * 0.20 * _rows(z * 14.0, 0.18))[:, None]
+    # Bico laranja-amarelo: base mais escura, ponta clara,
+    # linha da boca e narina pintadas.
+    beak = (_hard(z, 0.70, 0.03)
+            * (1 - _hard(np.abs(x), 0.155, 0.03))
+            * (1 - _hard(np.abs(y - 0.50), 0.145, 0.03)))
     color = _mix(color, 0xf29a24, beak)
-    color = _mix(color, 0xffc44d, beak * _smoothstep(z, 0.86, 0.98))
-    # Bochechas e olhos grandes da referência: anel laranja,
-    # pupila escura e brilho deslocado pra cima/frente.
+    color = _mix(color, 0xffc44d, beak * _hard(z, 0.90, 0.03))
+    mouth = beak * (1 - _hard(np.abs(y - 0.465), 0.012, 0.008))
+    color = _mix(color, 0xb45a12, mouth * 0.8)
+    # Bochechas rosadas e olhos grandes: anel laranja definido,
+    # pupila escura, brilho — sob a calota 3D do runtime.
     for side in (1, -1):
         cheek = np.linalg.norm(
             norm - np.array([side * 0.34, 0.31, 0.56]), axis=1)
-        color = _mix(color, 0xf2a7a0, _mask(cheek, 0.045, 0.13) * 0.55)
+        color = _mix(color, 0xf2a7a0, _mask(cheek, 0.07, 0.115) * 0.65)
         eye = np.linalg.norm(
             norm - np.array([side * 0.27, 0.50, 0.58]), axis=1)
-        color = _mix(color, 0xf27a1a, _mask(eye, 0.105, 0.145))
-        color = _mix(color, 0x211713, _mask(eye, 0.058, 0.090))
+        color = _mix(color, 0xf27a1a, _mask(eye, 0.118, 0.132))
+        color = _mix(color, 0x211713, _mask(eye, 0.066, 0.078))
         glint = np.linalg.norm(
             norm - np.array([side * 0.245, 0.555, 0.635]), axis=1)
-        color = _mix(color, 0xffffff, _mask(glint, 0.018, 0.045))
+        color = _mix(color, 0xffffff, _mask(glint, 0.020, 0.030))
+        nostril = np.linalg.norm(
+            norm - np.array([side * 0.055, 0.565, 0.80]), axis=1)
+        color = _mix(color, 0xb45a12, _mask(nostril, 0.012, 0.022))
     return np.clip(color, 0, 255)
 
 
@@ -448,103 +495,126 @@ DRAGAO_WING_BONES = [2, 3, 4, 5, 6, 7]
 
 def _dragao_colors(verts, normals, weights, norm, pal,
                    arm_polylines):
-    """Campo de cor suave por vértice do dragão (ver galinha)."""
+    """Pintura nítida do dragão, avaliada POR TEXEL (build 56):
+    escamas em fileiras com borda, barriga de placas com linhas
+    definidas, membrana com veias finas a partir dos segmentos,
+    chifres com anéis, olho definido sob a calota 3D."""
     x, y, z = norm[:, 0], norm[:, 1], norm[:, 2]
     color = np.tile(_rgb(pal['body']), (len(verts), 1))
-    # Escamas: dorso mais saturado/escuro, fileiras suaves ao
-    # longo do corpo e brilho no topo da cabeça.
-    shade = (0.38 * _smoothstep(-normals[:, 1], -0.2, 0.8)
-             + 0.20 * _smoothstep(-z, 0.1, 0.9)
-             + 0.14 * _smoothstep(np.abs(x), 0.18, 0.34))
-    color = _mix(color, pal['shade'], shade)
-    scale_rows = 0.5 + 0.5 * np.sin(z * 24.0 + np.abs(x) * 7.0
-                                    + y * 3.0)
-    color *= (0.955 + 0.045 * scale_rows)[:, None]
-    # Barriga/garganta claras com placas suaves.
+    # Dorso saturado/escuro com fronteira definida.
+    shade = np.clip(
+        0.60 * _hard(-normals[:, 1], -0.05, 0.25)
+        + 0.30 * _hard(-z, 0.35, 0.25)
+        + 0.22 * _hard(np.abs(x), 0.24, 0.10), 0, 1)
+    color = _mix(color, pal['shade'], shade * 0.85)
+    # Escamas: fileiras escalonadas ao longo do corpo, linha de
+    # sombra na borda de cada escama.
+    row_phase = z * 10.0 + y * 1.2
+    scale_edge = _rows(row_phase + 0.14 * np.sin(x * 16.0), 0.14)
+    scale_sep = _rows(x * 9.0 + np.floor(row_phase) * 0.5, 0.08)
+    color *= (1 - 0.14 * scale_edge - 0.05 * scale_sep)[:, None]
+    # Barriga/garganta claras: placas com linha horizontal
+    # definida entre elas e costura central.
     belly = (np.maximum(
-        _smoothstep(normals[:, 2], 0.10, 0.72)
-        * _smoothstep(z, -0.02, 0.38),
-        _smoothstep(-normals[:, 1], 0.25, 0.8)
-        * _smoothstep(z, -0.25, 0.25))
-        * _mask(np.abs(x), 0.16, 0.29)
-        * _mask(y, 0.00, 0.10))
-    color = _mix(color, pal['belly'], belly * 0.96)
-    plate = 0.5 + 0.5 * np.sin(z * 30.0)
-    color *= (1 - belly * 0.055 * plate)[:, None]
-    # Membrana: peso de asa longe do braço; braço na cor do corpo
-    # escurecida; veias radiais suaves a partir dos segmentos.
+        _hard(normals[:, 2], 0.28, 0.16) * _hard(z, 0.10, 0.10),
+        _hard(-normals[:, 1], 0.45, 0.18) * _hard(z, -0.10, 0.12))
+        * (1 - _hard(np.abs(x), 0.215, 0.035))
+        * (1 - _hard(y, 0.02, 0.04)))
+    color = _mix(color, pal['belly'], belly)
+    plate_line = _rows(z * 11.0, 0.10) * belly
+    seam = (1 - _hard(np.abs(x), 0.012, 0.008)) * belly
+    color *= (1 - 0.20 * plate_line - 0.10 * seam)[:, None]
+    # Membrana: peso de asa longe do braço; braço na cor do
+    # corpo escurecida; veias finas e definidas dos segmentos
+    # até a borda de fuga (duas ordens de veia).
     wing_w = weights[:, DRAGAO_WING_BONES].sum(axis=1)
     arm_dist = np.full(len(verts), 9.0)
     vein_dist = np.full(len(verts), 9.0)
+    vein2_dist = np.full(len(verts), 9.0)
     for side in (1, -1):
-        # polilinha do braço na pose bind do AFK (asa erguida):
-        # ombro -> wing_1..5 -> ponta, no espaço final
         arm = arm_polylines[side]
         for a, b in zip(arm, arm[1:]):
             arm_dist = np.minimum(arm_dist, _seg_dist(verts, a, b))
-        # veias dos segmentos até a borda de fuga (pra baixo do
-        # braço na pose bind, onde a membrana pendura)
         for a in arm[2:5]:
             b = a + np.array([side * 0.04, -0.30, -0.04])
             vein_dist = np.minimum(vein_dist,
                                    _seg_dist(verts, a, b))
-    membrane = (_smoothstep(wing_w, 0.14, 0.78)
-                * _smoothstep(arm_dist, 0.030, 0.105))
+            b2 = a + np.array([side * 0.16, -0.30, -0.10])
+            vein2_dist = np.minimum(vein2_dist,
+                                    _seg_dist(verts, a, b2))
+    membrane = (_hard(wing_w, 0.38, 0.10)
+                * _hard(arm_dist, 0.062, 0.018))
     color = _mix(color, pal['membrane'], membrane)
     finger_w = weights[:, [4, 7]].sum(axis=1)
     color = _mix(color, pal['membrane_tip'],
-                 membrane * _smoothstep(
+                 membrane * _hard(
                      np.maximum(finger_w,
                                 np.abs(verts[:, 0]) - 0.55),
-                     0.18, 0.85) * 0.72)
+                     0.42, 0.10) * 0.8)
+    # Nervuras da membrana entre as veias: sombra suave em
+    # leque a partir do ombro.
+    fan = 0.5 + 0.5 * np.sin(np.arctan2(
+        np.abs(verts[:, 0]) - 0.12, 0.92 - verts[:, 1]) * 22.0)
+    color *= (1 - membrane * 0.07 * fan)[:, None]
     color = _mix(color, pal['arm'],
-                 _smoothstep(wing_w, 0.18, 0.8)
-                 * _mask(arm_dist, 0.022, 0.075))
+                 _hard(wing_w, 0.42, 0.10)
+                 * (1 - _hard(arm_dist, 0.048, 0.014)))
     color = _mix(color, pal['arm'],
-                 membrane * _mask(vein_dist, 0.008, 0.034) * 0.55)
+                 membrane * _mask(vein_dist, 0.006, 0.016) * 0.85)
+    color = _mix(color, pal['arm'],
+                 membrane * _mask(vein2_dist, 0.004, 0.011) * 0.5)
     # Orelhas e ponta de seta do rabo na cor da membrana.
-    ear = (_smoothstep(weights[:, 1], 0.25, 0.8)
-           * _smoothstep(np.abs(x), 0.22, 0.32)
-           * _mask(np.abs(y - 0.24), 0.10, 0.20)
-           * _mask(np.abs(z - 0.60), 0.12, 0.22))
-    arrow = (weights[:, 8] * _smoothstep(-z, 0.70, 0.92))
+    ear = (_hard(weights[:, 1], 0.45, 0.12)
+           * _hard(np.abs(x), 0.26, 0.03)
+           * (1 - _hard(np.abs(y - 0.24), 0.14, 0.03))
+           * (1 - _hard(np.abs(z - 0.60), 0.16, 0.03)))
+    arrow = weights[:, 8] * _hard(-z, 0.80, 0.04)
     color = _mix(color, pal['membrane'],
-                 np.maximum(ear, arrow * 0.9))
-    # Chifres, espinhos do dorso e garras em creme.
-    horn = (_smoothstep(y, 0.27, 0.35)
-            * _smoothstep(z, 0.40, 0.52)
-            * _mask(z, 0.68, 0.80)
-            * np.maximum(_smoothstep(np.abs(x), 0.08, 0.14),
-                         _smoothstep(y, 0.34, 0.42))
-            * _smoothstep(weights[:, 1], 0.2, 0.7))
+                 np.maximum(ear, _hard(arrow, 0.4, 0.1)))
+    # Chifres (com anéis), espinhos do dorso e garras em creme,
+    # bordas definidas.
+    horn = (_hard(y, 0.30, 0.02)
+            * _hard(z, 0.46, 0.03)
+            * (1 - _hard(z, 0.74, 0.03))
+            * np.maximum(_hard(np.abs(x), 0.105, 0.02),
+                         _hard(y, 0.37, 0.02))
+            * _hard(weights[:, 1], 0.35, 0.12))
     spine_y = 0.10 + (z - 0.45) * (-0.48 / 1.15)
-    spine = (_mask(np.abs(x), 0.035, 0.095)
-             * _smoothstep(y - spine_y, -0.035, 0.015)
-             * _mask(z, 0.48, 0.62)
-             * np.maximum(weights[:, 0], weights[:, 8]))
+    spine = ((1 - _hard(np.abs(x), 0.062, 0.018))
+             * _hard(y - spine_y, -0.008, 0.012)
+             * (1 - _hard(z, 0.54, 0.04))
+             * _hard(np.maximum(weights[:, 0], weights[:, 8]),
+                     0.35, 0.12))
     leg_w = weights[:, [9, 10, 11, 12]].sum(axis=1)
-    claw = (leg_w * _smoothstep(-y, 0.50, 0.60)
-            * np.maximum(_smoothstep(z, 0.55, 0.72),
-                         _smoothstep(z, 0.16, 0.30)
-                         * _smoothstep(-z, -0.35, -0.05)))
-    color = _mix(color, 0xf6ead2,
-                 np.maximum(np.maximum(horn, spine), claw))
-    # Boca/língua e narinas.
-    mouth = (_smoothstep(z, 0.84, 0.94)
-             * _mask(np.abs(x), 0.07, 0.14)
-             * _mask(np.abs(y + 0.05), 0.05, 0.12))
+    claw = (_hard(leg_w, 0.45, 0.12)
+            * _hard(-y, 0.54, 0.025)
+            * np.maximum(_hard(z, 0.62, 0.04),
+                         _hard(z, 0.22, 0.04)
+                         * (1 - _hard(-z, -0.18, 0.04))))
+    cream = np.maximum(np.maximum(horn, spine), claw)
+    color = _mix(color, 0xf6ead2, cream)
+    color *= (1 - horn * 0.16 * _rows(y * 30.0, 0.2))[:, None]
+    # Boca/língua, linha da boca e narinas definidas.
+    mouth = (_hard(z, 0.88, 0.02)
+             * (1 - _hard(np.abs(x), 0.10, 0.02))
+             * (1 - _hard(np.abs(y + 0.05), 0.08, 0.02)))
     color = _mix(color, 0xe87a8a, mouth)
+    mouth_line = ((1 - _hard(np.abs(y + 0.015), 0.010, 0.007))
+                  * _hard(z, 0.72, 0.04)
+                  * (1 - _hard(np.abs(x), 0.17, 0.03))
+                  * _hard(weights[:, 1], 0.4, 0.12))
+    color = _mix(color, 0x1e4d33, mouth_line * 0.75)
     for side in (1, -1):
         nostril = np.linalg.norm(
             norm - np.array([side * 0.055, 0.075, 0.955]), axis=1)
-        color = _mix(color, 0x274435, _mask(nostril, 0.012, 0.035))
+        color = _mix(color, 0x274435, _mask(nostril, 0.013, 0.021))
         eye = np.linalg.norm(
             norm - np.array([side * 0.155, 0.16, 0.83]), axis=1)
-        color = _mix(color, 0xf27a1a, _mask(eye, 0.050, 0.075))
-        color = _mix(color, 0x211713, _mask(eye, 0.028, 0.045))
+        color = _mix(color, 0xf27a1a, _mask(eye, 0.056, 0.065))
+        color = _mix(color, 0x211713, _mask(eye, 0.032, 0.040))
         glint = np.linalg.norm(
             norm - np.array([side * 0.14, 0.20, 0.875]), axis=1)
-        color = _mix(color, 0xffffff, _mask(glint, 0.012, 0.032))
+        color = _mix(color, 0xffffff, _mask(glint, 0.013, 0.020))
     return np.clip(color, 0, 255)
 
 
@@ -564,15 +634,16 @@ SPECIES = {
 }
 
 # Charts de UV dentro de cada tile de variante (u0,v0,u1,v1).
-# Corpo/cabeça ganham a maior área; asas têm chart próprio pra
-# membrana/penas não esticarem; rabo e pernas dividem o resto.
+# Build 56: cabeça com área maior (rosto/olho/crista nítidos no
+# tile 1024); asas com metade do tile pra membrana/penas;
+# rabo e pernas dividem o resto.
 CHART_RECTS = {
-    'main': (0.012, 0.012, 0.488, 0.568),
-    'head': (0.512, 0.012, 0.988, 0.278),
-    'tail': (0.512, 0.298, 0.748, 0.568),
-    'legs': (0.768, 0.298, 0.988, 0.568),
-    'wingR': (0.012, 0.588, 0.488, 0.988),
-    'wingL': (0.512, 0.588, 0.988, 0.988),
+    'main': (0.008, 0.008, 0.492, 0.492),
+    'head': (0.508, 0.008, 0.992, 0.342),
+    'tail': (0.508, 0.358, 0.742, 0.492),
+    'legs': (0.758, 0.358, 0.992, 0.492),
+    'wingR': (0.008, 0.508, 0.492, 0.992),
+    'wingL': (0.508, 0.508, 0.992, 0.992),
 }
 
 
@@ -680,26 +751,30 @@ def _face_uvs(name, verts, faces, face_weights, bones):
     return face_charts, corner_uv
 
 
-def _bake_texture(name, verts, faces, face_charts,
-                  corner_uv, color_fields, tile):
-    """Assa o campo de cor suave na textura embutida.
+def _bake_texture(name, verts, faces, face_charts, corner_uv,
+                  normals, weights, norm_verts, color_fn,
+                  variants, tile):
+    """Assa a pintura nítida na textura embutida (build 56).
 
-    Cada triângulo é rasterizado no espaço UV com interpolação
-    baricêntrica da cor dos vértices (média onde projeções se
-    sobrepõem), um tile por variante lado a lado. Depois dilata
-    as bordas dos charts (padding) pra mip não puxar cor do
-    chart vizinho. Devolve PNG (tile*3 × tile).
+    Rasteriza UM tile interpolando os campos da superfície
+    (posição final, normal, pesos de skin/grupo e posição
+    normalizada) por texel — vencedor por prioridade de
+    superfície, sem média que dilui o olho — e avalia a função
+    de cor analítica em cada texel pra cada variante. Bordas
+    duras de verdade: sem blur, e o padding de dilatação não
+    atravessa chart nem tile (mip não puxa cor vizinha).
+    Devolve PNG (tile*3 × tile).
     """
-    width, height = tile * len(color_fields), tile
-    accum = np.zeros((height, width, 3))
-    count = np.zeros((height, width))
-    best = np.full((height, width), -1e9)
-    # Prioridade por face: onde a projeção do chart sobrepõe
-    # superfícies (frente/costas do cilindro, cima/baixo da asa),
-    # a superfície externa/de cima manda — sem isso o olho diluía
-    # na média com a bochecha de trás do chart.
+    fields = np.concatenate(
+        [verts, normals, weights, norm_verts], axis=1
+    ).astype(np.float32)
+    n_fields = fields.shape[1]
+    accum = np.zeros((tile, tile, n_fields), dtype=np.float32)
+    best = np.full((tile, tile), -1e9, dtype=np.float32)
+    filled = np.zeros((tile, tile), dtype=bool)
     centers = verts[faces].mean(axis=1)
-    a, b, c = verts[faces[:, 0]], verts[faces[:, 1]], verts[faces[:, 2]]
+    a, b, c = (verts[faces[:, 0]], verts[faces[:, 1]],
+               verts[faces[:, 2]])
     face_n = np.cross(b - a, c - a)
     face_n /= np.maximum(np.linalg.norm(face_n, axis=1,
                                         keepdims=True), 1e-9)
@@ -722,79 +797,96 @@ def _bake_texture(name, verts, faces, face_charts,
                             else abs(face_n[fi, 0]))
         else:
             priority[fi] = abs(face_n[fi, 0])
-    for variant, colors in enumerate(color_fields):
-        px = corner_uv.copy()
-        px[:, :, 0] = (variant + px[:, :, 0]) * tile
-        px[:, :, 1] = px[:, :, 1] * tile
-        for fi, face in enumerate(faces):
-            tri = px[fi]
-            x_lo = max(variant * tile, int(np.floor(tri[:, 0].min())))
-            x_hi = min((variant + 1) * tile - 1,
-                       int(np.ceil(tri[:, 0].max())))
-            y_lo = max(0, int(np.floor(tri[:, 1].min())))
-            y_hi = min(height - 1, int(np.ceil(tri[:, 1].max())))
-            if x_hi < x_lo or y_hi < y_lo:
-                continue
-            gx, gy = np.meshgrid(
-                np.arange(x_lo, x_hi + 1) + 0.5,
-                np.arange(y_lo, y_hi + 1) + 0.5)
-            (ax, ay), (bx, by), (cx, cy) = tri
-            den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
-            if abs(den) < 1e-9:
-                continue
-            wa = ((by - cy) * (gx - cx)
-                  + (cx - bx) * (gy - cy)) / den
-            wb = ((cy - ay) * (gx - cx)
-                  + (ax - cx) * (gy - cy)) / den
-            wc = 1 - wa - wb
-            inside = (wa >= -0.02) & (wb >= -0.02) & (wc >= -0.02)
-            if not inside.any():
-                continue
-            cols = (wa[:, :, None] * colors[face[0]]
-                    + wb[:, :, None] * colors[face[1]]
-                    + wc[:, :, None] * colors[face[2]])
-            region = (slice(y_lo, y_hi + 1), slice(x_lo, x_hi + 1))
-            prio = priority[fi]
-            reset = inside & (prio > best[region] + 0.03)
-            keep = inside & (prio >= best[region] - 0.03)
-            accum[region] = np.where(reset[:, :, None], 0,
-                                     accum[region])
-            count[region] = np.where(reset, 0, count[region])
-            accum[region] += np.where(keep[:, :, None], cols, 0)
-            count[region] += keep
-            best[region] = np.where(inside,
-                                    np.maximum(best[region], prio),
-                                    best[region])
-    filled = count > 0
-    img = np.zeros((height, width, 3))
-    img[filled] = accum[filled] / count[filled][:, None]
-    # padding: dilata a cor assada pros texels vazios (bordas de
-    # chart e fundo do tile), média dos vizinhos já preenchidos.
+    px = corner_uv * tile
+    for fi, face in enumerate(faces):
+        tri = px[fi]
+        x_lo = max(0, int(np.floor(tri[:, 0].min())))
+        x_hi = min(tile - 1, int(np.ceil(tri[:, 0].max())))
+        y_lo = max(0, int(np.floor(tri[:, 1].min())))
+        y_hi = min(tile - 1, int(np.ceil(tri[:, 1].max())))
+        if x_hi < x_lo or y_hi < y_lo:
+            continue
+        gx, gy = np.meshgrid(
+            np.arange(x_lo, x_hi + 1) + 0.5,
+            np.arange(y_lo, y_hi + 1) + 0.5)
+        (ax, ay), (bx, by), (cx, cy) = tri
+        den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-9:
+            continue
+        wa = ((by - cy) * (gx - cx)
+              + (cx - bx) * (gy - cy)) / den
+        wb = ((cy - ay) * (gx - cx)
+              + (ax - cx) * (gy - cy)) / den
+        wc = 1 - wa - wb
+        inside = (wa >= -0.02) & (wb >= -0.02) & (wc >= -0.02)
+        if not inside.any():
+            continue
+        region = (slice(y_lo, y_hi + 1), slice(x_lo, x_hi + 1))
+        win = inside & (priority[fi] > best[region] + 0.001)
+        if not win.any():
+            continue
+        interp = (wa[:, :, None] * fields[face[0]]
+                  + wb[:, :, None] * fields[face[1]]
+                  + wc[:, :, None] * fields[face[2]])
+        accum[region] = np.where(win[:, :, None], interp,
+                                 accum[region])
+        best[region] = np.where(win, priority[fi], best[region])
+        filled[region] |= win
+    # Campos dos texels preenchidos, com normal renormalizada.
+    tex = accum[filled].astype(float)
+    nb = weights.shape[1]
+    t_verts = tex[:, 0:3]
+    t_normals = tex[:, 3:6]
+    t_normals /= np.maximum(
+        np.linalg.norm(t_normals, axis=1, keepdims=True), 1e-9)
+    t_weights = np.clip(tex[:, 6:6 + nb], 0, None)
+    t_weights /= np.maximum(t_weights.sum(axis=1, keepdims=True),
+                            1e-9)
+    t_norm = tex[:, 6 + nb:9 + nb]
+    width = tile * len(variants)
+    img = np.zeros((tile, width, 3))
+    tile_filled = np.zeros((tile, width), dtype=bool)
+    for variant, pal in enumerate(variants):
+        colors = color_fn(t_verts, t_normals, t_weights, t_norm,
+                          pal)
+        sl = slice(variant * tile, (variant + 1) * tile)
+        region = np.zeros((tile, tile, 3))
+        region[filled] = colors
+        img[:, sl] = region
+        tile_filled[:, sl] = filled
+    # Padding: dilata a cor pros texels vazios SEM atravessar a
+    # borda do tile (sem roll: vizinho fora do tile não existe).
+    filled = tile_filled
     for _ in range(tile // 8):
         if filled.all():
             break
         total = np.zeros_like(img)
-        near = np.zeros((height, width))
+        near = np.zeros((tile, width))
         for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            shifted_img = np.roll(img, (dy, dx), axis=(0, 1))
-            shifted_fill = np.roll(filled, (dy, dx), axis=(0, 1))
-            if dy == 1:
-                shifted_fill[0, :] = False
-            elif dy == -1:
-                shifted_fill[-1, :] = False
-            if dx == 1:
-                shifted_fill[:, 0] = False
-            elif dx == -1:
-                shifted_fill[:, -1] = False
-            total += np.where(shifted_fill[:, :, None],
-                              shifted_img, 0)
-            near += shifted_fill
+            src_y = slice(max(0, -dy), tile - max(0, dy))
+            dst_y = slice(max(0, dy), tile - max(0, -dy))
+            for variant in range(len(variants)):
+                base = variant * tile
+                src_x = slice(base + max(0, -dx),
+                              base + tile - max(0, dx))
+                dst_x = slice(base + max(0, dx),
+                              base + tile - max(0, -dx))
+                shifted_fill = filled[src_y, src_x]
+                total[dst_y, dst_x] += np.where(
+                    shifted_fill[:, :, None],
+                    img[src_y, src_x], 0)
+                near[dst_y, dst_x] += shifted_fill
         grow = (~filled) & (near > 0)
+        if not grow.any():
+            break
         img[grow] = total[grow] / near[grow][:, None]
         filled |= grow
     image = Image.fromarray(
         np.clip(img, 0, 255).astype(np.uint8), 'RGB')
-    image = image.filter(ImageFilter.GaussianBlur(radius=0.35))
+    # Paleta de 256 cores sem dither: a pintura é chapada com
+    # bordas duras, então quantizar corta ~60% do PNG sem
+    # borrar definição (dither criaria ruído nas áreas lisas).
+    image = image.quantize(colors=256, dither=Image.Dither.NONE)
     buf = io.BytesIO()
     image.save(buf, 'PNG', optimize=True)
     return buf.getvalue()
@@ -844,13 +936,13 @@ def build_creature(name, lod=False):
     face_weights = dec_weights[faces].mean(axis=1)
     face_charts, corner_uv = _face_uvs(
         name, verts, faces, face_weights, bones)
-    color_fields = [
-        cfg['colors'](verts, normals, dec_weights, norm_verts,
-                      pal, transform)
-        for pal in cfg['variants']]
-    tile = 256 if lod else 512
-    texture_png = _bake_texture(name, verts, faces, face_charts,
-                                corner_uv, color_fields, tile)
+    tile = 512 if lod else 1024
+    texture_png = _bake_texture(
+        name, verts, faces, face_charts, corner_uv, normals,
+        dec_weights, norm_verts,
+        lambda v, n, w, nv, pal: cfg['colors'](
+            v, n, w, nv, pal, transform),
+        cfg['variants'], tile)
 
     # AO assado: altura + face virada pra baixo mais escura
     height = max(verts[:, 1].max(), 1e-6)
@@ -1097,13 +1189,13 @@ def build_dragao_afk(lod=False):
     face_groups = dec_groups[faces].mean(axis=1)
     face_charts, corner_uv = _face_uvs(
         'dragao', verts, faces, face_groups, DRAGAO_GROUPS)
-    color_fields = [
-        _dragao_colors(verts, normals, dec_groups, norm_verts, pal,
-                       arm_polylines)
-        for pal in DRAGAO_VARIANTS]
-    tile = 256 if lod else 512
-    texture_png = _bake_texture('dragao', verts, faces, face_charts,
-                                corner_uv, color_fields, tile)
+    tile = 512 if lod else 1024
+    texture_png = _bake_texture(
+        'dragao', verts, faces, face_charts, corner_uv, normals,
+        dec_groups, norm_verts,
+        lambda v, n, w, nv, pal: _dragao_colors(
+            v, n, w, nv, pal, arm_polylines),
+        DRAGAO_VARIANTS, tile)
     height = max(verts[:, 1].max(), 1e-6)
     ao = np.clip(0.74 + 0.26 * verts[:, 1] / height, 0.70, 1.0)
     ao = ao * (0.88 + 0.12 * np.maximum(0, normals[:, 1]))
@@ -1186,6 +1278,147 @@ def build_dragao_afk(lod=False):
                                 translation=list(offset),
                                 children=[bone_nodes[0]])
 
+    # Build 56: asa batendo no plano horizontal. Medido no clip
+    # Fly Flap do AFK, a ponta da asa ia de x +0,68 a -0,17
+    # cruzando por cima do corpo (batida de borboleta na
+    # vertical, membrana em pé) e o Fly Glide planava em V
+    # fechado de 63°. Correção: em cada keyframe dos clips de
+    # voo, o ângulo da asa (ombro->ponta, no plano frontal) é
+    # remapeado pra faixa de batida de ave — ponta sobe/desce
+    # com a membrana deitada — girando o ombro em torno do eixo
+    # de voo (z mundial). Idle/Walk (asa fechada aprovada) e o
+    # resto do corpo ficam intactos; o timing do AFK é o mesmo.
+    def _quat_mul(a, b):
+        ax, ay, az, aw = a
+        bx, by, bz, bw = b
+        return np.array([
+            aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw,
+            aw * bw - ax * bx - ay * by - az * bz])
+
+    def _quat_from_matrix(m):
+        t = np.trace(m)
+        if t > 0:
+            r = math.sqrt(t + 1.0) * 2
+            q = np.array([(m[2, 1] - m[1, 2]) / r,
+                          (m[0, 2] - m[2, 0]) / r,
+                          (m[1, 0] - m[0, 1]) / r, r / 4])
+        elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
+            r = math.sqrt(1.0 + m[0, 0] - m[1, 1] - m[2, 2]) * 2
+            q = np.array([r / 4, (m[0, 1] + m[1, 0]) / r,
+                          (m[0, 2] + m[2, 0]) / r,
+                          (m[2, 1] - m[1, 2]) / r])
+        elif m[1, 1] > m[2, 2]:
+            r = math.sqrt(1.0 + m[1, 1] - m[0, 0] - m[2, 2]) * 2
+            q = np.array([(m[0, 1] + m[1, 0]) / r, r / 4,
+                          (m[1, 2] + m[2, 1]) / r,
+                          (m[0, 2] - m[2, 0]) / r])
+        else:
+            r = math.sqrt(1.0 + m[2, 2] - m[0, 0] - m[1, 1]) * 2
+            q = np.array([(m[0, 2] + m[2, 0]) / r,
+                          (m[1, 2] + m[2, 1]) / r, r / 4,
+                          (m[1, 0] - m[0, 1]) / r])
+        return q / np.linalg.norm(q)
+
+    def _slerp(q0, q1, t):
+        dot = float(np.dot(q0, q1))
+        if dot < 0:
+            q1, dot = -q1, -dot
+        if dot > 0.9995:
+            q = q0 + t * (q1 - q0)
+            return q / np.linalg.norm(q)
+        th = math.acos(min(1.0, dot))
+        return (math.sin((1 - t) * th) * q0
+                + math.sin(t * th) * q1) / math.sin(th)
+
+    def _clip_world(anim, time):
+        """Matrizes mundiais de todos os nós num instante do clip
+        (espaço normalizado do AFK, antes da escala final)."""
+        over = {}
+        for channel in anim['channels']:
+            sampler = anim['samplers'][channel['sampler']]
+            times = accessor(sampler['input']).ravel().astype(float)
+            values = accessor(sampler['output']).astype(float)
+            k = int(np.clip(np.searchsorted(times, time) - 1,
+                            0, len(times) - 2))
+            span = times[k + 1] - times[k]
+            f = 0.0 if span == 0 else (time - times[k]) / span
+            f = float(np.clip(f, 0, 1))
+            if channel['target']['path'] == 'rotation':
+                value = _slerp(values[k], values[k + 1], f)
+            else:
+                value = values[k] * (1 - f) + values[k + 1] * f
+            over.setdefault(channel['target']['node'], {})[
+                channel['target']['path']] = value
+        cache = {}
+
+        def world(i):
+            if i in cache:
+                return cache[i]
+            node = gltf['nodes'][i]
+            o = over.get(i, {})
+            m = _quat_matrix(o.get('rotation',
+                                   node.get('rotation',
+                                            [0, 0, 0, 1])))
+            m[:3, :3] *= np.array(o.get('scale',
+                                        node.get('scale',
+                                                 [1, 1, 1])))
+            m[:3, 3] = o.get('translation',
+                             node.get('translation', [0, 0, 0]))
+            if i in parent:
+                m = world(parent[i]) @ m
+            cache[i] = m
+            return m
+
+        return {i: world(i) for i in range(len(gltf['nodes']))}
+
+    # clip -> (ângulo-alvo mínimo, máximo) da asa em graus:
+    # batida ampla no plano horizontal; planeio em V leve.
+    WING_REMAP = {'Fly Flap': (-34.0, 44.0),
+                  'Take Off': (-34.0, 44.0),
+                  'Land': (-34.0, 44.0),
+                  'Fly Glide': (8.0, 20.0)}
+    wing_corrected = {}
+    for clip_name, (phi_lo, phi_hi) in WING_REMAP.items():
+        anim = next(a for a in gltf['animations']
+                    if a['name'] == clip_name)
+        for side, suffix in [(1, '_l'), (-1, '_r')]:
+            sh_name = f'shoulder{suffix}'
+            sh_node = joint_nodes[joint_names.index(sh_name)]
+            tip_node = joint_nodes[
+                joint_names.index(f'wing_tip{suffix}')]
+            channel = next(
+                ch for ch in anim['channels']
+                if ch['target']['node'] == sh_node
+                and ch['target']['path'] == 'rotation')
+            sampler = anim['samplers'][channel['sampler']]
+            times = accessor(sampler['input']).ravel().astype(float)
+            values = accessor(sampler['output']).astype(float)
+            corrected = values.copy()
+            for ki, time in enumerate(times):
+                world = _clip_world(anim, float(time))
+                sh = world[sh_node][:3, 3]
+                tip = world[tip_node][:3, 3]
+                alpha = math.degrees(math.atan2(
+                    tip[1] - sh[1], side * (tip[0] - sh[0])))
+                # remapeia o ângulo medido do AFK (-20°..110°)
+                # pra faixa alvo, preservando fase/easing
+                u = np.clip((alpha + 20.0) / 130.0, 0, 1)
+                phi = phi_lo + u * (phi_hi - phi_lo)
+                delta = math.radians(side * (phi - alpha))
+                q_z = np.array([0, 0, math.sin(delta / 2),
+                                math.cos(delta / 2)])
+                q_parent = _quat_from_matrix(
+                    world[parent[sh_node]][:3, :3])
+                q_parent_inv = q_parent * np.array([-1, -1, -1, 1])
+                q_local = _quat_mul(
+                    q_parent_inv,
+                    _quat_mul(q_z,
+                              _quat_mul(q_parent, values[ki])))
+                corrected[ki] = q_local / np.linalg.norm(q_local)
+            wing_corrected[(clip_name, sh_name)] = corrected
+
     # clips AFK: rotações quantizadas int16, tradução da raiz no
     # espaço final, demais traduções escaladas.
     for clip_name in DRAGAO_CLIPS:
@@ -1211,6 +1444,11 @@ def build_dragao_afk(lod=False):
                             [float(times.max())]))
             if path == 'rotation':
                 joint_name = joint_names[node_of_joint[node_id]]
+                # build 56: ombro com o ângulo da asa remapeado
+                # pra batida no plano horizontal (ver acima)
+                if (clip_name, joint_name) in wing_corrected:
+                    values = wing_corrected[
+                        (clip_name, joint_name)].copy()
                 # Correções medidas nos clips AFK: o rabo arrasta
                 # ~20 cm abaixo do chão nos clips de chão (+22°
                 # local levanta a cadeia) e a asa do Idle/Walk

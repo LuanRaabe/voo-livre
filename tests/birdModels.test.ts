@@ -14,8 +14,8 @@ import { ASSET_METRICS } from '../src/assets/assetMetrics';
 const CONFIGS = { pombo: PIGEON_CONFIG, corvo: CROW_CONFIG, gaivota: GULL_CONFIG };
 
 describe('aves GLB (build 30)', () => {
-  test('cada espécie usa o modelo gerado e o asset certo', () => {
-    for (const sp of SPECIES) {
+  test('cada ave usa o modelo gerado e o asset certo', () => {
+    for (const sp of SPECIES.filter(s => s.kind === 'ave')) {
       expect(birdModelKindForSpecies(sp.id), sp.id).not.toBe('');
       const cfg = CONFIGS[sp.id as keyof typeof CONFIGS];
       expect(cfg, sp.id).toBeDefined();
@@ -25,6 +25,9 @@ describe('aves GLB (build 30)', () => {
         .toBeLessThan(ASSET_METRICS[sp.id].tris / 2);
     }
     expect(SKIN_BONES.length).toBe(9);
+    // Build 56: criaturas jogáveis roteiam pro adaptador.
+    expect(birdModelKindForSpecies('galinha')).toBe('galinha-hunyuan');
+    expect(birdModelKindForSpecies('dragao')).toBe('dragao-afk');
   });
 
   test('pivôs e olhos assados: finitos e simétricos', () => {

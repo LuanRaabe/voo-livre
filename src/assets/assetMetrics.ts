@@ -386,72 +386,72 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 1
   },
   "galinha": {
-    "tris": 2779,
-    "verts": 1515,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "variantGrid": [
-      3,
-      1
-    ],
-    "budget": 2850,
-    "before": 10000,
-    "bytes": 288472,
-    "beforeTris": 10000,
-    "beforeChars": 0,
-    "uniqueTris": 2779,
-    "uniquePrimitives": 1
+      "tris": 2779,
+      "verts": 1515,
+      "drawCalls": 1,
+      "variantBandRows": 0,
+      "variantGrid": [
+          3,
+          1
+      ],
+      "budget": 2850,
+      "before": 10000,
+      "bytes": 243432,
+      "beforeTris": 10000,
+      "beforeChars": 0,
+      "uniqueTris": 2779,
+      "uniquePrimitives": 1
   },
   "galinha-lod": {
-    "tris": 1118,
-    "verts": 645,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "variantGrid": [
-      3,
-      1
-    ],
-    "budget": 1200,
-    "before": 10000,
-    "bytes": 114864,
-    "beforeTris": 10000,
-    "beforeChars": 0,
-    "uniqueTris": 1118,
-    "uniquePrimitives": 1
+      "tris": 1118,
+      "verts": 645,
+      "drawCalls": 1,
+      "variantBandRows": 0,
+      "variantGrid": [
+          3,
+          1
+      ],
+      "budget": 1200,
+      "before": 10000,
+      "bytes": 106220,
+      "beforeTris": 10000,
+      "beforeChars": 0,
+      "uniqueTris": 1118,
+      "uniquePrimitives": 1
   },
   "dragao": {
-    "tris": 2686,
-    "verts": 1405,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "variantGrid": [
-      3,
-      1
-    ],
-    "budget": 2850,
-    "before": 10000,
-    "bytes": 552428,
-    "beforeTris": 10000,
-    "beforeChars": 0,
-    "uniqueTris": 2686,
-    "uniquePrimitives": 1
+      "tris": 2686,
+      "verts": 1405,
+      "drawCalls": 1,
+      "variantBandRows": 0,
+      "variantGrid": [
+          3,
+          1
+      ],
+      "budget": 2850,
+      "before": 10000,
+      "bytes": 550760,
+      "beforeTris": 10000,
+      "beforeChars": 0,
+      "uniqueTris": 2686,
+      "uniquePrimitives": 1
   },
   "dragao-lod": {
-    "tris": 1102,
-    "verts": 603,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "variantGrid": [
-      3,
-      1
-    ],
-    "budget": 1200,
-    "before": 10000,
-    "bytes": 383228,
-    "beforeTris": 10000,
-    "beforeChars": 0,
-    "uniqueTris": 1102,
-    "uniquePrimitives": 1
+      "tris": 1102,
+      "verts": 603,
+      "drawCalls": 1,
+      "variantBandRows": 0,
+      "variantGrid": [
+          3,
+          1
+      ],
+      "budget": 1200,
+      "before": 10000,
+      "bytes": 384596,
+      "beforeTris": 10000,
+      "beforeChars": 0,
+      "uniqueTris": 1102,
+      "uniquePrimitives": 1
   },
   "pedestre": {
     "tris": 2163,

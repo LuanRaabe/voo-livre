@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Folha de comparação das criaturas (build 55): galinha e dragão
+"""Folha de comparação dos personagens (build 56): galinha e dragão
 lado a lado com pombo/corvo/gaivota na MESMA escala (provar a
 mesma família visual), poses das animações do debug (asa do
 dragão fechada, batendo e aberta) e variantes de cor.
@@ -390,22 +390,22 @@ def main():
               ['pombo', 'corvo', 'gaivota', 'galinha', 'dragao']}
     # escala efetiva das aves no jogo (meshScale x species.scale)
     bird_scale = {'pombo': 0.68 * 0.52, 'corvo': 0.76 * 0.57,
-                  'gaivota': 0.82 * 0.64}
+                  'gaivota': 0.82 * 0.64, 'galinha': 0.85}
     W, H = 1920, 1420
     img = Image.new('RGB', (W, H), (233, 239, 243))
     draw = ImageDraw.Draw(img)
     title_f, label_f, small_f = font(34), font(25), font(20)
-    draw.text((36, 22), 'Voo Livre — criaturas novas (build 55, textura contínua + rig AFK do dragão)',
+    draw.text((36, 22), 'Voo Livre — cinco personagens jogáveis (build 56)',
               fill=(23, 48, 66), font=title_f)
-    draw.text((36, 66), 'mesma escala · UV/textura embutida no GLB · '
-              'só menu de debug, pra aprovação',
+    draw.text((36, 66), 'mesma escala · textura pintada nítida por texel no GLB · '
+              'asa do dragão batendo no plano horizontal',
               fill=(90, 113, 133), font=small_f)
 
     # linha 1: família completa, mesma escala
     draw.text((36, 108), 'Família (pose de repouso, escala real)',
               fill=(23, 48, 66), font=label_f)
     row = [('pombo', 'Pombo'), ('corvo', 'Corvo'), ('gaivota', 'Gaivota'),
-           ('galinha', 'Galinha (nova)'), ('dragao', 'Dragão (novo)')]
+           ('galinha', 'Galinha'), ('dragao', 'Dragãozinho')]
     widths = [320, 320, 340, 360, 508]  # dragao: envergadura larga
     xs = [36]
     for wd in widths:
@@ -431,7 +431,7 @@ def main():
     draw.text((W - 128, 300), '0,5 m', fill=(23, 48, 66), font=small_f)
 
     # linha 2: poses das animações
-    draw.text((36, 548), 'Poses das animações (debug)',
+    draw.text((36, 548), 'Poses das animações (jogo e debug)',
               fill=(23, 48, 66), font=label_f)
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
     # dragão: clips do rig AFK embutidos no GLB

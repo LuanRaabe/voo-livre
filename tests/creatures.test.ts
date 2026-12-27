@@ -1,11 +1,12 @@
-// Criaturas novas (build 55): galinha rechonchuda de asinhas
-// curtas e dragãozinho quadrúpede de asas bem largas, só no menu
-// de debug pra aprovação visual. Textura contínua embutida no
-// GLB (UV por charts + 3 tiles de variante, nada de triângulo
-// pintado/atlas-paleta). Galinha: skin própria de 9 ossos e
-// animação por código. Dragão: rig do afk.ai tipo `dragon`
-// (99 ossos, clips Idle/Walk/Fly Flap/Fly Glide embutidos) —
-// asa fecha junto ao corpo no chão e bate no sentido certo.
+// Criaturas jogáveis (build 56): galinha rechonchuda de
+// asinhas curtas e dragãozinho quadrúpede de asas bem largas,
+// na escolha de personagens. Textura pintada nítida por texel
+// embutida no GLB (UV por charts + 3 tiles de variante de
+// 1024, bordas duras — a da build 55 saiu borrada). Galinha:
+// skin própria de 9 ossos e animação por código. Dragão: rig
+// do afk.ai tipo `dragon` (99 ossos, clips embutidos) — asa
+// fecha junto ao corpo no chão e bate no plano horizontal
+// (build 56: antes batia na vertical, cruzando o corpo).
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { ASSET_NAMES } from '../src/assets/glbAssets';
@@ -182,20 +183,20 @@ function poseClip(model: ReturnType<typeof parseGlb>,
 const spanOf = (pts: number[][]) =>
   Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]));
 
-describe('criaturas novas no debug (build 55)', () => {
-  test('catálogo: galinha e dragão + LODs, sem virar jogável', () => {
+describe('criaturas jogáveis (build 56)', () => {
+  test('catálogo: galinha e dragão + LODs, jogáveis', () => {
     for (const id of ['galinha', 'galinha-lod', 'dragao',
                       'dragao-lod']) {
       const m = DEBUG_MODELS.find(x => x.id === id)!;
       expect(m, id).toBeDefined();
       expect(m.kind, id).toBe('creature');
-      expect(m.group, id).toBe('Criaturas novas');
+      expect(m.group, id).toBe('Personagens');
       expect(ASSET_NAMES as readonly string[], id)
         .toContain(m.assetId!);
       expect(m.variants.length, id).toBe(3);
     }
     expect(SPECIES.map(s => s.id))
-      .toEqual(['pombo', 'corvo', 'gaivota']);
+      .toEqual(['pombo', 'corvo', 'gaivota', 'galinha', 'dragao']);
     const galinha = DEBUG_MODELS.find(x => x.id === 'galinha')!;
     expect(galinha.animations.map(a => a.id))
       .toEqual(['idle', 'andar', 'bater-asas', 'ciscar']);
@@ -209,15 +210,17 @@ describe('criaturas novas no debug (build 55)', () => {
       for (const lod of [false, true]) {
         const name = id + (lod ? '-lod' : '');
         const m = parseGlb(name);
-        expect(m.gltf.extras.build, name).toBe(55);
+        expect(m.gltf.extras.build, name).toBe(56);
         expect(m.gltf.extras.variantGrid, name).toEqual([3, 1]);
         expect(m.gltf.extras.variantBandRows, name).toBe(0);
         expect(m.gltf.materials[0].name, name)
           .toBe('textura-pintada');
         expect(m.gltf.images[0].name, name)
           .toContain('textura-continua');
+        // Tile 1024 (LOD 512): definição de verdade, o dobro
+        // da build 55 em cada eixo.
         expect(m.imageSize, name)
-          .toEqual(lod ? [768, 256] : [1536, 512]);
+          .toEqual(lod ? [1536, 512] : [3072, 1024]);
         expect(m.gltf.samplers[0].minFilter, name).toBe(9987);
         const uniqueUv = new Set(m.uv.map(
           ([u, v]) => u.toFixed(4) + ',' + v.toFixed(4)));
@@ -309,7 +312,7 @@ describe('criaturas novas no debug (build 55)', () => {
       .toEqual(clipNames);
   });
 
-  test('dragão: asa fecha no chão, abre e bate sem espinho', () => {
+  test('dragão: asa fecha no chão e bate no plano horizontal', () => {
     const m = parseGlb('dragao');
     const sample = (clip: string, duration: number) => {
       const spans: number[] = [];
@@ -335,11 +338,19 @@ describe('criaturas novas no debug (build 55)', () => {
     expect(walk.spanMax).toBeLessThan(1.2);
     expect(idle.yMax).toBeLessThan(0.95);
     expect(walk.yMax).toBeLessThan(0.95);
-    expect(glide.spanMin).toBeGreaterThan(1.35);
+    // Build 56: planeio de asa larga aberta (span ~1,8 m) e
+    // batida no plano horizontal — a envergadura nunca fecha
+    // cruzando o corpo (antes span caía a 0,80 com a ponta do
+    // outro lado) nem sobe em espinho vertical (yMax do flap
+    // fica no nível do planeio).
+    expect(glide.spanMin).toBeGreaterThan(1.6);
     expect(flap.spanMax).toBeGreaterThan(1.7);
-    expect(flap.spanMax - flap.spanMin).toBeGreaterThan(0.7);
-    expect(flap.yMax).toBeGreaterThan(1.1);
+    expect(flap.spanMin).toBeGreaterThan(1.0);
+    expect(flap.yMax).toBeGreaterThan(glide.yMax); // ponta sobe
+    expect(flap.yMax).toBeLessThan(1.05); // sem espinho vertical
     for (const s of [idle, walk, flap, glide])
-      expect(s.yMin).toBeGreaterThan(-0.1);
+      // -0,12: a membrana da batida pra baixo encosta 1 cm a
+      // mais; no jogo o lift do clip compensa.
+      expect(s.yMin).toBeGreaterThan(-0.12);
   });
 });

@@ -19,8 +19,7 @@ export type GroundMode = 'landed' | 'falling';
 
 export const STAND_HEIGHT = 0.24; // altura do corpo acima da superfície (pássaro ~0,5 de escala)
 export const STEP_UP = 0.6;       // degrau máximo que ele sobe andando
-const WALK_SPEED = 3.4;
-const BACK_SPEED = 1.7;
+const WALK_SPEED = 3.4; // padrão das aves; espécie pode declarar o seu
 const GRAVITY = 22;
 const MAX_FALL = 30;
 const BODY_RADIUS = 0.22; // margem do corpo contra a parede
@@ -59,13 +58,16 @@ function pushOutOfWall(s: FlightState, feet: number, surf: GroundSurface, dt: nu
 }
 
 // turn: +1 direita. walk: +1 pra frente, -1 ré (ver core/input walkAxis).
+// walkSpeed: velocidade da espécie (build 56: galinha rebola a
+// 2,3 m/s, dragão quadrúpede a 3,0; aves no padrão 3,4).
 export function stepGround(
   s: FlightState, mode: GroundMode, turn: number, walk: number,
-  surf: GroundSurface, dt: number,
+  surf: GroundSurface, dt: number, walkSpeed: number = WALK_SPEED,
 ): GroundMode {
   // Virar pra direita diminui o heading (mesma convenção do voo).
   s.heading -= turn * 1.7 * dt;
-  const speed = walk > 0.12 ? WALK_SPEED * walk : walk < -0.12 ? BACK_SPEED * walk : 0;
+  const speed = walk > 0.12 ? walkSpeed * walk
+    : walk < -0.12 ? (walkSpeed / 2) * walk : 0;
   const dirX = Math.sin(s.heading) * Math.sign(speed);
   const dirZ = Math.cos(s.heading) * Math.sign(speed);
   const dx = Math.sin(s.heading) * speed * dt;

@@ -12,6 +12,28 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 56 — galinha e dragãozinho jogáveis (mesma candidata a
+v1.19.0).** Os dois entram na escolha de personagens (cinco
+cartões 3D animados: pombo, corvo, gaivota, galinha,
+dragãozinho), jogáveis de verdade no mesmo trilho de
+física/save/tutorial das aves. Galinha: voo curto e esforçado
+(cruzeiro 11 m/s, empuxo fraco, cansa em ~5 s de batida,
+plana mal), anda rebolando, cisca e adora pipoca. Dragãozinho:
+quadrúpede no chão com as asas fechadas, voo forte (cruzeiro
+20 m/s) e planeio longo, come de tudo. Bots também aparecem
+de galinha/dragão. Correções do Luan no aparelho: a textura
+da build 55 tinha zero definição — refeita com pintura
+analítica por texel em tile 1024 (bordas duras, fileiras de
+penas/escamas, placas da barriga, veias da membrana,
+olho/crista/barbela/chifres nítidos, olho de calota 3D como
+nas aves); e a asa do dragão batia na vertical cruzando o
+corpo — clips de voo com o ângulo da asa remapeado no
+pipeline pra batida no plano horizontal (ponta sobe/desce,
+membrana deitada, planeio em V leve de ~1,8 m de
+envergadura). Provas em
+`referencias/prova-close-textura-build56.png.b64` e
+`referencias/prova-batida-dragao-build56.png.b64`.
+
 **Build 55 — textura contínua e rig AFK do dragão (correção da
 build 54, mesma candidata a v1.19.0).** Pedido do Luan ao ver a
 build 54 no debug: galinha e dragão saem do atlas-paleta de cores

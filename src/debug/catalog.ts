@@ -67,7 +67,10 @@ export function metricsNote(asset: string): string {
     `${kb} KB fora do bundle, 1 material, AO assado.${unique}${before}`;
 }
 
-const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
+// Aves do elenco (galinha/dragão têm entradas próprias de
+// criatura abaixo, com as animações deles — build 56).
+const birdModels: DebugModel[] = SPECIES
+  .filter(sp => sp.kind === 'ave').flatMap(sp => {
   const animations = BIRD_ANIMATION_DEFS
     .filter(a => !a.gullOnly || sp.waterLanding)
     .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description }));
@@ -104,22 +107,23 @@ const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
   ];
 });
 
-// Builds 52–55: criaturas novas pra aprovação visual — só no debug,
-// ainda não são jogáveis (não entram em SPECIES/menu).
+// Builds 52–56: galinha e dragãozinho — jogáveis desde a
+// build 56 (escolha de personagens), com as animações próprias
+// inspecionáveis aqui (mesmo modelo do jogo, olhos inclusos).
 const creatureModels: DebugModel[] = ([
   {
-    id: 'galinha', name: 'Galinha (nova)',
+    id: 'galinha', name: 'Galinha',
     note: 'Bem rechonchuda, asinhas curtas, crista e barbela ' +
       'vermelhas, rabo empinado em leque. Skin de 9 ossos como ' +
       'as aves; bater asinhas é esforço cômico.',
   },
   {
-    id: 'dragao', name: 'Dragãozinho (novo)',
+    id: 'dragao', name: 'Dragãozinho',
     note: 'Quadrúpede fofo de asas bem largas de membrana, ' +
-      'chifrinhos, barriga clara e rabo com ponta de seta. ' +
+      'chifrinhos, barriga de placas e rabo com ponta de seta. ' +
       'Rig do afk.ai tipo dragon (99 ossos, clips Idle/Walk/' +
-      'Fly Flap/Fly Glide): asa fecha junto ao corpo no chão ' +
-      'e abre pra bater/planar.',
+      'Fly Flap/Fly Glide): asa fecha junto ao corpo no chão, ' +
+      'bate no plano horizontal e plana em V leve (build 56).',
   },
 ] as { id: CreatureId; name: string; note: string }[]).flatMap(c => {
   const animations = CREATURE_ANIMS[c.id].map(a => ({ ...a }));
@@ -128,23 +132,23 @@ const creatureModels: DebugModel[] = ([
   }));
   const origin = c.id === 'dragao'
     ? 'GLB Hunyuan3D + rig afk.ai tipo dragon, decimado no ' +
-      'pipeline das aves, textura contínua e clips embutidos ' +
-      'no GLB (build 55)'
+      'pipeline das aves, textura pintada nítida por texel ' +
+      '(tile 1024) e clips embutidos no GLB (build 56)'
     : 'GLB Hunyuan3D decimado no pipeline das aves + textura ' +
-      'contínua embutida no GLB + animação por código ' +
-      '(build 55)';
+      'pintada nítida por texel (tile 1024) embutida no GLB ' +
+      '+ animação por código (build 56)';
   return [
     {
-      id: c.id, name: c.name, group: 'Criaturas novas',
+      id: c.id, name: c.name, group: 'Personagens',
       origin, kind: 'creature' as const, sourceId: c.id,
       assetId: c.id,
-      note: c.note + ' Só no debug pra aprovação — ainda não é ' +
-        'jogável. ' + metricsNote(c.id),
+      note: c.note + ' Jogável na escolha de personagens ' +
+        '(build 56). ' + metricsNote(c.id),
       animations, variants,
     },
     {
       id: c.id + '-lod', name: c.name + ' (LOD)',
-      group: 'Criaturas novas',
+      group: 'Personagens',
       origin, kind: 'creature' as const, sourceId: c.id,
       assetId: c.id + '-lod', lod: true,
       note: 'Versão leve do mesmo modelo, mesma skin e ' +

@@ -69,7 +69,7 @@ describe('catálogo do menu de debug (build 17)', () => {
       'pousado', 'idle-olhar', 'idle-cocar-barriga', 'idle-cocar-costas',
       'idle-cocar-asa', 'idle-ciscar', 'idle-pulinho', 'idle-sacudir',
       'sono', 'piscar'];
-    for (const sp of SPECIES) {
+    for (const sp of SPECIES.filter(s => s.kind === 'ave')) {
       for (const suffix of ['', '-lod']) {
         const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id + suffix)!;
         const anims = m.animations.map(a => a.id);
@@ -86,7 +86,7 @@ describe('catálogo do menu de debug (build 17)', () => {
 
 describe('animações do palco tocam em loop sem erro', () => {
   test('toda animação de ave simula 3 loops com pose finita', () => {
-    for (const sp of SPECIES) {
+    for (const sp of SPECIES.filter(s => s.kind === 'ave')) {
       const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id)!;
       for (const anim of m.animations) {
         const driver = new BirdAnimationDriver(sp, anim.id);

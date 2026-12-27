@@ -8,11 +8,13 @@ import type { Species } from './species';
 import type { BirdPose } from './animation';
 import { createPigeon } from './pigeonModel';
 import { createGeneratedBird, GENERATED_CONFIGS } from './generatedModel';
+import { createCreatureBird } from './creatureModel';
 
 export interface BirdModel {
   group: any; wingL: any; wingR: any; head: any; body: any;
   animate: (t: number, pose: BirdPose, dt?: number) => void;
   kind: string; // 'pombo-hunyuan' | 'corvo-hunyuan' | 'gaivota-hunyuan'
+  // | 'galinha-hunyuan' | 'dragao-afk' (build 56)
 }
 export interface BirdModelOptions {
   shadow?: boolean; // bots voando longe não precisam projetar sombra
@@ -22,10 +24,15 @@ export interface BirdModelOptions {
 // Rota espécie -> modelo, testável sem navegador.
 export function birdModelKindForSpecies(id: string): string {
   if (id === 'pombo') return 'pombo-hunyuan';
+  if (id === 'galinha') return 'galinha-hunyuan';
+  if (id === 'dragao') return 'dragao-afk';
   return GENERATED_CONFIGS[id]?.kind ?? 'pombo-hunyuan';
 }
 
 export function createBird(sp: Species, opts: BirdModelOptions = {}): BirdModel {
+  // Build 56: galinha/dragão jogáveis pelo adaptador de
+  // criaturas (mesma BirdPose, animações próprias).
+  if (sp.kind === 'criatura') return createCreatureBird(sp, opts);
   const cfg = GENERATED_CONFIGS[sp.id];
   if (cfg) return createGeneratedBird(sp, cfg, opts);
   return createPigeon(sp, opts);

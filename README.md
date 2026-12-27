@@ -75,6 +75,13 @@ pacote npm instalado — nenhum caminho externo de máquina é necessário.
 
 ## Controles
 
+- **Física do voo (build 48):** bater asa é empuxo na direção do bico, não
+  elevador — bico reto acelera no padrão, bico pra cima sobe mas acelera
+  pouco (gravidade cobra velocidade), bico pra baixo acelera muito (empuxo +
+  gravidade). Soltar plana perdendo velocidade; mergulhar sem bater ganha
+  pela gravidade, subir sem bater perde até o stall. Segurar o botão bate
+  sempre (animação + empuxo contínuos, gastando energia); o ciclo automático
+  sem botão é só animação de vida, sem física.
 - **Teclado:** `A/D` inclina e vira · `W` mergulha / `S` sobe · segurar `Espaço`
   bate asa (soltar plana) · `Shift` mergulho rápido · `E` pousa/decola ·
   `F` cocô · `Esc`/`P` pausa · `M` som · `` ` `` ou `F9` overlay de debug ·
@@ -85,7 +92,18 @@ pacote npm instalado — nenhum caminho externo de máquina é necessário.
   onde o jogador deixar voando (build 41); pousado e parado também fica, mas ao
   voltar a andar no chão ela realinha suavemente pras costas do pássaro, com o
   zoom preservado (build 42). Roda/pinça dá zoom; toque duplo reseta.
-- **Celular:** joystick virtual + botões Asa / Cocô / Pouso / Mergulho.
+- **Celular:** paisagem (widescreen) é o ideal — analógico esquerdo no canto
+  inferior (vira + sobe/mergulha), botão grande **Bater asas** no canto
+  inferior direito, **Cocô** ao lado e **Pouso** acima dele, centro livre pra
+  câmera; minimapa no canto superior direito, energia/fome/velocidade no
+  superior esquerdo, pausa no topo centro. Em retrato o mesmo arranjo
+  funciona, mais apertado. Sem botão de mergulho: bico pra baixo no
+  analógico já acelera muito.
+- **Controle (Gamepad API, build 48):** Bluetooth/USB no celular e no PC.
+  Analógico esquerdo vira + pitch (pousado, pra cima anda), direito gira a
+  câmera, `RT` ou `A` segurando bate asa, `B` cocô, `Y` pousa/decola,
+  `LB`/`RB` zoom, `Start` pausa. Zona morta nos analógicos; conectou, os
+  botões de toque somem; desconectou, voltam.
 
 ## Estrutura do código
 

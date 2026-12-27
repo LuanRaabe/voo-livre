@@ -21,7 +21,7 @@ export class Hud {
       </div>
       <div id="hud-bottom">
         <div id="hud-speed">0 km/h · 0 m</div>
-        <div id="hud-hint">A/D vira · W/S mergulha/sobe · Espaço asa · Shift mergulho · E pouso · F cocô</div>
+        <div id="hud-hint">A/D vira · W/S mergulha/sobe · Espaço bate asa (empuxo no bico) · Shift mergulho · E pouso · F cocô</div>
       </div>
       <div id="toast"></div>
       <div id="debug" style="display:none"></div>`;

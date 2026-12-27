@@ -4,6 +4,7 @@ import { CONFIG } from './config';
 import { Loop } from './core/loop';
 import { StateMachine } from './core/state';
 import { Input } from './core/input';
+import { GamepadInput } from './core/gamepad';
 import { Save } from './core/save';
 import { Quality } from './core/quality';
 import { generateCity, PATTERNS } from './world/generator';
@@ -183,6 +184,14 @@ function closeMap() {
   input.clearPressed();
 }
 const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle());
+// Controle (build 48): conectou, os botões da tela somem;
+// desconectou, voltam. Poll a cada passo da simulação (update).
+const gamepad = new GamepadInput(connected => {
+  touch.setGamepadConnected(connected);
+  if (state.state === 'flying')
+    hud.toast(connected ? 'Controle conectado' : 'Controle desconectado', simTime);
+});
+let padCamDragging = false;
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
   const seed = words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(10 + Math.random() * 90);
@@ -420,7 +429,11 @@ async function startGame(sel: MenuSelection) {
   hud.setVisible(true); touch.setVisible(true);
   minimapEl.style.display = 'block';
   state.set('flying');
-  hud.toast(`${species.name} na ${manifest.name} — bom voo!`, simTime);
+  const portraitTouch = window.innerHeight > window.innerWidth &&
+    ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  hud.toast(portraitTouch
+    ? 'Dica: gira o celular — em paisagem sobra espaço pra voar'
+    : `${species.name} na ${manifest.name} — bom voo!`, simTime);
   input.clearPressed();
 }
 
@@ -487,6 +500,7 @@ function onPoopHit(points: number, label: string, x: number, y: number, z: numbe
 }
 
 function update(dt: number) {
+  input.pad = gamepad.poll();
   if (state.state === 'debug') {
     // No palco de debug o voo não anda: Esc/F2 volta pra tela
     // de onde abriu (menu ou pausa), partida intacta.
@@ -494,8 +508,8 @@ function update(dt: number) {
     return;
   }
   if (mapView.isOpen) {
-    // Mapa completo aberto: o voo fica congelado; Esc/P ou o botão fecham.
-    if (input.pressed('Escape') || input.pressed('KeyP')) closeMap();
+    // Mapa completo aberto: o voo fica congelado; Esc/P, Start ou o botão fecham.
+    if (input.pressed('Escape') || input.pressed('KeyP') || gamepad.pressed.start) closeMap();
     return;
   }
   simTime += dt;
@@ -505,15 +519,27 @@ function update(dt: number) {
     else if (state.state === 'flying') { pauseGame(); openDebug('paused'); }
     return;
   }
-  if (input.pressed('Escape') || input.pressed('KeyP')) {
+  if (input.pressed('Escape') || input.pressed('KeyP') || gamepad.pressed.start) {
     if (state.state === 'flying') pauseGame(); else if (state.state === 'paused') resumeGame();
   }
   if (input.pressed('KeyM')) sound.muted = !sound.muted;
   if (input.pressed('Backquote') || input.pressed('F9')) debugOn = !debugOn;
   if (state.state !== 'flying' || !collision || !bird) return;
   prevFlight = { ...flight }; // p/ interpolar o render (build 15)
-  if (input.pressed('KeyF')) tryPoop();
-  if (input.pressed('KeyE')) tryLandToggle();
+  if (input.pressed('KeyF') || gamepad.pressed.poop) tryPoop();   // F ou B
+  if (input.pressed('KeyE') || gamepad.pressed.land) tryLandToggle(); // E ou Y
+  // Câmera no controle: analógico direito gira (igual arrastar),
+  // LB/RB dão zoom. Soltou o analógico, o arrasto termina (senão o
+  // realinhamento no chão ficaria suspenso pra sempre).
+  if (input.pad?.connected) {
+    const { camX, camY, zoomIn, zoomOut } = input.pad;
+    if (camX !== 0 || camY !== 0) {
+      followCam.dragBy(camX * dt * 340, camY * dt * 260);
+      padCamDragging = true;
+    } else if (padCamDragging) { followCam.endDrag(); padCamDragging = false; }
+    if (zoomIn !== zoomOut)
+      followCam.zoomBy(Math.exp((zoomOut ? 1 : -1) * 1.6 * dt));
+  } else if (padCamDragging) { followCam.endDrag(); padCamDragging = false; }
 
   const surf = surfaceWithCars(flight.x, flight.z, flight.y);
   settleRemaining = Math.max(0, settleRemaining - dt);

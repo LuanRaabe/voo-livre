@@ -30,7 +30,7 @@ export class Menu {
           <button id="btn-debug" title="Ver cada modelo do jogo e suas animações">Debug · modelos</button>
           <button id="btn-fly">Voar</button>
         </div>
-        <p class="menu-controls">Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa sem parar; soltar plana (sem apertar, ele alterna bater/planar sozinho, só animação de vida) · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Arrastar na área livre gira a câmera ao redor do pássaro e ela fica no ângulo que tu deixar voando; pousado, ao voltar a andar ela retorna pras costas dele (pinça/roda = zoom, toque duplo volta pra trás). No celular: joystick (pra cima anda) + botões. Parado por 2 min, ele dorme.</p>
+        <p class="menu-controls">Bater asa é empuxo na direção do bico: bico reto acelera, bico pra cima sobe mas acelera pouco, bico pra baixo acelera muito; soltar plana e perde velocidade. Teclado: A/D vira · W mergulha · S sobe · segurar Espaço bate asa sem parar (sem apertar, ele alterna bater/planar sozinho, só animação de vida) · Shift mergulho rápido · E pousa/decola · F cocô · Esc pausa. Pousado: W anda pra frente, S ré. Celular: gira pra paisagem — analógico esquerdo vira e sobe/mergulha, botão grande Bater asas no canto direito, Cocô e Pouso ao lado; centro livre pra arrastar a câmera (pinça = zoom, toque duplo volta pra trás). Controle Bluetooth/USB também funciona: analógico esquerdo voa, direito gira a câmera, RT ou A bate asa, B cocô, Y pousa/decola, LB/RB zoom, Start pausa — conectou, os botões da tela somem. Parado por 2 min, ele dorme.</p>
         <p class="build-tag">${BUILD_LABEL}</p>
       </div>`;
     parent.appendChild(this.el);

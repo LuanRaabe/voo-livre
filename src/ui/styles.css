@@ -128,19 +128,30 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #pause-help { font-size: .82rem; color: #5a7185; line-height: 1.45; margin: 0; }
 #pause-credits { font-size: .74rem; color: #7a8b99; line-height: 1.4; margin: 0; }
 
-/* ---------- touch ---------- */
+/* ---------- touch (build 48) ---------- */
+/* Retrato: analógico no canto inferior esquerdo, botões no direito
+   (Pouso/Cocô em cima, BATER ASAS grande embaixo). Paisagem
+   (widescreen, o ideal): polegares nos cantos, centro livre. */
 #touch-controls { position: fixed; inset: 0; z-index: 25; pointer-events: none; display: none; }
-#joystick { position: absolute; left: 18px; width: 124px; height: 124px; border-radius: 50%;
+#joystick { position: absolute; width: 124px; height: 124px; border-radius: 50%;
+  left: calc(max(env(safe-area-inset-left, 0px), 0px) + 18px);
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 64px);
   background: rgba(16,42,60,.35); border: 2px solid rgba(255,255,255,.5); pointer-events: auto; touch-action: none; }
 #joy-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
   background: rgba(255,255,255,.85); transform: translate(-50%, -50%); box-shadow: 0 4px 12px rgba(10,40,60,.4); }
-#touch-buttons { position: absolute; right: 14px; display: grid; grid-template-columns: 64px 64px; gap: 10px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 56px); pointer-events: auto; }
-#touch-buttons button { height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55);
+#touch-buttons { position: absolute; display: grid; gap: 10px; align-items: end; justify-items: end;
+  right: calc(max(env(safe-area-inset-right, 0px), 0px) + 14px);
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 56px);
+  grid-template-columns: 64px 88px; grid-template-rows: 64px 88px;
+  grid-template-areas: "land poop" "flap flap"; pointer-events: auto; }
+#touch-buttons button { border-radius: 50%; border: 2px solid rgba(255,255,255,.55);
   background: rgba(16,42,60,.5); color: #fff; font-weight: 800; font-size: .82rem; touch-action: none; }
 #touch-buttons button.active { background: #ffd23f; color: #173042; }
-#btn-flap { width: 76px; height: 76px; font-size: 1rem; }
+#btn-land { grid-area: land; width: 64px; height: 64px; }
+#btn-poop { grid-area: poop; width: 64px; height: 64px; justify-self: end; }
+#btn-flap { grid-area: flap; width: 88px; height: 88px; font-size: .95rem; line-height: 1.15;
+  background: rgba(255,210,63,.82); color: #173042; border-color: rgba(255,255,255,.8); }
+#btn-flap.active { background: #ffd23f; }
 
 #error-overlay { position: fixed; inset: auto 12px 12px 12px; z-index: 99; display: none;
   background: #7f1d1d; color: #fff; border-radius: 12px; padding: 12px 16px; font-size: .9rem; }
@@ -156,6 +167,38 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   #hud-buttons button { width: 40px; height: 40px; }
 }
 .build-tag { color: rgba(207,233,247,.75); font-size: .78rem; font-family: ui-monospace, monospace; margin: 6px 0 0; }
+
+/* ---------- widescreen: celular em paisagem (build 48) ---------- */
+@media (orientation: landscape) and (pointer: coarse) {
+  /* HUD: energia/fome + velocidade no canto superior esquerdo,
+     pausa/som no topo centro, minimapa no canto superior direito. */
+  #hud-top { padding-left: calc(max(env(safe-area-inset-left, 0px), 0px) + 12px);
+    padding-right: calc(max(env(safe-area-inset-right, 0px), 0px) + 12px); }
+  #hud-score { margin-left: 0; }
+  #hud-buttons { position: absolute; left: 50%; transform: translateX(-50%);
+    top: max(env(safe-area-inset-top, 0px), 10px); }
+  #hud-bottom { top: calc(max(env(safe-area-inset-top, 0px), 10px) + 74px); bottom: auto;
+    left: calc(max(env(safe-area-inset-left, 0px), 0px) + 12px); right: auto; padding: 0; }
+  #hud-hint { display: none; }
+  #minimap { width: 92px; height: 92px; top: max(env(safe-area-inset-top, 0px), 10px);
+    right: calc(max(env(safe-area-inset-right, 0px), 0px) + 12px); }
+  /* Polegares nos cantos inferiores, centro livre pra câmera. */
+  #joystick { width: 116px; height: 116px;
+    left: calc(max(env(safe-area-inset-left, 0px), 0px) + 20px);
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px); }
+  #touch-buttons { right: calc(max(env(safe-area-inset-right, 0px), 0px) + 18px);
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
+    grid-template-columns: 62px 98px; grid-template-rows: 62px 98px;
+    grid-template-areas: "land ." "poop flap"; }
+  #btn-land { width: 62px; height: 62px; }
+  #btn-poop { width: 62px; height: 62px; }
+  #btn-flap { width: 98px; height: 98px; font-size: 1rem; }
+  /* Menu em paisagem: título menor, cartões lado a lado sem rolar tanto. */
+  #menu h1 { font-size: 2rem; }
+  #menu h2 { margin: 10px 0 6px; }
+  .bird-card, .city-card { padding: 9px; }
+  .city-card canvas { width: 72px; height: 72px; }
+}
 
 /* ---------- menu de debug: modelos e animações (build 17) ----------
    Palco livre: nenhum controle por cima do modelo. Desktop: todos

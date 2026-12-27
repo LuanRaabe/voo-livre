@@ -12,6 +12,17 @@ export function newFlight(x: number, y: number, z: number, heading: number): Fli
   return { x, y, z, heading, pitch: 0, bank: 0, speed: 16, vy: 0 };
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+// Build 48 — bater asa é EMPUXO na direção do bico, não elevador:
+// o empuxo rende conforme o pitch. Bico pra cima rende pouco (a
+// energia vai pra ganhar altura e a gravidade cobra velocidade),
+// bico reto rende o padrão, bico pra baixo rende muito (empuxo +
+// gravidade a favor). Quem sobe é o pitch; asa em nível só acelera
+// e segura a altitude (sink quase zerado batendo), sem subir junto.
+export const FLAP_GRAVITY = 6.5; // componente da gravidade ao longo do voo
+export function flapThrust(sp: Species, pitch: number, envelope: number): number {
+  const factor = clamp(1 - 0.7 * Math.sin(pitch), 0.45, 1.9);
+  return sp.flapPower * 0.42 * clamp(envelope, 0, 1.25) * factor;
+}
 // Interpolação angular pelo menor caminho (render entre passos
 // fixos da simulação — build 15, anti-judder em telas 90/120 Hz).
 export function lerpAngle(a: number, b: number, t: number): number {
@@ -30,32 +41,37 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
   const damp = (rate: number) => 1 - Math.exp(-rate * dt);
   s.bank += (targetBank - s.bank) * damp(5);
   s.heading += -s.bank * sp.turnRate * dt * clamp(s.speed / sp.cruise, 0.6, 1.4);
-  const targetPitch = input.pitch * 0.62 + (input.dive ? -0.85 : 0);
-  s.pitch += (clamp(targetPitch, -0.95, 0.7) - s.pitch) * damp(3.2);
-  // Velocidade: mergulho acelera, subida freia, asa batendo empurra.
-  // Build 16: envelope 1 é batida CONTÍNUA do botão (antes era a
-  // rajada que compensava o planeio do ciclo, por isso os ganhos
-  // eram ~2,5× maiores). Segurando em nível ele sobe de leve e
-  // ganha velocidade sem estourar; soltando, plana perdendo altura
-  // devagar. Energia não zera mais a batida aqui — quem decide a
-  // força (cansado = 45%) é o stepFlapGlide.
+  const targetPitch = input.pitch * 0.55 + (input.dive ? -0.85 : 0);
+  s.pitch += (clamp(targetPitch, -0.95, 0.62) - s.pitch) * damp(3.2);
+  // Velocidade (build 48): empuxo da asa na direção do bico
+  // (flapThrust) + gravidade ao longo do voo + arrasto. Subir sem
+  // bater perde velocidade até o stall empurrar o bico pra baixo;
+  // mergulhar sem bater ganha pela gravidade; mergulhar batendo
+  // acelera muito. Envelope 1 segue sendo batida CONTÍNUA do
+  // botão (build 16) e energia não zera a batida aqui — quem
+  // decide a força (cansado = 45%) é o stepFlapGlide.
   void energy;
   const envelope = clamp(
     typeof input.flap === 'number' ? input.flap : input.flap ? 1 : 0, 0, 1.25);
   const flapping = envelope > 0.35;
-  const gravityAccel = -Math.sin(s.pitch) * 13;
-  let accel = gravityAccel + (sp.cruise - s.speed) * 0.35;
-  accel += sp.flapPower * 0.34 * envelope;
-  if (input.dive) accel += 9;
+  const gravityAccel = -Math.sin(s.pitch) * FLAP_GRAVITY;
+  // Arrasto assimétrico: acima do cruzeiro freia pra valer; abaixo,
+  // quase não empurra de volta (senão planar de bico pra cima
+  // subiria sozinho, sem bater asa).
+  const drag = (sp.cruise - s.speed) * (s.speed > sp.cruise ? 0.3 : 0.06);
+  let accel = gravityAccel + drag + flapThrust(sp, s.pitch, envelope);
+  if (input.dive) accel += 4;
   s.speed = clamp(s.speed + accel * dt, 4, sp.maxSpeed + (input.dive ? 9 : 0));
-  // Sustentação: planar perde altura devagar; stall suave se devagar demais.
+  // Sustentação: planar perde altura devagar; stall suave se
+  // devagar demais. Batendo, o sink quase zera — asa em nível
+  // mantém a altitude e só ganha velocidade, não sobe junto.
   const stall = clamp((sp.minSpeed - s.speed) / sp.minSpeed, 0, 1);
   if (stall > 0) s.pitch -= stall * dt * 1.4;
-  const lift = sp.flapPower * 0.36 * envelope;
-  const sink = sp.sink * (0.55 + stall * 2.4) * clamp(sp.cruise / Math.max(6, s.speed), 0.6, 1.8);
+  const sink = sp.sink * (0.55 + stall * 2.4) *
+    clamp(sp.cruise / Math.max(6, s.speed), 0.6, 1.8) * (1 - 0.75 * Math.min(1, envelope));
   // vy suavizado (build 15): antes era atribuído direto e cada
   // troca rajada/planeio (ou de pitch) dava um tranco vertical.
-  const targetVy = Math.sin(s.pitch) * s.speed + lift - sink;
+  const targetVy = Math.sin(s.pitch) * s.speed - sink;
   s.vy += (targetVy - s.vy) * damp(3.4);
   const horiz = Math.cos(s.pitch) * s.speed;
   s.x += Math.sin(s.heading) * horiz * dt;

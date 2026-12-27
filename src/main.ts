@@ -7,7 +7,7 @@ import { Input } from './core/input';
 import { GamepadInput, padActive } from './core/gamepad';
 import { Save, exportSaveJson } from './core/save';
 import { Quality } from './core/quality';
-import { generateCity, PATTERNS } from './world/generator';
+import { PATTERNS } from './world/generator';
 import type { CityManifest } from './world/cityTypes';
 import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
@@ -29,7 +29,7 @@ import {
 } from './birds/animation';
 import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
-import { fetchManifest, cityDataFor, generatedCache, isFetchFallback } from './world/cityLoader';
+import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCity, parseCityKey } from './world/cityLoader';
 import { createLightingAndSky, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
 import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
@@ -212,19 +212,29 @@ const gamepad = new GamepadInput(connected => {
     hud.toast(connected ? 'Controle conectado' : 'Controle desconectado', simTime);
 });
 let padCamDragging = false;
+// Cidade salva (build 52): restaura o padrão e a seed do save, e
+// regenera a cidade gerada quando a seed não é a oficial.
+const savedCity = parseCityKey(save.data.cityKey);
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
   const seed = words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(10 + Math.random() * 90);
-  const { manifest, chunks } = generateCity(patternId, seed);
-  generatedCache.set(patternId + ':' + seed,
-    { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
-  return manifest;
+  return ensureGeneratedCity(patternId, seed)!;
 }, () => openDebug('menu'), {
-  birdId: save.data.birdId, patternId: save.data.cityKey.split(':')[0],
+  birdId: save.data.birdId, patternId: savedCity?.patternId ?? 'orla', seed: savedCity?.seed,
 }, () => downloadSave(), raw => {
   // Importar save: mesma leitura tolerante; inválido não muda nada.
   return save.applyImport(raw) ? save.data : null;
+}, async (patternId, seed) => {
+  // Importar/abrir cidade gerada: mesma seed = mesma cidade. Seed
+  // oficial volta pro JSON oficial.
+  return seed === PATTERNS[patternId].officialSeed
+    ? await fetchManifest(patternId)
+    : ensureGeneratedCity(patternId, seed);
 });
+if (savedCity?.generated) {
+  const m = ensureGeneratedCity(savedCity.patternId, savedCity.seed);
+  if (m) menu.setManifest(savedCity.patternId, m);
+}
 // Exportar save: baixa um JSON com todos os dados (sem criptografia).
 function downloadSave() {
   const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });
@@ -443,8 +453,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   if (cars) { cars.clear(); scene.remove(cars.group); }
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
 
-  const manifest = sel.generated && generatedCache.has(sel.patternId + ':' + sel.seed)
-    ? generatedCache.get(sel.patternId + ':' + sel.seed)!.manifest
+  const manifest = sel.generated
+    ? ensureGeneratedCity(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
     : await fetchManifest(sel.patternId);
   currentSel = sel; currentManifest = manifest;
   species = speciesById(sel.birdId);

@@ -4,6 +4,7 @@
 // na tela de seleção.
 import { SPECIES } from '../birds/species';
 import { PATTERNS } from '../world/generator';
+import { parseCityKey } from '../world/cityLoader';
 import { drawMinimap } from '../world/minimap';
 import type { CityManifest } from '../world/cityTypes';
 import { BUILD_LABEL } from '../core/version';
@@ -25,13 +26,17 @@ export class Menu {
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
               private onNewCity: (patternId: string) => CityManifest,
               private onDebug: () => void = () => {},
-              initial?: { birdId?: string; patternId?: string },
+              initial?: { birdId?: string; patternId?: string; seed?: string },
               private onExportSave: () => void = () => {},
-              private onImportSave: (raw: string) => SaveData | null = () => null) {
+              private onImportSave: (raw: string) => SaveData | null = () => null,
+              private onRestoreCity: (patternId: string, seed: string) => Promise<CityManifest | null> | CityManifest | null = () => null) {
     if (initial?.birdId && SPECIES.some(sp => sp.id === initial.birdId)) this.selection.birdId = initial.birdId;
     if (initial?.patternId && PATTERNS[initial.patternId]) {
       this.selection.patternId = initial.patternId;
-      this.selection.seed = PATTERNS[initial.patternId].officialSeed;
+      // Build 52: a seed gerada salva volta junto (senão cai na oficial).
+      const seed = initial.seed || PATTERNS[initial.patternId].officialSeed;
+      this.selection.seed = seed;
+      this.selection.generated = seed !== PATTERNS[initial.patternId].officialSeed;
     }
     this.el = document.createElement('div');
     this.el.id = 'menu';
@@ -100,13 +105,15 @@ export class Menu {
         return;
       }
       if (SPECIES.some(sp => sp.id === data.birdId)) this.selection.birdId = data.birdId;
-      // O menu só restaura o padrão; a seed gerada do import fica no
-      // save, mas não é recriada aqui (mesma regra do save ao abrir).
-      const [patternId] = data.cityKey.split(':');
-      if (PATTERNS[patternId]) {
-        this.selection.patternId = patternId;
-        this.selection.seed = PATTERNS[patternId].officialSeed;
-        this.selection.generated = false;
+      // Build 52: restaura o padrão e a seed que estão no save; se a
+      // seed for gerada, regenera a cidade a partir dela.
+      const city = parseCityKey(data.cityKey);
+      if (city) {
+        this.selection.patternId = city.patternId;
+        this.selection.seed = city.seed;
+        this.selection.generated = city.generated;
+        const manifest = await this.onRestoreCity(city.patternId, city.seed);
+        if (manifest) this.manifests[city.patternId] = manifest;
       }
       this.renderBirds(); this.renderCities();
       const cities = Object.keys(data.progress).length;
@@ -150,6 +157,10 @@ export class Menu {
     }
   }
   setManifest(patternId: string, manifest: CityManifest) {
+    // Build 52: o JSON oficial não sobrescreve a cidade gerada que já
+    // está selecionada (restaurada do save ou criada agora).
+    if (this.selection.patternId === patternId && this.selection.generated &&
+        manifest.seed === PATTERNS[patternId].officialSeed) return;
     this.manifests[patternId] = manifest;
     if (this.selection.patternId === patternId && !this.selection.generated) this.selection.seed = manifest.seed;
     this.renderCities();
@@ -213,7 +224,7 @@ export class Menu {
         <canvas width="144" height="144"></canvas>
         <span class="city-info"><strong>${pat.name}</strong>
         <span class="tagline">${pat.description}</span>
-        <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada agora)' : ''}</span></span>`;
+        <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada)' : ''}</span></span>`;
       if (manifest) drawMinimap(card.querySelector('canvas')!, manifest);
       card.addEventListener('click', () => {
         this.selection.patternId = pat.id;

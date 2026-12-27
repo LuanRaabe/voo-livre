@@ -8,6 +8,33 @@ import type { MenuSelection } from '../ui/menu';
 export const generatedCache = new Map<string, { manifest: CityManifest; chunks: Map<string, ChunkData> }>();
 const manifestCache = new Map<string, CityManifest>();
 let fetchFallback = false;
+
+// Chave do save ("padrão:seed") -> padrão, seed e se a seed é gerada
+// (diferente da oficial). Chave inválida ou padrão desconhecido -> null.
+export interface CityKeyInfo { patternId: string; seed: string; generated: boolean; }
+export function parseCityKey(cityKey: string): CityKeyInfo | null {
+  if (typeof cityKey !== 'string') return null;
+  const i = cityKey.indexOf(':');
+  if (i <= 0) return null;
+  const patternId = cityKey.slice(0, i);
+  const seed = cityKey.slice(i + 1);
+  if (!PATTERNS[patternId] || !seed) return null;
+  return { patternId, seed, generated: seed !== PATTERNS[patternId].officialSeed };
+}
+
+// Cidade gerada a partir da seed do save: mesma seed = mesma cidade,
+// então regenerar aqui devolve o mesmo mapa. Se já estiver no cache,
+// devolve a mesma cidade sem gerar de novo.
+export function ensureGeneratedCity(patternId: string, seed: string): CityManifest | null {
+  if (!PATTERNS[patternId] || !seed) return null;
+  const key = patternId + ':' + seed;
+  const cached = generatedCache.get(key);
+  if (cached) return cached.manifest;
+  const { manifest, chunks } = generateCity(patternId, seed);
+  generatedCache.set(key,
+    { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
+  return manifest;
+}
 export async function fetchManifest(patternId: string): Promise<CityManifest> {
   if (manifestCache.has(patternId)) return manifestCache.get(patternId)!;
   try {

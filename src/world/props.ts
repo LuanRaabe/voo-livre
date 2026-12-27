@@ -1,8 +1,10 @@
 // Props sólidos do mundo miúdo: AABBs com base e topo, derivados dos
 // mesmos dados que o chunkBuilder desenha (props do JSON + bancos
 // derivados das células de praça). Lógica pura, testável sem Three.js.
-// baseY permite copa de árvore/guarda-sol: anda por baixo, bate
-// voando na altura da copa e pousa em cima.
+// baseY permite copa de guarda-sol: anda por baixo, bate voando na
+// altura da copa e pousa em cima. Copa de árvore/palmeira NÃO tem
+// colisão (build 49, pedido do Luan): voa através das folhas; só o
+// tronco continua sólido (e pousável no topo dele).
 import { CONFIG } from '../config';
 import type { ChunkData } from './cityTypes';
 
@@ -205,19 +207,17 @@ export function propBoxesForChunk(data: ChunkData): SolidBox[] {
         break;
       }
       case 'arvore': {
-        const s = 2.0 + (p.seed % 10) / 7; // mesmo s do builder
+        // Só o tronco (build 49): a copa é atravessável voando.
         out.push(box(x, z, 0.6, 0.6, 0, 3.8, 'arvore-tronco'));
-        out.push(box(x, z, s * 1.9, s * 1.9, 3.3, 4.9 + s * 0.8, 'arvore-copa'));
         break;
       }
       case 'palmeira': {
         // Modelo gerado (build 24: proporção da referência): tronco
         // grosso curvo, copa Ø~5 m a 4,55 m, topo ~6,2 m. Duas caixas
-        // de tronco seguem a curva.
+        // de tronco seguem a curva; a copa não colide (build 49).
         const [lx, lz] = palmLeanDir(p.seed);
         out.push(box(x, z, 1.0, 1.0, 0, 2.0, 'palmeira-tronco'));
         out.push(box(x + lx * 0.5, z + lz * 0.5, 0.8, 0.8, 1.7, 4.5, 'palmeira-tronco'));
-        out.push(box(x + lx * 0.3, z + lz * 0.3, 5.0, 5.0, 4.1, 6.25, 'palmeira-copa'));
         break;
       }
       case 'poste': {

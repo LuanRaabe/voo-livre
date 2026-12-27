@@ -116,7 +116,7 @@ const glbModels: DebugModel[] = [
     id: 'palmeira', name: 'Palmeira', group: 'Estruturas (GLB)',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'palmeira',
-    note: 'Tronco curvo, copa pousável a ~6,2 m. Variantes são os tons de folha do atlas. ' +
+    note: 'Tronco curvo sólido; copa sem colisão (build 49), voa através das folhas. Variantes são os tons de folha do atlas. ' +
       metricsNote('palmeira'),
     animations: staticAnim,
     variants: colorVariants([0x3f9e4d, 0x4fae57, 0x55a83f, 0x379e63],
@@ -136,7 +136,7 @@ const glbModels: DebugModel[] = [
     id: 'arvore', name: 'Árvore', group: 'Estruturas (GLB)',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'arvore',
-    note: 'Tronco com galhos e copa de bolhas facetadas, pousável. ' +
+    note: 'Tronco com galhos sólido; copa de bolhas facetadas sem colisão (build 49). ' +
       metricsNote('arvore'),
     animations: staticAnim,
     variants: colorVariants(LEAF_COLORS,

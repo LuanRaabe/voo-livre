@@ -123,14 +123,17 @@ describe('streamer', () => {
   });
 });
 describe('voo', () => {
-  test('bater asa sobe mais que planar', () => {
+  test('bater asa em nível acelera sem subir junto (build 48)', () => {
     const sp = speciesById('pombo');
     const glide = newFlight(0, 50, 0, 0), flap = newFlight(0, 50, 0, 0);
+    glide.speed = flap.speed = sp.cruise;
     for (let i = 0; i < 120; i++) {
       stepFlight(glide, { turn: 0, pitch: 0, flap: false, dive: false }, sp, 1 / 60, 100);
       stepFlight(flap, { turn: 0, pitch: 0, flap: true, dive: false }, sp, 1 / 60, 100);
     }
-    expect(flap.y).toBeGreaterThan(glide.y + 3);
+    expect(flap.speed).toBeGreaterThan(glide.speed + 3); // empuxo pra frente
+    expect(Math.abs(flap.y - 50)).toBeLessThan(1.5);     // não vira elevador
+    expect(flap.y).toBeGreaterThan(glide.y);             // só segura a altitude
   });
   test('gaivota plana melhor que corvo', () => {
     const run = (id: string) => {

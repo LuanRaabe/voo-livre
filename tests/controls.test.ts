@@ -1,7 +1,9 @@
 // Regressões de controle/física de chão (feedback do Luan, 23/12):
 // esquerda/direita invertidos, frente/trás no chão, teleporte em prédio.
 import { describe, expect, test } from 'bun:test';
-import { stepFlight, newFlight } from '../src/birds/flight';
+import { stepFlight, newFlight, flapThrust, FLAP_GRAVITY } from '../src/birds/flight';
+import { mapGamepad, applyDeadzone } from '../src/core/gamepad';
+import { readFileSync } from 'fs';
 import { stepGround, classifySurfaceContact, STAND_HEIGHT } from '../src/birds/ground';
 import { walkAxis } from '../src/core/input';
 import { speciesById } from '../src/birds/species';
@@ -132,5 +134,109 @@ describe('superfície que aparece em volta (chunk carregou / entrada lateral)', 
     expect(s.x).toBeLessThanOrEqual(5);        // pousou fora do prédio
     expect(s.y).toBeCloseTo(STAND_HEIGHT, 5);  // no chão, não no telhado
     expect(maxRise).toBeLessThan(0.01);        // altura nunca saltou pra cima
+  });
+});
+
+// Build 48: bater asa = empuxo na direção do bico (regra do Luan).
+describe('física nova do bater asas (build 48)', () => {
+  const fly = (pitchIn: number, flap: boolean, secs: number, id = 'pombo') => {
+    const sp = speciesById(id);
+    const s = newFlight(0, 200, 0, 0); s.speed = sp.cruise;
+    for (let i = 0; i < 60 * secs; i++)
+      stepFlight(s, { turn: 0, pitch: pitchIn, flap, dive: false }, sp, 1 / 60, 100);
+    return s;
+  };
+  test('três regimes: bico pra cima acelera pouco, reto padrão, pra baixo muito', () => {
+    for (const id of ['pombo', 'corvo', 'gaivota']) {
+      const sp = speciesById(id);
+      // Aceleração instantânea em cruzeiro, pitch já assentado.
+      const accel = (pitch: number) =>
+        flapThrust(sp, pitch, 1) - Math.sin(pitch) * FLAP_GRAVITY;
+      expect(accel(0.55), id).toBeLessThan(accel(0) - 2);   // cima << reto
+      expect(accel(0), id).toBeGreaterThan(2);              // reto: padrão
+      expect(accel(-0.55), id).toBeGreaterThan(accel(0) + 3); // baixo >> reto
+      // E integrado: ganho de velocidade em 2 s segue a mesma ordem.
+      const up = fly(1, true, 2, id), level = fly(0, true, 2, id), down = fly(-1, true, 2, id);
+      expect(up.speed, id).toBeLessThan(level.speed);
+      expect(down.speed, id).toBeGreaterThan(level.speed + 3);
+      expect(up.y, id).toBeGreaterThan(level.y + 5);  // cima sobe
+      expect(Math.abs(level.y - 200), id).toBeLessThan(2); // reto não sobe junto
+    }
+  });
+  test('soltar plana perdendo velocidade/altura; mergulho sem bater ganha, subida sem bater perde', () => {
+    const sp = speciesById('pombo');
+    const glide = fly(0, false, 6);
+    expect(glide.y).toBeLessThan(200 - 2);       // planeio desce devagar
+    expect(glide.y).toBeGreaterThan(200 - 10);
+    const diveGlide = fly(-1, false, 3);
+    expect(diveGlide.speed).toBeGreaterThan(sp.cruise + 4); // gravidade acelera
+    const climbGlide = fly(1, false, 6);
+    expect(climbGlide.speed).toBeLessThan(sp.minSpeed); // sem bater, subir cobra
+    expect(climbGlide.vy).toBeLessThan(0);              // e acaba descendo (stall)
+  });
+  test('decolagem: pitch pra cima + bater sobe devagar sem estolar de vez', () => {
+    // Estado logo após o pulo da decolagem (main: speed ~72% do
+    // cruzeiro, pitch empinado, rajada) e o jogador segurando
+    // bico pra cima + asa.
+    for (const id of ['pombo', 'corvo', 'gaivota']) {
+      const sp = speciesById(id);
+      const s = newFlight(0, 1, 0, 0);
+      s.speed = sp.cruise * 0.72; s.pitch = 0.38;
+      let minY = s.y;
+      for (let i = 0; i < 60 * 4; i++) {
+        stepFlight(s, { turn: 0, pitch: 1, flap: true, dive: false }, sp, 1 / 60, 100);
+        minY = Math.min(minY, s.y);
+      }
+      expect(minY, id).toBeGreaterThan(0.5);        // nunca afunda de volta
+      expect(s.y, id).toBeGreaterThan(8);           // subiu
+      expect(s.speed, id).toBeGreaterThan(4.5);     // sem travar no stall
+    }
+  });
+});
+
+describe('controle / gamepad (build 48)', () => {
+  const pad = (axes: number[], pressed: number[] = [], values: Record<number, number> = {}) => ({
+    axes,
+    buttons: Array.from({ length: 17 }, (_, i) => ({
+      pressed: pressed.includes(i), value: values[i] ?? (pressed.includes(i) ? 1 : 0),
+    })),
+  });
+  test('zona morta: analógico parado não vira o pássaro, fora dela reescala', () => {
+    expect(applyDeadzone(0.1)).toBe(0);
+    expect(applyDeadzone(-0.18)).toBe(0);
+    expect(applyDeadzone(1)).toBe(1);
+    expect(applyDeadzone(0.59)).toBeCloseTo(0.5, 2);
+    expect(mapGamepad(pad([0.05, -0.05, 0, 0])).turn).toBe(0);
+  });
+  test('analógico esquerdo vira + pitch (pra cima sobe), direito é câmera', () => {
+    const st = mapGamepad(pad([1, -1, -1, 1]));
+    expect(st.turn).toBe(1);
+    expect(st.pitch).toBe(1);  // empurrar pra cima = sobe
+    expect(st.camX).toBe(-1);
+    expect(st.camY).toBe(1);
+    expect(mapGamepad(pad([0, 1, 0, 0])).pitch).toBe(-1); // pra baixo mergulha
+  });
+  test('RT ou A bate asa; B cocô; Y pouso; LB/RB zoom; Start pausa', () => {
+    expect(mapGamepad(pad([0, 0, 0, 0], [0])).flap).toBe(true);   // A
+    expect(mapGamepad(pad([0, 0, 0, 0], [7])).flap).toBe(true);   // RT
+    expect(mapGamepad(pad([0, 0, 0, 0], [], { 7: 0.5 })).flap).toBe(true); // RT analógico
+    expect(mapGamepad(pad([0, 0, 0, 0], [], { 7: 0.1 })).flap).toBe(false);
+    const st = mapGamepad(pad([0, 0, 0, 0], [1, 3, 4, 9]));
+    expect(st.poop).toBe(true);
+    expect(st.land).toBe(true);
+    expect(st.zoomOut).toBe(true);  // LB
+    expect(st.zoomIn).toBe(false);
+    expect(st.start).toBe(true);
+    expect(mapGamepad(pad([0, 0, 0, 0], [5])).zoomIn).toBe(true); // RB
+    expect(mapGamepad(null).connected).toBe(false);
+  });
+  test('layout widescreen e botões: Bater asas grande, sem botão de mergulho', () => {
+    const css = readFileSync('src/ui/styles.css', 'utf8');
+    const touch = readFileSync('src/ui/touchControls.ts', 'utf8');
+    expect(css).toContain('@media (orientation: landscape) and (pointer: coarse)');
+    expect(css).toContain('#btn-flap { width: 98px; height: 98px');
+    expect(touch).toContain('Bater asas');
+    expect(touch).not.toContain('btn-dive');
+    expect(touch).toContain('setGamepadConnected'); // conectou, botões somem
   });
 });

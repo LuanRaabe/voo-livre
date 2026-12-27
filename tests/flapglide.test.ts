@@ -130,25 +130,28 @@ describe('botão manda na asa (build 16)', () => {
     expect(r.physicsEnvelope).toBeLessThan(0.6);
   });
 
-  test('integração: segurar sobe e ganha velocidade; soltar plana descendo devagar', () => {
+  test('integração (build 48): segurar em nível acelera sem subir; bico pra cima sobe; soltar plana', () => {
     const sp = speciesById('pombo');
     const s = newFlight(0, 60, 0, 0); s.speed = sp.cruise;
     const cycle = createFlapGlide(11);
-    for (let i = 0; i < 60 * 8; i++) {
-      const r = stepFlapGlide(cycle, sp, cruiseCtx(sp, { speed: s.speed }), 1 / 60);
-      stepFlight(s, { turn: 0, pitch: 0, flap: r.physicsEnvelope, dive: false }, sp, 1 / 60, 100);
-    }
-    expect(s.y).toBeGreaterThan(66);            // batida contínua sustenta e sobe
-    expect(s.speed).toBeGreaterThan(sp.cruise); // e empurra
+    const fly = (pitch: number, wantFlap: boolean, secs: number) => {
+      for (let i = 0; i < 60 * secs; i++) {
+        const r = stepFlapGlide(cycle, sp,
+          cruiseCtx(sp, { wantFlap, speed: s.speed }), 1 / 60);
+        stepFlight(s, { turn: 0, pitch, flap: r.physicsEnvelope, dive: false }, sp, 1 / 60, 100);
+      }
+    };
+    fly(0, true, 8);
+    expect(Math.abs(s.y - 60)).toBeLessThan(2.5); // asa em nível não sobe junto
+    expect(s.speed).toBeGreaterThan(sp.cruise + 5); // só empurra pra frente
     expect(s.speed).toBeLessThanOrEqual(sp.maxSpeed);
+    const yLevel = s.y;
+    fly(0.55, true, 6); // bico pra cima batendo: sobe
+    expect(s.y).toBeGreaterThan(yLevel + 12);
     const yRelease = s.y;
-    for (let i = 0; i < 60 * 8; i++) {
-      const r = stepFlapGlide(cycle, sp,
-        cruiseCtx(sp, { wantFlap: false, speed: s.speed }), 1 / 60);
-      stepFlight(s, { turn: 0, pitch: 0, flap: r.physicsEnvelope, dive: false }, sp, 1 / 60, 100);
-    }
-    expect(s.y).toBeLessThan(yRelease - 3);  // planeio perde altura
-    expect(s.y).toBeGreaterThan(yRelease - 16); // mas devagar, sem despencar
+    fly(0, false, 12); // soltou: plana, troca velocidade por altura e desce devagar
+    expect(s.y).toBeLessThan(yRelease - 3);
+    expect(s.y).toBeGreaterThan(yRelease - 16);
     expect(s.speed).toBeGreaterThan(sp.minSpeed);
   });
 });

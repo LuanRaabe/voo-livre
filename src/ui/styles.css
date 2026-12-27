@@ -120,6 +120,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #pause { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
   background: rgba(13,38,56,.62); padding: 18px; }
 #pause-card { background: #fff; border-radius: 18px; padding: 22px; width: min(360px, 100%);
+  max-height: calc(100dvh - 36px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 10px; box-shadow: 0 18px 44px rgba(0,0,0,.35); }
 #pause-card h2 { margin: 0 0 4px; }
 #pause-card button { border: none; border-radius: 12px; padding: 13px; font-weight: 800; background: #eef4f8; color: #173042; }
@@ -128,19 +129,30 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #pause-help { font-size: .82rem; color: #5a7185; line-height: 1.45; margin: 0; }
 #pause-credits { font-size: .74rem; color: #7a8b99; line-height: 1.4; margin: 0; }
 
-/* ---------- touch ---------- */
+/* ---------- touch (build 48) ---------- */
+/* Retrato: analógico no canto inferior esquerdo, botões no direito
+   (Pouso/Cocô em cima, BATER ASAS grande embaixo). Paisagem
+   (widescreen, o ideal): polegares nos cantos, centro livre. */
 #touch-controls { position: fixed; inset: 0; z-index: 25; pointer-events: none; display: none; }
-#joystick { position: absolute; left: 18px; width: 124px; height: 124px; border-radius: 50%;
+#joystick { position: absolute; width: 124px; height: 124px; border-radius: 50%;
+  left: calc(max(env(safe-area-inset-left, 0px), 0px) + 18px);
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 64px);
   background: rgba(16,42,60,.35); border: 2px solid rgba(255,255,255,.5); pointer-events: auto; touch-action: none; }
 #joy-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
   background: rgba(255,255,255,.85); transform: translate(-50%, -50%); box-shadow: 0 4px 12px rgba(10,40,60,.4); }
-#touch-buttons { position: absolute; right: 14px; display: grid; grid-template-columns: 64px 64px; gap: 10px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 56px); pointer-events: auto; }
-#touch-buttons button { height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55);
+#touch-buttons { position: absolute; display: grid; gap: 10px; align-items: end; justify-items: end;
+  right: calc(max(env(safe-area-inset-right, 0px), 0px) + 14px);
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 56px);
+  grid-template-columns: 64px 88px; grid-template-rows: 64px 88px;
+  grid-template-areas: "land poop" "flap flap"; pointer-events: auto; }
+#touch-buttons button { border-radius: 50%; border: 2px solid rgba(255,255,255,.55);
   background: rgba(16,42,60,.5); color: #fff; font-weight: 800; font-size: .82rem; touch-action: none; }
 #touch-buttons button.active { background: #ffd23f; color: #173042; }
-#btn-flap { width: 76px; height: 76px; font-size: 1rem; }
+#btn-land { grid-area: land; width: 64px; height: 64px; }
+#btn-poop { grid-area: poop; width: 64px; height: 64px; justify-self: end; }
+#btn-flap { grid-area: flap; width: 88px; height: 88px; font-size: .95rem; line-height: 1.15;
+  background: rgba(255,210,63,.82); color: #173042; border-color: rgba(255,255,255,.8); }
+#btn-flap.active { background: #ffd23f; }
 
 #error-overlay { position: fixed; inset: auto 12px 12px 12px; z-index: 99; display: none;
   background: #7f1d1d; color: #fff; border-radius: 12px; padding: 12px 16px; font-size: .9rem; }
@@ -156,6 +168,38 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   #hud-buttons button { width: 40px; height: 40px; }
 }
 .build-tag { color: rgba(207,233,247,.75); font-size: .78rem; font-family: ui-monospace, monospace; margin: 6px 0 0; }
+
+/* ---------- widescreen: celular em paisagem (build 48) ---------- */
+@media (orientation: landscape) and (pointer: coarse) {
+  /* HUD: energia/fome + velocidade no canto superior esquerdo,
+     pausa/som no topo centro, minimapa no canto superior direito. */
+  #hud-top { padding-left: calc(max(env(safe-area-inset-left, 0px), 0px) + 12px);
+    padding-right: calc(max(env(safe-area-inset-right, 0px), 0px) + 12px); }
+  #hud-score { margin-left: 0; }
+  #hud-buttons { position: absolute; left: 50%; transform: translateX(-50%);
+    top: max(env(safe-area-inset-top, 0px), 10px); }
+  #hud-bottom { top: calc(max(env(safe-area-inset-top, 0px), 10px) + 74px); bottom: auto;
+    left: calc(max(env(safe-area-inset-left, 0px), 0px) + 12px); right: auto; padding: 0; }
+  #hud-hint { display: none; }
+  #minimap { width: 92px; height: 92px; top: max(env(safe-area-inset-top, 0px), 10px);
+    right: calc(max(env(safe-area-inset-right, 0px), 0px) + 12px); }
+  /* Polegares nos cantos inferiores, centro livre pra câmera. */
+  #joystick { width: 116px; height: 116px;
+    left: calc(max(env(safe-area-inset-left, 0px), 0px) + 20px);
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px); }
+  #touch-buttons { right: calc(max(env(safe-area-inset-right, 0px), 0px) + 18px);
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
+    grid-template-columns: 62px 98px; grid-template-rows: 62px 98px;
+    grid-template-areas: "land ." "poop flap"; }
+  #btn-land { width: 62px; height: 62px; }
+  #btn-poop { width: 62px; height: 62px; }
+  #btn-flap { width: 98px; height: 98px; font-size: 1rem; }
+  /* Menu em paisagem: título menor, cartões lado a lado sem rolar tanto. */
+  #menu h1 { font-size: 2rem; }
+  #menu h2 { margin: 10px 0 6px; }
+  .bird-card, .city-card { padding: 9px; }
+  .city-card canvas { width: 72px; height: 72px; }
+}
 
 /* ---------- menu de debug: modelos e animações (build 17) ----------
    Palco livre: nenhum controle por cima do modelo. Desktop: todos
@@ -228,4 +272,129 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   #dbg-select-row select { flex: 1; min-width: 0; font: inherit;
     border: 2px solid #d5e2ec; border-radius: 9px; padding: 9px 10px;
     background: #f2f7fa; color: #173042; }
+}
+
+/* ---------- build 49: menu inicial, ave 3D, tutorial, ciscar ---------- */
+#menu-home { max-width: 560px; margin: 6vh auto 0; text-align: left; }
+#menu-home h1 { font-size: clamp(2.8rem, 10vw, 4.6rem); }
+#home-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
+#btn-play { font-size: 1.5rem; font-weight: 800; color: #173042; background: #ffd23f;
+  border: none; border-radius: 16px; padding: 18px;
+  box-shadow: 0 6px 0 #d9a90f, 0 12px 22px rgba(10,40,60,.35); }
+#btn-play:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9a90f; }
+#btn-models { background: rgba(255,255,255,.16); color: #fff;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 16px;
+  padding: 14px; font-weight: 800; font-size: 1.1rem; }
+#select-top { display: flex; align-items: center; gap: 14px; }
+#btn-back-home { background: rgba(255,255,255,.16); color: #fff;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 12px;
+  padding: 9px 14px; font-weight: 800; flex: none; }
+#menu h1.select-title { font-size: clamp(1.7rem, 6vw, 2.6rem); }
+.bird-stage { position: relative; display: block; border-radius: 10px; overflow: hidden;
+  background: linear-gradient(180deg, #a8dcf5, #e3f4fc 78%, #bfe3c8); min-height: 92px; }
+.bird-3d { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; }
+.bird-stage .bird-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bird-3d-ready + .bird-svg { display: none; }
+@media (max-width: 640px) {
+  #menu-home { margin-top: 2vh; }
+  .bird-stage { flex: 1 1 100%; }
+  .bird-3d { max-height: 150px; object-fit: contain; }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  #menu-home { margin-top: 0; }
+  #menu-home h1 { font-size: 2.6rem; }
+  #home-actions { flex-direction: row; }
+  #btn-play { flex: 1; padding: 14px; }
+  #btn-models { flex: 1; }
+  .bird-stage { min-height: 64px; }
+}
+/* pausa enxuta: CTAs diretos, sem textão */
+.pause-secondary { opacity: .75; font-size: .9rem; }
+#pause-stats { font-size: .92rem; }
+/* cena de entrada: botão de pular */
+#intro-skip { position: fixed; z-index: 28; right: 16px;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px); }
+#btn-skip-intro { background: rgba(16,42,60,.72); color: #fff; border: 2px solid rgba(255,255,255,.6);
+  border-radius: 999px; padding: 10px 18px; font-weight: 800; }
+/* mini tutorial: cartão embaixo, sem bloquear os controles */
+#tutorial { position: fixed; inset: auto 0 0 0; z-index: 27; pointer-events: none;
+  display: flex; justify-content: center;
+  padding: 0 14px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px); }
+#tutorial-card { pointer-events: auto; width: min(520px, 100%);
+  background: rgba(16,42,60,.88); color: #fff; border-radius: 16px;
+  padding: 14px 18px; box-shadow: 0 14px 34px rgba(10,40,60,.4); }
+#tutorial-progress { font-size: .72rem; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: #ffd23f; }
+#tutorial-title { display: block; font-size: 1.2rem; margin: 2px 0 4px; }
+#tutorial-text { margin: 0; line-height: 1.45; font-size: .95rem; color: #eaf6fd; }
+#tutorial-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+#tutorial-actions button { border-radius: 999px; padding: 8px 16px; font-weight: 800;
+  border: 2px solid rgba(255,255,255,.5); background: transparent; color: #fff; }
+#tutorial-skip { background: #ffd23f; border-color: #ffd23f; color: #173042; }
+@media (orientation: landscape) and (pointer: coarse) {
+  #tutorial { justify-content: center; padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 8px); }
+  #tutorial-card { width: min(460px, 52vw); padding: 10px 14px; }
+  #tutorial-text { font-size: .86rem; }
+  #tutorial-actions { margin-top: 8px; }
+}
+/* botão Ciscar (touch): só pousado na grama/terra */
+#btn-peck { position: absolute; display: none; pointer-events: auto; touch-action: none;
+  right: calc(max(env(safe-area-inset-right, 0px), 0px) + 18px);
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 232px);
+  height: 56px; padding: 0 20px; border-radius: 999px;
+  border: 2px solid rgba(255,255,255,.8); background: rgba(64,145,72,.88);
+  color: #fff; font-weight: 800; font-size: .95rem; }
+@media (orientation: landscape) and (pointer: coarse) {
+  #btn-peck { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 186px); }
+}
+/* dica contextual legível também no celular (retrato) */
+#hud-hint { background: rgba(16,42,60,.55); border-radius: 999px; padding: 5px 12px; }
+@media (max-width: 860px) and (orientation: portrait) {
+  #hud-hint { display: block; position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: 54px; width: max-content; max-width: calc(100vw - 24px);
+    text-align: center; font-size: .74rem; }
+}
+/* Com controle/teclado em paisagem a dica contextual aparece
+   (no touch os próprios botões já são os rótulos). */
+@media (orientation: landscape) and (pointer: coarse) {
+  body[data-device="gamepad"] #hud-hint, body[data-device="keyboard"] #hud-hint {
+    display: block; position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: 10px; width: max-content; max-width: calc(100vw - 24px);
+    text-align: center; font-size: .76rem; }
+}
+
+/* ---------- build 50: tela cheia + PWA ---------- */
+/* Botão ⛶ no menu inicial, mesmo peso visual do Modelos. */
+#btn-fullscreen-menu { background: rgba(255,255,255,.16); color: #fff;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 16px;
+  padding: 14px; font-weight: 800; font-size: 1.1rem; }
+@media (orientation: landscape) and (pointer: coarse) {
+  #btn-fullscreen-menu { flex: 1; }
+}
+/* Em tela cheia o layout widescreen (paisagem) já assume pelas
+   media queries acima; aqui só garante que a raiz ocupe tudo e
+   nada de barra de rolagem do documento apareça. Sair volta ao
+   normal sem tocar em HUD/minimapa (fixed inset 0). */
+html:fullscreen, html:fullscreen body { width: 100%; height: 100%; background: #8fd3f4; }
+html:fullscreen #game { inset: 0; }
+/* Mini tutorial reposicionado (build 50): topo centro, fora do
+   analógico esquerdo e dos botões da direita. Antes ficava embaixo
+   no centro e cobria o analógico. */
+#tutorial { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 64px);
+  bottom: auto; padding: 0 14px; }
+#tutorial-card { width: min(520px, calc(100vw - 28px)); }
+@media (max-width: 860px) {
+  /* Reserva a faixa do minimapa (canto superior direito). */
+  #tutorial { justify-content: flex-start; padding-right: 104px; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #tutorial { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 70px);
+    padding-left: 14px; padding-right: 104px; }
+  #tutorial-card { width: 100%; }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  /* Centro livre entre HUD/minimapa em cima e polegares embaixo. */
+  #tutorial { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 64px);
+    justify-content: center; padding: 0 14px; }
+  #tutorial-card { width: min(460px, 46vw); }
 }

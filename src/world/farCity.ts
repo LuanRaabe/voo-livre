@@ -21,8 +21,8 @@ export function silhouetteColor(fogHex: string): string {
   const hex = /^#?[0-9a-fA-F]{6}$/.test(fogHex || '') ? fogHex.replace('#', '') : 'bfe6f7';
   const c = parseInt(hex, 16);
   const fr = (c >> 16) & 255, fg = (c >> 8) & 255, fb = c & 255;
-  const tr = 0x66, tg = 0x70, tb = 0x7a;
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * 0.55);
+  const tr = 0x3a, tg = 0x42, tb = 0x4a;
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * 0.7);
   const to2 = (v: number) => v.toString(16).padStart(2, '0');
   return '#' + to2(mix(fr, tr)) + to2(mix(fg, tg)) + to2(mix(fb, tb));
 }

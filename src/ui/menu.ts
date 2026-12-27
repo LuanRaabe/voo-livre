@@ -7,7 +7,7 @@ import { PATTERNS } from '../world/generator';
 import { drawMinimap } from '../world/minimap';
 import type { CityManifest } from '../world/cityTypes';
 import { BUILD_LABEL } from '../core/version';
-import type { SaveData } from '../core/save';
+import { defaultSaveData, cityProgressSummary, citiesWithProgress, type SaveData } from '../core/save';
 import { InputContext, menuControlsSummary } from './controlHints';
 
 export interface MenuSelection { birdId: string; patternId: string; seed: string; generated: boolean; }
@@ -27,7 +27,8 @@ export class Menu {
               private onDebug: () => void = () => {},
               initial?: { birdId?: string; patternId?: string },
               private onExportSave: () => void = () => {},
-              private onImportSave: (raw: string) => SaveData | null = () => null) {
+              private onImportSave: (raw: string) => SaveData | null = () => null,
+              private getSaveData: () => SaveData = () => defaultSaveData()) {
     if (initial?.birdId && SPECIES.some(sp => sp.id === initial.birdId)) this.selection.birdId = initial.birdId;
     if (initial?.patternId && PATTERNS[initial.patternId]) {
       this.selection.patternId = initial.patternId;
@@ -52,6 +53,8 @@ export class Menu {
           </div>
           <p class="menu-save">Recorde, refeições e acertos ficam salvos neste navegador.</p>
           <p id="save-status" class="menu-save" role="status"></p>
+          <h2>Seu progresso</h2>
+          <div id="home-progress"></div>
           <p class="menu-controls" id="home-controls"></p>
           <p class="build-tag">${BUILD_LABEL}</p>
         </section>
@@ -73,7 +76,7 @@ export class Menu {
         </section>
       </div>`;
     parent.appendChild(this.el);
-    this.renderBirds(); this.renderCities(); this.renderControls();
+    this.renderBirds(); this.renderCities(); this.renderControls(); this.renderHomeProgress();
     (this.el.querySelector('#btn-play') as HTMLElement)
       .addEventListener('click', () => this.showSelect());
     (this.el.querySelector('#btn-models') as HTMLElement)
@@ -108,7 +111,7 @@ export class Menu {
         this.selection.seed = PATTERNS[patternId].officialSeed;
         this.selection.generated = false;
       }
-      this.renderBirds(); this.renderCities();
+      this.renderBirds(); this.renderCities(); this.renderHomeProgress();
       const cities = Object.keys(data.progress).length;
       this.showSaveStatus(`Save importado: ${cities} ${cities === 1 ? 'cidade' : 'cidades'} de progresso.`);
     });
@@ -128,6 +131,34 @@ export class Menu {
     (this.el.querySelector('#menu-home') as HTMLElement).style.display = 'block';
     (this.el.querySelector('#menu-select') as HTMLElement).style.display = 'none';
     this.el.scrollTop = 0;
+    this.renderHomeProgress();
+  }
+  // Build 54: lista das cidades com progresso salvo na tela inicial.
+  private renderHomeProgress() {
+    const wrap = this.el.querySelector('#home-progress');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const rows = citiesWithProgress(this.getSaveData());
+    if (!rows.length) {
+      const empty = document.createElement('p');
+      empty.className = 'menu-save';
+      empty.textContent = 'Nenhum voo salvo ainda. Escolha uma cidade e vá voar.';
+      wrap.appendChild(empty);
+      return;
+    }
+    for (const { cityKey, progress } of rows) {
+      const [patternId, ...rest] = cityKey.split(':');
+      const seed = rest.join(':');
+      const name = PATTERNS[patternId]?.name ?? patternId;
+      const row = document.createElement('div');
+      row.className = 'progress-row';
+      const title = document.createElement('strong');
+      title.textContent = seed ? `${name} · ${seed}` : name;
+      const detail = document.createElement('span');
+      detail.textContent = cityProgressSummary(progress);
+      row.append(title, detail);
+      wrap.appendChild(row);
+    }
   }
   showSelect() {
     this.screen = 'select';
@@ -213,7 +244,8 @@ export class Menu {
         <canvas width="144" height="144"></canvas>
         <span class="city-info"><strong>${pat.name}</strong>
         <span class="tagline">${pat.description}</span>
-        <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada agora)' : ''}</span></span>`;
+        <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada agora)' : ''}</span>
+        <span class="city-progress">${cityProgressSummary(this.getSaveData().progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])}</span></span>`;
       if (manifest) drawMinimap(card.querySelector('canvas')!, manifest);
       card.addEventListener('click', () => {
         this.selection.patternId = pat.id;

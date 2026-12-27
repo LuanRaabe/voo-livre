@@ -224,7 +224,7 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
 }, () => downloadSave(), raw => {
   // Importar save: mesma leitura tolerante; inválido não muda nada.
   return save.applyImport(raw) ? save.data : null;
-});
+}, () => save.data);
 // Exportar save: baixa um JSON com todos os dados (sem criptografia).
 function downloadSave() {
   const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });

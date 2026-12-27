@@ -20,6 +20,20 @@ resumo do último voo: ave e cidade, placar, refeições, acertos, recorde
 da cidade e o aviso "Novo recorde!" quando o placar supera o recorde
 anterior. O resumo some ao começar outro voo.
 
+Esta versão junta também as builds 52 a 55 (PRs #15 a #18):
+
+- **Build 52 — reabrir cidade gerada salva:** o jogo restaura a seed
+  guardada no save e regenera a cidade ao abrir e ao importar um save.
+- **Build 53 — recorde salvo ao pousar, pausar e fechar a aba:** o
+  recorde da cidade passa a ir para o save nesses três momentos, não só
+  ao comer, ciscar ou acertar cocô.
+- **Build 54 — progresso por cidade no menu:** seção "Seu progresso" na
+  tela inicial e resumo de recorde, refeições, acertos e voos em cada
+  cartão de cidade.
+- **Build 55 — confirmação ao importar e apagar save:** botão "Apagar
+  save"; importar e apagar só acontecem depois de confirmar, e importar
+  valida o JSON antes de perguntar.
+
 ### Contabilidade SemVer das builds 1–56
 
 A versão foi recalculada build a build a partir da build 1 = `v0.1.0`,

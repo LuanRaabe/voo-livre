@@ -162,4 +162,3 @@ export function citiesWithProgress(data: SaveData): { cityKey: string; progress:
   }
   return out.sort((a, b) => b.progress.bestScore - a.progress.bestScore || a.cityKey.localeCompare(b.cityKey));
 }
-}

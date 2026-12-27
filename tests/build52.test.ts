@@ -88,7 +88,7 @@ describe('ligação no menu e no main (build 52)', () => {
     expect(menu).toContain('seed !== PATTERNS[initial.patternId].officialSeed');
     expect(menu).toContain('onRestoreCity');
     expect(menu).not.toContain('O menu só restaura o padrão');
-    expect(menu).not.toContain('this.selection.generated = false;');
+    expect(menu).toContain('parseCityKey(data.cityKey)');
   });
 
   test('main regenera a cidade gerada salva ao abrir e ao importar', () => {
@@ -103,10 +103,11 @@ describe('ligação no menu e no main (build 52)', () => {
     expect(loader).toContain('export function ensureGeneratedCity');
   });
 
-  test('build 52 e versão 1.19.0 no package e no version', () => {
-    expect(src('src/core/version.ts')).toContain("BUILD_NUMBER = 52");
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.19.0'");
-    expect(JSON.parse(src('package.json')).version).toBe('1.19.0');
-    expect(src('CHANGELOG.md')).toContain('## [1.19.0]');
+  test('build 52 entra no build 56 e versão 1.22.0 no package e no version', () => {
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 56');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.22.0'");
+    expect(JSON.parse(src('package.json')).version).toBe('1.22.0');
+    expect(src('CHANGELOG.md')).toContain('## [1.22.0]');
+    expect(src('CHANGELOG.md')).toContain('| 52 | minor | v1.19.0 | Reabrir cidade gerada salva');
   });
 });

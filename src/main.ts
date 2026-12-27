@@ -225,7 +225,6 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
 }, () => downloadSave(), raw => {
   // Importar save: mesma leitura tolerante; inválido não muda nada.
   return save.applyImport(raw) ? save.data : null;
-<<<<<<< HEAD
 }, async (patternId, seed) => {
   // Importar/abrir cidade gerada: mesma seed = mesma cidade. Seed
   // oficial volta pro JSON oficial.

@@ -34,12 +34,19 @@ O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
   os antigos (`pombo-model`, `bird-model`, `prop-model`,
   `afk-model`, `meshclean`, `pose-preview`) foram apagados na
   build 34 — não geravam mais nenhum GLB atual.
-- `criaturas.py` — galinha e dragão (build 54, só debug):
+- `criaturas.py` — galinha e dragão (builds 52–55, só debug):
   originais do Hunyuan3D (`referencias/*-hunyuan.glb.b64`)
-  limpos e decimados como as aves, skin harmônica própria
-  (9/11 ossos), pintura por classe no atlas-paleta, variantes
-  de cor e LODs. `preview_criaturas.py` gera a folha de
-  comparação com as aves na mesma escala.
+  limpos e decimados como as aves; galinha com skin harmônica
+  própria (9 ossos), dragão com o rig do afk.ai tipo `dragon`
+  (`referencias/afk/dragao-afk.glb.gz.b64`, 99 ossos + clips
+  Idle/Walk/Fly Flap/Fly Glide/Take Off/Land preservados na
+  decimação, com tuck da asa e grounding medidos nos clips).
+  Textura contínua pintada e assada no GLB (UV por charts de
+  parte do corpo, 3 tiles de variante, mipmaps — nada de
+  triângulo pintado/atlas-paleta) e LODs.
+  `preview_criaturas.py` gera a folha de comparação com as
+  aves na mesma escala, amostrando a textura pelo UV e posando
+  o dragão pelos clips do GLB.
 - `organic.py` — aves e pedestre por decimação controlada
   (cluster de vértices com média de atributos) dos originais
   aprovados, preservando pesos de skin, clips do AFK e a pisada

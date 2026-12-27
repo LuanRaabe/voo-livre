@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Folha de comparação das criaturas (build 54): galinha e dragão
+"""Folha de comparação das criaturas (build 55): galinha e dragão
 lado a lado com pombo/corvo/gaivota na MESMA escala (provar a
-mesma família visual), poses das animações do debug e variantes
-de cor. Rasterizador simples (painter + lambert), sem GPU, no
-mesmo espírito do preview do build_assets.py.
+mesma família visual), poses das animações do debug (asa do
+dragão fechada, batendo e aberta) e variantes de cor.
+Rasterizador simples sem GPU que amostra a textura do GLB por
+pixel via UV interpolado — a folha mostra a textura contínua
+como o debug, não uma cor média por triângulo.
 
 Uso: python3 tools/assets-pipeline/preview_criaturas.py
 Saída: /tmp/preview-galinha-dragao.png +
@@ -24,8 +26,8 @@ ASSETS = ROOT / 'assets'
 REF = ROOT / 'referencias'
 
 
-def parse_glb(name):
-    data = (ASSETS / f'{name}.glb').read_bytes()
+def parse_glb(name, path=None):
+    data = (Path(path) if path else ASSETS / f'{name}.glb').read_bytes()
     json_len = struct.unpack('<I', data[12:16])[0]
     gltf = json.loads(data[20:20 + json_len])
     bin_start = 20 + json_len + 8
@@ -60,20 +62,41 @@ def parse_glb(name):
     img_start = bin_start + img_view.get('byteOffset', 0)
     atlas = Image.open(io.BytesIO(
         data[img_start:img_start + img_view['byteLength']])).convert('RGB')
+    ibm = None
+    if gltf.get('skins'):
+        ibm_raw, _ = accessor(
+            gltf['skins'][0]['inverseBindMatrices'])
+        ibm = ibm_raw.reshape(-1, 4, 4).transpose(0, 2, 1)
     return {'gltf': gltf, 'pos': pos, 'tris': index.reshape(-1, 3).astype(int),
             'uv': uv, 'ao': color, 'joints': joints, 'weights': weights,
-            'atlas': atlas}
+            'atlas': atlas, 'accessor': accessor, 'ibm': ibm}
 
 
-def face_colors(model, variant=0):
+def vertex_colors(model, variant=0):
+    """Cor por vértice amostrada da textura embutida no GLB
+    (variante por faixa de paleta ou grade de tiles)."""
     uv = model['uv'].copy()
-    band = model['gltf'].get('extras', {}).get('variantBandRows', 0)
-    if variant and band:
+    extras = model['gltf'].get('extras', {})
+    band = extras.get('variantBandRows', 0)
+    grid = extras.get('variantGrid')
+    if variant and grid:
+        uv[:, 0] += (variant % grid[0]) / grid[0]
+        uv[:, 1] += (variant // grid[0]) / grid[1]
+    elif variant and band:
         uv[uv[:, 1] < band / 16, 0] += variant / 16
     atlas = np.asarray(model['atlas']).astype(float)
-    px = np.clip((uv * 256).astype(int), 0, 255)
-    vert = atlas[px[:, 1], px[:, 0]] * model['ao']
-    return vert[model['tris']].mean(axis=1)
+    h, w = atlas.shape[:2]
+    px = np.clip((uv * [w, h]).astype(int), [0, 0], [w - 1, h - 1])
+    return atlas[px[:, 1], px[:, 0]] * model['ao']
+
+
+def variant_offset(model, variant=0):
+    extras = model['gltf'].get('extras', {})
+    grid = extras.get('variantGrid')
+    if variant and grid:
+        return ((variant % grid[0]) / grid[0],
+                (variant // grid[0]) / grid[1])
+    return (0.0, 0.0)
 
 
 def _t(x, y, z):
@@ -92,6 +115,32 @@ def _rot(axis, deg):
         [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
         [z * x * k - y * s, z * y * k + x * s, c + z * z * k]]
     return m
+
+
+def _quat_matrix(q):
+    x, y, z, w = q
+    m = np.eye(4)
+    m[:3, :3] = [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w),
+         2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z),
+         2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w),
+         1 - 2 * (x * x + y * y)]]
+    return m
+
+
+def _quat_axis(axis, deg):
+    a = math.radians(deg) / 2
+    return (axis[0] * math.sin(a), axis[1] * math.sin(a),
+            axis[2] * math.sin(a), math.cos(a))
+
+
+def _quat_mul(a, b):
+    return (a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+            a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+            a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+            a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2])
 
 
 def pose_positions(model, rotations):
@@ -117,8 +166,11 @@ def pose_positions(model, rotations):
             tr = nodes[idx].get('translation', [0, 0, 0])
             m = m @ _t(*tr)
             if posed and name_of.get(idx) in rotations:
-                for axis, deg in rotations[name_of[idx]]:
-                    m = m @ _rot(axis, deg)
+                for rot in rotations[name_of[idx]]:
+                    if rot[0] == 'q':
+                        m = m @ _quat_matrix(rot[1])
+                    else:
+                        m = m @ _rot(rot[0], rot[1])
         return m
 
     skin = []
@@ -126,7 +178,7 @@ def pose_positions(model, rotations):
         skin.append(world(node_idx, True) @ np.linalg.inv(
             world(node_idx, False)))
     pos = model['pos']
-    # skinning com os pesos completos (build 54: pesos harmônicos
+    # skinning com os pesos completos (build 55: pesos harmônicos
     # suaves; só o osso dominante rasgaria as juntas na folha)
     hom = np.concatenate([pos, np.ones((len(pos), 1))], axis=1)
     joints = model['joints'].astype(int)
@@ -143,10 +195,93 @@ def pose_positions(model, rotations):
     return out
 
 
-def render_cell(draw, cell, pos, tris, colors, scale, yaw_deg=-34,
-                pitch_deg=20, ground=True):
-    """Desenha um modelo numa célula (x0,y0,x1,y1) com escala
-    compartilhada (px por metro) e chão na base da célula."""
+def _slerp(q0, q1, t):
+    dot = float(np.dot(q0, q1))
+    if dot < 0:
+        q1 = -q1
+        dot = -dot
+    if dot > 0.9995:
+        q = q0 + t * (q1 - q0)
+        return q / np.linalg.norm(q)
+    theta = math.acos(max(-1.0, min(1.0, dot)))
+    return (math.sin((1 - t) * theta) * q0
+            + math.sin(t * theta) * q1) / math.sin(theta)
+
+
+def pose_clip(model, clip_name, time):
+    """Posa o modelo por um clip embutido no GLB (dragão AFK):
+    amostra canais, monta o mundo dos nós e faz skinning com a
+    inverseBindMatrices — a mesma conta do AnimationMixer."""
+    gltf = model['gltf']
+    accessor = model['accessor']
+    anim = next(a for a in gltf['animations']
+                if a['name'] == clip_name)
+    overrides = {}
+    for channel in anim['channels']:
+        sampler = anim['samplers'][channel['sampler']]
+        times, _ = accessor(sampler['input'])
+        times = times.ravel()
+        values, value_acc = accessor(sampler['output'])
+        if value_acc['componentType'] == 5122:  # rotação int16 norm
+            values = values / 32767.0
+        duration = times[-1] if len(times) else 0
+        tt = time % duration if duration > 0 else 0
+        k = int(np.searchsorted(times, tt)) - 1
+        k = max(0, min(k, len(times) - 2))
+        span = times[k + 1] - times[k]
+        f = 0 if span == 0 else (tt - times[k]) / span
+        if channel['target']['path'] == 'rotation':
+            value = _slerp(values[k], values[k + 1], f)
+        else:
+            value = values[k] * (1 - f) + values[k + 1] * f
+        overrides.setdefault(channel['target']['node'], {})[
+            channel['target']['path']] = value
+    nodes = gltf['nodes']
+    parents = {}
+    for i, node in enumerate(nodes):
+        for child in node.get('children', []):
+            parents[child] = i
+    world_cache = {}
+
+    def world(idx):
+        if idx in world_cache:
+            return world_cache[idx]
+        node = nodes[idx]
+        over = overrides.get(idx, {})
+        m = _quat_matrix(over.get(
+            'rotation', node.get('rotation', [0, 0, 0, 1])))
+        m[:3, :3] *= np.array(over.get(
+            'scale', node.get('scale', [1, 1, 1])))
+        m[:3, 3] = over.get(
+            'translation', node.get('translation', [0, 0, 0]))
+        if idx in parents:
+            m = world(parents[idx]) @ m
+        world_cache[idx] = m
+        return m
+
+    joint_nodes = gltf['skins'][0]['joints']
+    skin = [world(node_idx) @ model['ibm'][j]
+            for j, node_idx in enumerate(joint_nodes)]
+    pos = model['pos']
+    hom = np.concatenate([pos, np.ones((len(pos), 1))], axis=1)
+    joints = model['joints'].astype(int)
+    weights = model['weights']
+    weights = weights / np.maximum(
+        weights.sum(axis=1, keepdims=True), 1e-9)
+    out = np.zeros_like(pos)
+    for k in range(4):
+        transformed = np.einsum(
+            'nij,nj->ni', np.array(skin)[joints[:, k]], hom)
+        out += weights[:, k:k + 1] * transformed[:, :3]
+    return out
+
+
+def render_cell(img, draw, cell, pos, tris, colors, scale,
+                yaw_deg=-34, pitch_deg=20, ground=True,
+                uv=None, atlas=None, uv_offset=(0.0, 0.0)):
+    """Desenha um modelo numa célula com escala compartilhada
+    (px por metro), chão na base e cor interpolada por pixel
+    (UV/textura contínua, não cor chapada por triângulo)."""
     x0, y0, x1, y1 = cell
     cx, ground_y = (x0 + x1) / 2, y1 - 34
     yaw, pitch = math.radians(yaw_deg), math.radians(pitch_deg)
@@ -165,8 +300,6 @@ def render_cell(draw, cell, pos, tris, colors, scale, yaw_deg=-34,
                      fill=(196, 208, 216))
         draw.line([x0 + 14, ground_y, x1 - 14, ground_y],
                   fill=(150, 168, 180), width=2)
-    depth = view[tris].mean(axis=1)[:, 2]
-    order = np.argsort(depth)
     a, b, c = pos[tris[:, 0]], pos[tris[:, 1]], pos[tris[:, 2]]
     n = np.cross(b - a, c - a)
     ln = np.linalg.norm(n, axis=1, keepdims=True)
@@ -174,11 +307,72 @@ def render_cell(draw, cell, pos, tris, colors, scale, yaw_deg=-34,
     light = np.array([0.45, 0.8, 0.4])
     light = light / np.linalg.norm(light)
     shade_k = 0.62 + 0.38 * np.abs(n @ light)
-    face_col = colors * shade_k[:, None]
-    for t in order:
-        pts = [(sx[tris[t, k]], sy[tris[t, k]]) for k in range(3)]
-        cc = tuple(int(max(0, min(255, v))) for v in face_col[t])
-        draw.polygon(pts, fill=cc)
+    crop = np.asarray(img.crop((x0, y0, x1, y1))).astype(float)
+    depth_buf = np.full(crop.shape[:2], -1e9)
+    tri_sx, tri_sy = sx[tris] - x0, sy[tris] - y0
+    tri_depth = view[tris, 2]
+    tri_col = colors[tris] * shade_k[:, None, None]
+    tri_uv = None
+    atlas_arr = None
+    if uv is not None and atlas is not None:
+        tri_uv = uv[tris] + np.array(uv_offset)
+        # variante por faixa de paleta (aves/props antigos)
+        band = 0
+        atlas_arr = np.asarray(atlas).astype(float)
+    for t in range(len(tris)):
+        xs, ys = tri_sx[t], tri_sy[t]
+        lo_x = max(0, int(np.floor(xs.min())))
+        hi_x = min(crop.shape[1] - 1, int(np.ceil(xs.max())))
+        lo_y = max(0, int(np.floor(ys.min())))
+        hi_y = min(crop.shape[0] - 1, int(np.ceil(ys.max())))
+        if hi_x < lo_x or hi_y < lo_y:
+            continue
+        gx, gy = np.meshgrid(np.arange(lo_x, hi_x + 1) + 0.5,
+                             np.arange(lo_y, hi_y + 1) + 0.5)
+        (ax, ay), (bx, by), (cx2, cy2) = zip(xs, ys)
+        den = (by - cy2) * (ax - cx2) + (cx2 - bx) * (ay - cy2)
+        if abs(den) < 1e-9:
+            continue
+        wa = ((by - cy2) * (gx - cx2)
+              + (cx2 - bx) * (gy - cy2)) / den
+        wb = ((cy2 - ay) * (gx - cx2)
+              + (ax - cx2) * (gy - cy2)) / den
+        wc = 1 - wa - wb
+        inside = (wa >= 0) & (wb >= 0) & (wc >= 0)
+        if not inside.any():
+            continue
+        depth = (wa * tri_depth[t, 0] + wb * tri_depth[t, 1]
+                 + wc * tri_depth[t, 2])
+        region = (slice(lo_y, hi_y + 1), slice(lo_x, hi_x + 1))
+        closer = inside & (depth > depth_buf[region])
+        if not closer.any():
+            continue
+        cols = (wa[:, :, None] * tri_col[t, 0]
+                + wb[:, :, None] * tri_col[t, 1]
+                + wc[:, :, None] * tri_col[t, 2])
+        if tri_uv is not None:
+            # amostra a textura embutida no UV interpolado do
+            # pixel (bilinear), multiplicada pelo AO interpolado
+            pu = (wa * tri_uv[t, 0, 0] + wb * tri_uv[t, 1, 0]
+                  + wc * tri_uv[t, 2, 0])
+            pv = (wa * tri_uv[t, 0, 1] + wb * tri_uv[t, 1, 1]
+                  + wc * tri_uv[t, 2, 1])
+            ah, aw = atlas_arr.shape[:2]
+            fx = np.clip(pu * aw - 0.5, 0, aw - 1.001)
+            fy = np.clip(pv * ah - 0.5, 0, ah - 1.001)
+            ix, iy = fx.astype(int), fy.astype(int)
+            tx, ty = (fx - ix)[:, :, None], (fy - iy)[:, :, None]
+            tex = (atlas_arr[iy, ix] * (1 - tx) * (1 - ty)
+                   + atlas_arr[iy, ix + 1] * tx * (1 - ty)
+                   + atlas_arr[iy + 1, ix] * (1 - tx) * ty
+                   + atlas_arr[iy + 1, ix + 1] * tx * ty)
+            cols = tex * cols / 255.0
+        crop[region] = np.where(closer[:, :, None], cols,
+                                crop[region])
+        depth_buf[region] = np.where(closer, depth,
+                                     depth_buf[region])
+    img.paste(Image.fromarray(
+        np.clip(crop, 0, 255).astype(np.uint8)), (x0, y0))
 
 
 def font(size):
@@ -197,13 +391,13 @@ def main():
     # escala efetiva das aves no jogo (meshScale x species.scale)
     bird_scale = {'pombo': 0.68 * 0.52, 'corvo': 0.76 * 0.57,
                   'gaivota': 0.82 * 0.64}
-    W, H = 1920, 1300
+    W, H = 1920, 1420
     img = Image.new('RGB', (W, H), (233, 239, 243))
     draw = ImageDraw.Draw(img)
     title_f, label_f, small_f = font(34), font(25), font(20)
-    draw.text((36, 22), 'Voo Livre — criaturas novas (build 54, Hunyuan3D)',
+    draw.text((36, 22), 'Voo Livre — criaturas novas (build 55, textura contínua + rig AFK do dragão)',
               fill=(23, 48, 66), font=title_f)
-    draw.text((36, 66), 'mesma escala · mesma família visual · '
+    draw.text((36, 66), 'mesma escala · UV/textura embutida no GLB · '
               'só menu de debug, pra aprovação',
               fill=(90, 113, 133), font=small_f)
 
@@ -218,12 +412,18 @@ def main():
         xs.append(xs[-1] + wd)
     for i, (name, label) in enumerate(row):
         m = models[name]
-        pos = m['pos'] * bird_scale.get(name, 1.0)
+        if name == 'dragao':
+            pos = pose_clip(m, 'Idle', 0.5)
+        else:
+            pos = m['pos'] * bird_scale.get(name, 1.0)
         pos = pos.copy()
         pos[:, 1] -= pos[:, 1].min()
         cell = (xs[i], 140, xs[i + 1], 520)
-        render_cell(draw, cell, pos, m['tris'], face_colors(m), 320)
-        draw.text((cell[0] + (215 if i == 4 else 12), 496), label, fill=(23, 48, 66),
+        render_cell(img, draw, cell, pos, m['tris'],
+                    m['ao'] * 255,
+                    255 if name == 'dragao' else 320, uv=m['uv'],
+                    atlas=m['atlas'])
+        draw.text((cell[0] + (150 if i == 4 else 12), 500), label, fill=(23, 48, 66),
                   font=label_f)
     # régua de altura 0,5 m
     draw.line([W - 60, 486, W - 60, 486 - 160], fill=(23, 48, 66),
@@ -234,6 +434,10 @@ def main():
     draw.text((36, 548), 'Poses das animações (debug)',
               fill=(23, 48, 66), font=label_f)
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    # dragão: clips do rig AFK embutidos no GLB
+    folded = ('clip', 'Idle', 0.5)
+    flap_up = ('clip', 'Fly Flap', 0.375)
+    glide = ('clip', 'Fly Glide', 1.0)
     poses = [
         ('galinha', 'Galinha ciscando',
          {'head': [(X, 55)], 'body': [(X, 13)], 'tail': [(X, 18)],
@@ -243,32 +447,29 @@ def main():
           'wingLInner': [(Z, -68)], 'wingLOuter': [(Z, -42)],
           'head': [(X, -12)], 'legR': [(X, 18)], 'legL': [(X, 18)]},
          0.14),
-        ('dragao', 'Dragão andando',
-         {'legFR': [(X, -32)], 'legBL': [(X, -32)],
-          'legFL': [(X, 32)], 'legBR': [(X, 32)],
-          'wingRInner': [(Z, -26)], 'wingROuter': [(Z, -17)],
-          'wingLInner': [(Z, 26)], 'wingLOuter': [(Z, 17)],
-          'tail': [(Y, 12)], 'head': [(X, 6)]}, 0),
-        ('dragao', 'Dragão planando',
-         {'wingRInner': [(Z, 6)], 'wingROuter': [(Z, 16)],
-          'wingLInner': [(Z, -6)], 'wingLOuter': [(Z, -16)],
-          'legFR': [(X, 55)], 'legFL': [(X, 55)],
-          'legBR': [(X, 55)], 'legBL': [(X, 55)],
-          'body': [(X, 5)], 'tail': [(X, -8)]}, 0.30),
+        ('dragao', 'Dragão asa fechada', folded, 0),
+        ('dragao', 'Dragão batendo asas', flap_up, 0),
+        ('dragao', 'Dragão planando', glide, 0),
     ]
-    cell_w2 = (W - 72) // 4
+    cell_w2 = (W - 72) // 5
     for i, (name, label, rotations, lift) in enumerate(poses):
         m = models[name]
-        pos = pose_positions(m, rotations)
+        if isinstance(rotations, tuple):
+            pos = pose_clip(m, rotations[1], rotations[2])
+        else:
+            pos = pose_positions(m, rotations)
         pos = pos.copy()
         pos[:, 1] += lift - min(0.0, pos[:, 1].min())
-        cell = (36 + i * cell_w2, 580, 36 + (i + 1) * cell_w2, 920)
-        render_cell(draw, cell, pos, m['tris'], face_colors(m), 285)
-        draw.text((cell[0] + 12, 896), label, fill=(23, 48, 66),
+        cell = (36 + i * cell_w2, 580, 36 + (i + 1) * cell_w2, 980)
+        render_cell(img, draw, cell, pos, m['tris'],
+                    m['ao'] * 255,
+                    215 if name == 'dragao' else 250, uv=m['uv'],
+                    atlas=m['atlas'])
+        draw.text((cell[0] + 12, 954), label, fill=(23, 48, 66),
                   font=label_f)
 
     # linha 3: variantes de cor
-    draw.text((36, 948), 'Variantes de cor (atlas)',
+    draw.text((36, 1008), 'Variantes de cor (tiles da textura)',
               fill=(23, 48, 66), font=label_f)
     variants = [('galinha', 0, 'Branca'), ('galinha', 1, 'Caramelo'),
                 ('galinha', 2, 'Cinza-azulada'), ('dragao', 0, 'Verde'),
@@ -276,12 +477,17 @@ def main():
     cell_w3 = (W - 72) // 6
     for i, (name, variant, label) in enumerate(variants):
         m = models[name]
-        pos = m['pos'].copy()
+        pos = (pose_clip(m, 'Idle', 0.5) if name == 'dragao'
+               else m['pos'].copy())
+        pos = pos.copy()
         pos[:, 1] -= pos[:, 1].min()
-        cell = (36 + i * cell_w3, 980, 36 + (i + 1) * cell_w3, 1210)
-        render_cell(draw, cell, pos, m['tris'],
-                    face_colors(m, variant), 190)
-        draw.text((cell[0] + 12, 1182), label, fill=(23, 48, 66),
+        cell = (36 + i * cell_w3, 1040, 36 + (i + 1) * cell_w3, 1330)
+        render_cell(img, draw, cell, pos, m['tris'],
+                    m['ao'] * 255,
+                    150 if name == 'dragao' else 190, uv=m['uv'],
+                    atlas=m['atlas'],
+                    uv_offset=variant_offset(m, variant))
+        draw.text((cell[0] + 12, 1308), label, fill=(23, 48, 66),
                   font=small_f)
 
     out = Path('/tmp/preview-galinha-dragao.png')

@@ -12,13 +12,17 @@ paleta 256² e AO em `COLOR_0`, listados em `src/assets/glbAssets.ts` (`ASSET_NA
 
 - **Aves (3 + LODs):** `pombo`, `corvo`, `gaivota` e `pombo-lod`, `corvo-lod`,
   `gaivota-lod` — com skin de 9 ossos e variantes de LOD para bots/anel externo.
-- **Criaturas novas (build 54, só debug p/ aprovação):** `galinha` e
-  `dragao` + LODs — gerados no Hunyuan3D-2.1 a partir das
-  referências 3/4 (`referencias/*-referencia.png.b64`; originais
-  em `referencias/*-hunyuan.glb.b64`) e decimados no pipeline das
-  aves (`tools/assets-pipeline/criaturas.py`), skin própria
-  (9/11 ossos), animações por código em
-  `src/birds/creatureModel.ts`. Ainda não são jogáveis.
+- **Criaturas novas (builds 52–55, só debug p/ aprovação):**
+  `galinha` e `dragao` + LODs — gerados no Hunyuan3D-2.1 a partir
+  das referências 3/4 (`referencias/*-referencia.png.b64`;
+  originais em `referencias/*-hunyuan.glb.b64`) e decimados no
+  pipeline das aves (`tools/assets-pipeline/criaturas.py`):
+  galinha com skin própria de 9 ossos e animação por código;
+  dragão com o rig do afk.ai tipo `dragon`
+  (`referencias/afk/dragao-afk.glb.gz.b64`, 99 ossos, clips
+  Idle/Walk/Fly Flap/Fly Glide embutidos, asa fechando junto ao
+  corpo no chão). Textura contínua embutida no GLB (UV por
+  charts, 3 variantes). Ainda não são jogáveis.
 - **Estruturas e props (todos em GLB, nenhum procedural de modelo):** `barraca`,
   `palmeira`, `guarda-sol`, `arvore`, `banco`, `poste`, `predio` (kit térreo +
   andares + topo), `pier` (deck + guarda-corpo separados) e os LODs

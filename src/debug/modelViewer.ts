@@ -12,7 +12,8 @@ import { BirdAnimationDriver } from './birdAnimations';
 import { speciesById } from '../birds/species';
 import { createBirdModel, BirdModel } from '../birds/birdModel';
 import {
-  createCreatureModel, CreatureModel, CreatureId, CREATURE_BONES,
+  createCreatureModel, CreatureModel, CreatureId,
+  GALINHA_BONES, DRAGAO_BONE_COUNT,
 } from '../birds/creatureModel';
 import { createCarModel, spinCarWheels, applyCarColor, WHEEL_R } from '../gameplay/cars';
 import { createPedestrianGlb, type PedestrianModel } from '../gameplay/pedestrianModel';
@@ -34,7 +35,7 @@ const PART_LABELS: Record<string, string> = {
   legR: 'Perna direita', legL: 'Perna esquerda', olhos: 'Olhos',
   skin: 'Corpo (skin única, 9 ossos)',
   galinha: 'Corpo (skin única, 9 ossos)',
-  dragao: 'Corpo (skin única, 11 ossos)',
+  dragao: 'Corpo (skin única, 99 ossos AFK)',
   pedestre: 'Corpo (skin, 66 ossos)',
   carroceria: 'Carroceria', roda: 'Rodas (4)', comida: 'Comida',
   anel: 'Anel de destaque', tronco: 'Tronco', copa: 'Copas', arbusto: 'Arbusto',
@@ -593,7 +594,9 @@ export class ModelViewer {
     if (m.kind === 'pedestrian')
       extra += '<div><span>Esqueleto</span><strong>19 ossos próprios · 8 clips autorais</strong></div>';
     if (m.kind === 'creature')
-      extra += `<div><span>Esqueleto</span><strong>${CREATURE_BONES[m.sourceId as CreatureId].length} ossos próprios · animação por código</strong></div>`;
+      extra += m.sourceId === 'dragao'
+        ? `<div><span>Esqueleto</span><strong>${DRAGAO_BONE_COUNT} ossos AFK · clips embutidos no GLB</strong></div>`
+        : `<div><span>Esqueleto</span><strong>${GALINHA_BONES.length} ossos próprios · animação por código</strong></div>`;
     if (m.kind === 'bird') {
       const sp = speciesById(m.sourceId);
       extra += `<div><span>Envergadura</span><strong>${fmtM(sp.wingspan * sp.scale)}</strong></div>` +
@@ -915,7 +918,7 @@ export class ModelViewer {
       }
     } else if (m.kind === 'creature' && this.creature) {
       const step = this.creature.animate(this.animClock,
-                                         this.animationId);
+                                         this.animationId, dt);
       this.inner.position.y = this.baseInnerY + step.y;
       this.groundScroll += step.groundSpeed * dt;
     } else if (m.kind === 'pedestrian' && this.afk) {

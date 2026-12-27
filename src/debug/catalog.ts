@@ -104,7 +104,7 @@ const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
   ];
 });
 
-// Build 54: criaturas novas pra aprovação visual — só no debug,
+// Builds 52–55: criaturas novas pra aprovação visual — só no debug,
 // ainda não são jogáveis (não entram em SPECIES/menu).
 const creatureModels: DebugModel[] = ([
   {
@@ -117,15 +117,22 @@ const creatureModels: DebugModel[] = ([
     id: 'dragao', name: 'Dragãozinho (novo)',
     note: 'Quadrúpede fofo de asas bem largas de membrana, ' +
       'chifrinhos, barriga clara e rabo com ponta de seta. ' +
-      'Skin própria de 11 ossos (quatro patas).',
+      'Rig do afk.ai tipo dragon (99 ossos, clips Idle/Walk/' +
+      'Fly Flap/Fly Glide): asa fecha junto ao corpo no chão ' +
+      'e abre pra bater/planar.',
   },
 ] as { id: CreatureId; name: string; note: string }[]).flatMap(c => {
   const animations = CREATURE_ANIMS[c.id].map(a => ({ ...a }));
   const variants = CREATURE_VARIANTS[c.id].map((v, i) => ({
     id: String(i), name: v.name, color: v.color,
   }));
-  const origin = 'GLB Hunyuan3D decimado no pipeline das aves + ' +
-    'animação por código (build 54)';
+  const origin = c.id === 'dragao'
+    ? 'GLB Hunyuan3D + rig afk.ai tipo dragon, decimado no ' +
+      'pipeline das aves, textura contínua e clips embutidos ' +
+      'no GLB (build 55)'
+    : 'GLB Hunyuan3D decimado no pipeline das aves + textura ' +
+      'contínua embutida no GLB + animação por código ' +
+      '(build 55)';
   return [
     {
       id: c.id, name: c.name, group: 'Criaturas novas',

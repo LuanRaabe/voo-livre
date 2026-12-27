@@ -1,5 +1,10 @@
 [
  {
+  "arquivo": "afk/dragao-afk.glb",
+  "bytes": 2368816,
+  "sha256": "f9453cb71aa2e315032d37928872eff0bb048727cbc5ba4f10ce8978575a72f7"
+ },
+ {
   "arquivo": "afk/pedestre-afk.glb",
   "bytes": 13358264,
   "sha256": "0dc846b56e81d549659ca4f6376c7d25f4ac170dc3187bfb447e35e75857d80f"

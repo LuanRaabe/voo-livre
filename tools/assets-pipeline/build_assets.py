@@ -263,7 +263,7 @@ def main():
         metrics[name + '-lod'] = info
         print(name + '-lod', info)
 
-    # build 54: criaturas novas Hunyuan (galinha/dragao, so debug)
+    # builds 52-55: criaturas Hunyuan (galinha/dragao, so debug)
     for name, builder in criaturas.BUILDERS.items():
         for lod in (False, True):
             asset = name + ('-lod' if lod else '')

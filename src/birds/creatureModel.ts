@@ -1,12 +1,17 @@
-// Criaturas novas (build 54): galinha rechonchuda de asinhas
+// Criaturas novas (build 55): galinha rechonchuda de asinhas
 // curtas e dragãozinho quadrúpede de asas bem largas. GLBs do
 // Hunyuan3D decimados no pipeline das aves (tools/assets-
-// pipeline/criaturas.py) com skin própria — galinha com os
-// mesmos 9 ossos das aves, dragão com 11 (quatro patas) — e
-// animação por código, como as aves. Por enquanto só existem
-// no menu de debug, pra aprovação visual: não são espécies
-// jogáveis (species.ts intacto).
-import { cloneAsset, applyVariantUV } from '../assets/glbAssets';
+// pipeline/criaturas.py) com textura contínua embutida.
+// Galinha: skin própria de 9 ossos como as aves, animação por
+// código. Dragão: rig do afk.ai tipo `dragon` (último rig
+// grátis, autorizado pelo Luan) — 99 ossos e clips embutidos
+// no GLB (Idle/Walk/Fly Flap/Fly Glide fecham e abrem a asa no
+// sentido certo, sem espinho), tocados com crossfade. Por
+// enquanto só existem no menu de debug, pra aprovação visual:
+// não são espécies jogáveis (species.ts intacto).
+import {
+  cloneAsset, applyVariantUV, assetAnimations,
+} from '../assets/glbAssets';
 
 export type CreatureId = 'galinha' | 'dragao';
 
@@ -25,14 +30,14 @@ export const CREATURE_ANIMS: Record<CreatureId, CreatureAnimDef[]> = {
       description: 'Bicadas no chão com rabo empinado e arranhada pra trás.' },
   ],
   dragao: [
-    { id: 'idle', name: 'Idle (asas dobradas)', duration: 3.2,
-      description: 'Respira fundo, asas dobradas nas costas, rabo balançando.' },
-    { id: 'andar', name: 'Andar (quadrúpede)', duration: 2.4,
-      description: 'Marcha de quatro patas em diagonal, asas dobradas quicando.' },
-    { id: 'bater-asas', name: 'Bater asas largas', duration: 2.6,
-      description: 'Batida lenta e poderosa das asas de membrana, patas recolhidas.' },
-    { id: 'planar', name: 'Planar', duration: 3.6,
-      description: 'Asas bem largas abertas em V leve, planando com balanço suave.' },
+    { id: 'idle', name: 'Idle (asas fechadas)', duration: 2,
+      description: 'Clip Idle do rig AFK: asas fechadas junto ao corpo, respiração e rabo balançando.' },
+    { id: 'andar', name: 'Andar (quadrúpede)', duration: 1.33,
+      description: 'Clip Walk do rig AFK: marcha de quatro patas com as asas fechadas no flanco.' },
+    { id: 'bater-asas', name: 'Bater asas largas', duration: 1.36,
+      description: 'Clip Fly Flap do rig AFK (desacelerado): batida ampla pra cima e pra baixo, sem espinho.' },
+    { id: 'planar', name: 'Planar', duration: 2,
+      description: 'Clip Fly Glide do rig AFK: asas bem largas abertas em V leve, planando.' },
   ],
 };
 
@@ -50,18 +55,31 @@ export const CREATURE_VARIANTS: Record<CreatureId,
   ],
 };
 
-export const CREATURE_BONES: Record<CreatureId, string[]> = {
-  galinha: ['body', 'head', 'wingRInner', 'wingROuter',
-            'wingLInner', 'wingLOuter', 'tail', 'legR', 'legL'],
-  dragao: ['body', 'head', 'wingRInner', 'wingROuter',
-           'wingLInner', 'wingLOuter', 'tail',
-           'legFR', 'legFL', 'legBR', 'legBL'],
-};
+export const GALINHA_BONES = ['body', 'head', 'wingRInner',
+  'wingROuter', 'wingLInner', 'wingLOuter', 'tail', 'legR',
+  'legL'];
 
-// Pose pura (testável sem navegador): rotações/deslocamentos por
-// osso a partir da pose de repouso do GLB (+z frente, pés no chão).
-// Asa direita levanta com rz positivo, esquerda com rz negativo;
-// cabeça ciscando é rx positivo (bico pra baixo).
+// Dragão: animação do debug -> clip AFK embutido no GLB.
+// rate desacelera o Fly Flap (0,75 s cru é rápido demais pra
+// asa larga); lift tira a sola do chão nos clips de voo.
+export const DRAGAO_CLIPS: Record<string, {
+  clip: string; rate: number; groundSpeed: number; lift: number;
+}> = {
+  idle: { clip: 'Idle', rate: 1, groundSpeed: 0, lift: 0 },
+  andar: { clip: 'Walk', rate: 0.9, groundSpeed: 1.15, lift: 0 },
+  'bater-asas': { clip: 'Fly Flap', rate: 0.55,
+                  groundSpeed: 1.6, lift: 0.12 },
+  planar: { clip: 'Fly Glide', rate: 1, groundSpeed: 2.4,
+            lift: 0.12 },
+};
+export const DRAGAO_BONE_COUNT = 99;
+
+// Pose pura da galinha (testável sem navegador):
+// rotações/deslocamentos por osso a partir da pose de repouso
+// do GLB (+z frente, pés no chão). Asa direita levanta com rz
+// positivo, esquerda com rz negativo; cabeça ciscando é rx
+// positivo (bico pra baixo). O dragão não tem pose por código:
+// quem manda são os clips AFK embutidos no GLB.
 export interface BonePose {
   rx: number; ry: number; rz: number;
   dx: number; dy: number; dz: number; scale: number;
@@ -71,14 +89,15 @@ export interface CreaturePose {
   y: number;           // altura extra sobre o chão do palco
   groundSpeed: number; // esteira do chão (m/s)
 }
+
 const bone = (): BonePose => ({
   rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, scale: 1,
 });
 
-export function creaturePose(id: CreatureId, animId: string,
+export function creaturePose(animId: string,
                              t: number): CreaturePose {
   const bones: Record<string, BonePose> = {};
-  for (const name of CREATURE_BONES[id]) bones[name] = bone();
+  for (const name of GALINHA_BONES) bones[name] = bone();
   const b = bones.body, head = bones.head, tail = bones.tail;
   const wR = bones.wingRInner, wRO = bones.wingROuter;
   const wL = bones.wingLInner, wLO = bones.wingLOuter;
@@ -89,7 +108,7 @@ export function creaturePose(id: CreatureId, animId: string,
   let y = 0, groundSpeed = 0;
   const TAU = Math.PI * 2;
 
-  if (id === 'galinha') {
+  {
     const legR = bones.legR, legL = bones.legL;
     switch (animId) {
       case 'andar': {
@@ -144,62 +163,6 @@ export function creaturePose(id: CreatureId, animId: string,
         y = 0.004 * Math.sin(t * 2.4);
       }
     }
-  } else {
-    const legFR = bones.legFR, legFL = bones.legFL;
-    const legBR = bones.legBR, legBL = bones.legBL;
-    const tuck = (rx: number) => {
-      legFR.rx = legFL.rx = legBR.rx = legBL.rx = rx;
-    };
-    switch (animId) {
-      case 'andar': {
-        const ph = t * TAU * 1.7;
-        // marcha quadrúpede: pares diagonais juntos
-        legFR.rx = legBL.rx = 0.55 * Math.sin(ph);
-        legFL.rx = legBR.rx = 0.55 * Math.sin(ph + Math.PI);
-        b.rz = 0.045 * Math.sin(ph);
-        head.rx = 0.07 * Math.sin(ph * 2);
-        head.dy = 0.015 * Math.sin(ph * 2);
-        wings(-0.45 + 0.06 * Math.sin(ph * 2), -0.30);
-        tail.ry = 0.28 * Math.sin(ph);
-        y = 0.02 * Math.abs(Math.sin(ph));
-        groundSpeed = 1.15;
-        break;
-      }
-      case 'bater-asas': {
-        const ph = t * TAU * 2.3; // lenta e poderosa: asa larga
-        const flap = Math.sin(ph);
-        wings(0.15 + 0.62 * flap, 0.10 + 0.55 * Math.sin(ph - 0.65));
-        b.rx = -0.08 + 0.05 * flap;
-        head.rx = -0.08;
-        tuck(0.5);
-        tail.rx = -0.12 + 0.08 * Math.sin(ph - 1);
-        y = 0.34 + 0.13 * Math.sin(ph - 0.9);
-        groundSpeed = 1.6;
-        break;
-      }
-      case 'planar': {
-        wings(0.10 + 0.05 * Math.sin(t * 1.3),
-              0.20 + 0.07 * Math.sin(t * 1.3 - 0.5));
-        b.rz = 0.10 * Math.sin(t * 0.9);
-        b.rx = 0.04;
-        head.rx = -0.05;
-        head.ry = 0.12 * Math.sin(t * 0.9);
-        tuck(0.65);
-        tail.ry = 0.15 * Math.sin(t * 1.1);
-        tail.rx = -0.06;
-        y = 0.55 + 0.05 * Math.sin(t * 1.3 + 0.6);
-        groundSpeed = 2.4;
-        break;
-      }
-      default: { // idle, asas dobradas nas costas
-        b.scale = 1 + 0.018 * Math.sin(t * 1.8);
-        wings(-0.42 + 0.04 * Math.sin(t * 1.1), -0.30);
-        head.ry = 0.25 * Math.sin(t * 0.6);
-        head.rx = 0.05 * Math.sin(t * 0.9);
-        tail.ry = 0.22 * Math.sin(t * 1.4);
-        tail.rx = 0.05 * Math.sin(t * 1.4 + 1);
-      }
-    }
   }
   return { bones, y, groundSpeed };
 }
@@ -207,7 +170,7 @@ export function creaturePose(id: CreatureId, animId: string,
 export interface CreatureModel {
   group: any;
   kind: string;
-  animate: (t: number, animId: string) =>
+  animate: (t: number, animId: string, dt?: number) =>
     { y: number; groundSpeed: number };
 }
 
@@ -227,12 +190,45 @@ export function createCreatureModel(id: CreatureId, variant = 0,
       o.frustumCulled = false; // asa batendo sai do bbox
     }
   });
+
+  if (id === 'dragao') {
+    // Clips AFK embutidos no GLB, com crossfade entre eles: a
+    // transição idle/andar (asa fechada) <-> bater/planar (asa
+    // aberta) é a mistura suave dos clips, como o pedestre.
+    const mixer = new THREE.AnimationMixer(scene);
+    const actions: Record<string, any> = {};
+    for (const clip of assetAnimations(asset)) {
+      const action = mixer.clipAction(clip);
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      actions[clip.name] = action;
+    }
+    let current: any = null;
+    let currentId = '';
+    const animate = (_t: number, animId: string, dt = 1 / 60) => {
+      const def = DRAGAO_CLIPS[animId] || DRAGAO_CLIPS.idle;
+      if (animId !== currentId && actions[def.clip]) {
+        const next = actions[def.clip];
+        next.reset();
+        next.enabled = true;
+        next.setEffectiveWeight(1);
+        next.setEffectiveTimeScale(def.rate);
+        next.play();
+        if (current) current.crossFadeTo(next, 0.35, false);
+        current = next;
+        currentId = animId;
+      }
+      mixer.update(dt);
+      return { y: def.lift, groundSpeed: def.groundSpeed };
+    };
+    animate(0, 'idle', 0);
+    return { group, kind: id, animate };
+  }
+
   const rest: Record<string, any> = {};
   for (const [name, boneObj] of Object.entries(bonesByName))
     rest[name] = boneObj.position.clone();
-
   const animate = (t: number, animId: string) => {
-    const pose = creaturePose(id, animId, t);
+    const pose = creaturePose(animId, t);
     for (const [name, p] of Object.entries(pose.bones)) {
       const boneObj = bonesByName[name];
       if (!boneObj) continue;

@@ -12,6 +12,27 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 55 — textura contínua e rig AFK do dragão (correção da
+build 54, mesma candidata a v1.19.0).** Pedido do Luan ao ver a
+build 54 no debug: galinha e dragão saem do atlas-paleta de cores
+chapadas por face ("triângulos pintados") e ganham textura
+contínua embutida no GLB — UV por charts de parte do corpo
+(corpo/cabeça/rabo/pernas/asas), campo de cor suave assado em
+1536×512 com os 3 tiles de variante (LOD 768×256), mipmaps e AO em
+`COLOR_0`, no mesmo esquema visual das aves. A asa do dragão batia
+no sentido errado e deixava um espinho pra cima; o Luan autorizou
+gastar o último rig grátis do afk.ai ("pode gastar"): tipo
+`dragon` sobre o GLB original do Hunyuan, 99 ossos e clips
+Idle/Walk/Fly Flap/Fly Glide/Take Off/Land embutidos no GLB
+decimado (pesos preservados; tuck extra da asa no Idle/Walk,
+grounding e rabo corrigidos medindo os clips). Idle/andar fecham
+as asas junto ao corpo como as aves, bater/planar abrem no
+sentido certo sem espinho, com crossfade entre clips no debug.
+Galinha mantém skin e animações por código. Seguem só no debug
+pra aprovação. Rig original em
+`referencias/afk/dragao-afk.glb.gz.b64`; folha antes/depois e
+poses em `referencias/preview-galinha-dragao.png.b64`.
+
 **Build 54 — galinha e dragão pelo Hunyuan3D (candidata a v1.19.0,
 mesmo minor da build 52).** Com o login do Luan no Hugging Face, os
 dois GLBs saíram do Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem

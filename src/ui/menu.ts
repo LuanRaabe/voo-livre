@@ -121,7 +121,7 @@ export class Menu {
               <span class="city-info">
                 <strong>${STORY_MAP.name}</strong>
                 <span class="tagline">Orla com píer ao norte, centro de prédios altos no meio, bairros ao redor e o Parque do Ninho ao sul. O mesmo mapa pra todo mundo, sempre.</span>
-                <span class="seed">${(STORY_MAP.sizeMeters / 1000).toFixed(1).replace('.', ',')} km de lado · ${STORY_MAP.chunks.toLocaleString('pt-BR')} chunks (9x uma cidade do Modo Livre)</span>
+                <span class="seed">${(STORY_MAP.sizeMeters / 1000).toFixed(1).replace('.', ',')} km de lado · ${STORY_MAP.chunks.toLocaleString('pt-BR')} chunks (36x a área de uma cidade do Modo Livre)</span>
                 <span class="city-progress" id="story-progress"></span>
                 <span class="tagline" id="story-reserved">Lugares reservados no mapa (dourados): ninho, parceiro e pontos de missão — as mecânicas chegam nas próximas etapas.</span>
               </span>

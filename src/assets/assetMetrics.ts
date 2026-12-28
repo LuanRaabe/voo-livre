@@ -488,16 +488,16 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 2
   },
   "correio": {
-    "tris": 4200,
-    "bytes": 187980,
-    "verts": 6351,
+    "tris": 3789,
+    "bytes": 115644,
+    "verts": 5640,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "uniqueTris": 4200,
-    "uniquePrimitives": 1,
     "beforeTris": 10000,
     "beforeChars": 0,
-    "budget": 4500
+    "budget": 4500,
+    "uniqueTris": 3789,
+    "uniquePrimitives": 1
   },
   "carta": {
     "tris": 1224,

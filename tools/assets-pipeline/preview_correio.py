@@ -1,12 +1,13 @@
-"""Folha de prova da textura do correio (build 70): correio x
-barraquinha de feira no mesmo ângulo e na mesma altura de tela,
-antes (build 68) x depois, fachadas e o atlas embutido no GLB.
+"""Folha de prova do correio construído (build 71): correio novo
+(peças retas, como os prédios) x barraquinha de feira no mesmo
+ângulo e na mesma altura de tela, antes (Hunyuan, build 70) x
+depois, fachadas e o atlas de paleta embutido no GLB.
 Rasterizador sem GPU que amostra a textura por pixel via UV,
 como o preview_criaturas.
 
 Uso: python3 tools/assets-pipeline/preview_correio.py [antes.glb]
-Saída: /tmp/preview-correio-textura.png +
-referencias/preview-correio-textura.png.b64 (versionado).
+Saída: /tmp/preview-correio-construido.png +
+referencias/preview-correio-construido.png.b64 (versionado).
 """
 import base64
 import sys
@@ -46,24 +47,23 @@ def main():
     img = Image.new('RGB', (W, H), SKY)
     draw = ImageDraw.Draw(img)
     f_title, f_label = font(30), font(22)
-    draw.text((28, 18), 'Correio dos pombos — textura refeita '
-              '(build 70)', fill=INK, font=f_title)
+    draw.text((28, 18), 'Correio dos pombos — construído por peças '
+              '(build 71)', fill=INK, font=f_title)
     # linha 1: correio x barraquinha, mesmo ângulo/altura de tela
-    draw.text((28, 62), 'correio (textura nova)', fill=INK,
+    draw.text((28, 62), 'correio novo (peças retas)', fill=INK,
               font=f_label)
     draw.text((628, 62), 'barraquinha de feira (referência)',
               fill=INK, font=f_label)
     m = draw_model(img, draw, (0, 90, 600, 640), 'correio')
     draw_model(img, draw, (600, 90, 1200, 640), 'barraca')
     # atlas embutido
-    draw.text((1228, 62), 'atlas embutido no GLB (tile por '
-              'região)', fill=INK, font=f_label)
+    draw.text((1228, 62), 'atlas de paleta embutido no GLB', fill=INK, font=f_label)
     atlas = m['atlas'].resize((540, 540), Image.NEAREST)
     img.paste(atlas, (1230, 95))
     # linha 2: antes x depois + fachadas
     y0 = 660
     if antes:
-        draw.text((28, y0), 'antes (build 68)', fill=INK,
+        draw.text((28, y0), 'antes (Hunyuan, build 70)', fill=INK,
                   font=f_label)
         draw_model(img, draw, (0, y0 + 28, 450, H - 10),
                    'correio-antes', antes)
@@ -77,10 +77,10 @@ def main():
     draw.text((1378, y0), 'depois — fundos', fill=INK, font=f_label)
     draw_model(img, draw, (1350, y0 + 28, 1800, H - 10), 'correio',
                yaw=180, pitch=8)
-    out = Path('/tmp/preview-correio-textura.png')
+    out = Path('/tmp/preview-correio-construido.png')
     img.save(out)
     b64 = base64.b64encode(out.read_bytes()).decode()
-    (ROOT / 'referencias' / 'preview-correio-textura.png.b64') \
+    (ROOT / 'referencias' / 'preview-correio-construido.png.b64') \
         .write_text(b64)
     print(out, out.stat().st_size)
 

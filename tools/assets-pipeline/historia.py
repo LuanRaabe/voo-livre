@@ -1,86 +1,42 @@
 #!/usr/bin/env python3
-"""Assets do Modo História (builds 68/70): correio + carta.
+"""Assets do Modo História (builds 68/71): correio + carta.
 
-Correio: GLB cru do Hunyuan3D (referencias/correio-hunyuan.glb,
-10.000 tri, só forma) limpo pelo método das aves/criaturas —
-weld, despike, Taubin com vinco, QEM com peso na frente/telhado —
-sem remesh SDF (derreteria placa, toldo e caixas de correio, que
-são a identidade do prédio). Build 70: textura refeita no
-padrão lisinho da barraquinha de feira — cada face é
-classificada numa região pela geometria (parede amarela,
-telhado terracota, placa com envelope, caixas azuis,
-mureta/pombal), a fronteira é suavizada pela vizinhança e a
-textura contínua assada no GLB (UV por projeção em caixa, 6
-charts de 768, mipmaps, atlas dilatado) pinta cor chapada por
-região, com os detalhes gráficos recortados pela região. Na
-build 68 os retângulos pintados por posição não casavam com a
-geometria e a textura ficou respingada/borrada.
+Correio (build 71): construído por peças retas com canto vivo,
+do mesmo jeito que os prédios e a barraquinha de feira — caixa
+do sobrado amarelo, telhado terracota em faixas, terraço
+pousável com mureta, pombal de madeira, placa com envelope,
+toldo listrado, porta em arco, vitrine, caixas de correio
+azuis e faixa de buraquinhos, tudo geometria no atlas de
+paleta 256² com AO assado (glblib, pipeline do carro/prédio).
+Substitui o GLB do Hunyuan das builds 68/70, cuja superfície
+ondulada lia como massinha de modelar; o original cru segue em
+referencias/correio-hunyuan.glb.gz.b64 e a referência visual em
+referencias/correio-referencia.png.
 
 Carta: envelope construído limpo da referência
-(referencias/carta-referencia.png) no mesmo caminho — corpo
-fofinho, aba, lacre vermelho e barbante — com a mesma textura
-assada (borda verde-azulada, listras de carta aérea).
+(referencias/carta-referencia.png) — corpo fofinho, aba, lacre
+vermelho e barbante — com textura contínua assada no GLB (UV
+por projeção em caixa, mipmaps, atlas dilatado).
 
 Saídas: assets/correio.glb + assets/carta.glb e as métricas em
 src/assets/assetMetrics.ts (só as entradas dos dois; o resto do
 arquivo segue do build_assets.py).
 Uso: python3 tools/assets-pipeline/historia.py
 """
-import base64
-import gzip
 import json
 import math
-import struct
 from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from glblib import GlbWriter
-from meshclean import clean_and_simplify, quality_report, vertex_normals
+from glblib import Atlas, GlbWriter, Mesh, rot_matrix, static_glb
+from meshclean import vertex_normals
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / 'assets'
 REFS = ROOT / 'referencias'
-
-
-# ---------- leitura do GLB cru / .b64 de referencias ----------
-def load_glb_mesh(path):
-    data = Path(path).read_bytes()
-    json_len = struct.unpack('<I', data[12:16])[0]
-    gltf = json.loads(data[20:20 + json_len])
-    off = 20 + json_len
-    bin_len = struct.unpack('<I', data[off:off + 4])[0]
-    blob = data[off + 8:off + 8 + bin_len]
-
-    def accessor(idx):
-        acc = gltf['accessors'][idx]
-        view = gltf['bufferViews'][acc['bufferView']]
-        dtype = {5126: 'f4', 5123: 'u2', 5125: 'u4'}[acc['componentType']]
-        n = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[acc['type']]
-        start = view.get('byteOffset', 0) + acc.get('byteOffset', 0)
-        return np.frombuffer(blob, dtype=dtype, count=acc['count'] * n,
-                             offset=start).reshape(-1, n)
-
-    prim = gltf['meshes'][0]['primitives'][0]
-    pos = accessor(prim['attributes']['POSITION']).astype(float)
-    idx = accessor(prim['indices']).flatten().reshape(-1, 3)
-    return pos, idx.astype(int)
-
-
-def load_original(name):
-    """Original de referencias/ (.glb.gz.b64 ou .glb.b64)."""
-    for suffix in ('.glb.gz.b64', '.glb.b64'):
-        p = REFS / (name + suffix)
-        if p.exists():
-            raw = base64.b64decode(p.read_text())
-            if suffix.endswith('.gz.b64'):
-                raw = gzip.decompress(raw)
-            tmp = Path('/tmp') / (name + '.glb')
-            tmp.write_bytes(raw)
-            return load_glb_mesh(tmp)
-    raise FileNotFoundError(name + ' em referencias/')
 
 
 # ---------- textura assada por projeção em caixa ----------
@@ -270,412 +226,321 @@ def write_glb(path, name, verts, faces, corner_uv, texture_png,
             'uniqueTris': tris, 'uniquePrimitives': 1}
 
 
-# ---------- correio dos pombos ----------
-# Paleta da referência (mesma família da barraquinha de feira:
-# cores chapadas e limpas por região, nada de borrão).
-AMARELO = (246, 196, 83)
-CREME = (252, 240, 214)
-TERRACOTA = (232, 116, 52)
-TERRACOTA_ESC = (214, 100, 42)
-VERDE_AZUL = (18, 130, 145)
-VERDE_AZUL_ESC = (12, 96, 110)
-VIDRO = (38, 84, 102)
-VIDRO_QUENTE = (152, 96, 54)
-PEDRA = (216, 205, 188)
-MADEIRA = (196, 138, 78)
-AZUL_CAIXA = (24, 116, 168)
-ESCURO = (24, 52, 60)
-
-# Regiões do correio (build 70): cada face é classificada pela
-# geometria de verdade (saliência/recuo/faixa de altura), a
-# fronteira é suavizada pela vizinhança e a textura contínua
-# assada no GLB pinta cor chapada por região. Os detalhes
-# gráficos (envelope da placa, listras do toldo, buraquinhos do
-# pombal, venezianas) são pintados por texel RECORTADOS pela
-# região — nunca vazam pra parede nem viram respingo, que era o
-# defeito da build 68 (retângulos pintados por posição sem
-# casar com a geometria derretida do Hunyuan).
-R_PAREDE, R_TELHADO, R_PLATIBANDA, R_POMBAL, R_FAIXA, R_PEDRA, \
-    R_PLACA, R_TOLDO, R_PORTA, R_VITRINE, R_JANELA, R_CAIXAS, \
-    R_MOLDURA = range(13)
-COR_REGIAO = {
-    R_PAREDE: AMARELO, R_TELHADO: TERRACOTA,
-    R_PLATIBANDA: TERRACOTA_ESC, R_POMBAL: MADEIRA,
-    R_FAIXA: CREME, R_PEDRA: PEDRA, R_PLACA: VERDE_AZUL,
-    R_TOLDO: VERDE_AZUL, R_PORTA: VERDE_AZUL,
-    R_VITRINE: VIDRO, R_JANELA: VERDE_AZUL,
-    R_CAIXAS: AZUL_CAIXA, R_MOLDURA: CREME,
-}
+# ---------- correio dos pombos (build 71: construído) ----------
+# Refeito do mesmo jeito que os prédios e a barraquinha: peças
+# retas com canto vivo montadas por código (caixa do sobrado,
+# telhado de telhas em faixas, terraço pousável com mureta,
+# pombal de madeira, placa com envelope, toldo listrado, porta
+# em arco, vitrine, caixas de correio azuis, faixa de
+# buraquinhos), UV pontual no atlas de paleta 256², AO assado
+# em COLOR_0, 1 material — o pipeline do carro/prédio
+# (glblib.static_glb). O GLB do Hunyuan (builds 68/70) tinha a
+# superfície ondulada de massinha de modelar: parede, telhado e
+# mureta numa massa contínua sem aresta viva, e a luz escorregava
+# na ondulação. O original cru segue em
+# referencias/correio-hunyuan.glb.gz.b64; a identidade visual é a
+# da referência (amarelo/terracota/verde-azulado).
+# Medidas casadas com a colisão (src/gameplay/storyAssets.ts):
+# caixa 7,7 × 9,61 × 7,5 m, frente +z, origem no chão, laje do
+# terraço pousável a 7,9 m, pombal no canto dos fundos à
+# esquerda (x -3,1..-1,0, z -2,8..-1,1) com topo a 9,61 m.
 
 
-def _mix(a, b, t):
-    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+def build_correio():
+    atlas = Atlas([])
+    for name, color in [
+            ('wall', 0xf6c453), ('wallDark', 0xe8ae3e),
+            ('cream', 0xfcf0d6), ('creamDark', 0xe8dcc4),
+            ('terra', 0xe87434), ('terraLight', 0xf08a4b),
+            ('terraDark', 0xd6642a), ('teal', 0x128291),
+            ('tealDark', 0x0c606e), ('glass', 0x265466),
+            ('glassWarm', 0x986036), ('stone', 0xd8cdbc),
+            ('stoneDark', 0xb8ab96), ('wood', 0xc48a4e),
+            ('woodDark', 0x9a6a3e), ('blue', 0x1874a8),
+            ('blueDark', 0x125a84), ('dark', 0x18343c),
+            ('white', 0xfffcf4), ('gold', 0xf0b43c),
+            ('parcel', 0xc9a06b), ('signLine', 0x7fb3ba)]:
+        atlas.color(name, color)
+    uv = {n: atlas.uv_fixed(n) for n in atlas.fixed}
+    m = Mesh(ao_base=0.72, ao_top=7.0)
 
+    def B(center, size, name, **kw):
+        m.box(center, size, uv[name], **kw)
 
-def classify_correio(verts, faces):
-    """Região por face no espaço normalizado do base Hunyuan
-    (x -0,80..0,80, y -1..0,99, z -0,77..0,79; frente = +z).
-    Parede da frente em z≈0,56: placa/toldo são saliências
-    (z>0,58), porta/vitrine são recuos (z<0,58)."""
-    from meshclean import face_normals
-    c = verts[faces].mean(axis=1)
-    n = face_normals(verts, faces)
-    x, y, z = c[:, 0], c[:, 1], c[:, 2]
-    nx, ny, nz = n[:, 0], n[:, 1], n[:, 2]
-    r = np.full(len(faces), R_PAREDE, dtype=int)
-    # base de pedra + degraus da frente
-    r[y < -0.85] = R_PEDRA
-    r[(y < -0.78) & (z > 0.55) & (x > -0.1)] = R_PEDRA
-    # telhado inclinado de telhas
-    r[(y > 0.22) & (y < 0.54)
-      & (np.maximum(np.abs(x), np.abs(z)) > 0.46)] = R_TELHADO
-    # faixa creme recuada sob o beiral (buraquinhos de pombo)
-    r[(y > 0.11) & (y < 0.21)
-      & (np.maximum(np.abs(x), np.abs(z)) < 0.60)
-      & (ny < 0.35)] = R_FAIXA
-    # platibanda + laje do topo; pombal de madeira no canto
-    r[y >= 0.54] = R_PLATIBANDA
-    r[(y >= 0.70) & (x < -0.12) & (z < 0.24)] = R_POMBAL
-    # placa do envelope: saliência frontal direita
-    r[(z > 0.585) & (x > -0.02) & (x < 0.72)
-      & (y > -0.40) & (y < 0.02)] = R_PLACA
-    # toldo listrado: saliência inclinada frontal esquerda
-    r[(z > 0.555) & (x > -0.74) & (x < -0.02)
-      & (y > -0.50) & (y < -0.12)] = R_TOLDO
-    # vitrine: recuo com moldura sob o toldo
-    r[(x > -0.66) & (x < -0.02) & (y > -0.86) & (y < -0.44)
-      & (z > 0.34) & (z < 0.575) & (nz > -0.25)] = R_VITRINE
-    # porta recuada + arco de moldura saliente
-    r[(x > 0.10) & (x < 0.54) & (y > -0.94) & (y < -0.26)
-      & (z > 0.40) & (z < 0.60) & (nz > -0.2)] = R_PORTA
-    r[(nz > 0.35) & (x > 0.04) & (x < 0.60) & (y > -0.96)
-      & (y < -0.22) & (z >= 0.575) & (r == R_PAREDE)] = R_MOLDURA
-    # janela da frente: veneziana saliente ou vidro recuado
-    win = (x > -0.62) & (x < -0.04) & (y > -0.10) & (y < 0.14)
-    r[win & ((z > 0.575) | (z < 0.50)) & (nz > -0.2)] = R_JANELA
-    # caixas de correio azuis na lateral direita, sem vazar
-    # pra fachada da frente
-    r[(x > 0.57) & (y > -0.88) & (y < -0.40)
-      & (z > -0.06) & (z < 0.57) & (nz < 0.55)] = R_CAIXAS
-    return _smooth_regions(verts, faces, r)
+    # Parede do sobrado: x ±3,4, z ±3,1 (frente +z).
+    WALL_X, WALL_Z = 3.4, 3.1
 
+    def facade_box(face, u, y, out, w, h, depth, name):
+        """Caixa presa numa fachada: u ao longo dela, out pra fora
+        da parede (centro da caixa a `out` da face)."""
+        if face == 'front':
+            B((u, y, WALL_Z + out), (w, h, depth), name)
+        elif face == 'back':
+            B((u, y, -WALL_Z - out), (w, h, depth), name)
+        elif face == 'right':
+            B((WALL_X + out, y, u), (depth, h, w), name)
+        else:  # left
+            B((-WALL_X - out, y, u), (depth, h, w), name)
 
-def _smooth_regions(verts, faces, regions, passes=3):
-    """Maioria por área na vizinhança: fronteira limpa, sem
-    triângulo solto de outra cor no meio da região. Regiões
-    pequenas (placa, toldo, porta, caixas) são protegidas."""
-    import collections
-    area = 0.5 * np.linalg.norm(
-        np.cross(verts[faces[:, 1]] - verts[faces[:, 0]],
-                 verts[faces[:, 2]] - verts[faces[:, 0]]), axis=1)
-    edges = collections.defaultdict(list)
-    for i, f in enumerate(faces):
-        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
-            edges[tuple(sorted((int(a), int(b))))].append(i)
-    adj = [[] for _ in range(len(faces))]
-    for fs in edges.values():
-        if len(fs) == 2:
-            adj[fs[0]].append(fs[1])
-            adj[fs[1]].append(fs[0])
-    protect = {R_PLACA, R_TOLDO, R_PORTA, R_CAIXAS}
-    r = regions
-    for _ in range(passes):
-        out = r.copy()
-        for i in range(len(faces)):
-            votes = collections.defaultdict(float)
-            votes[r[i]] += area[i] * 2.2
-            for j in adj[i]:
-                votes[r[j]] += area[j]
-            best = max(votes, key=votes.get)
-            if best != r[i] and r[i] in protect \
-                    and votes[best] < votes[r[i]] * 1.6:
-                continue
-            out[i] = best
-        r = out
-    return r
+    def facade_panel(face, u, y, out, w, h, name):
+        """Painel plano na fachada (detalhe fino sem virar caixa:
+        caixilho, veneziana, etiqueta — 2 tri em vez de 12)."""
+        hw, hh = w / 2, h / 2
+        if face == 'front':
+            pts = [(u - hw, y - hh, WALL_Z + out), (u + hw, y - hh, WALL_Z + out),
+                   (u + hw, y + hh, WALL_Z + out), (u - hw, y + hh, WALL_Z + out)]
+            outv = (0, 0, 1)
+        elif face == 'back':
+            pts = [(u + hw, y - hh, -WALL_Z - out), (u - hw, y - hh, -WALL_Z - out),
+                   (u - hw, y + hh, -WALL_Z - out), (u + hw, y + hh, -WALL_Z - out)]
+            outv = (0, 0, -1)
+        elif face == 'right':
+            pts = [(WALL_X + out, y - hh, u + hw), (WALL_X + out, y - hh, u - hw),
+                   (WALL_X + out, y + hh, u - hw), (WALL_X + out, y + hh, u + hw)]
+            outv = (1, 0, 0)
+        else:
+            pts = [(-WALL_X - out, y - hh, u - hw), (-WALL_X - out, y - hh, u + hw),
+                   (-WALL_X - out, y + hh, u + hw), (-WALL_X - out, y + hh, u - hw)]
+            outv = (-1, 0, 0)
+        m.panel(pts, uv[name], outv)
 
+    def window(face, u, y, w=1.15, h=1.35, shutters=True):
+        """Janela com moldura creme, vidro, caixilhos e venezianas
+        verde-azuladas — tudo peça, nada pintado."""
+        facade_box(face, u, y, 0.04, w + 0.26, h + 0.26, 0.14, 'cream')
+        facade_panel(face, u, y, 0.12, w, h, 'glass')
+        facade_panel(face, u, y, 0.14, 0.07, h, 'tealDark')
+        facade_panel(face, u, y, 0.14, w, 0.07, 'tealDark')
+        facade_box(face, u, y - h / 2 - 0.17, 0.10, w + 0.4, 0.11,
+                   0.26, 'cream')
+        if not shutters:
+            return
+        for s in (-1, 1):
+            su = u + s * (w / 2 + 0.36)
+            facade_box(face, su, y, 0.06, 0.46, h + 0.1, 0.1, 'teal')
+            for i in range(5):
+                facade_panel(face, su, y - h / 2 + 0.18 + i * (h - 0.3) / 4,
+                             0.12, 0.36, 0.045, 'tealDark')
 
-def _rect(u, v, u0, u1, v0, v1):
-    return (u > u0) & (u < u1) & (v > v0) & (v < v1)
+    # ---- base de pedra + caixa do sobrado ----
+    B((0, 0.25, 0), (7.6, 0.5, 7.3), 'stone')
+    B((0, 0.54, 0), (7.7, 0.14, 7.5), 'stoneDark')
+    B((0, 3.15, 0), (6.8, 5.2, 6.2), 'wall', uv_side=uv['wall'])
+    # faixa entre andares + pilastras de canto (quina marcada)
+    B((0, 3.68, 0), (6.95, 0.18, 6.35), 'cream')
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            B((sx * 3.32, 3.15, sz * 3.02), (0.34, 5.2, 0.34), 'cream')
 
+    # ---- janelas das fachadas ----
+    window('front', -1.75, 4.9)                    # sobrado, frente
+    window('right', -0.5, 4.9)
+    window('right', -2.0, 2.0, w=0.9, h=1.1)
+    window('left', 0.4, 4.9)
+    window('left', -1.4, 2.0, w=0.9, h=1.1)
+    window('back', -1.7, 4.9)
+    window('back', 1.7, 4.9)
+    window('back', -1.7, 2.0, w=0.95, h=1.15)
+    window('back', 1.7, 2.0, w=0.95, h=1.15)
 
-def _rounded(u, v, u0, u1, v0, v1, rad):
-    du = np.maximum(np.maximum(u0 + rad - u, u - (u1 - rad)), 0)
-    dv = np.maximum(np.maximum(v0 + rad - v, v - (v1 - rad)), 0)
-    return _rect(u, v, u0, u1, v0, v1) & (du * du + dv * dv < rad * rad)
+    # ---- vitrine + toldo listrado (frente, esquerda) ----
+    facade_box('front', -1.6, 1.85, 0.05, 3.14, 2.24, 0.16, 'teal')
+    facade_panel('front', -1.6, 1.85, 0.14, 2.9, 2.0, 'glass')
+    facade_panel('front', -1.6, 1.32, 0.16, 2.9, 0.95, 'glassWarm')
+    for mx in (-2.55, -1.6, -0.65):
+        facade_panel('front', mx, 1.85, 0.18, 0.09, 2.0, 'tealDark')
+    facade_panel('front', -1.6, 2.32, 0.18, 2.9, 0.09, 'tealDark')
+    B((-1.6, 0.78, 3.34), (3.35, 0.14, 0.58), 'wood')   # balcão
+    for i, (px, pw) in enumerate([(-2.5, 0.42), (-2.05, 0.34),
+                                  (-0.85, 0.46)]):       # pacotes
+        B((px, 1.02, 3.30), (pw, 0.34, 0.34),
+          'parcel' if i % 2 == 0 else 'creamDark')
+    # toldo: listras de geometria inclinadas + borda ondulada,
+    # como o telhado da barraquinha
+    for i in range(8):
+        x = -3.16 + i * 0.445
+        name = 'teal' if i % 2 == 0 else 'white'
+        m.box((x, 3.38, 3.42), (0.455, 0.07, 0.88), uv[name],
+              rot=rot_matrix(rx=38), ao_extra=1.0)
+        m.cylinder((x, 3.10, 3.71), 0.155, 0.155, 0.445, uv[name],
+                   seg=7, rot=rot_matrix(rz=90), ao_extra=0.95)
+    for sx in (-3.2, 0.0):  # hastes do toldo
+        m.tube([(sx, 2.75, 3.12), (sx, 3.12, 3.68)], [0.035, 0.035],
+               uv['tealDark'], seg=6)
 
+    # ---- porta em arco (frente, direita) + degraus ----
+    B((1.55, 1.82, 3.16), (1.52, 2.64, 0.18), 'cream')
+    m.cylinder((1.55, 3.14, 3.16), 0.76, 0.76, 0.18, uv['cream'],
+               seg=10, rot=rot_matrix(rx=90))
+    B((1.55, 1.80, 3.24), (1.16, 2.6, 0.14), 'teal')
+    m.cylinder((1.55, 3.10, 3.24), 0.58, 0.58, 0.14, uv['teal'],
+               seg=10, rot=rot_matrix(rx=90))
+    m.cylinder((1.55, 3.10, 3.30), 0.46, 0.46, 0.06, uv['glass'],
+               seg=10, rot=rot_matrix(rx=90))          # bandeira
+    B((1.55, 2.98, 3.32), (1.16, 0.1, 0.06), 'tealDark')
+    for px in (1.28, 1.82):                            # almofadas
+        for py in (2.35, 1.25):
+            facade_panel('front', px, py, 0.22, 0.38, 0.85, 'tealDark')
+            facade_panel('front', px, py, 0.24, 0.28, 0.72, 'teal')
+    m.sphere((1.10, 1.78, 3.38), (0.09, 0.09, 0.09), uv['gold'],
+             seg=8, rings=5)
+    B((1.55, 0.40, 3.44), (1.95, 0.24, 0.6), 'stone')  # degraus
+    B((1.55, 0.14, 3.52), (2.25, 0.28, 0.46), 'stoneDark')
 
-def _window(out, mask, u, v, u0, u1, v0, v1):
-    """Janela pintada nítida: moldura creme, venezianas
-    verde-azuladas dos lados, vidro no meio."""
-    w = u1 - u0
-    frame = mask & _rect(u, v, u0, u1, v0, v1)
-    out[frame] = CREME
-    inner = mask & _rect(u, v, u0 + 0.018, u1 - 0.018,
-                         v0 + 0.018, v1 - 0.018)
-    out[inner] = VERDE_AZUL
-    glass = mask & _rect(u, v, u0 + w * 0.34, u1 - w * 0.34,
-                         v0 + 0.03, v1 - 0.03)
-    out[glass] = VIDRO
-    slats = inner & ~glass & (np.floor((v - v0) / 0.022) % 2 == 0)
-    out[slats] = VERDE_AZUL_ESC
+    # ---- placa com envelope (sobre a porta) ----
+    B((1.45, 4.72, 3.22), (2.9, 1.5, 0.24), 'teal')
+    B((1.45, 4.72, 3.36), (2.62, 1.24, 0.1), 'cream')
+    for sx in (-1, 1):  # cantos arredondados da placa
+        for sy in (-1, 1):
+            m.cylinder((1.45 + sx * 1.32, 4.72 + sy * 0.62, 3.22),
+                       0.19, 0.19, 0.24, uv['teal'], seg=8,
+                       rot=rot_matrix(rx=90))
+            m.cylinder((1.45 + sx * 1.18, 4.72 + sy * 0.49, 3.36),
+                       0.15, 0.15, 0.1, uv['cream'], seg=8,
+                       rot=rot_matrix(rx=90))
+    B((1.45, 4.72, 3.44), (1.58, 0.98, 0.08), 'white')  # envelope
+    m.panel([(0.68, 5.19, 3.49), (2.22, 5.19, 3.49),
+             (1.45, 4.70, 3.49)], uv['creamDark'], (0, 0, 1))
+    for s in (-1, 1):  # vincos da aba
+        m.box((1.45 + s * 0.385, 4.945, 3.50), (0.92, 0.045, 0.03),
+              uv['signLine'], rot=rot_matrix(rz=-s * 32))
 
+    # ---- caixas de correio azuis (lateral direita) ----
+    B((3.52, 0.94, 1.55), (0.34, 0.1, 2.75), 'wood')   # prateleira
+    for i, cz in enumerate((0.72, 1.55, 2.38)):
+        B((3.58, 1.52, cz), (0.36, 1.06, 0.68), 'blue')
+        m.cylinder((3.58, 2.05, cz), 0.34, 0.34, 0.36, uv['blueDark'],
+                   seg=8, rot=rot_matrix(rz=90))       # tampa curva
+        facade_panel('right', cz, 1.86, 0.37, 0.44, 0.07, 'dark')
+        facade_panel('right', cz, 1.58, 0.37, 0.3, 0.2, 'white')
+        m.sphere((3.79, 1.28, cz), (0.05, 0.05, 0.05), uv['gold'],
+                 seg=7, rings=4)
 
-def _sign_detail(out, mask, x, y):
-    """Miolo creme + envelope da placa. A face da frente da
-    placa é recuada (z≈0,56) e cai em parede/porta na
-    classificação; só a moldura saliente é região placa —
-    por isso o detalhe é pintado nas três regiões, recortado
-    pelo retângulo da placa."""
-    inner = mask & _rounded(x, y, 0.09, 0.59, -0.305, -0.055,
-                            0.055)
-    out[inner] = CREME
-    env = mask & _rect(x, y, 0.17, 0.51, -0.27, -0.10)
-    out[env] = (255, 252, 244)
-    edge = env & ((np.abs(x - 0.17) < 0.011)
-                  | (np.abs(x - 0.51) < 0.011)
-                  | (np.abs(y + 0.27) < 0.011)
-                  | (np.abs(y + 0.10) < 0.011))
-    flap = env & (np.abs(y - (-0.10 - 0.50
-                               * np.abs(x - 0.34))) < 0.012)
-    out[edge | flap] = _mix(CREME, VERDE_AZUL, 0.55)
+    # ---- faixa creme de buraquinhos sob o beiral ----
+    B((0, 6.05, 0), (7.0, 0.62, 6.4), 'cream')
 
+    def hole(face, u, y=6.05, r=0.195):
+        """Buraquinho de pombo: aro de madeira + fundo escuro."""
+        if face in ('front', 'back'):
+            z = 3.2 if face == 'front' else -3.2
+            s = 1 if face == 'front' else -1
+            m.cylinder((u, y, z + s * 0.03), r, r, 0.1, uv['wood'],
+                       seg=8, rot=rot_matrix(rx=90))
+            m.cylinder((u, y, z + s * 0.07), r * 0.72, r * 0.72, 0.08,
+                       uv['dark'], seg=8, rot=rot_matrix(rx=90))
+        else:
+            x = 3.5 if face == 'right' else -3.5
+            s = 1 if face == 'right' else -1
+            m.cylinder((x + s * 0.03, y, u), r, r, 0.1, uv['wood'],
+                       seg=8, rot=rot_matrix(rz=90))
+            m.cylinder((x + s * 0.07, y, u), r * 0.72, r * 0.72, 0.08,
+                       uv['dark'], seg=8, rot=rot_matrix(rz=90))
 
-def correio_color(pos, nrm, part):
-    """Cor chapada da região + detalhe gráfico recortado por
-    ela. pos chega em metros do modelo final; converte de
-    volta pro espaço normalizado do base."""
-    p = pos / CORREIO_SCALE
-    p = p.copy()
-    p[..., 1] -= CORREIO_Y0
-    x, y, z = p[..., 0], p[..., 1], p[..., 2]
-    nx, ny, nz = nrm[..., 0], nrm[..., 1], nrm[..., 2]
-    out = np.zeros(pos.shape, dtype=np.uint8)
-    out[:] = COR_REGIAO[part]
-    front = nz > 0.45
-    if part == R_TELHADO:
-        # fileiras de telha: linha fina e discreta, sem mancha
-        rows = np.mod(y - 0.20, 0.085) < 0.010
-        out[rows] = TERRACOTA_ESC
-    elif part == R_PLATIBANDA:
-        out[(ny > 0.6) & (y > 0.58)] = _mix(TERRACOTA, CREME, 0.30)
-    elif part == R_FAIXA:
-        if front.any():
-            for hx in np.arange(-0.50, 0.51, 0.20):
-                ring = front & ((x - hx) ** 2 + (y - 0.16) ** 2
-                                < 0.0016)
-                hole = front & ((x - hx) ** 2 + (y - 0.16) ** 2
-                                < 0.0009)
-                out[ring] = MADEIRA
-                out[hole] = ESCURO
-    elif part == R_POMBAL:
-        for hx in (-0.52, -0.40, -0.28):
-            hole = front & ((x - hx) ** 2 + (y - 0.86) ** 2 < 0.0012)
-            out[hole] = ESCURO
-        for hz in (-0.18, -0.06):
-            hole = (nx < -0.45) & ((z - hz) ** 2
-                                   + (y - 0.86) ** 2 < 0.0012)
-            out[hole] = ESCURO
-        out[ny > 0.6] = _mix(MADEIRA, CREME, 0.25)
-    elif part == R_PLACA:
-        _sign_detail(out, nz > 0.15, x, y)
-    elif part == R_TOLDO:
-        stripes = np.floor((x + 0.72) / 0.09) % 2 == 0
-        out[stripes] = VERDE_AZUL
-        out[~stripes] = (250, 248, 240)
-        out[ny < -0.25] = VERDE_AZUL_ESC
-    elif part == R_PORTA:
-        if front.any():
-            for (px0, px1) in ((0.20, 0.28), (0.36, 0.44)):
-                for (py0, py1) in ((-0.82, -0.56), (-0.48, -0.36)):
-                    panel = front & _rect(x, y, px0, px1, py0, py1)
-                    border = panel & (
-                        (np.abs(x - px0) < 0.008)
-                        | (np.abs(x - px1) < 0.008)
-                        | (np.abs(y - py0) < 0.008)
-                        | (np.abs(y - py1) < 0.008))
-                    out[border] = VERDE_AZUL_ESC
-            out[front & (y > -0.36) & (y < -0.27)
-                & (x > 0.17) & (x < 0.45)] = VIDRO
-            knob = front & ((x - 0.19) ** 2 + (y + 0.58) ** 2
-                            < 0.0005)
-            out[knob] = (240, 180, 60)
-        # a face recuada da placa cai nesta região: envelope
-        # por cima dos detalhes da porta
-        _sign_detail(out, (nz > 0.15) & (z > 0.48), x, y)
-    elif part == R_VITRINE:
-        frame = _rect(x, y, -0.62, -0.06, -0.84, -0.46)
-        out[frame] = VERDE_AZUL_ESC
-        glass = _rect(x, y, -0.58, -0.10, -0.80, -0.50)
-        out[glass] = VIDRO
-        out[glass & (y < -0.62)] = VIDRO_QUENTE
-        for mx in (-0.46, -0.34, -0.22):
-            out[glass & (np.abs(x - mx) < 0.011)] = VERDE_AZUL_ESC
-        out[glass & (np.abs(y + 0.62) < 0.011)] = VERDE_AZUL_ESC
-        sill = (y < -0.80) & (z > 0.50)
-        out[sill] = MADEIRA
-    elif part == R_CAIXAS:
-        out[ny > 0.5] = _mix(AZUL_CAIXA, CREME, 0.25)
-        side = nx > 0.15
-        out[side & (y > -0.60) & (y < -0.545)] = (245, 245, 240)
-        out[side & (y > -0.525) & (y < -0.505)] = ESCURO
-        for sz in (0.13, 0.33):
-            out[side & (np.abs(z - sz) < 0.010)] = \
-                _mix(AZUL_CAIXA, ESCURO, 0.45)
-    elif part in (R_PAREDE, R_JANELA):
-        # arco creme da porta sobre a parede saliente em volta
-        _sign_detail(out, (nz > 0.15) & (z > 0.48), x, y)
-        arch = front & (z > 0.53) \
-            & _rect(x, y, 0.05, 0.59, -0.95, -0.23) \
-            & ~_rect(x, y, 0.13, 0.51, -0.95, -0.29)
-        out[arch] = CREME
-        # janelas pintadas nítidas sobre a parede chapada
-        # (nz baixo: as faces inclinadas do recuo também pintam,
-        # senão sobra triângulo amarelo no meio da janela)
-        _window(out, nz > -0.20, x, y, -0.58, -0.08, -0.08, 0.12)
-        # faces de parede entre as caixas pintam de azul também
-        boxpaint = (nx > 0.15) & _rect(z, y, -0.04, 0.55,
-                                       -0.86, -0.44)
-        out[boxpaint] = AZUL_CAIXA
-        out[boxpaint & (y > -0.60) & (y < -0.545)] = \
-            (245, 245, 240)
-        _window(out, nx > 0.55, z, y, -0.18, 0.18, -0.06, 0.14)
-        _window(out, nx > 0.55, z, y, -0.54, -0.28, -0.68, -0.44)
-        _window(out, nx < -0.55, z, y, -0.18, 0.18, -0.06, 0.14)
-        _window(out, nz < -0.55, x, y, -0.52, -0.14, -0.06, 0.14)
-        _window(out, nz < -0.55, x, y, 0.14, 0.52, -0.06, 0.14)
-        _window(out, nz < -0.55, x, y, -0.48, -0.16, -0.70, -0.46)
-        _window(out, nz < -0.55, x, y, 0.16, 0.48, -0.70, -0.46)
-    return out
+    for u in (-2.5, -1.5, -0.5, 0.5, 1.5, 2.5):
+        hole('front', u)
+        hole('back', u)
+    for u in (-2.0, -1.0, 0.0, 1.0, 2.0):
+        hole('right', u)
+        hole('left', u)
+    for sx in (-1, 1):  # mãos-francesas sob o beiral
+        B((sx * 3.18, 5.98, 3.28), (0.3, 0.62, 0.42), 'woodDark')
+        B((sx * 3.18, 5.98, -3.28), (0.3, 0.62, 0.42), 'woodDark')
 
+    # ---- telhado de telhas: saia em 3 faixas com degrau ----
+    def frustum(y0, y1, hw0, hd0, hw1, hd1, name):
+        quads = [
+            ([(-hw0, y0, hd0), (hw0, y0, hd0), (hw1, y1, hd1),
+              (-hw1, y1, hd1)], (0, 0.4, 1)),
+            ([(hw0, y0, -hd0), (-hw0, y0, -hd0), (-hw1, y1, -hd1),
+              (hw1, y1, -hd1)], (0, 0.4, -1)),
+            ([(hw0, y0, hd0), (hw0, y0, -hd0), (hw1, y1, -hd1),
+              (hw1, y1, hd1)], (1, 0.4, 0)),
+            ([(-hw0, y0, -hd0), (-hw0, y0, hd0), (-hw1, y1, hd1),
+              (-hw1, y1, -hd1)], (-1, 0.4, 0)),
+        ]
+        for pts, out in quads:
+            m.quad(pts, [uv[name]] * 4, out,
+                   [m.ao_at(p, 1.0) for p in pts])
 
-# Tiles da textura do correio (build 70): um tile por região
-# (parede tem 4, um por fachada; pombal 2). Na projeção em
-# caixa antiga, partes em alturas diferentes caíam no mesmo
-# chart e a de cima pintava por cima dos texels da de baixo —
-# era o respingo laranja do telhado sobre toldo/placa/caixas.
-# Com tile próprio, cada região só disputa texel consigo mesma
-# e a cor chapada + detalhe recortado ficam nítidos.
-T_PAREDE_F, T_PAREDE_B, T_PAREDE_L, T_PAREDE_R = 0, 1, 2, 3
-T_TELHADO, T_PLATIBANDA, T_POMBAL_F, T_POMBAL_L = 4, 5, 6, 7
-T_FAIXA, T_PEDRA, T_PLACA, T_TOLDO = 8, 9, 10, 11
-T_PORTA, T_VITRINE, T_JANELA, T_CAIXAS = 12, 13, 14, 15
-# projeção de cada tile: (eixo_u, eixo_v, inverte_u)
-TILE_PROJ = {
-    T_PAREDE_F: (0, 1, False), T_PAREDE_B: (0, 1, True),
-    T_PAREDE_L: (2, 1, False), T_PAREDE_R: (2, 1, True),
-    T_TELHADO: (0, 2, False), T_PLATIBANDA: (0, 2, False),
-    T_POMBAL_F: (0, 1, False), T_POMBAL_L: (2, 1, False),
-    T_FAIXA: (0, 1, False), T_PEDRA: (0, 2, False),
-    T_PLACA: (0, 1, False), T_TOLDO: (0, 1, False),
-    T_PORTA: (0, 1, False), T_VITRINE: (0, 1, False),
-    T_JANELA: (0, 1, False), T_CAIXAS: (2, 1, True),
-}
+    B((0, 6.38, 0), (7.7, 0.14, 7.5), 'terraDark')     # beiral
+    frustum(6.42, 6.72, 3.82, 3.72, 3.66, 3.56, 'terra')
+    frustum(6.72, 7.00, 3.70, 3.60, 3.56, 3.46, 'terraLight')
+    frustum(7.00, 7.26, 3.60, 3.50, 3.48, 3.38, 'terra')
+    # nervuras das telhas (frente/fundos/laterais)
+    for i in range(13):
+        u = -3.0 + i * 0.5
+        for s in (1, -1):
+            m.panel([(u - 0.05, 6.44, s * 3.75), (u + 0.05, 6.44, s * 3.75),
+                     (u + 0.05, 7.24, s * 3.42), (u - 0.05, 7.24, s * 3.42)],
+                    uv['terraDark'], (0, 0.4, s))
+    for i in range(11):
+        u = -2.5 + i * 0.5
+        for s in (1, -1):
+            m.panel([(s * 3.85, 6.44, u - 0.05), (s * 3.85, 6.44, u + 0.05),
+                     (s * 3.52, 7.24, u + 0.05), (s * 3.52, 7.24, u - 0.05)],
+                    uv['terraDark'], (s, 0.4, 0))
+    for sx in (-1, 1):  # espigões dos cantos
+        for sz in (-1, 1):
+            m.tube([(sx * 3.80, 6.44, sz * 3.70),
+                    (sx * 3.50, 7.24, sz * 3.40)],
+                   [0.09, 0.08], uv['terraDark'], seg=6)
 
+    # ---- platibanda + terraço pousável com mureta ----
+    B((0, 7.24, 0), (7.25, 0.16, 7.05), 'cream')
+    B((0, 7.56, 0), (7.1, 0.68, 6.9), 'terra')
+    B((0, 7.84, 0), (6.55, 0.12, 6.35), 'terraLight')  # laje 7,9
+    for sz in (-1, 1):  # mureta
+        B((0, 8.08, sz * 3.32), (7.1, 0.36, 0.26), 'terraDark')
+        B((0, 8.29, sz * 3.32), (7.2, 0.08, 0.36), 'cream')
+    for sx in (-1, 1):
+        B((sx * 3.42, 8.08, 0), (0.26, 0.36, 6.4), 'terraDark')
+        B((sx * 3.42, 8.29, 0), (0.36, 0.08, 6.5), 'cream')
 
-def _tile_of(region, normal):
-    if region == R_PAREDE:
-        if abs(normal[2]) >= abs(normal[0]):
-            return T_PAREDE_F if normal[2] >= 0 else T_PAREDE_B
-        return T_PAREDE_R if normal[0] >= 0 else T_PAREDE_L
-    if region == R_POMBAL:
-        return T_POMBAL_L if normal[0] < -0.45 else T_POMBAL_F
-    return {R_TELHADO: T_TELHADO, R_PLATIBANDA: T_PLATIBANDA,
-            R_FAIXA: T_FAIXA, R_PEDRA: T_PEDRA, R_PLACA: T_PLACA,
-            R_TOLDO: T_TOLDO, R_PORTA: T_PORTA,
-            R_VITRINE: T_VITRINE, R_JANELA: T_JANELA,
-            R_CAIXAS: T_CAIXAS, R_MOLDURA: T_PORTA}[region]
+    # ---- pombal de madeira no terraço (fundos, esquerda) ----
+    px, pz = -2.05, -1.95
+    B((px, 8.52, pz), (2.1, 1.24, 1.7), 'wood')
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            B((px + sx * 1.0, 8.52, pz + sz * 0.8), (0.16, 1.24, 0.16),
+              'woodDark')
+    B((px, 7.96, pz), (2.3, 0.12, 1.9), 'woodDark')    # base
+    for hx in (px - 0.62, px, px + 0.62):              # bocas frontais
+        m.cylinder((hx, 8.72, pz + 0.87), 0.19, 0.19, 0.1, uv['woodDark'],
+                   seg=8, rot=rot_matrix(rx=90))
+        m.cylinder((hx, 8.72, pz + 0.92), 0.14, 0.14, 0.08, uv['dark'],
+                   seg=8, rot=rot_matrix(rx=90))
+        m.cylinder((hx, 8.42, pz + 1.02), 0.035, 0.035, 0.34,
+                   uv['woodDark'], seg=6, rot=rot_matrix(rx=90))
+    for hz in (pz - 0.4, pz + 0.4):                    # bocas laterais
+        m.cylinder((px - 1.07, 8.72, hz), 0.19, 0.19, 0.1,
+                   uv['woodDark'], seg=8, rot=rot_matrix(rz=90))
+        m.cylinder((px - 1.12, 8.72, hz), 0.14, 0.14, 0.08, uv['dark'],
+                   seg=8, rot=rot_matrix(rz=90))
+    # telhadinho de duas águas (topo 9,61)
+    for s in (-1, 1):
+        m.box((px, 9.36, pz + s * 0.44), (2.45, 0.1, 1.18),
+              uv['woodDark'], rot=rot_matrix(rx=s * 30))
+        m.panel([(px + s * 1.05, 9.14, pz - 0.85),
+                 (px + s * 1.05, 9.14, pz + 0.85),
+                 (px + s * 1.05, 9.58, pz)], uv['wood'], (s, 0, 0))
+    B((px, 9.60, pz), (2.5, 0.09, 0.18), 'terraDark')  # cumeeira
 
-
-def bake_correio_texture(verts, faces, normals, regions, tile=640):
-    """Atlas 4x4 de tiles por região, textura contínua com
-    mipmaps. Devolve (png, uvs por canto de face)."""
-    from meshclean import face_normals
-    lo = verts.min(axis=0)
-    span = np.maximum(verts.max(axis=0) - lo, 1e-6)
-    W = H = tile * 4
-    img = np.zeros((H, W, 3), dtype=np.uint8)
-    img[:] = AMARELO
-    depth_buf = np.full((H, W), -1e9)
-    pad = 8
-    corner_uv = np.zeros((len(faces), 3, 2))
-    fn = face_normals(verts, faces)
-    for fi, face in enumerate(faces):
-        t = _tile_of(int(regions[fi]), fn[fi])
-        cx, cy = t % 4, t // 4
-        au, av, inv_u = TILE_PROJ[t]
-        # eixo de profundidade = o que sobra da projeção
-        ad = 3 - au - av
-        sign = 1.0
-        if t in (T_PAREDE_B, T_PAREDE_L, T_POMBAL_L):
-            sign = -1.0
-        axis_vec = np.zeros(3)
-        axis_vec[ad] = sign
-        pts = []
-        for k in range(3):
-            q = (verts[face[k]] - lo) / span
-            u = 1 - q[au] if inv_u else q[au]
-            v = q[av]
-            if av == 2:
-                v = 1 - v
-            px = cx * tile + pad + u * (tile - 2 * pad)
-            py = cy * tile + pad + (1 - v) * (tile - 2 * pad)
-            pts.append((px, py))
-            corner_uv[fi, k] = (px / W, py / H)
-        _raster(img, depth_buf, pts, verts, face, normals,
-                correio_color, int(regions[fi]), axis_vec)
-    _dilate(img, depth_buf > -1e8, rounds=32)
-    buf = BytesIO()
-    Image.fromarray(img).save(buf, 'PNG', optimize=True)
-    return buf.getvalue(), corner_uv
-
-
-CORREIO_SCALE = 4.83   # altura total ~9,6 m (2 andares + pombal)
-CORREIO_Y0 = 0.0       # preenchido no build (base do cru)
-
-
-def build_correio(target=4200):
-    global CORREIO_Y0
-    pos, faces = load_original('correio-hunyuan')
-    before = len(faces)
-    CORREIO_Y0 = -pos[:, 1].min()
-
-    def face_weight(V, F):
-        c = V[F].mean(axis=1)
-        w = np.ones(len(F))
-        w[c[:, 2] > 0.45] *= 2.2          # frente: placa/porta/toldo
-        w[c[:, 1] > 0.15] *= 1.6          # telhado e pombal
-        w[c[:, 0] > 0.55] *= 1.5          # caixas de correio
-        return w
-
-    verts, faces = clean_and_simplify(
-        pos, faces, target, face_weight=face_weight,
-        despike_iters=6, despike_threshold=0.30, taubin_pairs=2)
-    regions = classify_correio(verts, faces)
-    # escala real, base no chão, centro no meio do lote
-    verts = verts * CORREIO_SCALE
-    verts[:, 1] -= verts[:, 1].min()
-    verts[:, 0] -= (verts[:, 0].min() + verts[:, 0].max()) / 2
-    verts[:, 2] -= (verts[:, 2].min() + verts[:, 2].max()) / 2
-    normals = vertex_normals(verts, faces)
-    texture, corner_uv = bake_correio_texture(
-        verts, faces, normals, regions, tile=640)
-    height = verts[:, 1].max()
-    ao = np.clip(0.88 + 0.12 * verts[:, 1] / height, 0.86, 1.0)
-    metrics = write_glb(
-        ASSETS / 'correio.glb', 'correio', verts, faces, corner_uv,
-        texture, ao,
-        {'build': 70,
-         'origem': 'Hunyuan3D limpo (QEM) + textura por região',
-         'antesTri': before, 'alturaM': round(float(height), 2)},
-        crease_deg=42)
-    metrics['beforeTris'] = before
+    metrics = static_glb(
+        ASSETS / 'correio.glb', 'correio', m, atlas,
+        extras={'build': 71,
+                'origem': 'construído por peças retas (pipeline do '
+                          'prédio/barraca): atlas de paleta + AO',
+                'antesTri': 10000, 'alturaM': 9.61})
+    metrics['beforeTris'] = 10000
     metrics['beforeChars'] = 0
     metrics['budget'] = 4500
-    print('correio', metrics, quality_report(verts, faces))
-    print('caixa m', np.round(verts.min(axis=0), 2),
-          np.round(verts.max(axis=0), 2))
+    metrics['uniqueTris'] = metrics['tris']
+    metrics['uniquePrimitives'] = 1
+    print('correio', metrics)
     return metrics
+
+
+VERDE_AZUL = (18, 130, 145)  # borda/listras da carta
 
 
 # ---------- carta / envelope ----------

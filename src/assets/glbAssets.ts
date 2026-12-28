@@ -21,8 +21,8 @@ export const ASSET_NAMES = [
   // Build 34: últimos procedurais viram GLB (fonte única).
   'lixeira', 'arbusto', 'peixe', 'fruta', 'pipoca', 'resto',
   'nuvem', 'olhos',
-  // Build 68: assets da história (correio Hunyuan limpo e carta
-  // da referência, textura contínua assada nos dois).
+  // Build 68: assets da história (correio — construído por peças
+  // na build 71 — e carta da referência com textura assada).
   'correio', 'carta',
 ] as const;
 export type AssetName = typeof ASSET_NAMES[number];
@@ -113,12 +113,14 @@ function loadOne(name: string): Promise<void> {
               mat.needsUpdate = true;
               continue;
             }
-            // Pedestre (builds 39-40) e criaturas (build 55) têm
-            // textura pintada contínua com UV por charts: mip é o
-            // certo pra eles, não o ponto de paleta dos outros.
+            // Pedestre (builds 39-40), criaturas (build 55) e a
+            // carta têm textura pintada contínua com UV por
+            // charts: mip é o certo pra eles, não o ponto de
+            // paleta dos outros (o correio entrou pra paleta na
+            // build 71, junto com prédio/barraca).
             if (name === 'pedestre' || name.startsWith('galinha')
                 || name.startsWith('dragao')
-                || name === 'correio' || name === 'carta') continue;
+                || name === 'carta') continue;
             mat.map.minFilter = THREE.LinearFilter;
             mat.map.generateMipmaps = false;
             mat.map.needsUpdate = true;

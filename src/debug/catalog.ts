@@ -354,12 +354,13 @@ const extraGlbModels: DebugModel[] = [
   },
   {
     id: 'correio', name: 'Correio dos pombos', group: 'História',
-    origin: 'GLB Hunyuan3D limpo (QEM, peso na frente) + textura ' +
-      'contínua assada no GLB (build 68)',
+    origin: 'Construído por peças retas como os prédios + atlas ' +
+      'de paleta e AO assado (build 71)',
     kind: 'glb', sourceId: 'correio',
     note: 'Prédio da história no Parque do Ninho: placa do ' +
-      'envelope, toldo listrado, caixas azuis, pombal no topo. ' +
-      'Telhado pousável. ' + metricsNote('correio'),
+      'envelope, toldo listrado, caixas azuis, faixa de ' +
+      'buraquinhos, pombal no terraço pousável. ' +
+      metricsNote('correio'),
     animations: staticAnim,
     variants: [{ id: '0', name: 'Padrão' }],
   },

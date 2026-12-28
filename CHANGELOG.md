@@ -12,6 +12,31 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.30.3] - 2026-12-28
+
+**Build 71 — correio dos pombos construído por peças, como os
+prédios (patch).** O correio do Hunyuan (builds 68/70) lia como
+massinha de modelar: a superfície veio toda ondulada, sem aresta
+viva, e a luz escorregava na ondulação igual dedo em massinha.
+Agora ele é montado por código em peças retas com canto vivo, do
+mesmo jeito que os prédios e a barraquinha de feira: caixa do
+sobrado amarelo com pilastras de canto, telhado terracota em
+faixas de telha com nervuras e espigões, terraço pousável com
+mureta, pombal de madeira com bocas e poleiros, placa com
+envelope em relevo, toldo listrado com borda ondulada, porta em
+arco com almofadas, vitrine com balcão e pacotes, caixas de
+correio azuis na lateral e faixa creme de buraquinhos sob o
+beiral — tudo geometria, UV pontual no atlas de paleta 256² e AO
+assado em `COLOR_0`, 1 material e 1 draw call (3.789 tri, dentro
+do orçamento de 4.500; o GLB cai de 188 KB pra 116 KB). Mesmas
+medidas e colisão de antes (7,7 × 9,61 × 7,5 m, terraço a 7,9 m),
+com a caixa do pombal corrigida pro canto onde ele está de
+verdade. O original cru do Hunyuan segue em
+`referencias/correio-hunyuan.glb.gz.b64`. Prova lado a lado
+correio novo × barraquinha e antes/depois em
+`referencias/preview-correio-construido.png.b64`
+(`tools/assets-pipeline/preview_correio.py`).
+
 ## [1.30.2] - 2026-12-28
 
 **Build 70 — textura do correio refeita, lisinha igual à
@@ -573,7 +598,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.2...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.3...HEAD
+[1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3
 [1.30.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.2
 [1.30.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.1
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0

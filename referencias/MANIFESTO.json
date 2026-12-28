@@ -431,8 +431,8 @@
  },
  {
   "arquivo": "correio.glb",
-  "bytes": 187980,
-  "sha256": "c82f6838a773f9fcaf94e20cd9f0ea9bf2c581c8e99dd753135ce68bfce60522"
+  "bytes": 115644,
+  "sha256": "4b1b01d1eef3701b1f105fa9e6e952d4ab621faff3f4946570805c7dc7591b55"
  },
  {
   "arquivo": "corvo-gaivota-hunyuan-preview.png",
@@ -915,6 +915,16 @@
   "sha256": "dd7d44414f4b73de8aad66a700c6ad5741736862a57095f01a06bfc6af3412ae"
  },
  {
+  "arquivo": "preview-correio-construido.png",
+  "bytes": 258576,
+  "sha256": "391cc49ea3ad7ee03b37ea3a80c652d122a7b661c796cd3a1339c144e6ce6dbc"
+ },
+ {
+  "arquivo": "preview-correio-textura.png",
+  "bytes": 509764,
+  "sha256": "d6c1d4b18152997a24ee3b56e4329fc4a2c7ba76f41dc9b7c88e939dfd134759"
+ },
+ {
   "arquivo": "preview-skin-pescoco-34.png",
   "bytes": 90467,
   "sha256": "0e7fd39c645826c6014eddf5e01b4c0636ff3eab83fc99bb0971164d9e58338a"
@@ -928,10 +938,5 @@
   "arquivo": "preview-skin-poses.png",
   "bytes": 660262,
   "sha256": "e796fac3511bcfd1c997ce2a889c2b2ba80a78eb921b6f74d33deb9187318e1b"
- },
- {
-  "arquivo": "preview-correio-textura.png",
-  "bytes": 509764,
-  "sha256": "d6c1d4b18152997a24ee3b56e4329fc4a2c7ba76f41dc9b7c88e939dfd134759"
  }
 ]

@@ -1,5 +1,6 @@
 // Assets da história no mundo (build 68): o correio dos pombos
-// (GLB Hunyuan limpo + textura assada, pousável no telhado), a
+// (build 71: construído por peças retas como os prédios,
+// pousável no terraço), a
 // carta/envelope (GLB da referência: na mão da Dona Cida, na pata
 // do jogador e na mão do neto depois da entrega) e os personagens
 // nomeados da primeira carta. Dona Cida e neto usam o modelo do
@@ -27,8 +28,11 @@ export function correioBoxes(): Box[] {
       minZ: z - halfD, maxZ: z + halfD,
       baseY: 0, h: roofY, surfaceY: roofY, kind: 'correio',
     },
-    { // pombal de madeira no topo (canto sudoeste do telhado)
-      minX: x - 3.4, maxX: x - 1.2, minZ: z + 0.6, maxZ: z + 2.6,
+    { // pombal de madeira no terraço: no GLB ele fica nos fundos
+      // à esquerda (x -3,1..-1,0, z -2,8..-1,1); com a rotação de
+      // 180° isso cai no canto sudeste do mundo (build 71 corrigiu
+      // a caixa, que apontava pro canto espelhado).
+      minX: x + 1.0, maxX: x + 3.1, minZ: z + 1.1, maxZ: z + 2.8,
       baseY: roofY, h: height, surfaceY: height, kind: 'correio-pombal',
     },
   ];

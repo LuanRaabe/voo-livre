@@ -101,12 +101,12 @@ describe('GLBs das builds 30-31', () => {
       expect(gltf.samplers?.length, name).toBeGreaterThan(0);
       for (const s of gltf.samplers)
         // Textura pintada contínua (pedestre builds 39-40;
-        // galinha/dragão build 55; correio/carta build 68):
-        // mip ligado (9987). Resto:
+        // galinha/dragão build 55; carta build 68): mip ligado
+        // (9987). Resto (correio incluso desde a build 71):
         // ponto de paleta, sem mip.
         expect(s.minFilter, name).toBe(
           ['pedestre', 'galinha', 'galinha-lod', 'dragao',
-           'dragao-lod', 'correio', 'carta'].includes(name)
+           'dragao-lod', 'carta'].includes(name)
             ? 9987 : 9729);
     }
   });

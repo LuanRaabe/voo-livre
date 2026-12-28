@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–64
+// VERSION é o SemVer derivado da contabilidade das builds 1–65
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -16,7 +16,8 @@
 // lavada dos prédios e as varandas flutuando (branch dos modos, onde
 // correu como builds 60/61; renumerada no merge, como as paralelas).
 // A build 64 (v1.27.1, patch) é performance e materiais das skills (FrontSide, Lambert, sombra seletiva).
-export const VERSION = '1.27.1';
-export const BUILD_NUMBER = 64;
+// A build 65 (v1.27.2, patch) é água, mar e nuvens pelo tamanho do mundo (skills).
+export const VERSION = '1.27.2';
+export const BUILD_NUMBER = 65;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -12,6 +12,11 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.27.2] - 2026-12-28
+
+**Build 65 — água, mar e nuvens pelo tamanho do mundo (skills) (patch).** Segunda das PRs temáticas das melhorias do relatório 3D das skills: água, mar e nuvens acompanhando o tamanho do mundo (item 9 do relatório, o maior ganho visual por esforço da lista). O gradiente raso/fundo do shader de água tinha a linha da praia da Orla cravada (`z ~ -576`); agora é o uniform `uShoreZ`, derivado do manifest pela borda sul da última fileira de células de mar — na Orla dá exatamente os mesmos -576, e num mapa grande com praia em outro z o raso turquesa nasce no lugar certo em vez de o mar nascer todo "fundo". O plano de mar aberto existia só pra Orla e o chão base tinha 4.600 m fixos; agora os dois escalam pelo tamanho do mundo (`max(4.600, mundo × 1,7)`) e o mar aberto entra em qualquer cidade com praia. As nuvens espalhavam numa caixa fixa de 2.300 m ao redor da origem — num mapa de vários km só o centro tinha nuvem; agora a camada recicla ao redor do jogador (caixa de 2.400 m, mesma deriva), então o céu acompanha o voo inteiro. Na Orla/Centro atuais o visual não muda: mesmos valores, só derivados em vez de cravados.
+
+
 ## [1.27.1] - 2026-12-28
 
 **Build 64 — performance e materiais das skills (FrontSide, Lambert, sombra seletiva) (patch).** Primeira das PRs temáticas das melhorias do relatório de avaliação 3D contra as skills web/3D (`docs/avaliacao-3d-skills-build60.md`, na PR #22): performance e materiais, sem mudar modelo nem gameplay. Sólidos fechados (prédio, carro, banco, poste, comidas etc.) viram `FrontSide` no load — o pipeline gerava tudo `doubleSided` e desenhar as costas é fill rate jogado fora; lado duplo fica só em asa, copa, lona e guarda-sol. Props instanciados do mundo viram `MeshLambertMaterial` (mesmo atlas, mesmo AO em `COLOR_0`, mesmo `aVariant`): o PBR com roughness 0,62 era quase um Lambert, mas o fragmento Standard é o mais caro do three; heróis de perto (aves, pedestre, carro, comida) seguem Standard. Sombra só onde ela lê: banco, lixeira, arbusto e comida param de projetar (sombra baixa que some no texel do mapa). Chão do anel externo com canvas 256² em vez de 512² (a névoa já come o detalhe): metade da memória e da pintura no streaming. Textura do pedestre redesenhada pra metade em cada eixo no load (tiles efetivos de 256²): GPU de ~16,8 MB pra ~4,2 MB sem tocar no GLB nem no UV de variantes — o download segue igual. Fora desta PR, de propósito: KTX2/Draco (loader/decoder novo no bundle por ganho pequeno no catálogo atual) e `clip.optimize()`/clips não usados do pedestre.
@@ -398,6 +403,7 @@ build 50 é a `v1.17.0`.
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
 | 63 | minor | v1.27.0 | Dois modos (Livre × História), Cidade Grande fixa 9,2 km/5.184 chunks, save por modo, prédios com cor e varandas encostadas (branch builds 60/61 renumeradas) |
 | 64 | patch | v1.27.1 | Skills 1/3: FrontSide nos sólidos, Lambert nos props, sombra só onde lê, chão externo 256², textura do pedestre menor na GPU |
+| 65 | patch | v1.27.2 | Skills 2/3: linha da praia do manifest (uShoreZ), mar aberto e chão base escalados, nuvens reciclando ao redor do jogador |
 
 ## [0.1.0] - 2026-12-27
 
@@ -474,7 +480,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.27.1...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.27.2...HEAD
+[1.27.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.2
 [1.27.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.1
 [1.27.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.0
 [1.26.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.26.0

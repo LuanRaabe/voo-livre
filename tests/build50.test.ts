@@ -192,7 +192,7 @@ describe('tutorial fora do analógico (build 50)', () => {
     expect(src('src/ui/tutorial.ts')).toContain("this.el.style.display = 'flex'");
   });
   test('build 58', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 58');
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.23.0'");
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 59');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.24.0'");
   });
 });

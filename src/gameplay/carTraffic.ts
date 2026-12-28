@@ -7,7 +7,7 @@
 import { CONFIG } from '../config';
 import { StreetNetwork, Crosswalk, cellLeft, cellTop, worldToCell } from '../world/street';
 
-const CS = CONFIG.cellSize, N = CONFIG.cityCells;
+const CS = CONFIG.cellSize; const N = () => CONFIG.cityCells;
 export const CAR_LENGTH = 4.3;
 export const CAR_WIDTH = 1.9;
 export const CAR_HEIGHT = 1.55;
@@ -50,8 +50,8 @@ const TURN_R = 3.0;                    // raio do arco da virada (m)
 const TURN_T = TURN_R;                 // começa/termina R antes/depois do cruzamento das faixas
 export const TURN_DUR = 1.12;          // duração da virada (s), ~ TURN_SPEED no arco
 
-const cellIndex = (c: number) => Math.floor(c / CS + N / 2);
-const cellCenter = (i: number) => (i - N / 2 + 0.5) * CS;
+const cellIndex = (c: number) => Math.floor(c / CS + N() / 2);
+const cellCenter = (i: number) => (i - N() / 2 + 0.5) * CS;
 const headingFor = (axis: CarAxis, dir: number) =>
   axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
 
@@ -115,7 +115,7 @@ export function laneLateralFor(grid: RoadGrid, x: number, z: number, axis: CarAx
     ? 'VX'.includes(grid.cellAt(cellCenter(i), z))
     : 'VX'.includes(grid.cellAt(x, cellCenter(i)));
   while (lo > 0 && isRoad(lo - 1)) lo--;
-  while (hi < N - 1 && isRoad(hi + 1)) hi++;
+  while (hi < N() - 1 && isRoad(hi + 1)) hi++;
   if (hi - lo >= 3) { // avenida: faixa externa da pista da mão direita
     if (axis === 'z') return dir > 0 ? cellCenter(lo) : cellCenter(hi);
     return dir > 0 ? cellCenter(hi) : cellCenter(lo);

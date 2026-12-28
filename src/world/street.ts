@@ -11,7 +11,7 @@ import { CONFIG } from '../config';
 import type { CityManifest } from './cityTypes';
 
 const CS = CONFIG.cellSize;
-const N = CONFIG.cityCells;
+const N = () => CONFIG.cityCells;
 
 export const STREET = {
   sidewalkWidth: 4,
@@ -72,11 +72,11 @@ export interface PedEdge {
   crosswalkId: number;
 }
 
-export const cellLeft = (cx: number) => (cx - N / 2) * CS;
-export const cellTop = (cz: number) => (cz - N / 2) * CS;
+export const cellLeft = (cx: number) => (cx - N() / 2) * CS;
+export const cellTop = (cz: number) => (cz - N() / 2) * CS;
 export const cellCenterX = (cx: number) => cellLeft(cx) + CS / 2;
 export const cellCenterZ = (cz: number) => cellTop(cz) + CS / 2;
-export const worldToCell = (w: number) => Math.floor(w / CS + N / 2);
+export const worldToCell = (w: number) => Math.floor(w / CS + N() / 2);
 
 // Faixa central tracejada contínua entre chunks: padrão só da
 // coordenada global ao longo da rua (traço 3 m, vão 3 m).
@@ -91,7 +91,15 @@ const rectContains = (r: Rect, x: number, z: number, pad = 0) =>
 export class StreetNetwork {
   readonly cells: string;
   readonly pattern: string;
-  readonly infos: CellInfo[] = [];
+  // Build 59: info por célula em arrays tipados, não em objetos.
+  // Na Cidade Grande são 1.327.104 células: um CellInfo por célula
+  // custava ~1,3M objetos e segundos de loading no celular.
+  // infoAtCell() materializa o objeto só pra quem pede.
+  private colLenArr = new Int16Array(0);
+  private rowLenArr = new Int16Array(0);
+  private intersectionArr = new Uint8Array(0);
+  private clusterIdArr = new Int32Array(0);
+  private crosswalkIdArr = new Int32Array(0);
   readonly clusters: IntersectionCluster[] = [];
   readonly crosswalks: Crosswalk[] = [];
   readonly pedNodes: PedNode[] = [];
@@ -109,18 +117,29 @@ export class StreetNetwork {
   }
 
   charAtCell(cx: number, cz: number): string {
-    if (cx < 0 || cz < 0 || cx >= N || cz >= N) return '';
-    return this.cells[cz * N + cx];
+    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return '';
+    return this.cells[cz * N() + cx];
   }
   infoAtCell(cx: number, cz: number): CellInfo | null {
-    if (cx < 0 || cz < 0 || cx >= N || cz >= N) return null;
-    return this.infos[cz * N + cx];
+    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return null;
+    const i = cz * N() + cx;
+    const char = this.cells[i];
+    const colLen = this.colLenArr[i], rowLen = this.rowLenArr[i];
+    const road = char === 'V' || char === 'X';
+    return {
+      x: cx, z: cz, char, colLen, rowLen,
+      vertical: road && colLen >= 6,
+      horizontal: road && rowLen >= 6,
+      intersection: this.intersectionArr[i] === 1,
+      clusterId: this.clusterIdArr[i],
+      crosswalkId: this.crosswalkIdArr[i],
+    };
   }
   cellAtWorld(x: number, z: number): string {
     const cx = worldToCell(x), cz = worldToCell(z);
-    if (cx < 0 || cz < 0 || cx >= N || cz >= N)
-      return this.pattern === 'orla' && z < 0 ? 'M' : 'P';
-    return this.cells[cz * N + cx];
+    if (cx < 0 || cz < 0 || cx >= N() || cz >= N())
+      return (this.pattern === 'orla' || this.pattern === 'historia') && z < 0 ? 'M' : 'P';
+    return this.cells[cz * N() + cx];
   }
 
   private buildInfos() {
@@ -129,78 +148,79 @@ export class StreetNetwork {
       return c === 'V' || c === 'X';
     };
     // Corridas de V/X por linha/coluna, calculadas uma vez.
-    const colRun = new Int16Array(N * N), rowRun = new Int16Array(N * N);
-    for (let cz = 0; cz < N; cz++) {
+    const colRun = new Int16Array(N() * N()), rowRun = new Int16Array(N() * N());
+    for (let cz = 0; cz < N(); cz++) {
       let run = 0;
-      for (let cx = 0; cx < N; cx++) {
+      for (let cx = 0; cx < N(); cx++) {
         run = isRoad(cx, cz) ? run + 1 : 0;
-        rowRun[cz * N + cx] = run;
+        rowRun[cz * N() + cx] = run;
       }
       run = 0;
-      for (let cx = N - 1; cx >= 0; cx--) {
-        if (isRoad(cx, cz)) rowRun[cz * N + cx] += run; else run = 0;
+      for (let cx = N() - 1; cx >= 0; cx--) {
+        if (isRoad(cx, cz)) rowRun[cz * N() + cx] += run; else run = 0;
         if (isRoad(cx, cz)) run++;
       }
     }
-    for (let cx = 0; cx < N; cx++) {
+    for (let cx = 0; cx < N(); cx++) {
       let run = 0;
-      for (let cz = 0; cz < N; cz++) {
+      for (let cz = 0; cz < N(); cz++) {
         run = isRoad(cx, cz) ? run + 1 : 0;
-        colRun[cz * N + cx] = run;
+        colRun[cz * N() + cx] = run;
       }
       run = 0;
-      for (let cz = N - 1; cz >= 0; cz--) {
-        if (isRoad(cx, cz)) colRun[cz * N + cx] += run; else run = 0;
+      for (let cz = N() - 1; cz >= 0; cz--) {
+        if (isRoad(cx, cz)) colRun[cz * N() + cx] += run; else run = 0;
         if (isRoad(cx, cz)) run++;
       }
     }
-    for (let cz = 0; cz < N; cz++) for (let cx = 0; cx < N; cx++) {
-      const char = this.charAtCell(cx, cz);
-      const colLen = colRun[cz * N + cx], rowLen = rowRun[cz * N + cx];
-      const road = char === 'V' || char === 'X';
-      const vertical = road && colLen >= 6;
-      const horizontal = road && rowLen >= 6;
-      this.infos.push({
-        x: cx, z: cz, char, colLen, rowLen, vertical, horizontal,
-        intersection: char === 'V' && vertical && horizontal,
-        clusterId: -1, crosswalkId: -1,
-      });
+    this.colLenArr = colRun;
+    this.rowLenArr = rowRun;
+    this.intersectionArr = new Uint8Array(N() * N());
+    this.clusterIdArr = new Int32Array(N() * N()).fill(-1);
+    this.crosswalkIdArr = new Int32Array(N() * N()).fill(-1);
+    for (let cz = 0; cz < N(); cz++) for (let cx = 0; cx < N(); cx++) {
+      const i = cz * N() + cx;
+      if (this.cells[i] === 'V' && colRun[i] >= 6 && rowRun[i] >= 6)
+        this.intersectionArr[i] = 1;
     }
     // Célula de pista entre duas células de cruzamento (o canteiro central
     // no meio do encontro de uma avenida com uma rua) também é miolo de
     // cruzamento: a corrida curta do canteiro não a classificava como
     // interseção e a linha central da rua era desenhada dentro do encontro.
+    const inter = (cx: number, cz: number) =>
+      cx >= 0 && cz >= 0 && cx < N() && cz < N() && this.intersectionArr[cz * N() + cx] === 1;
     for (let pass = 0; pass < 3; pass++) {
-      for (const info of this.infos) {
-        if (info.char !== 'V' || info.intersection) continue;
-        const n = this.infoAtCell(info.x, info.z - 1), s = this.infoAtCell(info.x, info.z + 1);
-        const w = this.infoAtCell(info.x - 1, info.z), e = this.infoAtCell(info.x + 1, info.z);
-        if ((n?.intersection && s?.intersection) || (w?.intersection && e?.intersection))
-          info.intersection = true;
+      for (let cz = 0; cz < N(); cz++) for (let cx = 0; cx < N(); cx++) {
+        const i = cz * N() + cx;
+        if (this.cells[i] !== 'V' || this.intersectionArr[i]) continue;
+        if ((inter(cx, cz - 1) && inter(cx, cz + 1)) ||
+            (inter(cx - 1, cz) && inter(cx + 1, cz)))
+          this.intersectionArr[i] = 1;
       }
     }
   }
 
   private buildClusters() {
     const seen = new Set<number>();
-    for (const info of this.infos) {
-      if (!info.intersection || seen.has(info.z * N + info.x)) continue;
-      const queue = [info]; seen.add(info.z * N + info.x);
-      const members: CellInfo[] = [];
+    for (let cz = 0; cz < N(); cz++) for (let cx = 0; cx < N(); cx++) {
+      if (!this.intersectionArr[cz * N() + cx] || seen.has(cz * N() + cx)) continue;
+      const queue = [{ x: cx, z: cz }]; seen.add(cz * N() + cx);
+      const members: { x: number; z: number }[] = [];
       while (queue.length) {
         const c = queue.pop()!;
         members.push(c);
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nb = this.infoAtCell(c.x + dx, c.z + dz);
-          if (nb && nb.intersection && !seen.has(nb.z * N + nb.x)) {
-            seen.add(nb.z * N + nb.x); queue.push(nb);
+          const nx = c.x + dx, nz = c.z + dz;
+          if (nx < 0 || nz < 0 || nx >= N() || nz >= N()) continue;
+          if (this.intersectionArr[nz * N() + nx] && !seen.has(nz * N() + nx)) {
+            seen.add(nz * N() + nx); queue.push({ x: nx, z: nz });
           }
         }
       }
       const id = this.clusters.length;
       const minX = Math.min(...members.map(m => m.x)), maxX = Math.max(...members.map(m => m.x));
       const minZ = Math.min(...members.map(m => m.z)), maxZ = Math.max(...members.map(m => m.z));
-      for (const m of members) m.clusterId = id;
+      for (const m of members) this.clusterIdArr[m.z * N() + m.x] = id;
       // Perna: células V logo depois da fileira X da boca (ou coladas
       // no cruzamento quando não há zebra naquela boca).
       const leg = (cells: { x: number; z: number }[], axis: Axis) =>
@@ -231,17 +251,18 @@ export class StreetNetwork {
 
   private buildCrosswalks() {
     const seen = new Set<number>();
-    for (const info of this.infos) {
-      if (info.char !== 'X' || seen.has(info.z * N + info.x)) continue;
-      const queue = [info]; seen.add(info.z * N + info.x);
-      const members: CellInfo[] = [];
+    for (let cz = 0; cz < N(); cz++) for (let cx = 0; cx < N(); cx++) {
+      if (this.cells[cz * N() + cx] !== 'X' || seen.has(cz * N() + cx)) continue;
+      const queue = [{ x: cx, z: cz }]; seen.add(cz * N() + cx);
+      const members: { x: number; z: number }[] = [];
       while (queue.length) {
         const c = queue.pop()!;
         members.push(c);
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nb = this.infoAtCell(c.x + dx, c.z + dz);
-          if (nb && nb.char === 'X' && !seen.has(nb.z * N + nb.x)) {
-            seen.add(nb.z * N + nb.x); queue.push(nb);
+          const nx = c.x + dx, nz = c.z + dz;
+          if (nx < 0 || nz < 0 || nx >= N() || nz >= N()) continue;
+          if (this.cells[nz * N() + nx] === 'X' && !seen.has(nz * N() + nx)) {
+            seen.add(nz * N() + nx); queue.push({ x: nx, z: nz });
           }
         }
       }
@@ -254,7 +275,7 @@ export class StreetNetwork {
       // Componente mais largo que fundo atravessa rua vertical.
       const roadAxis: Axis = (maxCx - minCx) >= (maxCz - minCz) ? 'z' : 'x';
       const id = this.crosswalks.length;
-      for (const m of members) m.crosswalkId = id;
+      for (const m of members) this.crosswalkIdArr[m.z * N() + m.x] = id;
       // Refúgio: célula X sobre o canteiro (vizinhos no eixo do
       // tráfego são P), sem listras.
       // Basta um vizinho P no eixo da via: na boca do cruzamento o
@@ -263,9 +284,9 @@ export class StreetNetwork {
       const refuge = members.filter(m => roadAxis === 'z'
         ? this.charAtCell(m.x, m.z - 1) === 'P' || this.charAtCell(m.x, m.z + 1) === 'P'
         : this.charAtCell(m.x - 1, m.z) === 'P' || this.charAtCell(m.x + 1, m.z) === 'P');
-      const refugeSet = new Set(refuge.map(m => m.z * N + m.x));
+      const refugeSet = new Set(refuge.map(m => m.z * N() + m.x));
       const segments: Rect[] = [];
-      const stripeCells = members.filter(m => !refugeSet.has(m.z * N + m.x))
+      const stripeCells = members.filter(m => !refugeSet.has(m.z * N() + m.x))
         .sort((a, b) => roadAxis === 'z' ? a.x - b.x : a.z - b.z);
       for (const m of stripeCells) {
         const cellRect: Rect = {
@@ -438,7 +459,7 @@ export class StreetNetwork {
 
   surfaceAt(x: number, z: number): SurfaceKind {
     const cx = worldToCell(x), cz = worldToCell(z);
-    if (cx < 0 || cz < 0 || cx >= N || cz >= N) return 'outside';
+    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return 'outside';
     switch (this.charAtCell(cx, cz)) {
       case 'V': return 'asphalt';
       case 'X': return 'crosswalk';
@@ -485,9 +506,9 @@ export class StreetNetwork {
 
   // ---------- grafo de pedestres (nó por célula andável) ----------
   private buildPedGraph() {
-    const nodeIdByCell = new Int32Array(N * N).fill(-1);
-    for (const info of this.infos) {
-      const { x: cx, z: cz, char } = info;
+    const nodeIdByCell = new Int32Array(N() * N()).fill(-1);
+    for (let cz = 0; cz < N(); cz++) for (let cx = 0; cx < N(); cx++) {
+      const char = this.cells[cz * N() + cx];
       if (!'SPAIEX'.includes(char)) continue;
       if (this.isStallCell(cx, cz)) continue;
       const kind: PedNode['kind'] = char === 'X' ? 'crosswalk'
@@ -495,7 +516,7 @@ export class StreetNetwork {
         : char === 'S' ? (this.isPromenadeCell(cx, cz) ? 'promenade' : 'sidewalk')
         : 'free';
       const id = this.pedNodes.length;
-      nodeIdByCell[cz * N + cx] = id;
+      nodeIdByCell[cz * N() + cx] = id;
       this.pedNodes.push({
         id, x: cellCenterX(cx), z: cellCenterZ(cz), kind, cellX: cx, cellZ: cz, char,
       });
@@ -523,8 +544,8 @@ export class StreetNetwork {
     for (const node of this.pedNodes) {
       for (const [dx, dz] of [[1, 0], [0, 1]]) {
         const nx = node.cellX + dx, nz = node.cellZ + dz;
-        if (nx >= N || nz >= N) continue;
-        const other = nodeIdByCell[nz * N + nx];
+        if (nx >= N() || nz >= N()) continue;
+        const other = nodeIdByCell[nz * N() + nx];
         if (other >= 0) addEdge(node.id, other);
       }
     }

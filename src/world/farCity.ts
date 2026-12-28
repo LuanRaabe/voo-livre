@@ -7,8 +7,9 @@
 // Build 45: a silhueta monta incremental, chunk a chunk conforme a
 // pré-leitura avança (sem esperar os 144), e esconder/restaurar um
 // chunk sobe pra GPU só o trecho de matrizes dele (updateRange).
-import { CONFIG, WORLD_SIZE } from '../config';
+import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
+import { paintCellGrid } from './minimap';
 
 // Cores do chão distante (sem textura de célula, só a mancha do tipo de
 // quadra): cinzas neutros, sem verde de grama nem areia berrante, pra
@@ -75,19 +76,15 @@ export class FarCity {
     this.dispose();
     this.fogHex = manifest.fog;
     const N = manifest.size;
-    const c = document.createElement('canvas'); c.width = c.height = N;
-    const g = c.getContext('2d')!;
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      g.fillStyle = FAR_GROUND_COLORS[manifest.cells[z * N + x]] || '#90979c';
-      g.fillRect(x, z, 1, 1);
-    }
+    const c = document.createElement('canvas');
+    paintCellGrid(c, manifest, FAR_GROUND_COLORS, '#90979c');
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
+      new THREE.PlaneGeometry(N * CONFIG.cellSize, N * CONFIG.cellSize),
       new THREE.MeshBasicMaterial({ map: tex, fog: true }));
     plane.rotation.x = -Math.PI / 2;
     plane.position.set(0, -0.08, 0);

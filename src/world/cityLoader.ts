@@ -1,6 +1,6 @@
 // Carregamento de cidade: manifest JSON oficial via fetch com
 // fallback em memória (mesma seed = mesma cidade) e cache de cidades geradas.
-import { generateCity, PATTERNS } from './generator';
+import { generateCity, ALL_PATTERNS, PATTERNS } from './generator';
 import { manifestSchemaError, type CityManifest, type CityData, type ChunkData } from './cityTypes';
 import type { MenuSelection } from '../ui/menu';
 
@@ -11,6 +11,9 @@ let fetchFallback = false;
 
 // Chave do save ("padrão:seed") -> padrão, seed e se a seed é gerada
 // (diferente da oficial). Chave inválida ou padrão desconhecido -> null.
+// Build 59: a Cidade Grande (historia) só existe na seed oficial —
+// mapa fixo não tem seed gerada; chave historia com outra seed é
+// inválida e cai no padrão.
 export interface CityKeyInfo { patternId: string; seed: string; generated: boolean; }
 export function parseCityKey(cityKey: string): CityKeyInfo | null {
   if (typeof cityKey !== 'string') return null;
@@ -18,7 +21,10 @@ export function parseCityKey(cityKey: string): CityKeyInfo | null {
   if (i <= 0) return null;
   const patternId = cityKey.slice(0, i);
   const seed = cityKey.slice(i + 1);
-  if (!PATTERNS[patternId] || !seed) return null;
+  if (!ALL_PATTERNS[patternId] || !seed) return null;
+  if (patternId === 'historia')
+    return seed === ALL_PATTERNS.historia.officialSeed
+      ? { patternId, seed, generated: false } : null;
   return { patternId, seed, generated: seed !== PATTERNS[patternId].officialSeed };
 }
 
@@ -50,7 +56,7 @@ export async function fetchManifest(patternId: string): Promise<CityManifest> {
     // (mesma seed = mesma cidade) pra nunca travar o jogo.
     console.warn('manifest fetch/schema falhou, regenerando oficial v2 em memória', e);
     fetchFallback = true;
-    const { manifest, chunks } = generateCity(patternId, PATTERNS[patternId].officialSeed);
+    const { manifest, chunks } = generateCity(patternId, ALL_PATTERNS[patternId].officialSeed);
     generatedCache.set(patternId + ':' + manifest.seed,
       { manifest, chunks: new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])) });
     manifestCache.set(patternId, manifest);

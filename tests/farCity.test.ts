@@ -147,7 +147,11 @@ describe('silhueta incremental + upload parcial (build 45)', () => {
     const prevDoc = (globalThis as any).document;
     (globalThis as any).THREE = mockThree();
     (globalThis as any).document = {
-      createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect() {} }) }),
+      createElement: () => ({ width: 0, height: 0, getContext: () => ({
+        fillStyle: '', fillRect() {},
+        createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+        putImageData() {},
+      }) }),
     };
     try {
       const scene = { added: [] as any[], add(o: any) { this.added.push(o); }, remove() {} };

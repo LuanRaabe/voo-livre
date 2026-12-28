@@ -39,7 +39,7 @@ export interface CityManifest {
   id: string; pattern: string; name: string; seed: string;
   cellSize: number; size: number; chunkCells: number;
   spawn: { x: number; y: number; z: number; heading: number };
-  cells: string; // grid completo (384x384) p/ minimapa, colisão e NPC
+  cells: string; // grid completo (size x size) p/ minimapa, colisão e NPC
   pois: PoiData[];
   sky: string; fog: string; sun: string; ground: string;
 }
@@ -55,9 +55,11 @@ export function manifestSchemaError(m: any): string | null {
   if (!m || typeof m !== 'object') return 'manifest inválido';
   if (m.schemaVersion !== CITY_SCHEMA_VERSION)
     return `schemaVersion ${m.schemaVersion} não suportado (esperado ${CITY_SCHEMA_VERSION})`;
-  if (m.cellSize !== 4 || m.size !== 384 || m.chunkCells !== 32)
+  // Build 59: dois tamanhos oficiais — 384 (Modo Livre) e 1.152
+  // (Cidade Grande da História). Qualquer outro é recusado.
+  if (m.cellSize !== 4 || m.chunkCells !== 32 || (m.size !== 384 && m.size !== 1152))
     return `geometria inesperada: cellSize=${m.cellSize} size=${m.size} chunkCells=${m.chunkCells}`;
-  if (typeof m.cells !== 'string' || m.cells.length !== 384 * 384)
+  if (typeof m.cells !== 'string' || m.cells.length !== m.size * m.size)
     return 'grid com tamanho errado';
   if (!m.legend || typeof m.legend !== 'object') return 'manifest sem legenda de tipos';
   return null;

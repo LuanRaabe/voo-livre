@@ -15,7 +15,7 @@ import { hash2, benchPlacements, propRotation, buildingLayout } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 
-const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
+const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 // Raio visual do canto da calçada no cruzamento (m). O carro faz a
 // virada em arco por fora dele (carTraffic TURN_R 3,0 m).
 const CORNER_R = 1.6;
@@ -60,15 +60,15 @@ export class ChunkBuilder {
   constructor(private mats: Materials) {}
   build(data: ChunkData, manifest: CityManifest, level: ChunkDetail): BuiltChunk {
     const group = new THREE.Group();
-    const ox = (data.chunk[0] * CH - N / 2) * CS;
-    const oz = (data.chunk[1] * CH - N / 2) * CS;
+    const ox = (data.chunk[0] * CH - N() / 2) * CS;
+    const oz = (data.chunk[1] * CH - N() / 2) * CS;
     group.position.set(ox, 0, oz);
     const d = new THREE.Object3D();
     const net = streetNetworkFor(manifest);
     // Vizinhos do grid GLOBAL (não só do chunk): cruzamento/zebra na
     // borda do chunk desenha igual ao meio.
     const charAt = (gx: number, gz: number): string =>
-      gx < 0 || gz < 0 || gx >= N || gz >= N ? '' : manifest.cells[gz * N + gx];
+      gx < 0 || gz < 0 || gx >= N() || gz >= N() ? '' : manifest.cells[gz * N() + gx];
     const localCell = (x: number, z: number): string => data.cells[z * CH + x];
     // Canto de calçada no cruzamento: célula S com pista em dois lados
     // perpendiculares. Devolve quais lados dão pra pista.

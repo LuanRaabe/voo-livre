@@ -12,6 +12,27 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 59 — dois modos: Livre × História (v1.24.0, minor).** Pedido do
+Luan: separar primeiro, pensar nas partes específicas depois. O jogo
+atual vira o **Modo Livre** intacto (cidades dinâmicas por seed
+Orla/Centro, fome, exploração pra relaxar). O **Modo História**
+(principal) ganha mapa **fixo e muito grande**: a Cidade Grande,
+1.152×1.152 células de 4 m = **4.608 m de lado, 36×36 = 1.296 chunks**
+(9× a área das cidades do Livre, 1.536 m/144 chunks), gerada uma vez e
+servida como JSON (`data/cities/historia/`, ~11 MB), com orla/píer ao
+norte, centro alto no meio, bairros ao redor e o Parque do Ninho ao
+sul. Os lugares das próximas etapas já estão reservados e marcados
+(dourados no minimapa/mapa completo, anel + pilar de luz no mundo,
+aviso ao chegar perto): ninho, parceiro e quatro pontos de missão —
+sem mecânica ainda. Menu inicial escolhe o modo; **save separado por
+modo** (versão 2, com migração do save v1 pro compartimento Livre;
+importar JSON antigo substitui só o Livre, exportar leva os dois).
+Performance do mapa grande: streaming e silhueta existentes, com
+pré-leitura em janela rolante ao redor do jogador (nunca baixa os
+1.296 chunks de uma vez) e rede de ruas em arrays tipados (abrir a
+Cidade Grande: ~0,37 s medidos em desktop, contra ~1,5 s do formato
+antigo). Orla/Centro geram byte a byte iguais às de antes.
+
 ## [1.23.0] - 2026-12-28
 
 **Galinha e dragãozinho jogáveis (build 58, minor: conteúdo novo).**
@@ -273,6 +294,7 @@ build 50 é a `v1.17.0`.
 | 55 | minor | v1.21.0 | Confirmação ao importar e apagar save, na PR #18 |
 | 56 | minor | v1.22.0 | Resumo de fim de voo no menu |
 | 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
+| 59 | minor | v1.24.0 | Dois modos (Livre × História), Cidade Grande fixa 4,6 km/1.296 chunks, save por modo |
 
 ## [0.1.0] - 2026-12-27
 
@@ -349,7 +371,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.23.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.24.0
 [1.23.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.23.0
 [1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0
 [1.21.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.21.0

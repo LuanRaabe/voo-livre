@@ -8,7 +8,7 @@
 import { CONFIG } from '../config';
 import type { ChunkData } from './cityTypes';
 
-const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
+const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 
 export interface SolidBox {
   minX: number; maxX: number; minZ: number; maxZ: number;
@@ -166,8 +166,8 @@ export function buildingLayout(
 
 // Caixas sólidas de um chunk, em coordenadas de mundo.
 export function propBoxesForChunk(data: ChunkData): SolidBox[] {
-  const ox = (data.chunk[0] * CH - N / 2) * CS;
-  const oz = (data.chunk[1] * CH - N / 2) * CS;
+  const ox = (data.chunk[0] * CH - N() / 2) * CS;
+  const oz = (data.chunk[1] * CH - N() / 2) * CS;
   const out: SolidBox[] = [];
   for (const p of data.props) {
     const x = ox + p.x * CS, z = oz + p.z * CS;

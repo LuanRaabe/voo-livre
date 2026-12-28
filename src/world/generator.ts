@@ -8,7 +8,7 @@
 //   avenida    S V V P V V S  (canteiro central verde)
 // Cruzamento: as seções se cruzam, esquinas S e fileira X nas bocas.
 import { Rng } from '../core/rng';
-import { CONFIG } from '../config';
+import { CONFIG, setCityCells } from '../config';
 import {
   CITY_SCHEMA_VERSION, CELL_LEGEND,
   type ChunkData, type CityManifest, type PoiData,
@@ -16,10 +16,22 @@ import {
 import { StreetNetwork } from './street';
 import { ORLA } from '../../tools/patterns/orla';
 import { CENTRO } from '../../tools/patterns/centro';
+import { HISTORIA } from '../../tools/patterns/historia';
 
-export const PATTERNS: Record<string, typeof ORLA> = { orla: ORLA, centro: CENTRO };
-const N = CONFIG.cityCells, CS = CONFIG.cellSize, CH = CONFIG.chunkCells;
-export const cellToWorld = (c: number) => (c - N / 2 + 0.5) * CS;
+export interface CityPattern {
+  id: string; name: string; officialSeed: string; description: string;
+  sky: string; fog: string; sun: string; ground: string;
+  pitch: number; parkChance: number; buildingChance: number;
+  palette: number[]; foods: string[];
+  size?: number; // células por lado (padrão 384; História 1.152)
+}
+// Cidades do Modo Livre (escolha no menu, seed nova quando quiser).
+export const PATTERNS: Record<string, CityPattern> = { orla: ORLA, centro: CENTRO };
+// Todos os padrões geráveis, incluindo o mapa fixo da História
+// (build 59), que NÃO entra na escolha de cidade do Livre.
+export const ALL_PATTERNS: Record<string, CityPattern> = { ...PATTERNS, historia: HISTORIA };
+const CS = CONFIG.cellSize, CH = CONFIG.chunkCells;
+export const cellToWorld = (c: number) => (c - CONFIG.cityCells / 2 + 0.5) * CS;
 
 const STREET_SECTION = ['S', 'V', 'V', 'S'];
 const AVENUE_SECTION = ['S', 'V', 'V', 'P', 'V', 'V', 'S'];
@@ -32,18 +44,32 @@ interface RoadLine {
 }
 
 export function generateCity(patternId: string, seed: string): { manifest: CityManifest; chunks: ChunkData[] } {
-  const pat = PATTERNS[patternId] || ORLA;
+  const pat = ALL_PATTERNS[patternId] || ORLA;
+  const N = pat.size ?? 384;
+  const cellToWorld = (c: number) => (c - N / 2 + 0.5) * CS;
+  // StreetNetwork lê o tamanho de CONFIG: gera no tamanho do
+  // padrão e devolve o CONFIG como estava (gerar cidade do Livre
+  // depois de voar na História não pode herdar 1.152).
+  const prevCells = CONFIG.cityCells;
+  setCityCells(N);
   const rng = new Rng(patternId + ':' + seed);
   const cells: string[] = new Array(N * N).fill('C');
   const idx = (x: number, z: number) => z * N + x;
   const pois: PoiData[] = [];
   const pitch = pat.pitch;
 
-  // Base da Orla em faixas: mar -> areia -> calçadão/avenida -> cidade.
-  if (patternId === 'orla') {
+  // Faixas de praia (Orla e Cidade Grande): mar -> areia ->
+  // calçadão/avenida beira-mar -> cidade. Os números da Orla são
+  // os de sempre; a História só estica as faixas.
+  const beach = patternId === 'orla'
+    ? { sea: 48, sand: 64, avenue: 64, verticalFrom: 71, restFrom: 72, wideFrom: 136, pierX: 190 }
+    : patternId === 'historia'
+      ? { sea: 80, sand: 104, avenue: 104, verticalFrom: 111, restFrom: 112, wideFrom: 220, pierX: 576 }
+      : null;
+  if (beach) {
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      if (z < 48) cells[idx(x, z)] = 'M';
-      else if (z < 64) cells[idx(x, z)] = 'A';
+      if (z < beach.sea) cells[idx(x, z)] = 'M';
+      else if (z < beach.sand) cells[idx(x, z)] = 'A';
     }
   }
 
@@ -66,15 +92,13 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     });
   };
 
-  const verticalBands: number[] = [];
-  for (let start = pitch - 4; start < N; start += pitch) verticalBands.push(start);
-  const horizontalBands: number[] = [];
-  for (let start = pitch - 4; start < N; start += pitch) horizontalBands.push(start);
   // Retângulos fixos dos POIs (em células): rotatória e avenida larga
   // nova da Orla não podem cair em cima deles.
   const poiRects: [number, number, number, number][] = patternId === 'orla'
     ? [[164, 72, 20, 8], [68, 100, 16, 16], [224, 72, 20, 12], [196, 164, 24, 24]]
-    : [[168, 168, 16, 16], [52, 52, 16, 16], [264, 264, 20, 16], [264, 72, 24, 20], [96, 288, 16, 12]];
+    : patternId === 'historia'
+      ? HISTORIA_POI_RECTS
+      : [[168, 168, 16, 16], [52, 52, 16, 16], [264, 264, 20, 16], [264, 72, 24, 20], [96, 288, 16, 12]];
 
   // Linhas da grade: todas as bandas viram rua; no Centro, a cada 4
   // bandas a linha vira avenida, que pode ser larga (seção 9) por
@@ -94,28 +118,32 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   };
   let vRoads: RoadLine[];
   let hRoads: RoadLine[];
-  if (patternId === 'orla') {
-    vRoads = makeLines(0, 0, 0);
-    const rest = makeLines(72, 0, 0);
-    const cand = rest.filter(r => r.start >= 136 &&
+  if (beach) {
+    // Cidade Grande ganha avenidas a cada 4 bandas nos dois eixos
+    // (cidade grande sem avenida vira labirinto de rua comum); a
+    // Orla mantém a grade de ruas de sempre.
+    const avenueEvery = patternId === 'historia' ? 4 : 0;
+    vRoads = makeLines(0, avenueEvery, 0.5);
+    const rest = makeLines(beach.restFrom, avenueEvery, 0.5);
+    const cand = rest.filter(r => r.start >= beach.wideFrom &&
       r.start + AVENUE_WIDE_SECTION.length <= N &&
       !poiRects.some(([, pz, , pd]) => r.start - 5 < pz + pd && r.start + 14 > pz));
     if (cand.length) {
       const pick = rng.pick(cand);
       rest[rest.indexOf(pick)] = { ...pick, kind: 'avenue', wide: true };
     }
-    hRoads = [{ start: 64, kind: 'avenue' as const }, ...rest];
+    hRoads = [{ start: beach.avenue, kind: 'avenue' as const }, ...rest];
   } else {
     vRoads = makeLines(0, 4, 0.55);
     hRoads = makeLines(0, 4, 0.55);
   }
   const paintLine = (r: RoadLine, vertical: boolean) => {
-    const section = !vertical && r.start === 64 ? BEACH_AVENUE_SECTION
+    const section = !vertical && beach && r.start === beach.avenue ? BEACH_AVENUE_SECTION
       : r.kind === 'avenue' ? (r.wide ? AVENUE_WIDE_SECTION : AVENUE_SECTION) : STREET_SECTION;
-    if (vertical) paintVertical(r.start, section, patternId === 'orla' ? 71 : 0, N - 1);
+    if (vertical) paintVertical(r.start, section, beach ? beach.verticalFrom : 0, N - 1);
     else paintHorizontal(r.start, section, 0, N - 1);
   };
-  if (patternId === 'orla') {
+  if (beach) {
     // Avenida beira-mar com calçadão; ruas verticais nascem nela (T) e
     // ruas horizontais só ao sul dela.
     for (const r of hRoads) paintLine(r, false);
@@ -143,22 +171,28 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     if (type) cells[idx(x, z)] = type;
   }
 
-  // T da Orla: boca da rua vertical na avenida beira-mar — zebra
+  // T da beira-mar: boca da rua vertical na avenida — zebra
   // atravessando a avenida alinhada com as calçadas da rua e zebra
   // atravessando a rua alinhada com a calçada sul da avenida.
-  if (patternId === 'orla') {
-    for (const start of verticalBands) {
-      for (const x of [start, start + 3])
-        for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'X';
-      for (const x of [start + 1, start + 2]) {
-        for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'V';
-        cells[idx(x, 71)] = 'X';
+  if (beach) {
+    for (const road of vRoads) {
+      const start = road.start;
+      const width = road.kind === 'avenue'
+        ? (road.wide ? AVENUE_WIDE_SECTION.length : AVENUE_SECTION.length)
+        : STREET_SECTION.length;
+      for (const x of [start, start + width - 1])
+        for (let z = beach.avenue + 2; z <= beach.avenue + 6; z++)
+          if (x < N) cells[idx(x, z)] = 'X';
+      for (let x = start + 1; x < start + width - 1; x++) {
+        if (x >= N) continue;
+        for (let z = beach.avenue + 2; z <= beach.avenue + 6; z++) cells[idx(x, z)] = 'V';
+        cells[idx(x, beach.verticalFrom)] = 'X';
       }
     }
     // Acesso à praia no meio do quarteirão, entre os T.
     for (let x = 14; x < N; x += pitch) {
-      if (Math.abs(x - 190) < 6) continue; // píer já tem o T dele
-      for (let z = 66; z <= 70; z++) cells[idx(x, z)] = 'X';
+      if (Math.abs(x - beach.pierX) < 6) continue; // píer já tem o T dele
+      for (let z = beach.avenue + 2; z <= beach.avenue + 6; z++) cells[idx(x, z)] = 'X';
     }
   }
 
@@ -176,7 +210,33 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     for (let x = cx; x < cx + w; x++) if (cells[idx(x, midZ)] === 'P') cells[idx(x, midZ)] = 'S';
     for (let z = cz; z < cz + d; z++) if (cells[idx(midX, z)] === 'P') cells[idx(midX, z)] = 'S';
   };
-  if (patternId === 'orla') {
+  if (patternId === 'historia') {
+    // Cidade Grande (build 59): lugares autorais do mapa fixo.
+    // Os historia-* são os pontos reservados pras próximas etapas
+    // (ninho, parceiro, missões) — marcados, sem mecânica ainda.
+    // Píer central: deck I sobre mar e areia, ponta alargada.
+    for (let z = 28; z < 104; z++) for (let x = 575; x <= 577; x++) cells[idx(x, z)] = 'I';
+    for (let z = 20; z < 32; z++) for (let x = 573; x <= 579; x++) cells[idx(x, z)] = 'I';
+    pois.push({ kind: 'pier', name: 'Píer da Cidade Grande', x: cellToWorld(576), z: cellToWorld(30) });
+    stamp(448, 116, 20, 10, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(458), z: cellToWorld(121) });
+    stamp(704, 116, 18, 12, 'E', { kind: 'feira', name: 'Feira da orla', x: cellToWorld(713), z: cellToWorld(122) });
+    stamp(196, 480, 20, 16, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(206), z: cellToWorld(488) });
+    pois.push({ kind: 'historia-missao', name: 'Missões do Mercadão (reservado)', x: cellToWorld(212), z: cellToWorld(492) });
+    stamp(532, 532, 20, 20, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação central', x: cellToWorld(542), z: cellToWorld(542) });
+    pois.push({ kind: 'historia-missao', name: 'Quadro de missões (reservado)', x: cellToWorld(548), z: cellToWorld(548) });
+    stamp(876, 980, 20, 14, 'E', { kind: 'feira', name: 'Feira do sul', x: cellToWorld(886), z: cellToWorld(987) });
+    pois.push({ kind: 'historia-missao', name: 'Missões da feira (reservado)', x: cellToWorld(892), z: cellToWorld(991) });
+    stampPark(932, 220, 40, 36, { kind: 'parque', name: 'Parque do leste', x: cellToWorld(952), z: cellToWorld(238) });
+    stampPark(140, 640, 24, 24, { kind: 'praca', name: 'Praça do oeste', x: cellToWorld(152), z: cellToWorld(652) });
+    stampPark(224, 932, 36, 36, { kind: 'parque', name: 'Parque do sudoeste', x: cellToWorld(242), z: cellToWorld(950) });
+    // Parque do Ninho: o parque enorme do sul, casa futura do
+    // ninho e do parceiro. As ruas cruzam o parque (quatro
+    // quadrantes); o ninho fica no quadrante noroeste.
+    stampPark(516, 852, 64, 64, { kind: 'parque', name: 'Parque do Ninho', x: cellToWorld(548), z: cellToWorld(884) });
+    pois.push({ kind: 'historia-ninho', name: 'Ninho (reservado)', x: cellToWorld(544), z: cellToWorld(880) });
+    pois.push({ kind: 'historia-parceiro', name: 'Parceiro (reservado)', x: cellToWorld(570), z: cellToWorld(858) });
+    pois.push({ kind: 'historia-missao', name: 'Farol (reservado)', x: cellToWorld(1090), z: cellToWorld(96) });
+  } else if (patternId === 'orla') {
     // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
     for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
     for (let z = 16; z < 24; z++) for (let x = 188; x <= 192; x++) cells[idx(x, z)] = 'I';
@@ -225,14 +285,14 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     if (v.kind !== 'street' || h.kind !== 'street') continue;
     const vx = v.start + 1, hz = h.start + 1;
     if (vx - 6 < 2 || hz - 6 < 2 || vx + 7 > N - 3 || hz + 7 > N - 3) continue;
-    if (patternId === 'orla' && hz < 95) continue; // longe da beira-mar e do píer
+    if (beach && hz < beach.avenue + 31) continue; // longe da beira-mar e do píer
     const rect: [number, number, number, number] = [vx - 7, hz - 7, 16, 16];
     if (poiRects.some(([px, pz, pw, pd]) =>
       rect[0] < px + pw + 2 && rect[0] + rect[2] > px - 2 &&
       rect[1] < pz + pd + 2 && rect[1] + rect[3] > pz - 2)) continue;
     rbCands.push({ vx, hz });
   }
-  const rbCount = Math.min(rng.int(1, 2), rbCands.length);
+  const rbCount = Math.min(patternId === 'historia' ? rng.int(6, 9) : rng.int(1, 2), rbCands.length);
   for (let i = 0; i < rbCount; i++) {
     const free = rbCands.filter(p => !rbRects.some(([rx, rz, rw, rh]) =>
       Math.abs((rx + rw / 2) - (p.vx + 1)) < 44 && Math.abs((rz + rh / 2) - (p.hz + 1)) < 44));
@@ -305,6 +365,14 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const heightAt = (x: number, z: number) => {
     let base: number;
     if (patternId === 'orla') base = Math.max(9, 62 - Math.max(0, z - 72) * 0.22);
+    else if (patternId === 'historia') {
+      // Centro alto no meio, frente de praia alta ao norte e
+      // bairros baixos nas bordas: dá pra ler a cidade de longe.
+      const dCenter = Math.hypot(x - 576, z - 560);
+      const downtown = Math.max(14, 88 - dCenter * 0.11);
+      const beachfront = z >= 112 && z < 260 ? Math.max(16, 58 - (z - 112) * 0.25) : 0;
+      base = Math.max(downtown, beachfront, 13);
+    }
     else { const d = Math.hypot(x - N / 2, z - N / 2); base = Math.max(14, 78 - d * 0.27); }
     return Math.round(base * rng.range(0.55, 1.25));
   };
@@ -508,7 +576,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
 
   const spawn = patternId === 'orla'
     ? { x: cellToWorld(190), y: 44, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade
-    : { x: cellToWorld(190), y: 58, z: cellToWorld(240), heading: Math.PI };
+    : patternId === 'historia'
+      ? { x: cellToWorld(576), y: 64, z: cellToWorld(964), heading: Math.PI } // sul do Parque do Ninho, rumo ao centro e à orla
+      : { x: cellToWorld(190), y: 58, z: cellToWorld(240), heading: Math.PI };
   const manifest: CityManifest = {
     schemaVersion: CITY_SCHEMA_VERSION,
     legend: { ...CELL_LEGEND },
@@ -517,8 +587,18 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     cells: grid, pois,
     sky: pat.sky, fog: pat.fog, sun: pat.sun, ground: pat.ground,
   };
+  setCityCells(prevCells);
   return { manifest, chunks };
 }
+
+// Retângulos dos lugares autorais da Cidade Grande (células):
+// rotatória sorteada não pode cair em cima deles.
+const HISTORIA_POI_RECTS: [number, number, number, number][] = [
+  [570, 16, 14, 92], [448, 116, 20, 10], [704, 116, 18, 12],
+  [196, 480, 20, 16], [532, 532, 20, 20], [876, 980, 20, 14],
+  [932, 220, 40, 36], [140, 640, 24, 24], [224, 932, 36, 36],
+  [516, 852, 64, 64],
+];
 
 // Prop sólido só no tipo permitido; nada sólido em V/X/M/C.
 const PROP_CELLS: Record<string, string> = {
@@ -533,6 +613,17 @@ const PROP_CELLS: Record<string, string> = {
 };
 
 export function validateCity(manifest: CityManifest, chunks: ChunkData[]): string[] {
+  const N = manifest.size;
+  const prevCells = CONFIG.cityCells;
+  setCityCells(N);
+  try {
+    return validateCityInner(manifest, chunks, N);
+  } finally {
+    setCityCells(prevCells);
+  }
+}
+
+function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: number): string[] {
   const errors: string[] = [];
   if (manifest.schemaVersion !== CITY_SCHEMA_VERSION)
     errors.push(`schemaVersion ${manifest.schemaVersion} != ${CITY_SCHEMA_VERSION}`);

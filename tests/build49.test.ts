@@ -99,10 +99,11 @@ describe('copa de árvore sem colisão (build 49)', () => {
 });
 
 describe('menu inicial, cena, tutorial e pausa (build 49)', () => {
-  test('menu abre na tela inicial com Jogar e Modelos', () => {
+  test('menu abre na tela inicial com os dois modos e Modelos', () => {
     const menu = src('src/ui/menu.ts');
     expect(menu).toContain('id="menu-home"');
-    expect(menu).toContain('id="btn-play">Jogar');
+    expect(menu).toContain('id="btn-mode-livre"');
+    expect(menu).toContain('id="btn-mode-historia"');
     expect(menu).toContain('id="btn-models"');
     expect(menu).toContain('Modelos');
     expect(menu).toContain("screen: 'home' | 'select' = 'home'");

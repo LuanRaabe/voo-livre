@@ -6,6 +6,7 @@
 // completo (ui/mapView.ts) centrado nele, com arrastar e zoom.
 import { CELL_COLORS } from './materials';
 import type { CityManifest } from './cityTypes';
+import { isStoryReservedKind } from '../core/modes';
 
 // Metros do centro até a borda do minimapa em jogo (~320 m de diâmetro).
 export const MINIMAP_VIEW_RADIUS = 160;
@@ -14,17 +15,46 @@ export const MAP_ZOOM_MIN = 0.55;
 export const MAP_ZOOM_MAX = 12;
 
 const baseCache = new WeakMap<CityManifest, HTMLCanvasElement>();
+
+// Pinta o grid inteiro (1 px por célula) via ImageData. Build 59:
+// na Cidade Grande são 1.327.104 células — fillRect por célula
+// travava a abertura do mapa por segundos; o buffer de pixels
+// faz o mesmo em milissegundos.
+export function paintCellGrid(
+  canvas: HTMLCanvasElement, manifest: CityManifest,
+  colors: Record<string, string>, fallback = '#999999',
+): void {
+  const N = manifest.size;
+  canvas.width = N; canvas.height = N;
+  const g = canvas.getContext('2d')!;
+  const img = g.createImageData(N, N);
+  const data = img.data;
+  const rgb = new Map<string, [number, number, number]>();
+  const parse = (hex: string): [number, number, number] => {
+    let v = rgb.get(hex);
+    if (!v) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      v = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      rgb.set(hex, v);
+    }
+    return v;
+  };
+  const byChar = new Map<string, [number, number, number]>();
+  for (let i = 0; i < N * N; i++) {
+    const char = manifest.cells[i];
+    let c = byChar.get(char);
+    if (!c) { c = parse(colors[char] || fallback); byChar.set(char, c); }
+    const o = i * 4;
+    data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}
+
 export function baseMap(manifest: CityManifest): HTMLCanvasElement {
   let base = baseCache.get(manifest);
   if (base) return base;
-  const N = manifest.size;
   base = document.createElement('canvas');
-  base.width = N; base.height = N;
-  const g = base.getContext('2d')!;
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    g.fillStyle = CELL_COLORS[manifest.cells[z * N + x]] || '#999';
-    g.fillRect(x, z, 1, 1);
-  }
+  paintCellGrid(base, manifest, CELL_COLORS);
   baseCache.set(manifest, base);
   return base;
 }
@@ -116,7 +146,6 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
   g.drawImage(baseMap(manifest), w.sx, w.sy, w.sw, w.sh, w.dx, w.dy, w.dw, w.dh);
   g.restore();
 
-  g.fillStyle = '#e63946';
   g.strokeStyle = '#fff';
   g.lineWidth = 1.5;
   const c = Math.cos(player.heading), s = Math.sin(player.heading);
@@ -125,7 +154,11 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
     const px = half + scale * (-c * ddx + s * ddz);
     const py = half + scale * (-s * ddx - c * ddz);
     if (Math.hypot(px - half, py - half) > half - 5) continue;
-    g.beginPath(); g.arc(px, py, Math.max(2.2, size * 0.017), 0, Math.PI * 2);
+    // Lugares reservados da História (build 59): dourados e maiores.
+    const reserved = isStoryReservedKind(poi.kind);
+    g.fillStyle = reserved ? '#ffd23f' : '#e63946';
+    g.beginPath();
+    g.arc(px, py, Math.max(2.2, size * (reserved ? 0.026 : 0.017)), 0, Math.PI * 2);
     g.fill(); g.stroke();
   }
 
@@ -147,10 +180,12 @@ export function drawMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, p
   const N = manifest.size, s = canvas.width / N;
   g.imageSmoothingEnabled = true;
   g.drawImage(baseMap(manifest), 0, 0, canvas.width, canvas.height);
-  g.fillStyle = '#e63946';
   for (const poi of manifest.pois) {
     const px = (poi.x / manifest.cellSize + N / 2) * s, pz = (poi.z / manifest.cellSize + N / 2) * s;
-    g.beginPath(); g.arc(px, pz, Math.max(2, s * 6), 0, Math.PI * 2); g.fill();
+    const reserved = isStoryReservedKind(poi.kind);
+    g.fillStyle = reserved ? '#ffd23f' : '#e63946';
+    g.beginPath(); g.arc(px, pz, Math.max(2, s * (reserved ? 10 : 6)), 0, Math.PI * 2); g.fill();
+    if (reserved) { g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke(); }
   }
   if (player) {
     const px = (player.x / manifest.cellSize + N / 2) * s, pz = (player.z / manifest.cellSize + N / 2) * s;

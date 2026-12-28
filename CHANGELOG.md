@@ -12,6 +12,24 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.30.1] - 2026-12-28
+
+**Build 69 — catálogo do debug reorganizado (patch).** A lista de
+modelos do menu de debug sai da ordem de chegada dos assets e
+entra em grupos por assunto: **Personagens** (pombo, corvo,
+gaivota, galinha, dragãozinho, pedestre e olhos das aves),
+**História** (correio dos pombos, carta, Dona Cida e neto — os
+dois últimos ganham entrada própria, no modelo do pedestre com a
+roupa, a escala e o clip que usam no mundo), **Cidade e props**
+(prédio, barraca, guarda-sol, banco, poste, lixeira, píer,
+guarda-corpo e carro), **Natureza** (árvore, palmeira e
+arbusto), **Comidas**, **Cena e efeitos** (nuvem e cocô) e
+**LODs** por último, com todas as versões leves juntas. A busca
+da lista passa a casar nome, grupo e id ignorando acento
+("historia" acha o grupo inteiro, "arvore" acha a Árvore) e
+cabeçalho de grupo sem modelo visível some junto, na lista e no
+select do celular.
+
 ## [1.30.0] - 2026-12-28
 
 **Build 68 — assets da história: correio, carta, personagens e
@@ -532,7 +550,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.1...HEAD
+[1.30.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.1
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
 [1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0

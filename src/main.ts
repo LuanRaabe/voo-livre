@@ -31,7 +31,7 @@ import {
 import { createIdleState, stepIdle, forceSleep } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
 import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCity, parseCityKey } from './world/cityLoader';
-import { createLightingAndSky, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
+import { createLightingAndSky, createHeroEnvironment, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
 import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
 import { setupOrbitControls } from './camera/orbitControls';
@@ -59,7 +59,7 @@ import { registerServiceWorker } from './ui/pwa';
 import { canPeckCell, rollWorm, peckPoseAmount, PECK_DURATION, PECK_COOLDOWN, WORM_SCORE, WORM_HUNGER } from './gameplay/peck';
 import { TouchControls } from './ui/touchControls';
 import {
-  preloadAssets, assetsError, ASSET_NAMES, assetLoaded,
+  preloadAssets, assetsError, ASSET_NAMES, assetLoaded, setWindTime,
   instancedAssetMesh, finishInstanced,
 } from './assets/glbAssets';
 
@@ -79,6 +79,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+// Environment leve pros heróis PBR (build 65), intensidade baixa
+// pra não lavar a paleta fofa.
+try {
+  scene.environment = createHeroEnvironment(renderer);
+  scene.environmentIntensity = 0.3;
+} catch (err) { console.warn('environment falhou', err); }
 scene.background = new THREE.Color('#8fd3f4');
 scene.fog = new THREE.Fog(new THREE.Color('#bfe6f7'), CONFIG.fogNear, CONFIG.fogFar);
 // near 0,3 / far 1400 (build 15): 0,1/2400 destruía a precisão
@@ -111,7 +117,11 @@ const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
 const farCity = new FarCity(scene);
 const effects = new BirdEffects(scene);
 
-const assetsReady = preloadAssets().then(() => {
+const assetsReady = preloadAssets((done, total) => {
+  const el = document.getElementById('assets-progress');
+  if (el) el.textContent = done < total
+    ? `Carregando modelos… ${done}/${total}` : '';
+}).then(() => {
   bots = new Bots(10); scene.add(bots.group);
   clouds.build();
   // Debug pode ter sido selecionado antes do preload: troca o
@@ -1125,6 +1135,7 @@ function render(dt: number, alpha = 1) {
   }
   envTime += dt;
   mats.setTime(envTime);
+  setWindTime(envTime);
   clouds.update(envTime);
   skyDome.position.copy(camera.position);
 

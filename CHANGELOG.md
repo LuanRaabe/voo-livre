@@ -12,6 +12,9 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 65 — vento nas copas, environment leve e progresso de boot (skills) (v1.27.0, minor).** Terceira das PRs temáticas das melhorias do relatório 3D das skills: vida, luz e boot. **Vento nas copas** (skills de shaders/game-feel): árvore e palmeira instanciadas balançam por shader no material de variante — fase pela posição da instância, amplitude crescendo com a altura do vértice (tronco fica, copa mexe ±14 cm), um uniform de tempo compartilhado atualizado 1× por frame; a sombra segue estática, diferença imperceptível nessa amplitude. **Environment leve pros heróis** (skills de iluminação/materiais): PMREM gerado de uma ceninha própria (céu, chão quente, sol) sem addon novo no bundle, `scene.environmentIntensity = 0,3` pra pintura do carro e pena das aves lerem de perto sem lavar a paleta; quando os props virarem Lambert (PR skills 1/3), o custo fica só nos heróis. **Progresso real de boot** (skill de loaders): o preload conta cada GLB que assenta e o menu mostra "Carregando modelos… n/37" no primeiro acesso, sumindo ao terminar — antes o menu aparecia sem sinal de que os modelos ainda estavam chegando. Fora de propósito: upgrade do three (r170→r188) e BatchedMesh/carroceria instanciada, que o relatório manda só depois de medir draw calls no aparelho.
+
+
 ## [1.26.0] - 2026-12-28
 
 **Build 62 — combo de acertos (minor: funcionalidade nova).** Pedido do
@@ -329,6 +332,7 @@ build 50 é a `v1.17.0`.
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
+| 65 | minor | v1.27.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
 
 ## [0.1.0] - 2026-12-27
 

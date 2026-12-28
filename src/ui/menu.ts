@@ -62,6 +62,7 @@ export class Menu {
             <button id="btn-delete-save" title="Apaga o save deste navegador depois de confirmar">Apagar save</button>
             <input id="import-save-file" type="file" accept=".json,application/json" hidden>
           </div>
+          <p id="assets-progress" class="menu-save" role="status"></p>
           <p class="menu-save">Recorde, refeições e acertos ficam salvos neste navegador.</p>
           <p id="save-status" class="menu-save" role="status"></p>
           <section id="flight-summary" style="display:none" aria-label="Resumo do último voo">

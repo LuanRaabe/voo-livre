@@ -12,6 +12,17 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.27.0] - 2026-12-28
+
+**Build 63 — comida próxima no minimapa e no mapa completo (minor:
+funcionalidade nova).** Pedido do Kanban: a comida que o radar aponta
+agora aparece também no minimapa em jogo e no mapa completo. As duas
+telas usam a mesma lista do radar (`food.nearest` com
+`FOOD_RADAR_COUNT = 5`, raio `foodRadarRange`), com a mesma cor por
+tipo (`foodCssColor` em `src/gameplay/food.ts`). No minimapa girado os
+pontos acompanham o rumo do pássaro e somem fora do círculo visível;
+no mapa completo ficam na projeção norte pra cima, junto dos POIs.
+
 ## [1.26.0] - 2026-12-28
 
 **Build 62 — combo de acertos (minor: funcionalidade nova).** Pedido do
@@ -329,6 +340,7 @@ build 50 é a `v1.17.0`.
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
+| 63 | minor | v1.27.0 | Comida próxima no minimapa e no mapa completo |
 
 ## [0.1.0] - 2026-12-27
 
@@ -405,7 +417,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.26.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.27.0...HEAD
+[1.27.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.0
 [1.26.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.26.0
 [1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1
 [1.25.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.0

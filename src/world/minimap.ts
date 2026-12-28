@@ -6,6 +6,7 @@
 // completo (ui/mapView.ts) centrado nele, com arrastar e zoom.
 import { CELL_COLORS } from './materials';
 import type { CityManifest } from './cityTypes';
+import { foodCssColor } from '../gameplay/food';
 
 // Metros do centro até a borda do minimapa em jogo (~320 m de diâmetro).
 export const MINIMAP_VIEW_RADIUS = 160;
@@ -30,6 +31,30 @@ export function baseMap(manifest: CityManifest): HTMLCanvasElement {
 }
 
 export interface MapPlayer { x: number; z: number; heading: number; }
+export interface MapFood { kind: string; x: number; z: number; }
+
+// Comida próxima no minimapa girado: projeta pelo mesmo referencial do
+// pássaro e descarta o que fica fora do círculo visível.
+export function minimapFoodPoints(
+  player: MapPlayer, foods: readonly MapFood[], pxPerMeter: number,
+  centerPx: number, margin = 5,
+): Array<{ x: number; y: number; kind: string }> {
+  const out: Array<{ x: number; y: number; kind: string }> = [];
+  for (const f of foods) {
+    const p = minimapProject(player.x, player.z, player.heading, f.x, f.z, pxPerMeter, centerPx);
+    if (Math.hypot(p.x - centerPx, p.y - centerPx) > centerPx - margin) continue;
+    out.push({ ...p, kind: f.kind });
+  }
+  return out;
+}
+
+// Mapa completo (norte pra cima): mundo -> pixel da tela.
+export function mapProject(
+  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
+  wx: number, wz: number,
+): { x: number; y: number } {
+  return { x: screenW / 2 + (wx - centerX) * scale, y: screenH / 2 + (wz - centerZ) * scale };
+}
 
 // Coordenadas do minimapa girado: centro no pássaro e a frente dele
 // (avanço = (sin heading, cos heading)) sempre apontando pra cima.
@@ -92,7 +117,7 @@ const ctxCache = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
 // Desenhado a cada frame do render (build 47), com a mesma posição
 // interpolada do pássaro/câmera — custo é um blit recortado de
 // ~278x278 px do mapa pré-renderizado, sem throttle.
-export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, player: MapPlayer) {
+export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, player: MapPlayer, foods: readonly MapFood[] = []) {
   let g = ctxCache.get(canvas);
   if (!g) {
     g = canvas.getContext('2d') ?? undefined;
@@ -115,6 +140,15 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
   g.imageSmoothingEnabled = true;
   g.drawImage(baseMap(manifest), w.sx, w.sy, w.sw, w.sh, w.dx, w.dy, w.dw, w.dh);
   g.restore();
+
+  // Comida próxima (build 63): mesmos pontos do radar, cor por tipo.
+  const foodRadius = Math.max(1.8, size * 0.014);
+  g.strokeStyle = '#fff';
+  g.lineWidth = 1;
+  for (const f of minimapFoodPoints(player, foods, scale, half)) {
+    g.beginPath(); g.arc(f.x, f.y, foodRadius, 0, Math.PI * 2);
+    g.fillStyle = foodCssColor(f.kind); g.fill(); g.stroke();
+  }
 
   g.fillStyle = '#e63946';
   g.strokeStyle = '#fff';

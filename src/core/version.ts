@@ -11,7 +11,8 @@
 // (v1.25.0) é a caixa-d'água sempre redonda e o acesso ao teto com colisão.
 // A build 61 (v1.25.1) são os bots determinísticos pela seed.
 // A build 62 (v1.26.0) é o combo de acertos (multiplicador em acertos seguidos).
-export const VERSION = '1.26.0';
-export const BUILD_NUMBER = 62;
+// A build 63 (v1.27.0) é a comida próxima no minimapa e no mapa completo.
+export const VERSION = '1.27.0';
+export const BUILD_NUMBER = 63;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -3,9 +3,10 @@
 // indicando o rumo. O jogo pausa enquanto o mapa está aberto.
 import type { CityManifest } from '../world/cityTypes';
 import {
-  baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, MAP_ZOOM_MIN, MAP_ZOOM_MAX,
-  type MapPlayer,
+  baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject,
+  MAP_ZOOM_MIN, MAP_ZOOM_MAX, type MapFood, type MapPlayer,
 } from '../world/minimap';
+import { foodCssColor } from '../gameplay/food';
 
 export class MapView {
   el: HTMLElement;
@@ -13,6 +14,7 @@ export class MapView {
   private g: CanvasRenderingContext2D;
   private titleEl: HTMLElement;
   private manifest: CityManifest | null = null;
+  private foods: MapFood[] = [];
   private player: MapPlayer = { x: 0, z: 0, heading: 0 };
   private centerX = 0;
   private centerZ = 0;
@@ -78,9 +80,10 @@ export class MapView {
     window.addEventListener('resize', () => { if (this.isOpen) { this.resize(); this.draw(); } });
   }
 
-  open(manifest: CityManifest, player: MapPlayer) {
+  open(manifest: CityManifest, player: MapPlayer, foods: readonly MapFood[] = []) {
     this.manifest = manifest;
     this.player = { ...player };
+    this.foods = foods.map(f => ({ ...f }));
     this.centerX = player.x; this.centerZ = player.z;
     this.zoom = 1;
     this.titleEl.textContent = `${manifest.name} · seed ${manifest.seed}`;
@@ -112,6 +115,7 @@ export class MapView {
       open: this.isOpen, centerX: this.centerX, centerZ: this.centerZ,
       playerX: this.player.x, playerZ: this.player.z,
       zoom: this.zoom, scale: this.scale(), minZoom: MAP_ZOOM_MIN, maxZoom: MAP_ZOOM_MAX,
+      foodCount: this.foods.length,
     };
   }
 
@@ -168,6 +172,15 @@ export class MapView {
     g.imageSmoothingEnabled = false;
     g.drawImage(baseMap(manifest), toX(-world / 2), toY(-world / 2), world * scale, world * scale);
     g.imageSmoothingEnabled = true;
+
+    // Comida próxima (build 63): mesmos pontos do radar, cor por tipo.
+    for (const f of this.foods) {
+      const p = mapProject(this.centerX, this.centerZ, scale, this.w, this.h, f.x, f.z);
+      if (p.x < -20 || p.x > this.w + 20 || p.y < -20 || p.y > this.h + 20) continue;
+      g.beginPath(); g.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      g.fillStyle = foodCssColor(f.kind); g.fill();
+      g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke();
+    }
 
     // POIs: ponto vermelho + nome quando dá pra ler.
     const showLabels = scale >= 0.2;

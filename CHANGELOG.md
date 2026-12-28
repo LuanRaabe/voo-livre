@@ -12,6 +12,19 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.26.0] - 2026-12-28
+
+**Build 62 — combo de acertos (minor: funcionalidade nova).** Pedido do
+Kanban: acertar cocô em sequência agora multiplica os pontos, até 4×.
+O 1º acerto vale 1×, o 2º em até 6 s vale 2×, o 3º vale 3× e do 4º em
+diante 4×; a janela de 6 s recomeça a cada acerto e, se passar do
+tempo, a sequência volta ao 1×. O HUD ganha o aviso "Combo xN"
+enquanto a sequência está viva, e o toast do acerto mostra o
+multiplicador e os pontos totais. A regra fica em
+`src/gameplay/combo.ts` (funções puras `registerPoopHit`,
+`comboMultiplier`, `comboActive` e `comboLabel`), usada pelo `main.ts`
+no `onPoopHit` e no HUD; recorde e contadores continuam iguais.
+
 ## [1.25.1] - 2026-12-28
 
 **Build 61 — bots determinísticos pela seed (patch: correção de
@@ -315,6 +328,7 @@ build 50 é a `v1.17.0`.
 | 59 | minor | v1.24.0 | Fila com espaçamento mais natural (folga de parada por carro) |
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
+| 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -391,7 +405,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.25.1...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.26.0...HEAD
+[1.26.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.26.0
 [1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1
 [1.25.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.0
 [1.24.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.24.0

@@ -241,9 +241,11 @@ export class MapView {
     for (const f of this.foods) {
       const p = mapProject(this.centerX, this.centerZ, scale, this.w, this.h, f.x, f.z);
       if (p.x < -20 || p.x > this.w + 20 || p.y < -20 || p.y > this.h + 20) continue;
-      g.beginPath(); g.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      // Contorno escuro (build 69): comida clara como pipoca sumia
+      // no fundo claro do mapa com o contorno branco antigo.
+      g.beginPath(); g.arc(p.x, p.y, 5, 0, Math.PI * 2);
       g.fillStyle = foodCssColor(f.kind); g.fill();
-      g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke();
+      g.lineWidth = 2.2; g.strokeStyle = '#173042'; g.stroke();
     }
 
     // POIs: ponto vermelho + nome quando dá pra ler.
@@ -257,14 +259,16 @@ export class MapView {
       // maiores e com nome mesmo com a cidade inteira na tela —
       // no mapa de 9,2 km os outros rótulos só aparecem no zoom.
       const reserved = isStoryReservedKind(poi.kind);
-      g.beginPath(); g.arc(x, y, reserved ? 7 : 4.5, 0, Math.PI * 2);
+      g.beginPath(); g.arc(x, y, reserved ? 7.5 : 5, 0, Math.PI * 2);
       g.fillStyle = reserved ? '#ffd23f' : '#e63946'; g.fill();
-      g.lineWidth = 2; g.strokeStyle = reserved ? '#173042' : '#fff'; g.stroke();
+      // Contorno escuro em todos os POIs (build 69): o branco sumia
+      // sobre telhados e ruas claras do mapa.
+      g.lineWidth = 2.2; g.strokeStyle = '#173042'; g.stroke();
       if (showLabels || reserved) {
         // Reservado rotula um pouco acima pra não colidir com o
         // nome do lugar comum vizinho (Mercadão × missões dele).
         const ly = reserved ? y - 11 : y;
-        g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)';
+        g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)';
         g.strokeText(poi.name, x + 10, ly);
         g.fillStyle = '#173042'; g.fillText(poi.name, x + 10, ly);
       }

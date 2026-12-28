@@ -29,6 +29,11 @@ mantendo o rumo (`minimapPinPoint`). As contas puras ficam em
 `src/world/minimap.ts` (`mapUnproject`, `pinDistance`,
 `pinRelativeBearing`, `minimapPinPoint`), a interação em
 `src/ui/mapView.ts` e o chip em `src/ui/hud.ts`.
+Na mesma build, a pedido do Luan, os marcadores do mapa (comida e POIs,
+no mapa completo, no minimapa e no preview) ganharam contorno escuro
+(`#173042`) em vez do branco, que sumia sobre telhados e ruas claras,
+e ficaram um pouco maiores; o alfinete do minimapa também usa contorno
+escuro. A comida clara (pipoca) agora se destaca no fundo do mapa.
 
 ## [1.30.0] - 2026-12-28
 

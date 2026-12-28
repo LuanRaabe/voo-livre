@@ -226,16 +226,17 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
   g.restore();
 
   // Comida próxima (build 66): mesmos pontos do radar, cor por tipo.
-  const foodRadius = Math.max(1.8, size * 0.014);
-  g.strokeStyle = '#fff';
-  g.lineWidth = 1;
+  // Contorno escuro (build 69): marcadores claros sumiam no fundo claro.
+  const foodRadius = Math.max(2.2, size * 0.016);
+  g.strokeStyle = '#173042';
+  g.lineWidth = 1.5;
   for (const f of minimapFoodPoints(player, foods, scale, half)) {
     g.beginPath(); g.arc(f.x, f.y, foodRadius, 0, Math.PI * 2);
     g.fillStyle = foodCssColor(f.kind); g.fill(); g.stroke();
   }
 
-  g.strokeStyle = '#fff';
-  g.lineWidth = 1.5;
+  g.strokeStyle = '#173042';
+  g.lineWidth = 1.8;
   const c = Math.cos(player.heading), s = Math.sin(player.heading);
   for (const poi of manifest.pois) {
     const ddx = poi.x - player.x, ddz = poi.z - player.z;
@@ -279,7 +280,7 @@ export function drawMinimapPin(canvas: HTMLCanvasElement, player: MapPlayer, pin
   g.translate(p.x, p.y);
   g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
   g.fillStyle = PIN_COLOR; g.fill();
-  g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke();
+  g.lineWidth = 1.8; g.strokeStyle = '#173042'; g.stroke();
   g.beginPath(); g.arc(0, 0, r * 0.38, 0, Math.PI * 2);
   g.fillStyle = '#fff'; g.fill();
   g.restore();
@@ -296,7 +297,8 @@ export function drawMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, p
     const reserved = isStoryReservedKind(poi.kind);
     g.fillStyle = reserved ? '#ffd23f' : '#e63946';
     g.beginPath(); g.arc(px, pz, Math.max(2, s * (reserved ? 10 : 6)), 0, Math.PI * 2); g.fill();
-    if (reserved) { g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke(); }
+    // Contorno escuro em todos os POIs (build 69) para ler no fundo claro.
+    g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke();
   }
   if (player) {
     const px = (player.x / manifest.cellSize + N / 2) * s, pz = (player.z / manifest.cellSize + N / 2) * s;

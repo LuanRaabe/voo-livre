@@ -104,6 +104,23 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(css).toContain('#hud-pin.show { display: flex; }');
   });
 
+  test('marcadores do mapa usam contorno escuro para não sumir no fundo claro', () => {
+    const mapView = src('src/ui/mapView.ts');
+    // Comida e POIs do mapa completo: contorno escuro, sem contorno branco.
+    expect(mapView).toContain("g.lineWidth = 2.2; g.strokeStyle = '#173042'; g.stroke();");
+    expect(mapView).not.toContain("g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke();");
+    expect(mapView).not.toContain("g.lineWidth = 2; g.strokeStyle = reserved ? '#173042' : '#fff'; g.stroke();");
+
+    const minimap = src('src/world/minimap.ts');
+    expect(minimap).toContain("g.strokeStyle = '#173042';\n  g.lineWidth = 1.5;");
+    expect(minimap).toContain("g.strokeStyle = '#173042';\n  g.lineWidth = 1.8;");
+    // O alfinete do minimapa trocou o contorno branco por escuro.
+    expect(minimap).toContain("g.lineWidth = 1.8; g.strokeStyle = '#173042'; g.stroke();");
+    // Preview do menu: todos os POIs com contorno escuro, não só os reservados.
+    expect(minimap).toContain("g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke();");
+    expect(minimap).not.toContain('if (reserved) { g.lineWidth = 1.2; g.strokeStyle = \'#173042\'; g.stroke(); }');
+  });
+
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.31.0'");

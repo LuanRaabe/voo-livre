@@ -142,15 +142,15 @@ describe('menu e main (build 54)', () => {
 describe('build 54', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.27.2'");
-    expect(version).toContain('BUILD_NUMBER = 65');
-    expect(JSON.parse(src('package.json')).version).toBe('1.27.2');
+    expect(version).toContain("VERSION = '1.28.0'");
+    expect(version).toContain('BUILD_NUMBER = 66');
+    expect(JSON.parse(src('package.json')).version).toBe('1.28.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');
     expect(changelog).toContain('| 53 | patch | v1.19.1 |');
     expect(changelog).toContain('| 54 | minor | v1.20.0 | Progresso por cidade no menu');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.27.2...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...HEAD');
     expect(changelog).toContain('[1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0');
   });
 });

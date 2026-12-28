@@ -132,13 +132,21 @@ function loadOne(name: string): Promise<void> {
 // Preload de todos os GLBs em paralelo. Falha de um asset não
 // trava o jogo: o erro fica registrado e a fábrica daquele modelo
 // cai num placeholder visível (nunca tela preta).
-export function preloadAssets(): Promise<void> {
+export function preloadAssets(
+  onProgress?: (done: number, total: number) => void,
+): Promise<void> {
   if (!preloadPromise) {
+    // Build 65 (skill threejs-loaders): progresso real do boot —
+    // conta cada GLB que assenta (sucesso ou falha) e avisa o
+    // menu, em vez de o primeiro acesso ficar sem sinal.
+    let done = 0;
+    const total = ASSET_NAMES.length;
     preloadPromise = Promise.all(ASSET_NAMES.map(name =>
       loadOne(name).catch(err => {
         assetsError += name + ' ';
         console.error('asset GLB falhou:', name, err);
-      }))).then(() => { assetsReady = true; });
+      }).then(() => { done++; onProgress?.(done, total); })))
+      .then(() => { assetsReady = true; });
   }
   return preloadPromise;
 }
@@ -326,12 +334,27 @@ export function assetMesh(name: string, variant = 0): any {
 // desloca o U dos vértices da faixa de variantes do atlas, igual
 // ao applyVariantUV, sem geometria separada por variante.
 const variantMatCache = new Map<string, any>();
+
+// Build 65 (skills threejs-shaders/game-feel): vento nas copas.
+// Árvore e palmeira instanciadas balançam por shader — fase pela
+// posição da instância, amplitude crescendo com a altura do
+// vértice (tronco fica, copa mexe). Um uniform de tempo
+// compartilhado, atualizado 1× por frame pelo main.
+export const WIND_ASSETS = new Set([
+  'arvore', 'arvore-lod', 'palmeira', 'palmeira-lod',
+]);
+const windTimeUniform = { value: 0 };
+export function setWindTime(t: number): void {
+  windTimeUniform.value = t;
+}
+
 export function variantInstancedMaterial(name: string): any {
   const cached = variantMatCache.get(name);
   if (cached) return cached;
   const band = (ASSET_METRICS[name]?.variantBandRows || 0) / 16;
+  const wind = WIND_ASSETS.has(name);
   const base = assetMaterial(name);
-  // Lambert pros props do mundo (build 63): mesmo mapa/AO/lado,
+  // Lambert pros props do mundo (build 64): mesmo mapa/AO/lado,
   // sem o custo do fragmento PBR. O aVariant entra igual abaixo
   // (o chunk uv_vertex existe nos dois materiais).
   const mat = LAMBERT_ASSETS.has(name)
@@ -348,15 +371,27 @@ export function variantInstancedMaterial(name: string): any {
     : base.clone();
   mat.userData.shared = true;
   mat.onBeforeCompile = (shader: any) => {
-    shader.vertexShader = 'attribute float aVariant;\n' +
-      shader.vertexShader.replace('#include <uv_vertex>',
-        '#include <uv_vertex>\n' +
-        '#ifdef USE_MAP\n' +
-        `  if (uv.y < ${band.toFixed(4)}) vMapUv.x += aVariant * 0.0625;\n` +
-        '#endif');
+    shader.uniforms.uWindTime = windTimeUniform;
+    shader.vertexShader =
+      'attribute float aVariant;\nuniform float uWindTime;\n' +
+      shader.vertexShader
+        .replace('#include <uv_vertex>',
+          '#include <uv_vertex>\n' +
+          '#ifdef USE_MAP\n' +
+          `  if (uv.y < ${band.toFixed(4)}) vMapUv.x += aVariant * 0.0625;\n` +
+          '#endif')
+        .replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n' + (wind
+            ? '#ifdef USE_INSTANCING\n' +
+              '  float windPhase = instanceMatrix[3][0] * 0.35 + instanceMatrix[3][2] * 0.27;\n' +
+              '  float windK = smoothstep(1.8, 5.5, position.y);\n' +
+              '  transformed.x += sin(uWindTime * 1.7 + windPhase) * 0.14 * windK;\n' +
+              '  transformed.z += cos(uWindTime * 1.3 + windPhase * 1.3) * 0.10 * windK;\n' +
+              '#endif\n'
+            : ''));
   };
   mat.customProgramCacheKey = () =>
-    'voo-variant-' + (LAMBERT_ASSETS.has(name) ? 'lambert-' : '') + band;
+    'voo-variant-' + (LAMBERT_ASSETS.has(name) ? 'lambert-' : '') + band + (wind ? '-wind' : '');
   variantMatCache.set(name, mat);
   return mat;
 }

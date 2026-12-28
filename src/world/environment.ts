@@ -98,6 +98,34 @@ export class CloudLayer {
   }
 }
 
+// Build 65 (skills threejs-lighting/materials): environment leve
+// pros heróis PBR (carro, aves, pedestre) respirarem — PMREM de
+// uma ceninha própria (céu, chão quente, sol), sem RoomEnvironment
+// de addon no bundle. Intensidade baixa no main pra não lavar a
+// paleta; quando os props virarem Lambert (PR das skills 1/3),
+// o custo fica só nos heróis mesmo.
+export function createHeroEnvironment(renderer: any): any {
+  const envScene = new THREE.Scene();
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(50, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0x9fd4f2, side: THREE.BackSide }));
+  envScene.add(sky);
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(50, 24),
+    new THREE.MeshBasicMaterial({ color: 0xb59a72 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -8;
+  envScene.add(ground);
+  const sunBall = new THREE.Mesh(
+    new THREE.SphereGeometry(6, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
+  sunBall.position.set(23, 40, 19);
+  envScene.add(sunBall);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+  return tex;
+}
+
 export function createLightingAndSky(scene: any) {
   // Luz do jogo = luz do debug (build 33, paridade de cor): mesmo
   // hemisférico 1,0 e uma fill sem sombra levantando o lado

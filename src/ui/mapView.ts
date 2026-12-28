@@ -179,7 +179,7 @@ export class MapView {
       if (x < -40 || x > this.w + 40 || y < -40 || y > this.h + 40) continue;
       // Lugares reservados da História (build 59): dourados,
       // maiores e com nome mesmo com a cidade inteira na tela —
-      // no mapa de 4,6 km os outros rótulos só aparecem no zoom.
+      // no mapa de 9,2 km os outros rótulos só aparecem no zoom.
       const reserved = isStoryReservedKind(poi.kind);
       g.beginPath(); g.arc(x, y, reserved ? 7 : 4.5, 0, Math.PI * 2);
       g.fillStyle = reserved ? '#ffd23f' : '#e63946'; g.fill();

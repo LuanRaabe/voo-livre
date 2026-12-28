@@ -1,7 +1,7 @@
 // Carregamento de cidade: manifest JSON oficial via fetch com
 // fallback em memória (mesma seed = mesma cidade) e cache de cidades geradas.
 import { generateCity, ALL_PATTERNS, PATTERNS } from './generator';
-import { manifestSchemaError, type CityManifest, type CityData, type ChunkData } from './cityTypes';
+import { manifestSchemaError, decodeManifest, type CityManifest, type CityData, type ChunkData } from './cityTypes';
 import type { MenuSelection } from '../ui/menu';
 
 // ---------- cidades: JSON oficial via fetch, gerada em memória ----------
@@ -46,9 +46,10 @@ export async function fetchManifest(patternId: string): Promise<CityManifest> {
   try {
     const res = await fetch(`assets/cities/${patternId}/manifest.json`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const manifest = await res.json();
-    const schemaError = manifestSchemaError(manifest);
+    const raw = await res.json();
+    const schemaError = manifestSchemaError(raw);
     if (schemaError) throw new Error(`cidade ${patternId} recusada: ${schemaError}`);
+    const manifest = decodeManifest(raw)!;
     manifestCache.set(patternId, manifest);
     return manifest;
   } catch (e) {

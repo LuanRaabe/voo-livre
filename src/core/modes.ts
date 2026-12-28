@@ -5,9 +5,10 @@
 // exploração pra relaxar. Nada muda aqui.
 //
 // Modo História (principal) — mapa FIXO e muito grande: uma
-// cidade única autoral ("Cidade Grande", 1.152x1.152 células =
-// 4.608 m de lado, 36x36 = 1.296 chunks, 9x a área das cidades
-// do Livre), gerada uma vez pelo tools/generate-city.ts e
+// cidade única autoral ("Cidade Grande", 2.304x2.304 células =
+// 9.216 m de lado, 72x72 = 5.184 chunks, 36x a área das cidades
+// do Livre; build 60 dobrou o lado da primeira versão, que o
+// Luan achou pequena), gerada uma vez pelo tools/generate-city.ts e
 // servida como JSON em assets/cities/historia/ (manifest +
 // chunks, mesmo schema v2). Sem "nova cidade": o mapa é o mesmo
 // pra todo mundo, sempre — é sobre ele que missões, ninho e
@@ -38,7 +39,7 @@ export const MODE_INFO: Record<GameMode, ModeInfo> = {
   historia: {
     id: 'historia',
     name: 'Modo História',
-    tagline: 'Uma cidade só, fixa e gigante (4,6 km de lado), com ninho, parceiro e missões a caminho.',
+    tagline: 'Uma cidade só, fixa e gigante (9,2 km de lado), com ninho, parceiro e missões a caminho.',
   },
 };
 
@@ -51,10 +52,10 @@ export const STORY_MAP = {
   patternId: 'historia',
   name: 'Cidade Grande',
   seed: 'historia-01',
-  cells: 1152,          // 1.152x1.152 células de 4 m
-  sizeMeters: 4608,     // 4,6 km de lado (Livre: 1.536 m)
-  chunksPerSide: 36,
-  chunks: 1296,         // Livre: 144 — 9x a área
+  cells: 2304,          // 2.304x2.304 células de 4 m
+  sizeMeters: 9216,     // 9,2 km de lado (Livre: 1.536 m)
+  chunksPerSide: 72,
+  chunks: 5184,         // Livre: 144 — 36x a área
 } as const;
 
 export const STORY_CITY_KEY = `${STORY_MAP.patternId}:${STORY_MAP.seed}`;

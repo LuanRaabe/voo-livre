@@ -512,8 +512,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     ? ensureGeneratedCity(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
     : await fetchManifest(sel.patternId);
   currentSel = sel; currentManifest = manifest;
-  // Build 59: o tamanho do mundo segue o mapa (384 no Livre,
-  // 1.152 na História) antes de montar colisão/streaming/silhueta.
+  // Build 59/60: o tamanho do mundo segue o mapa (384 no Livre,
+  // 2.304 na História) antes de montar colisão/streaming/silhueta.
   setCityCells(manifest.size);
   species = speciesById(sel.birdId);
   save.setMode(sel.mode);
@@ -527,7 +527,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   collision = new Collision(manifest);
   streamer = new ChunkStreamer(scene, cityDataFor(sel, manifest), builder);
   // Mapa grande: pré-leitura em janela rolante ao redor do
-  // jogador, nunca os 1.296 chunks de uma vez (build 59).
+  // jogador, nunca os 5.184 chunks de uma vez (build 59/60).
   streamer.prefetchWindowChunks = sel.mode === 'historia' ? CONFIG.prefetchWindowChunks : 0;
   streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
   // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
@@ -535,6 +535,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   // em idle) entrega cada chunk — sem esperar o mapa inteiro.
   streamer.onChunkBuilt = (cx, cz, built) => farCity.setChunkBuilt(cx, cz, built);
   streamer.onChunkData = (chunk) => farCity.addChunk(chunk);
+  // Chunk que ficou longe sai do cache e da silhueta (build 60).
+  streamer.onChunksEvicted = (list) => farCity.removeChunks(list);
   streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z, manifest.spawn.heading);
   storyMarkers.setManifest(manifest, (x, z) => collision!.surfaceAt(x, z));
   storyMarkerToastName = '';

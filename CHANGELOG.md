@@ -12,26 +12,50 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
-**Build 59 — dois modos: Livre × História (v1.24.0, minor).** Pedido do
-Luan: separar primeiro, pensar nas partes específicas depois. O jogo
-atual vira o **Modo Livre** intacto (cidades dinâmicas por seed
-Orla/Centro, fome, exploração pra relaxar). O **Modo História**
-(principal) ganha mapa **fixo e muito grande**: a Cidade Grande,
-1.152×1.152 células de 4 m = **4.608 m de lado, 36×36 = 1.296 chunks**
-(9× a área das cidades do Livre, 1.536 m/144 chunks), gerada uma vez e
-servida como JSON (`data/cities/historia/`, ~11 MB), com orla/píer ao
-norte, centro alto no meio, bairros ao redor e o Parque do Ninho ao
-sul. Os lugares das próximas etapas já estão reservados e marcados
-(dourados no minimapa/mapa completo, anel + pilar de luz no mundo,
-aviso ao chegar perto): ninho, parceiro e quatro pontos de missão —
-sem mecânica ainda. Menu inicial escolhe o modo; **save separado por
-modo** (versão 2, com migração do save v1 pro compartimento Livre;
-importar JSON antigo substitui só o Livre, exportar leva os dois).
-Performance do mapa grande: streaming e silhueta existentes, com
-pré-leitura em janela rolante ao redor do jogador (nunca baixa os
-1.296 chunks de uma vez) e rede de ruas em arrays tipados (abrir a
-Cidade Grande: ~0,37 s medidos em desktop, contra ~1,5 s do formato
-antigo). Orla/Centro geram byte a byte iguais às de antes.
+**Build 60 — dois modos: Livre × História, Cidade Grande de 9,2 km
+(v1.25.0, minor).** Pedido do Luan: separar primeiro, pensar nas
+partes específicas depois — e, ao testar a primeira versão do mapa
+(4,6 km de lado), "ainda me parece pequeno, FAÇA MAIOR". O jogo atual
+vira o **Modo Livre** intacto (cidades dinâmicas por seed Orla/Centro,
+fome, exploração pra relaxar). O **Modo História** (principal) ganha
+mapa **fixo e muito grande**: a Cidade Grande, 2.304×2.304 células de
+4 m = **9.216 m de lado, 72×72 = 5.184 chunks** (o dobro do lado e 4×
+a área da primeira versão; 36× a área das cidades do Livre,
+1.536 m/144 chunks), gerada uma vez e servida como JSON
+(`data/cities/historia/`), com orla/píer ao norte, centro alto no
+meio, bairros ao redor e o Parque do Ninho (448 m de lado) ao sul.
+Lugares reservados reposicionados com distâncias de cidade grande
+(ninho a ~6,8 km do píer): ninho, parceiro e seis pontos de missão,
+marcados dourados no minimapa/mapa completo, com anel + pilar de luz
+no mundo e aviso ao chegar perto — sem mecânica ainda. Menu inicial
+escolhe o modo; **save separado por modo** (versão 2, com migração do
+save v1 pro compartimento Livre; importar JSON antigo substitui só o
+Livre, exportar leva os dois). A build 59 da main (fila com
+espaçamento) entrou nesta branch por merge; a separação de modos, que
+corria como build 59 na preview, vira a build 60.
+Performance do mapa maior (medido em desktop, mesma máquina): rede de
+ruas completa da Cidade Grande em ~1,2 s na abertura (a de 4,6 km
+levava ~0,7 s; sem otimização, o mapa dobrado passaria de 2,8 s) —
+grafo de pedestres compacto em arrays tipados/CSR (~934 mil nós,
+~1,13 milhão de arestas, sem objeto por nó), varreduras de construção
+por código numérico, índice espacial de zebras (carro consulta só o
+entorno, não as ~26,6 mil zebras por passo), pré-leitura em janela
+rolante com **despejo** de cache e silhueta além da janela+margem
+(voar os 9,2 km mantém no máximo 23×23 chunks em memória, dos 5.184)
+e chão distante com textura teto de 1.152 px. Manifest em disco
+compactado (dicionário de linhas + RLE): 0,54 MB em vez dos 5,3 MB da
+grade crua, expandido no loader. Orla/Centro geram byte a byte
+iguais às de antes (só o manifest em disco mudou de formato).
+
+## [1.24.0] - 2026-12-28
+
+**Build 59 — fila com espaçamento mais natural (minor: comportamento novo).**
+Pedido do Kanban: cada carro tem uma folga própria de parada atrás do
+carro da frente, entre 1,25 e 1,95 m (média 1,6 m), sorteada de forma
+determinística pelo id do carro, em vez da folga fixa de 1,6 m para
+todos. O freio solta a partir de 0,4 m antes da folga de cada carro, e a
+regra de fila no cruzamento continua igual. O resultado é uma fila com
+distâncias variadas, sem o efeito de trem, e sem carros encostando.
 
 ## [1.23.0] - 2026-12-28
 
@@ -294,7 +318,8 @@ build 50 é a `v1.17.0`.
 | 55 | minor | v1.21.0 | Confirmação ao importar e apagar save, na PR #18 |
 | 56 | minor | v1.22.0 | Resumo de fim de voo no menu |
 | 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
-| 59 | minor | v1.24.0 | Dois modos (Livre × História), Cidade Grande fixa 4,6 km/1.296 chunks, save por modo |
+| 59 | minor | v1.24.0 | Fila com espaçamento mais natural (folga de parada por carro) |
+| 60 | minor | v1.25.0 | Dois modos (Livre × História), Cidade Grande fixa 9,2 km/5.184 chunks, save por modo |
 
 ## [0.1.0] - 2026-12-27
 

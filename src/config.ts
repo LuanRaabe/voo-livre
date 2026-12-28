@@ -2,8 +2,8 @@
 export const CONFIG = {
   cellSize: 4,           // metros por célula do grid (schema v2)
   // Tamanho da cidade carregada, em células. Modo Livre: 384
-  // (1.536 m, 12x12 chunks). Modo História: 1.152 (4.608 m,
-  // 36x36 chunks) — ver src/core/modes.ts. Quem troca de cidade
+  // (1.536 m, 12x12 chunks). Modo História: 2.304 (9.216 m,
+  // 72x72 chunks) — ver src/core/modes.ts. Quem troca de cidade
   // chama setCityCells(manifest.size) ANTES de montar colisão,
   // streaming e silhueta; os módulos leem CONFIG.cityCells na
   // hora do uso, nunca guardam cópia em constante de módulo.
@@ -19,15 +19,23 @@ export const CONFIG = {
   npcRadius: 190,
   foodRadarRange: 420,
   prefetchConcurrency: 8, // pré-leitura em paralelo; o fundo do mapa só lê em idle
-  // Build 59: no mapa grande da História a pré-leitura vira janela
-  // rolante ao redor do jogador (raio em chunks), em vez de baixar
-  // os 1.296 chunks de uma vez. 8 chunks = 1.024 m > névoa (740 m),
-  // então a silhueta sempre cobre o que dá pra enxergar.
+  // Build 59/60: no mapa grande da História a pré-leitura vira
+  // janela rolante ao redor do jogador (raio em chunks), em vez de
+  // baixar os 5.184 chunks de uma vez. 8 chunks = 1.024 m > névoa
+  // (740 m), então a silhueta sempre cobre o que dá pra enxergar.
+  // Chunk que fica pra trás além da janela + margem é despejado
+  // do cache (build 60): voar os 9,2 km não acumula o mapa todo
+  // na memória.
   prefetchWindowChunks: 8,
+  // Margem além da janela antes de despejar chunk do cache: voltar
+  // um pouco pra trás não relê da rede; seguir em frente não
+  // acumula. Janela 8 + margem 3 = no máximo 23x23 chunks em
+  // memória, dos 5.184 do mapa.
+  prefetchEvictMarginChunks: 3,
 };
 export function setCityCells(cells: number): void {
   CONFIG.cityCells = cells;
 }
-export const worldSize = () => CONFIG.cellSize * CONFIG.cityCells; // livre 1536, história 4608
+export const worldSize = () => CONFIG.cellSize * CONFIG.cityCells; // livre 1536, história 9216
 export const CHUNK_SIZE = CONFIG.cellSize * CONFIG.chunkCells; // 128
-export const chunksPerSide = () => CONFIG.cityCells / CONFIG.chunkCells; // livre 12, história 36
+export const chunksPerSide = () => CONFIG.cityCells / CONFIG.chunkCells; // livre 12, história 72

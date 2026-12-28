@@ -41,10 +41,14 @@ export class ChunkStreamer {
   // uma vez por chunk: a silhueta distante monta a partir daqui,
   // sem esperar o mapa inteiro.
   onChunkData: (chunk: ChunkData) => void = () => {};
+  // Chunks despejados do cache por ficarem longe da janela
+  // (build 60): a silhueta distante remove as caixas deles, pra
+  // memória acompanhar a janela e não o caminho percorrido.
+  onChunksEvicted: (chunks: [number, number][]) => void = () => {};
   // Build 59: janela de pré-leitura em chunks (0 = mapa inteiro,
   // comportamento do Modo Livre). No mapa grande da História o main
   // liga a janela e ela rola junto com o jogador no update(): só
-  // baixa o que está ao redor, nunca os 1.296 chunks de uma vez.
+  // baixa o que está ao redor, nunca os 5.184 chunks de uma vez.
   prefetchWindowChunks = 0;
   private lastPrefetchChunk = '';
   lastError = '';
@@ -73,6 +77,7 @@ export class ChunkStreamer {
     const pcx = Math.floor(px / (CS * CH) + chunksPerSide() / 2);
     const pcz = Math.floor(pz / (CS * CH) + chunksPerSide() / 2);
     this.lastPrefetchChunk = pcx + ',' + pcz;
+    if (win > 0) this.evictFar(pcx, pcz, win + CONFIG.prefetchEvictMarginChunks);
     for (let cz = 0; cz < chunksPerSide(); cz++) for (let cx = 0; cx < chunksPerSide(); cx++) {
       if (win > 0 && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > win) continue;
       if (win > 0 && (this.prefetched.has(cx + ',' + cz) || this.pending.has(cx + ',' + cz))) continue;
@@ -114,6 +119,26 @@ export class ChunkStreamer {
       collected.sort((a, b) => a.chunk[1] - b.chunk[1] || a.chunk[0] - b.chunk[0]);
       this.onAllChunks(collected);
     });
+  }
+
+  // Despeja do cache o chunk que ficou além da janela + margem
+  // (build 60): voar os 9,2 km da Cidade Grande não acumula os
+  // 5.184 chunks na memória — o cache fica limitado a
+  // (2*(janela+margem)+1)^2. Chunk com 3D na cena ou na fila de
+  // montagem nunca sai (raio de streaming é bem menor que a
+  // janela, então isso é só cinto de segurança). Se o jogador
+  // voltar, a pré-leitura relê e onChunkData avisa de novo.
+  private evictFar(pcx: number, pcz: number, radius: number): void {
+    const evicted: [number, number][] = [];
+    for (const key of [...this.prefetched.keys()]) {
+      if (this.entries.has(key)) continue;
+      const comma = key.indexOf(',');
+      const cx = Number(key.slice(0, comma)), cz = Number(key.slice(comma + 1));
+      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) <= radius) continue;
+      this.prefetched.delete(key);
+      evicted.push([cx, cz]);
+    }
+    if (evicted.length) this.onChunksEvicted(evicted);
   }
 
   update(px: number, pz: number, heading: number) {

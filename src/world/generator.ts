@@ -23,7 +23,7 @@ export interface CityPattern {
   sky: string; fog: string; sun: string; ground: string;
   pitch: number; parkChance: number; buildingChance: number;
   palette: number[]; foods: string[];
-  size?: number; // células por lado (padrão 384; História 1.152)
+  size?: number; // células por lado (padrão 384; História 2.304)
 }
 // Cidades do Modo Livre (escolha no menu, seed nova quando quiser).
 export const PATTERNS: Record<string, CityPattern> = { orla: ORLA, centro: CENTRO };
@@ -49,7 +49,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const cellToWorld = (c: number) => (c - N / 2 + 0.5) * CS;
   // StreetNetwork lê o tamanho de CONFIG: gera no tamanho do
   // padrão e devolve o CONFIG como estava (gerar cidade do Livre
-  // depois de voar na História não pode herdar 1.152).
+  // depois de voar na História não pode herdar 2.304).
   const prevCells = CONFIG.cityCells;
   setCityCells(N);
   const rng = new Rng(patternId + ':' + seed);
@@ -64,7 +64,10 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const beach = patternId === 'orla'
     ? { sea: 48, sand: 64, avenue: 64, verticalFrom: 71, restFrom: 72, wideFrom: 136, pierX: 190 }
     : patternId === 'historia'
-      ? { sea: 80, sand: 104, avenue: 104, verticalFrom: 111, restFrom: 112, wideFrom: 220, pierX: 576 }
+      // Build 60 (mapa dobrado): faixas da orla crescem 1,5x, não
+      // 2x — praia de 192 m de areia comeria a cidade; o resto do
+      // crescimento vai pros bairros ao sul.
+      ? { sea: 120, sand: 156, avenue: 156, verticalFrom: 163, restFrom: 164, wideFrom: 440, pierX: 1152 }
       : null;
   if (beach) {
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
@@ -211,31 +214,39 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     for (let z = cz; z < cz + d; z++) if (cells[idx(midX, z)] === 'P') cells[idx(midX, z)] = 'S';
   };
   if (patternId === 'historia') {
-    // Cidade Grande (build 59): lugares autorais do mapa fixo.
-    // Os historia-* são os pontos reservados pras próximas etapas
-    // (ninho, parceiro, missões) — marcados, sem mecânica ainda.
+    // Cidade Grande (build 59, mapa dobrado na build 60): lugares
+    // autorais do mapa fixo, reposicionados pro lado de 2.304
+    // células com distâncias de cidade grande de verdade — do
+    // ninho ao píer são ~6,8 km de voo, do Mercadão à feira do
+    // sul ~6,7 km. Os historia-* são os pontos reservados pras
+    // próximas etapas (ninho, parceiro, missões) — marcados, sem
+    // mecânica ainda.
     // Píer central: deck I sobre mar e areia, ponta alargada.
-    for (let z = 28; z < 104; z++) for (let x = 575; x <= 577; x++) cells[idx(x, z)] = 'I';
-    for (let z = 20; z < 32; z++) for (let x = 573; x <= 579; x++) cells[idx(x, z)] = 'I';
-    pois.push({ kind: 'pier', name: 'Píer da Cidade Grande', x: cellToWorld(576), z: cellToWorld(30) });
-    stamp(448, 116, 20, 10, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(458), z: cellToWorld(121) });
-    stamp(704, 116, 18, 12, 'E', { kind: 'feira', name: 'Feira da orla', x: cellToWorld(713), z: cellToWorld(122) });
-    stamp(196, 480, 20, 16, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(206), z: cellToWorld(488) });
-    pois.push({ kind: 'historia-missao', name: 'Missões do Mercadão (reservado)', x: cellToWorld(212), z: cellToWorld(492) });
-    stamp(532, 532, 20, 20, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação central', x: cellToWorld(542), z: cellToWorld(542) });
-    pois.push({ kind: 'historia-missao', name: 'Quadro de missões (reservado)', x: cellToWorld(548), z: cellToWorld(548) });
-    stamp(876, 980, 20, 14, 'E', { kind: 'feira', name: 'Feira do sul', x: cellToWorld(886), z: cellToWorld(987) });
-    pois.push({ kind: 'historia-missao', name: 'Missões da feira (reservado)', x: cellToWorld(892), z: cellToWorld(991) });
-    stampPark(932, 220, 40, 36, { kind: 'parque', name: 'Parque do leste', x: cellToWorld(952), z: cellToWorld(238) });
-    stampPark(140, 640, 24, 24, { kind: 'praca', name: 'Praça do oeste', x: cellToWorld(152), z: cellToWorld(652) });
-    stampPark(224, 932, 36, 36, { kind: 'parque', name: 'Parque do sudoeste', x: cellToWorld(242), z: cellToWorld(950) });
-    // Parque do Ninho: o parque enorme do sul, casa futura do
-    // ninho e do parceiro. As ruas cruzam o parque (quatro
-    // quadrantes); o ninho fica no quadrante noroeste.
-    stampPark(516, 852, 64, 64, { kind: 'parque', name: 'Parque do Ninho', x: cellToWorld(548), z: cellToWorld(884) });
-    pois.push({ kind: 'historia-ninho', name: 'Ninho (reservado)', x: cellToWorld(544), z: cellToWorld(880) });
-    pois.push({ kind: 'historia-parceiro', name: 'Parceiro (reservado)', x: cellToWorld(570), z: cellToWorld(858) });
-    pois.push({ kind: 'historia-missao', name: 'Farol (reservado)', x: cellToWorld(1090), z: cellToWorld(96) });
+    for (let z = 42; z < 156; z++) for (let x = 1151; x <= 1153; x++) cells[idx(x, z)] = 'I';
+    for (let z = 30; z < 48; z++) for (let x = 1148; x <= 1156; x++) cells[idx(x, z)] = 'I';
+    pois.push({ kind: 'pier', name: 'Píer da Cidade Grande', x: cellToWorld(1152), z: cellToWorld(44) });
+    stamp(896, 180, 40, 20, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(916), z: cellToWorld(190) });
+    stamp(1408, 180, 36, 24, 'E', { kind: 'feira', name: 'Feira da orla', x: cellToWorld(1426), z: cellToWorld(192) });
+    stamp(1620, 560, 36, 24, 'E', { kind: 'mercado', name: 'Mercado do nordeste', x: cellToWorld(1638), z: cellToWorld(572) });
+    stamp(392, 960, 40, 32, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(412), z: cellToWorld(976) });
+    pois.push({ kind: 'historia-missao', name: 'Missões do Mercadão (reservado)', x: cellToWorld(424), z: cellToWorld(984) });
+    stamp(1064, 1064, 40, 40, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação central', x: cellToWorld(1084), z: cellToWorld(1084) });
+    pois.push({ kind: 'historia-missao', name: 'Quadro de missões (reservado)', x: cellToWorld(1096), z: cellToWorld(1096) });
+    stamp(360, 1560, 36, 24, 'E', { kind: 'feira', name: 'Feira do oeste', x: cellToWorld(378), z: cellToWorld(1572) });
+    pois.push({ kind: 'historia-missao', name: 'Missões da feira do oeste (reservado)', x: cellToWorld(390), z: cellToWorld(1580) });
+    stamp(1752, 1960, 40, 28, 'E', { kind: 'feira', name: 'Feira do sul', x: cellToWorld(1772), z: cellToWorld(1974) });
+    pois.push({ kind: 'historia-missao', name: 'Missões da feira (reservado)', x: cellToWorld(1784), z: cellToWorld(1982) });
+    stampPark(1864, 440, 64, 56, { kind: 'parque', name: 'Parque do leste', x: cellToWorld(1896), z: cellToWorld(468) });
+    stampPark(280, 1280, 36, 36, { kind: 'praca', name: 'Praça do oeste', x: cellToWorld(298), z: cellToWorld(1298) });
+    stampPark(448, 1864, 56, 56, { kind: 'parque', name: 'Parque do sudoeste', x: cellToWorld(476), z: cellToWorld(1892) });
+    stampPark(1780, 1560, 56, 48, { kind: 'parque', name: 'Parque do sudeste', x: cellToWorld(1808), z: cellToWorld(1584) });
+    // Parque do Ninho: o parque enorme do sul (112x112 células =
+    // 448 m de lado), casa futura do ninho e do parceiro. As ruas
+    // cruzam o parque (quadrantes); o ninho fica no noroeste.
+    stampPark(1032, 1704, 112, 112, { kind: 'parque', name: 'Parque do Ninho', x: cellToWorld(1088), z: cellToWorld(1760) });
+    pois.push({ kind: 'historia-ninho', name: 'Ninho (reservado)', x: cellToWorld(1072), z: cellToWorld(1744) });
+    pois.push({ kind: 'historia-parceiro', name: 'Parceiro (reservado)', x: cellToWorld(1140), z: cellToWorld(1716) });
+    pois.push({ kind: 'historia-missao', name: 'Farol (reservado)', x: cellToWorld(2180), z: cellToWorld(144) });
   } else if (patternId === 'orla') {
     // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
     for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
@@ -292,7 +303,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       rect[1] < pz + pd + 2 && rect[1] + rect[3] > pz - 2)) continue;
     rbCands.push({ vx, hz });
   }
-  const rbCount = Math.min(patternId === 'historia' ? rng.int(6, 9) : rng.int(1, 2), rbCands.length);
+  const rbCount = Math.min(patternId === 'historia' ? rng.int(16, 24) : rng.int(1, 2), rbCands.length);
   for (let i = 0; i < rbCount; i++) {
     const free = rbCands.filter(p => !rbRects.some(([rx, rz, rw, rh]) =>
       Math.abs((rx + rw / 2) - (p.vx + 1)) < 44 && Math.abs((rz + rh / 2) - (p.hz + 1)) < 44));
@@ -368,9 +379,11 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     else if (patternId === 'historia') {
       // Centro alto no meio, frente de praia alta ao norte e
       // bairros baixos nas bordas: dá pra ler a cidade de longe.
-      const dCenter = Math.hypot(x - 576, z - 560);
-      const downtown = Math.max(14, 88 - dCenter * 0.11);
-      const beachfront = z >= 112 && z < 260 ? Math.max(16, 58 - (z - 112) * 0.25) : 0;
+      // Build 60: centro e raios escalados pro mapa dobrado (a
+      // inclinação cai pela metade, a altura máxima é a mesma).
+      const dCenter = Math.hypot(x - 1152, z - 1120);
+      const downtown = Math.max(14, 88 - dCenter * 0.055);
+      const beachfront = z >= 164 && z < 460 ? Math.max(16, 58 - (z - 164) * 0.125) : 0;
       base = Math.max(downtown, beachfront, 13);
     }
     else { const d = Math.hypot(x - N / 2, z - N / 2); base = Math.max(14, 78 - d * 0.27); }
@@ -504,7 +517,28 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // calçada, e pra calçada/praça no parque; nunca de frente pra uma
   // árvore/palmeira. Fora dessas células ou sem direção livre, sai.
   const dirs: [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // q * PI/2
-  const treeProps = props.filter(p => p.kind === 'arvore' || p.kind === 'palmeira');
+  // Árvores em grade espacial de 2 células (build 60): varrer
+  // todas as árvores por banco era O(bancos x árvores) — no mapa
+  // de 2.304 células isso dominava a geração (e o fallback em
+  // memória no aparelho). O teste de bloqueio só olha 1,4 célula
+  // à frente, então vizinhos da grade bastam e o resultado é o
+  // mesmo, banco a banco.
+  const treeGrid = new Map<string, PlacedProp[]>();
+  for (const p of props) {
+    if (p.kind !== 'arvore' && p.kind !== 'palmeira') continue;
+    const key = Math.floor(p.gx / 2) + ',' + Math.floor(p.gz / 2);
+    const list = treeGrid.get(key);
+    if (list) list.push(p); else treeGrid.set(key, [p]);
+  }
+  const treesNear = (gx: number, gz: number): PlacedProp[] => {
+    const out: PlacedProp[] = [];
+    const bx = Math.floor(gx / 2), bz = Math.floor(gz / 2);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const list = treeGrid.get((bx + dx) + ',' + (bz + dz));
+      if (list) out.push(...list);
+    }
+    return out;
+  };
   for (let bi = props.length - 1; bi >= 0; bi--) {
     const b = props[bi];
     if (b.kind !== 'banco') continue;
@@ -523,9 +557,10 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       }
     }
     if (!cand.length) { props.splice(bi, 1); continue; }
+    const nearTrees = treesNear(b.gx, b.gz);
     const blocked = (q: number) => {
       const [fx, fz] = dirs[q];
-      return treeProps.some(t => {
+      return nearTrees.some(t => {
         const dx = t.gx - b.gx, dz = t.gz - b.gz;
         const ahead = dx * fx + dz * fz;
         if (ahead <= 0 || ahead > 1.4) return false;
@@ -577,7 +612,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const spawn = patternId === 'orla'
     ? { x: cellToWorld(190), y: 44, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade
     : patternId === 'historia'
-      ? { x: cellToWorld(576), y: 64, z: cellToWorld(964), heading: Math.PI } // sul do Parque do Ninho, rumo ao centro e à orla
+      ? { x: cellToWorld(1152), y: 64, z: cellToWorld(1960), heading: Math.PI } // sul do Parque do Ninho, rumo ao centro e à orla
       : { x: cellToWorld(190), y: 58, z: cellToWorld(240), heading: Math.PI };
   const manifest: CityManifest = {
     schemaVersion: CITY_SCHEMA_VERSION,
@@ -594,10 +629,11 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
 // Retângulos dos lugares autorais da Cidade Grande (células):
 // rotatória sorteada não pode cair em cima deles.
 const HISTORIA_POI_RECTS: [number, number, number, number][] = [
-  [570, 16, 14, 92], [448, 116, 20, 10], [704, 116, 18, 12],
-  [196, 480, 20, 16], [532, 532, 20, 20], [876, 980, 20, 14],
-  [932, 220, 40, 36], [140, 640, 24, 24], [224, 932, 36, 36],
-  [516, 852, 64, 64],
+  [1144, 24, 18, 140], [896, 180, 40, 20], [1408, 180, 36, 24],
+  [1620, 560, 36, 24], [392, 960, 40, 32], [1064, 1064, 40, 40],
+  [360, 1560, 36, 24], [1752, 1960, 40, 28], [1864, 440, 64, 56],
+  [280, 1280, 36, 36], [448, 1864, 56, 56], [1780, 1560, 56, 48],
+  [1032, 1704, 112, 112],
 ];
 
 // Prop sólido só no tipo permitido; nada sólido em V/X/M/C.

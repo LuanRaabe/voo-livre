@@ -17,35 +17,43 @@ export const MAP_ZOOM_MAX = 12;
 const baseCache = new WeakMap<CityManifest, HTMLCanvasElement>();
 
 // Pinta o grid inteiro (1 px por célula) via ImageData. Build 59:
-// na Cidade Grande são 1.327.104 células — fillRect por célula
+// na Cidade Grande são milhões de células — fillRect por célula
 // travava a abertura do mapa por segundos; o buffer de pixels
-// faz o mesmo em milissegundos.
+// faz o mesmo em milissegundos. Build 60: tabela por código de
+// caractere (sem Map/string por pixel) e teto opcional de
+// resolução — o chão distante da silhueta vive dentro da névoa e
+// não precisa de 2.304x2.304 px (21 MB de textura); o minimapa e
+// o mapa completo seguem em resolução cheia.
 export function paintCellGrid(
   canvas: HTMLCanvasElement, manifest: CityManifest,
   colors: Record<string, string>, fallback = '#999999',
+  maxDim = 0,
 ): void {
   const N = manifest.size;
-  canvas.width = N; canvas.height = N;
+  const step = maxDim > 0 ? Math.max(1, Math.ceil(N / maxDim)) : 1;
+  const dim = Math.ceil(N / step);
+  canvas.width = dim; canvas.height = dim;
   const g = canvas.getContext('2d')!;
-  const img = g.createImageData(N, N);
+  const img = g.createImageData(dim, dim);
   const data = img.data;
-  const rgb = new Map<string, [number, number, number]>();
   const parse = (hex: string): [number, number, number] => {
-    let v = rgb.get(hex);
-    if (!v) {
-      const n = parseInt(hex.replace('#', ''), 16);
-      v = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-      rgb.set(hex, v);
-    }
-    return v;
+    const n = parseInt(hex.replace('#', ''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   };
-  const byChar = new Map<string, [number, number, number]>();
-  for (let i = 0; i < N * N; i++) {
-    const char = manifest.cells[i];
-    let c = byChar.get(char);
-    if (!c) { c = parse(colors[char] || fallback); byChar.set(char, c); }
-    const o = i * 4;
-    data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+  const byCode = new Map<number, [number, number, number]>();
+  const cells = manifest.cells;
+  for (let y = 0; y < dim; y++) {
+    const rowBase = Math.min(N - 1, y * step) * N;
+    for (let x = 0; x < dim; x++) {
+      const code = cells.charCodeAt(rowBase + Math.min(N - 1, x * step));
+      let c = byCode.get(code);
+      if (!c) {
+        c = parse(colors[String.fromCharCode(code)] || fallback);
+        byCode.set(code, c);
+      }
+      const o = (y * dim + x) * 4;
+      data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+    }
   }
   g.putImageData(img, 0, 0);
 }

@@ -77,7 +77,9 @@ export class FarCity {
     this.fogHex = manifest.fog;
     const N = manifest.size;
     const c = document.createElement('canvas');
-    paintCellGrid(c, manifest, FAR_GROUND_COLORS, '#90979c');
+    // Teto de 1.152 px (build 60): o chão distante é massa cinza
+    // dentro da névoa; textura cheia de 2.304 px só gastaria GPU.
+    paintCellGrid(c, manifest, FAR_GROUND_COLORS, '#90979c', 1152);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.LinearFilter;
@@ -114,6 +116,33 @@ export class FarCity {
     this.writeChunk(this.mesh, key, this.built.has(key), new THREE.Object3D());
     this.mesh.count = this.count;
     this.markRange(start, list.length);
+  }
+
+  // Remove as caixas dos chunks despejados do cache de
+  // pré-leitura (build 60) e compacta o buffer de instâncias:
+  // a silhueta acompanha a janela ao redor do jogador, não o
+  // caminho percorrido nos 9,2 km. Chunk removido que voltar
+  // entra de novo via addChunk (onChunkData dispara na releitura).
+  removeChunks(list: [number, number][]): void {
+    let removed = false;
+    for (const [cx, cz] of list) {
+      const key = cx + ',' + cz;
+      if (this.boxes.delete(key)) { this.range.delete(key); removed = true; }
+    }
+    if (!removed || !this.mesh) return;
+    // Compactação: reescreve as matrizes dos chunks restantes em
+    // sequência (são no máximo os da janela, ~289 chunks) e
+    // sobe o buffer inteiro uma vez — despejo acontece ao cruzar
+    // fronteira de chunk, não por frame.
+    const d = new THREE.Object3D();
+    this.count = 0;
+    for (const key of this.boxes.keys()) {
+      this.range.set(key, this.count);
+      this.writeChunk(this.mesh, key, this.built.has(key), d);
+      this.count += this.boxes.get(key)!.length;
+    }
+    this.mesh.count = this.count;
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 
   // Monta a silhueta inteira de uma vez (compat: testes e qualquer

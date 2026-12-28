@@ -481,6 +481,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     ? ensureGeneratedCity(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
     : await fetchManifest(sel.patternId);
   currentSel = sel; currentManifest = manifest;
+  // Build 61: bots de chão sorteados pela seed da cidade.
+  bots?.reseed(manifest.pattern + ':' + manifest.seed);
   species = speciesById(sel.birdId);
   save.data.birdId = sel.birdId;
   save.data.cityKey = sel.patternId + ':' + sel.seed;

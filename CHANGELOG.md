@@ -12,6 +12,19 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.25.1] - 2026-12-28
+
+**Build 61 — bots determinísticos pela seed (patch: correção de
+comportamento).** Pedido do Kanban: o `src/birds/bots.ts` usava
+`Math.random()` nos bots de chão (ponto novo, rumo, pausa e estado de
+idle). Agora o `Bots` usa um `Rng` com seed (o mesmo de `src/core/rng.ts`
+do gerador): o construtor aceita uma seed, `reseed(seed)` troca a seed
+sem recriar os modelos e o `main.ts` passa `pattern:seed` da cidade ao
+iniciar a partida. Os sorteios do bot de chão saíram para o helper puro
+`groundBotSpot(rng, px, pz)`. Assim a mesma seed gera os mesmos bots de
+chão nos mesmos lugares e horários, e o mundo fica reproduzível como o
+resto do jogo.
+
 ## [1.25.0] - 2026-12-28
 
 **Build 60 — caixa-d'água sempre redonda e acesso ao teto com colisão
@@ -301,6 +314,7 @@ build 50 é a `v1.17.0`.
 | 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
 | 59 | minor | v1.24.0 | Fila com espaçamento mais natural (folga de parada por carro) |
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
+| 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -377,7 +391,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.25.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.25.1...HEAD
+[1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1
 [1.25.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.0
 [1.24.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.24.0
 [1.23.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.23.0

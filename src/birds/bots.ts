@@ -7,6 +7,24 @@ import { createBirdModel } from './birdModel';
 import { flightPose, playerPose, createFlapGlide, stepFlapGlide, FlapGlideState } from './animation';
 import { createIdleState, stepIdle, IdleState } from './idle';
 import { SPECIES } from './species';
+import { Rng } from '../core/rng';
+
+// Build 61: aleatório dos bots pela seed (mesmo Rng do gerador), sem
+// sorteio solto. Dois mundos com a mesma seed têm os mesmos bots de
+// chão nos mesmos lugares e horários.
+export const BOT_DEFAULT_SEED = 'voo-livre:bots';
+export interface GroundBotSpot { gx: number; gz: number; heading: number; cycleT: number; }
+// Novo ponto do bot de chão: perto do jogador (9–21 m), rumo e
+// pausa até o próximo pulinho. Determinístico pelo rng passado.
+export function groundBotSpot(rng: () => number, px: number, pz: number): GroundBotSpot {
+  const a = rng() * Math.PI * 2;
+  return {
+    gx: px + Math.cos(a) * (9 + rng() * 12),
+    gz: pz + Math.sin(a) * (9 + rng() * 12),
+    heading: rng() * Math.PI * 2,
+    cycleT: 25 + rng() * 55,
+  };
+}
 interface Bot {
   model: BirdModel; cx: number; cz: number; r: number; h: number;
   a: number; speed: number; dir: number;
@@ -26,7 +44,16 @@ export interface BotGround {
 export class Bots {
   bots: Bot[] = [];
   group = new THREE.Group();
-  constructor(count = 10) {
+  private rng: () => number;
+  private makeRng(seed: string | number) {
+    const r = new Rng(seed);
+    return () => r.next();
+  }
+  // Troca a seed (cidade nova): os sorteios seguintes seguem o Rng
+  // novo, sem recriar os modelos.
+  reseed(seed: string | number) { this.rng = this.makeRng(seed); }
+  constructor(count = 10, seed: string | number = BOT_DEFAULT_SEED) {
+    this.rng = this.makeRng(seed);
     for (let i = 0; i < count; i++) {
       const sp = SPECIES[i % SPECIES.length];
       // Mesmo modelo fofo do jogador; bots voando longe não projetam
@@ -38,7 +65,7 @@ export class Bots {
         a: (i / count) * Math.PI * 2, speed: 0.16 + (i % 3) * 0.035, dir: i % 2 ? 1 : -1,
         ox: 0, oy: 0, oz: 0,
         ground: i >= count - 3, gx: 0, gz: 0, heading: i * 2.1,
-        idle: createIdleState(), cycleT: 14 + i * 9, swimming: false,
+        idle: createIdleState(this.rng), cycleT: 14 + i * 9, swimming: false,
         flapCycle: createFlapGlide(i * 13 + 3), spIndex: i % SPECIES.length,
         yOff: 0, yVel: 0,
       });
@@ -80,15 +107,14 @@ export class Bots {
     if (Math.hypot(b.gx - px, b.gz - pz) > 70 || (b.gx === 0 && b.gz === 0)) {
       const a = b.heading * 3.7;
       b.gx = px + Math.cos(a) * 14; b.gz = pz + Math.sin(a) * 14;
-      b.idle = createIdleState();
-      b.cycleT = 25 + Math.random() * 40;
+      b.idle = createIdleState(this.rng);
+      b.cycleT = 25 + this.rng() * 40;
     }
     if (b.cycleT <= 0) { // troca de lugar: pulinho e novo ponto perto
-      const a = Math.random() * Math.PI * 2;
-      b.gx = px + Math.cos(a) * (9 + Math.random() * 12);
-      b.gz = pz + Math.sin(a) * (9 + Math.random() * 12);
-      b.heading = Math.random() * Math.PI * 2;
-      b.cycleT = 25 + Math.random() * 55;
+      const spot = groundBotSpot(this.rng, px, pz);
+      b.gx = spot.gx; b.gz = spot.gz;
+      b.heading = spot.heading;
+      b.cycleT = spot.cycleT;
       b.idle.idleTime = 0; b.idle.sleeping = false; b.idle.wakeHop = 1;
     }
     const surf = ground.surfaceAt(b.gx, b.gz, 2);

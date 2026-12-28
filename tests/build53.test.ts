@@ -109,13 +109,13 @@ describe('ganchos no jogo (build 53)', () => {
 describe('build 53', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.25.0'");
-    expect(version).toContain('BUILD_NUMBER = 60');
-    expect(JSON.parse(src('package.json')).version).toBe('1.25.0');
+    expect(version).toContain("VERSION = '1.25.1'");
+    expect(version).toContain('BUILD_NUMBER = 61');
+    expect(JSON.parse(src('package.json')).version).toBe('1.25.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.25.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.25.1...HEAD');
     expect(changelog).toContain('[1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0');
   });
 });

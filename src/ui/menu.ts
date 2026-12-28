@@ -124,7 +124,7 @@ export class Menu {
               <canvas id="story-map" width="288" height="288"></canvas>
               <span class="city-info">
                 <strong>${STORY_MAP.name}</strong>
-                <span class="tagline">Orla com píer ao norte, centro de prédios altos no meio, bairros ao redor e o Parque do Ninho ao sul. O mesmo mapa pra todo mundo, sempre.</span>
+                <span class="tagline">Ilha gigante de costa irregular: Parque do Ninho e correio no sudoeste, bairro residencial, comercial e feira, industrial do gato, orla com píer ao sul — e três ilhas adjacentes cruzando o mar. O mesmo mapa pra todo mundo, sempre.</span>
                 <span class="seed">${(STORY_MAP.sizeMeters / 1000).toFixed(1).replace('.', ',')} km de lado · ${STORY_MAP.chunks.toLocaleString('pt-BR')} chunks (36x a área de uma cidade do Modo Livre)</span>
                 <span class="city-progress" id="story-progress"></span>
                 <span class="tagline" id="story-reserved">Tu é o pombo-correio que acordou no Parque do Ninho com uma carta "pra casa" na pata. Sem fome: o verbo aqui é entregar carta e lembrar.</span>

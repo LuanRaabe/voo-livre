@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–73
+// VERSION é o SemVer derivado da contabilidade das builds 1–74
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -55,7 +55,15 @@
 // missão atual sempre (com nome e distância no mapa completo).
 // Base do Freebuff: categorias da PR #35 e comida no mapa da
 // PR #31, adaptadas pra branch da História.
-export const VERSION = '1.31.0';
-export const BUILD_NUMBER = 73;
+// A build 74 (v1.32.0, minor) redesenha o mapa da História
+// como ilha: Cidade Grande gordinha de costa irregular
+// assimétrica (contorno v5 aprovado pelo Luan), praia e
+// calçadão em volta, mar como fronteira, distritos (Parque do
+// Ninho+Correio, residencial, comercial/feira, industrial do
+// gato, orla/píer) e três ilhas adjacentes maiores — Descanso,
+// Ninho final e Farol. Lugares reservados e a fatia jogável
+// reposicionados; Modo Livre intacto.
+export const VERSION = '1.32.0';
+export const BUILD_NUMBER = 74;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

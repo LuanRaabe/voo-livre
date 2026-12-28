@@ -85,16 +85,19 @@ describe('Cidade Grande gerada (build 63)', () => {
     expect(manifest.cells.length).toBe(2304 * 2304);
     expect(chunks.length).toBe(5184);
     expect(validateCity(manifest, chunks)).toEqual([]);
-    // Spawn ao sul, rumo ao centro/orla (heading PI = -z).
+    // Spawn no ninho do Parque do Ninho (build 74: ilha),
+    // rumo ao norte (heading PI = -z).
     expect(manifest.spawn.heading).toBe(Math.PI);
-    expect(manifest.spawn.z).toBeGreaterThan(3000);
+    expect(manifest.spawn.z).toBeGreaterThan(0);
+    expect(manifest.spawn.z).toBeLessThan(1500);
     // Validar 5.184 chunks passa dos 5 s padrão em máquina lenta
     // (build 61: timeout explícito, a validação em si é a mesma).
   }, 30000);
 
   test('lugares reservados marcados: ninho, parceiro e missões', () => {
     const reserved = historia.manifest.pois.filter(p => isStoryReservedKind(p.kind));
-    expect(reserved.filter(p => p.kind === 'historia-ninho')).toHaveLength(1);
+    // Build 74: ninho do parque + ninho final na ilha adjacente.
+    expect(reserved.filter(p => p.kind === 'historia-ninho')).toHaveLength(2);
     expect(reserved.filter(p => p.kind === 'historia-parceiro')).toHaveLength(1);
     expect(reserved.filter(p => p.kind === 'historia-missao').length).toBeGreaterThanOrEqual(3);
     for (const poi of reserved) {
@@ -105,9 +108,10 @@ describe('Cidade Grande gerada (build 63)', () => {
     const ninho = reserved.find(p => p.kind === 'historia-ninho')!;
     const cx = Math.floor(ninho.x / 4 + 1152), cz = Math.floor(ninho.z / 4 + 1152);
     expect(historia.manifest.cells[cz * 2304 + cx]).toBe('P');
-    // Distâncias de cidade grande: ninho longe do píer e do centro.
+    // Distâncias de cidade grande (build 74: ilha): ninho
+    // longe do píer, do outro lado do parque e do comercial.
     const pier = historia.manifest.pois.find(p => p.kind === 'pier')!;
-    expect(Math.hypot(ninho.x - pier.x, ninho.z - pier.z)).toBeGreaterThan(6000);
+    expect(Math.hypot(ninho.x - pier.x, ninho.z - pier.z)).toBeGreaterThan(3000);
   });
 
   test('JSON fixo em disco é o mapa gerado (manifest + 5.184 chunks)', () => {
@@ -240,9 +244,9 @@ describe('ligação menu/main (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.31.0'");
-    expect(version).toContain('BUILD_NUMBER = 73');
-    expect(JSON.parse(src('package.json')).version).toBe('1.31.0');
+    expect(version).toContain("VERSION = '1.32.0'");
+    expect(version).toContain('BUILD_NUMBER = 74');
+    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 63 — dois modos');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');
@@ -291,7 +295,8 @@ describe('mapa maior sem travar (build 63)', () => {
     setCityCells(2304);
     try {
       const net = new StreetNetwork(historia.manifest.cells, 'historia', false);
-      expect(net.crosswalks.length).toBeGreaterThan(20000);
+      // Build 74: ilha tem menos rua que o quadrado antigo.
+      expect(net.crosswalks.length).toBeGreaterThan(7000);
       for (const [x, z] of [[0, 0], [-3000, 2000], [2500, -2500], [0, 3234]] as const) {
         const near = net.crosswalksNear(x, z, 192);
         expect(near.length).toBeLessThan(net.crosswalks.length / 20);
@@ -463,9 +468,9 @@ describe('cor do prédio e varanda encostada (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.31.0'");
-    expect(version).toContain('BUILD_NUMBER = 73');
-    expect(JSON.parse(src('package.json')).version).toBe('1.31.0');
+    expect(version).toContain("VERSION = '1.32.0'");
+    expect(version).toContain('BUILD_NUMBER = 74');
+    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('prédios com cor de verdade na sombra e varandas');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');

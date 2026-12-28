@@ -20,18 +20,21 @@ export type StoryStage =
 
 export interface StoryPoint { x: number; z: number; name: string; }
 
-// Pontos autorais da fatia no mapa fixo (Cidade Grande). Ninho e
-// parque vêm dos POIs reservados do manifest; correio e as casas
-// da primeira carta ficam no bairro ao norte do parque, a voo
-// curto um do outro (primeira rota é pra aprender, não cansar).
+// Pontos autorais da fatia no mapa fixo (Cidade Grande-ilha,
+// build 74). Ninho e correio ficam na borda norte do Parque do
+// Ninho (sudoeste verde da ilha); Dona Cida mora no bairro
+// residencial logo ao norte do parque e o neto na borda do
+// comercial — voos curtos um do outro (primeira rota é pra
+// aprender, não cansar). Células no gerador: ninho (560,1360),
+// correio (639,1292), Dona Cida (750,1091), neto (951,990).
 export const STORY_POINTS: Record<string, StoryPoint> = {
-  ninho: { x: -318, z: 2370, name: 'Parque do Ninho' },
+  ninho: { x: -2366, z: 834, name: 'Parque do Ninho' },
   // Build 68: o correio é um prédio de verdade no Parque do
   // Ninho (storyAssets.ts); o objetivo é pousar na frente dele
   // (ou no telhado, que é pousável).
-  correio: { x: -254, z: 2286, name: 'Correio dos pombos' },
-  donaCida: { x: -650, z: 1650, name: 'Sobrado azul da Dona Cida' },
-  neto: { x: -238, z: 1250, name: 'Casa do neto (cortina amarela)' },
+  correio: { x: -2050, z: 552, name: 'Correio dos pombos' },
+  donaCida: { x: -1606, z: -242, name: 'Sobrado azul da Dona Cida' },
+  neto: { x: -802, z: -646, name: 'Casa do neto (cortina amarela)' },
 };
 
 // Falas curtas dos balões (build 68), por quem fala e etapa.

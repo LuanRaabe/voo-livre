@@ -61,14 +61,13 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // Faixas de praia (Orla e Cidade Grande): mar -> areia ->
   // calçadão/avenida beira-mar -> cidade. Os números da Orla são
   // os de sempre; a História só estica as faixas.
+  // Build 74: a História não tem mais faixas retas de orla ao
+  // norte — a Cidade Grande vira uma ilha gordinha de costa
+  // irregular (máscara de ruído aplicada depois das ruas, seção
+  // "ilha da História" abaixo), com praia em volta de tudo.
   const beach = patternId === 'orla'
     ? { sea: 48, sand: 64, avenue: 64, verticalFrom: 71, restFrom: 72, wideFrom: 136, pierX: 190 }
-    : patternId === 'historia'
-      // Build 60 (mapa dobrado): faixas da orla crescem 1,5x, não
-      // 2x — praia de 192 m de areia comeria a cidade; o resto do
-      // crescimento vai pros bairros ao sul.
-      ? { sea: 120, sand: 156, avenue: 156, verticalFrom: 163, restFrom: 164, wideFrom: 440, pierX: 1152 }
-      : null;
+    : null;
   if (beach) {
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       if (z < beach.sea) cells[idx(x, z)] = 'M';
@@ -122,12 +121,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   let vRoads: RoadLine[];
   let hRoads: RoadLine[];
   if (beach) {
-    // Cidade Grande ganha avenidas a cada 4 bandas nos dois eixos
-    // (cidade grande sem avenida vira labirinto de rua comum); a
-    // Orla mantém a grade de ruas de sempre.
-    const avenueEvery = patternId === 'historia' ? 4 : 0;
-    vRoads = makeLines(0, avenueEvery, 0.5);
-    const rest = makeLines(beach.restFrom, avenueEvery, 0.5);
+    // A Orla mantém a grade de ruas de sempre.
+    vRoads = makeLines(0, 0, 0.5);
+    const rest = makeLines(beach.restFrom, 0, 0.5);
     const cand = rest.filter(r => r.start >= beach.wideFrom &&
       r.start + AVENUE_WIDE_SECTION.length <= N &&
       !poiRects.some(([, pz, , pd]) => r.start - 5 < pz + pd && r.start + 14 > pz));
@@ -199,6 +195,176 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     }
   }
 
+  // ---------- ilha da História (build 74) ----------
+  // Contorno aprovado pelo Luan (proposta v5, 2026-12-28): ilha
+  // principal gordinha e assimétrica — um lado pesado a oeste/
+  // sudoeste (Parque do Ninho), ombro industrial a nordeste,
+  // baía funda a leste e orla/píer ao sul — mais três ilhas
+  // adjacentes maiores a leste/sul: Descanso, Ninho (final) e
+  // Farol. O mar é a fronteira natural: fora da máscara é M,
+  // a costa ganha anel de praia A (5 células = 20 m) e calçadão
+  // S logo atrás, então nenhuma pista encosta na areia e rua
+  // que chegaria ao mar termina no calçadão. Gerado aqui, fora
+  // do runtime: o jogo só carrega o grid JSON por chunks, como
+  // sempre. Distritos (historiaDistrictAt) mandam em altura,
+  // densidade e parque; as ilhas adjacentes são parque puro,
+  // sem rua nem prédio — voo sobre o mar pra chegar.
+  let islandDist: Int32Array | null = null; // distância ao mar, em células
+  if (patternId === 'historia') {
+    const land = new Uint8Array(N * N);
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++)
+      if (historiaLandAt(x, z)) land[idx(x, z)] = 1;
+    // Limpeza: ilhota de ruído some, lagoa de ruído vira terra.
+    const cleanComponents = (want: number, minSize: number, borderExempt: boolean) => {
+      const seen = new Uint8Array(N * N);
+      for (let start = 0; start < N * N; start++) {
+        if (land[start] !== want || seen[start]) continue;
+        const comp: number[] = [];
+        const stack = [start];
+        seen[start] = 1;
+        let touchesBorder = false;
+        while (stack.length) {
+          const i = stack.pop()!;
+          comp.push(i);
+          const x = i % N, z = Math.floor(i / N);
+          if (x === 0 || z === 0 || x === N - 1 || z === N - 1) touchesBorder = true;
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx, nz = z + dz;
+            if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+            const ni = nz * N + nx;
+            if (!seen[ni] && land[ni] === want) { seen[ni] = 1; stack.push(ni); }
+          }
+        }
+        if (comp.length < minSize && !(borderExempt && touchesBorder))
+          for (const i of comp) land[i] = want === 1 ? 0 : 1;
+      }
+    };
+    cleanComponents(1, 600, false); // ilhotas de ruído
+    cleanComponents(0, 2000, true); // lagoas de ruído (mar de verdade toca a borda)
+    // Distância de cada célula de terra ao mar (BFS da costa).
+    islandDist = new Int32Array(N * N).fill(-1);
+    const queue: number[] = [];
+    for (let i = 0; i < N * N; i++) if (!land[i]) { islandDist[i] = 0; queue.push(i); }
+    for (let head = 0; head < queue.length; head++) {
+      const i = queue[head];
+      const x = i % N, z = Math.floor(i / N);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const ni = nz * N + nx;
+        if (islandDist[ni] === -1) { islandDist[ni] = islandDist[i] + 1; queue.push(ni); }
+      }
+    }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const i = idx(x, z);
+      const d = islandDist[i];
+      if (!land[i]) { cells[i] = 'M'; continue; }
+      if (d <= 5) { cells[i] = 'A'; continue; }        // praia em volta da ilha
+      if (d === 6) { cells[i] = 'S'; continue; }       // calçadão da costa
+      const district = historiaDistrictAt(x, z);
+      // Parque do Ninho e ilhas adjacentes: verde puro entre as
+      // ruas (quarteirão vira parque; rua que cruza continua).
+      if ((district === 'parque' || district === 'ilha') && cells[i] === 'C')
+        cells[i] = 'P';
+      // Parque não tem pista: rua que cruzaria o Parque do
+      // Ninho vira verde e a zebra vira caminho — sobram as
+      // calçadas como trilhas e o calçadão da costa. Carro
+      // contorna o parque pelos distritos vizinhos.
+      if (district === 'parque' && cells[i] === 'V') cells[i] = 'P';
+      if (district === 'parque' && cells[i] === 'X') cells[i] = 'S';
+      // Ilha adjacente não tem rua: pista/calçada viram parque
+      // (o calçadão da costa, d === 6, fica pra pousar e andar).
+      if (district === 'ilha' && 'VXS'.includes(cells[i])) cells[i] = 'P';
+    }
+    // Caminhos em cruz pelo meio de cada ilha adjacente.
+    for (const [cx, cz] of HISTORIA_ISLAND_CENTERS) {
+      for (let x = cx - 260; x <= cx + 260; x++)
+        for (const z of [cz, cz + 1])
+          if (x >= 0 && x < N && islandDist[idx(x, z)] > 6) cells[idx(x, z)] = 'S';
+      for (let z = cz - 240; z <= cz + 240; z++)
+        for (const x of [cx, cx + 1])
+          if (z >= 0 && z < N && islandDist[idx(x, z)] > 6) cells[idx(x, z)] = 'S';
+    }
+    // Pista que a costa cortou e ficou isolada do resto vira
+    // calçada: carro não nasce em beco sem saída no mar.
+    const seenRoad = new Uint8Array(N * N);
+    let mainRoad: number[] = [];
+    const roadComps: number[][] = [];
+    for (let start = 0; start < N * N; start++) {
+      if (!'VX'.includes(cells[start]) || seenRoad[start]) continue;
+      const comp: number[] = [];
+      const stack = [start];
+      seenRoad[start] = 1;
+      while (stack.length) {
+        const i = stack.pop()!;
+        comp.push(i);
+        const x = i % N, z = Math.floor(i / N);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+          const ni = nz * N + nx;
+          if (!seenRoad[ni] && 'VX'.includes(cells[ni])) { seenRoad[ni] = 1; stack.push(ni); }
+        }
+      }
+      roadComps.push(comp);
+      if (comp.length > mainRoad.length) mainRoad = comp;
+    }
+    for (const comp of roadComps)
+      if (comp !== mainRoad) for (const i of comp) cells[i] = 'S';
+    // Zebra de cruzamento cujo braço a costa cortou não liga
+    // calçada a calçada: volta a ser pista. O critério é o do
+    // StreetNetwork: componente de X, eixo pelo lado maior da
+    // caixa, pontas logo fora da caixa têm que ser andáveis.
+    // Repete até estabilizar (converter uma pode quebrar a
+    // vizinha que encostava nela).
+    for (let pass = 0; pass < 12; pass++) {
+      const seenX = new Uint8Array(N * N);
+      let changed = 0;
+      for (let start = 0; start < N * N; start++) {
+        if (cells[start] !== 'X' || seenX[start]) continue;
+        const comp: number[] = [];
+        const stack = [start];
+        seenX[start] = 1;
+        let minX = N, maxX = -1, minZ = N, maxZ = -1;
+        while (stack.length) {
+          const i = stack.pop()!;
+          comp.push(i);
+          const x = i % N, z = Math.floor(i / N);
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx, nz = z + dz;
+            if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+            const ni = nz * N + nx;
+            if (!seenX[ni] && cells[ni] === 'X') { seenX[ni] = 1; stack.push(ni); }
+          }
+        }
+        const midX = Math.floor((minX + maxX) / 2);
+        const midZ = Math.floor((minZ + maxZ) / 2);
+        const ends: [number, number][] = (maxX - minX) >= (maxZ - minZ)
+          ? [[minX - 1, midZ], [maxX + 1, midZ]]
+          : [[midX, minZ - 1], [midX, maxZ + 1]];
+        const ok = ends.every(([x, z]) =>
+          x >= 0 && z >= 0 && x < N && z < N && 'SPAEI'.includes(cells[idx(x, z)]));
+        if (!ok) for (const i of comp) { cells[i] = 'V'; changed++; continue; }
+        // Componente só de refúgio (X encostado no verde do
+        // parque dos dois lados, sem listra sobre pista): vira
+        // caminho, senão a zebra nasce sem trecho de pista.
+        const axisZ = (maxX - minX) >= (maxZ - minZ);
+        const allRefuge = comp.every(i => {
+          const x = i % N, z = Math.floor(i / N);
+          return axisZ
+            ? cells[idx(x, z - 1)] === 'P' || cells[idx(x, z + 1)] === 'P'
+            : cells[idx(x - 1, z)] === 'P' || cells[idx(x + 1, z)] === 'P';
+        });
+        if (allRefuge) for (const i of comp) { cells[i] = 'S'; changed++; }
+      }
+      if (!changed) break;
+    }
+  }
+
   // Pontos de interesse sobre os quarteirões (nunca sobre a rua).
   const stamp = (cx: number, cz: number, w: number, d: number, ch: string, poi?: PoiData) => {
     for (let z = cz; z < cz + d; z++) for (let x = cx; x < cx + w; x++)
@@ -214,39 +380,59 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     for (let z = cz; z < cz + d; z++) if (cells[idx(midX, z)] === 'P') cells[idx(midX, z)] = 'S';
   };
   if (patternId === 'historia') {
-    // Cidade Grande (build 59, mapa dobrado na build 60): lugares
-    // autorais do mapa fixo, reposicionados pro lado de 2.304
-    // células com distâncias de cidade grande de verdade — do
-    // ninho ao píer são ~6,8 km de voo, do Mercadão à feira do
-    // sul ~6,7 km. Os historia-* são os pontos reservados pras
-    // próximas etapas (ninho, parceiro, missões) — marcados, sem
-    // mecânica ainda.
-    // Píer central: deck I sobre mar e areia, ponta alargada.
-    for (let z = 42; z < 156; z++) for (let x = 1151; x <= 1153; x++) cells[idx(x, z)] = 'I';
-    for (let z = 30; z < 48; z++) for (let x = 1148; x <= 1156; x++) cells[idx(x, z)] = 'I';
-    pois.push({ kind: 'pier', name: 'Píer da Cidade Grande', x: cellToWorld(1152), z: cellToWorld(44) });
-    stamp(896, 180, 40, 20, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(916), z: cellToWorld(190) });
-    stamp(1408, 180, 36, 24, 'E', { kind: 'feira', name: 'Feira da orla', x: cellToWorld(1426), z: cellToWorld(192) });
-    stamp(1620, 560, 36, 24, 'E', { kind: 'mercado', name: 'Mercado do nordeste', x: cellToWorld(1638), z: cellToWorld(572) });
-    stamp(392, 960, 40, 32, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(412), z: cellToWorld(976) });
-    pois.push({ kind: 'historia-missao', name: 'Missões do Mercadão (reservado)', x: cellToWorld(424), z: cellToWorld(984) });
-    stamp(1064, 1064, 40, 40, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação central', x: cellToWorld(1084), z: cellToWorld(1084) });
-    pois.push({ kind: 'historia-missao', name: 'Quadro de missões (reservado)', x: cellToWorld(1096), z: cellToWorld(1096) });
-    stamp(360, 1560, 36, 24, 'E', { kind: 'feira', name: 'Feira do oeste', x: cellToWorld(378), z: cellToWorld(1572) });
-    pois.push({ kind: 'historia-missao', name: 'Missões da feira do oeste (reservado)', x: cellToWorld(390), z: cellToWorld(1580) });
-    stamp(1752, 1960, 40, 28, 'E', { kind: 'feira', name: 'Feira do sul', x: cellToWorld(1772), z: cellToWorld(1974) });
-    pois.push({ kind: 'historia-missao', name: 'Missões da feira (reservado)', x: cellToWorld(1784), z: cellToWorld(1982) });
-    stampPark(1864, 440, 64, 56, { kind: 'parque', name: 'Parque do leste', x: cellToWorld(1896), z: cellToWorld(468) });
-    stampPark(280, 1280, 36, 36, { kind: 'praca', name: 'Praça do oeste', x: cellToWorld(298), z: cellToWorld(1298) });
-    stampPark(448, 1864, 56, 56, { kind: 'parque', name: 'Parque do sudoeste', x: cellToWorld(476), z: cellToWorld(1892) });
-    stampPark(1780, 1560, 56, 48, { kind: 'parque', name: 'Parque do sudeste', x: cellToWorld(1808), z: cellToWorld(1584) });
-    // Parque do Ninho: o parque enorme do sul (112x112 células =
-    // 448 m de lado), casa futura do ninho e do parceiro. As ruas
-    // cruzam o parque (quadrantes); o ninho fica no noroeste.
-    stampPark(1032, 1704, 112, 112, { kind: 'parque', name: 'Parque do Ninho', x: cellToWorld(1088), z: cellToWorld(1760) });
-    pois.push({ kind: 'historia-ninho', name: 'Ninho (reservado)', x: cellToWorld(1072), z: cellToWorld(1744) });
-    pois.push({ kind: 'historia-parceiro', name: 'Parceiro (reservado)', x: cellToWorld(1140), z: cellToWorld(1716) });
-    pois.push({ kind: 'historia-missao', name: 'Farol (reservado)', x: cellToWorld(2180), z: cellToWorld(144) });
+    // Cidade Grande-ilha (build 74): lugares autorais por
+    // distrito, na mesma escala de cidade grande de antes — do
+    // ninho ao píer são ~3,4 km de voo, do bairro residencial à
+    // Ilha do Ninho ~5,8 km cruzando o mar. Os historia-* são
+    // os pontos reservados das próximas etapas (ninho final,
+    // farol, descanso, galpões do gato) — marcados, sem
+    // mecânica ainda. A fatia jogável (ninho, correio, Dona
+    // Cida, neto) fica no sudoeste/norte do parque, voo curto.
+    // Píer da orla: deck I da costa sul pro mar, ponta alargada.
+    // A costa é irregular, então a ponta da terra na coluna do
+    // píer é achada na máscara, não chutada.
+    const pierX = 1300;
+    let coastZ = 0;
+    for (let z = N - 1; z >= 0; z--)
+      if (islandDist && islandDist[idx(pierX, z)] > 0) { coastZ = z; break; }
+    for (let z = coastZ - 8; z <= coastZ + 88; z++)
+      for (let x = pierX - 1; x <= pierX + 1; x++) cells[idx(x, z)] = 'I';
+    for (let z = coastZ + 62; z <= coastZ + 92; z++)
+      for (let x = pierX - 4; x <= pierX + 4; x++) cells[idx(x, z)] = 'I';
+    // Vizinho do deck não pode ser pista/quarteirão (regra de
+    // vizinhança do schema): vira calçada de acesso ao píer.
+    for (let z = coastZ - 9; z <= coastZ + 93; z++)
+      for (let x = pierX - 5; x <= pierX + 5; x++) {
+        const i = idx(x, z);
+        if ('VXC'.includes(cells[i])) cells[i] = 'S';
+      }
+    pois.push({ kind: 'pier', name: 'Píer da Cidade Grande', x: cellToWorld(pierX), z: cellToWorld(coastZ + 76) });
+    stamp(1160, 1660, 40, 28, 'E', { kind: 'feira', name: 'Feira da orla', x: cellToWorld(1180), z: cellToWorld(1674) });
+    stamp(1260, 1060, 40, 20, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(1280), z: cellToWorld(1070) });
+    stamp(1120, 1220, 44, 32, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(1142), z: cellToWorld(1236) });
+    pois.push({ kind: 'historia-missao', name: 'Missões do Mercadão (reservado)', x: cellToWorld(1176), z: cellToWorld(1252) });
+    stamp(1020, 860, 40, 40, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação central', x: cellToWorld(1040), z: cellToWorld(880) });
+    pois.push({ kind: 'historia-missao', name: 'Quadro de missões (reservado)', x: cellToWorld(1072), z: cellToWorld(912) });
+    stamp(400, 760, 36, 24, 'E', { kind: 'feira', name: 'Feira do bairro', x: cellToWorld(418), z: cellToWorld(772) });
+    pois.push({ kind: 'historia-missao', name: 'Missões da feira do bairro (reservado)', x: cellToWorld(442), z: cellToWorld(784) });
+    stamp(1330, 500, 40, 28, 'E', { kind: 'mercado', name: 'Mercado industrial', x: cellToWorld(1350), z: cellToWorld(514) });
+    // O gato mora nos galpões do industrial, na ilha principal:
+    // ilha isolada deixaria ele sem caçar e voltar (Luan).
+    pois.push({ kind: 'historia-missao', name: 'Galpões do gato (reservado)', x: cellToWorld(1430), z: cellToWorld(650) });
+    stampPark(620, 500, 64, 56, { kind: 'parque', name: 'Parque do bairro', x: cellToWorld(652), z: cellToWorld(528) });
+    stampPark(280, 1020, 40, 40, { kind: 'praca', name: 'Praça do oeste', x: cellToWorld(300), z: cellToWorld(1040) });
+    // Parque do Ninho: o distrito verde enorme do sudoeste. O
+    // ninho e o correio ficam na borda norte dele, perto do
+    // bairro residencial onde mora a Dona Cida.
+    pois.push({ kind: 'parque', name: 'Parque do Ninho', x: cellToWorld(560), z: cellToWorld(1650) });
+    pois.push({ kind: 'historia-ninho', name: 'Ninho (reservado)', x: cellToWorld(560), z: cellToWorld(1360) });
+    pois.push({ kind: 'historia-parceiro', name: 'Parceiro (reservado)', x: cellToWorld(680), z: cellToWorld(1340) });
+    // Ilhas adjacentes: parque puro com praia em volta.
+    pois.push({ kind: 'parque', name: 'Ilha do Descanso', x: cellToWorld(2010), z: cellToWorld(950) });
+    pois.push({ kind: 'historia-missao', name: 'Ilha do Descanso (reservado)', x: cellToWorld(2010), z: cellToWorld(990) });
+    pois.push({ kind: 'parque', name: 'Ilha do Ninho', x: cellToWorld(2020), z: cellToWorld(1580) });
+    pois.push({ kind: 'historia-ninho', name: 'Ninho final (reservado)', x: cellToWorld(2020), z: cellToWorld(1540) });
+    pois.push({ kind: 'historia-missao', name: 'Farol (reservado)', x: cellToWorld(1620), z: cellToWorld(2090) });
   } else if (patternId === 'orla') {
     // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
     for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
@@ -297,6 +483,13 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     const vx = v.start + 1, hz = h.start + 1;
     if (vx - 6 < 2 || hz - 6 < 2 || vx + 7 > N - 3 || hz + 7 > N - 3) continue;
     if (beach && hz < beach.avenue + 31) continue; // longe da beira-mar e do píer
+    // Na ilha, rotatória só no miolo: o anel não pode comer a
+    // praia nem o calçadão da costa.
+    if (islandDist && islandDist[idx(vx, hz)] < 14) continue;
+    // Parque e ilha adjacente não têm pista, logo não têm
+    // rotatória (o anel reintroduziria V no verde).
+    if (patternId === 'historia' &&
+        ['parque', 'ilha'].includes(historiaDistrictAt(vx, hz))) continue;
     const rect: [number, number, number, number] = [vx - 7, hz - 7, 16, 16];
     if (poiRects.some(([px, pz, pw, pd]) =>
       rect[0] < px + pw + 2 && rect[0] + rect[2] > px - 2 &&
@@ -315,7 +508,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
 
   // Pocket parks em lotes encostados na calçada (acesso garantido).
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
-    if (!rng.chance(pat.parkChance)) continue;
+    // Na ilha, o bairro residencial é o verde entre as casas;
+    // comercial/industrial são densos (parque já é o distrito).
+    const parkChance = patternId === 'historia'
+      ? { residencial: 0.16, comercial: 0.05, industrial: 0.02, orla: 0.08, parque: 0, ilha: 0 }[historiaDistrictAt(lx + 3, lz + 3)]
+      : pat.parkChance;
+    if (!rng.chance(parkChance)) continue;
     let allC = true, touchesSidewalk = false;
     for (let z = lz; z < Math.min(N, lz + 6) && allC; z++)
       for (let x = lx; x < Math.min(N, lx + 6); x++) {
@@ -377,21 +575,28 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     let base: number;
     if (patternId === 'orla') base = Math.max(9, 62 - Math.max(0, z - 72) * 0.22);
     else if (patternId === 'historia') {
-      // Centro alto no meio, frente de praia alta ao norte e
-      // bairros baixos nas bordas: dá pra ler a cidade de longe.
-      // Build 60: centro e raios escalados pro mapa dobrado (a
-      // inclinação cai pela metade, a altura máxima é a mesma).
-      const dCenter = Math.hypot(x - 1152, z - 1120);
-      const downtown = Math.max(14, 88 - dCenter * 0.055);
-      const beachfront = z >= 164 && z < 460 ? Math.max(16, 58 - (z - 164) * 0.125) : 0;
-      base = Math.max(downtown, beachfront, 13);
+      // Altura lê o distrito de longe (build 74): comercial
+      // alto no centro-leste, orla média de frente pro mar,
+      // residencial baixo, galpão industrial baixinho e largo.
+      const district = historiaDistrictAt(Math.round(x), Math.round(z));
+      if (district === 'comercial')
+        base = Math.max(26, 92 - Math.hypot(x - 1240, z - 1240) * 0.09);
+      else if (district === 'orla') base = 36;
+      else if (district === 'industrial') base = 15;
+      else base = 20; // residencial (parque/ilha não têm prédio)
     }
     else { const d = Math.hypot(x - N / 2, z - N / 2); base = Math.max(14, 78 - d * 0.27); }
     return Math.round(base * rng.range(0.55, 1.25));
   };
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
-    if (!rng.chance(pat.buildingChance)) continue;
-    const w = rng.int(3, 5), d = rng.int(3, 5);
+    const district = patternId === 'historia' ? historiaDistrictAt(lx + 3, lz + 3) : null;
+    const buildingChance = district
+      ? { residencial: 0.82, comercial: 0.92, industrial: 0.95, orla: 0.88, parque: 0, ilha: 0 }[district]
+      : pat.buildingChance;
+    if (!rng.chance(buildingChance)) continue;
+    // Galpão industrial ocupa o lote quase inteiro.
+    const w = district === 'industrial' ? rng.int(4, 5) : rng.int(3, 5);
+    const d = district === 'industrial' ? rng.int(4, 5) : rng.int(3, 5);
     const bx = lx + rng.int(0, 6 - w), bz = lz + rng.int(0, 6 - d);
     // Prédio inteiro dentro de um chunk (streaming/colisão simples).
     if (Math.floor(bx / CH) !== Math.floor((bx + w - 1) / CH) ||
@@ -405,7 +610,10 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     buildings.push({
       x: bx, z: bz, w, d, h,
       type: h > 45 ? 'torre' : h > 22 ? 'residencial' : 'baixo',
-      palette: rng.int(0, pat.palette.length - 1),
+      // Industrial pinta nos cinzas do fim da paleta da História.
+      palette: district === 'industrial'
+        ? rng.int(pat.palette.length - 3, pat.palette.length - 1)
+        : rng.int(0, pat.palette.length - 1),
       roof: rng.pick(['caixa-dagua', 'laje', 'laje', 'antena']),
     });
     if (rng.chance(0.3)) perches.push({ x: bx + w / 2, z: bz + d / 2, y: h });
@@ -423,6 +631,11 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
 
   for (let cz = 0; cz < N; cz++) for (let cx = 0; cx < N; cx++) {
     const char = cells[idx(cx, cz)];
+    // Clareiras dos lugares da fatia jogável: nenhuma árvore
+    // nasce dentro do correio, do ninho ou em cima dos
+    // personagens (células dos POIs da build 74).
+    if (patternId === 'historia' && HISTORIA_CLEARINGS.some(
+      ([px, pz, r]) => Math.hypot(cx - px, cz - pz) < r)) continue;
     const n = charAt(cx, cz - 1), s = charAt(cx, cz + 1);
     const w = charAt(cx - 1, cz), e = charAt(cx + 1, cz);
     const nearX = n === 'X' || s === 'X' || w === 'X' || e === 'X';
@@ -471,8 +684,11 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (along % 4 === 0 && !nearX) prop('palmeira', gx, gz);
       } else {
         // Árvore do parque longe da calçada: a árvore de rua já ocupa
-        // a gola da calçada vizinha e as copas se sobreporiam.
-        if (cx % 3 === 0 && cz % 3 === 0 &&
+        // a gola da calçada vizinha e as copas se sobreporiam. Na
+        // ilha o verde é enorme (Parque do Ninho + ilhas), então a
+        // grade espaça pra não explodir prop/chunk.
+        const treeStep = patternId === 'historia' ? 4 : 3;
+        if (cx % treeStep === 0 && cz % treeStep === 0 &&
             n !== 'S' && s !== 'S' && w !== 'S' && e !== 'S')
           prop('arvore', gx + rng.range(-0.2, 0.2), gz + rng.range(-0.2, 0.2));
         // Banco só em célula livre de árvore (nem colado numa): a copa
@@ -480,11 +696,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         let nearTree = false;
         for (let dz = -1; dz <= 1 && !nearTree; dz++)
           for (let dx = -1; dx <= 1; dx++)
-            if ((cx + dx) % 3 === 0 && (cz + dz) % 3 === 0) { nearTree = true; break; }
+            if ((cx + dx) % treeStep === 0 && (cz + dz) % treeStep === 0) { nearTree = true; break; }
         if (!nearTree && (n === 'S' || s === 'S' || w === 'S' || e === 'S') &&
             (cx + cz) % 8 === 4)
           prop('banco', gx, gz, rng.int(0, 3));
-        if (rng.chance(0.004)) food(rng.pick(pat.foods), gx, gz);
+        if (rng.chance(patternId === 'historia' ? 0.0012 : 0.004))
+          food(rng.pick(pat.foods), gx, gz);
       }
     } else if (char === 'A') {
       if (cx % 4 === 2 && cz % 4 === 2)
@@ -612,7 +829,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const spawn = patternId === 'orla'
     ? { x: cellToWorld(190), y: 44, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade
     : patternId === 'historia'
-      ? { x: cellToWorld(1152), y: 64, z: cellToWorld(1960), heading: Math.PI } // sul do Parque do Ninho, rumo ao centro e à orla
+      ? { x: cellToWorld(560), y: 64, z: cellToWorld(1360), heading: Math.PI } // ninho no Parque do Ninho; o main acorda pousado nele
       : { x: cellToWorld(190), y: 58, z: cellToWorld(240), heading: Math.PI };
   const manifest: CityManifest = {
     schemaVersion: CITY_SCHEMA_VERSION,
@@ -629,12 +846,99 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
 // Retângulos dos lugares autorais da Cidade Grande (células):
 // rotatória sorteada não pode cair em cima deles.
 const HISTORIA_POI_RECTS: [number, number, number, number][] = [
-  [1144, 24, 18, 140], [896, 180, 40, 20], [1408, 180, 36, 24],
-  [1620, 560, 36, 24], [392, 960, 40, 32], [1064, 1064, 40, 40],
-  [360, 1560, 36, 24], [1752, 1960, 40, 28], [1864, 440, 64, 56],
-  [280, 1280, 36, 36], [448, 1864, 56, 56], [1780, 1560, 56, 48],
-  [1032, 1704, 112, 112],
+  [1288, 1680, 24, 320], [1160, 1660, 40, 28], [1260, 1060, 40, 20],
+  [1120, 1220, 44, 32], [1020, 860, 40, 40], [400, 760, 36, 24],
+  [1330, 500, 40, 28], [620, 500, 64, 56], [280, 1020, 40, 40],
+  [0, 1100, 1150, 1100], // Parque do Ninho inteiro
 ];
+
+// Clareiras sem prop nos lugares da fatia jogável (células):
+// correio, ninho, Dona Cida e neto.
+const HISTORIA_CLEARINGS: [number, number, number][] = [
+  [639, 1292, 5], [560, 1360, 4], [750, 1091, 3], [951, 990, 3],
+];
+
+// ---------- forma da ilha (build 74) ----------
+// Ruído de valor determinístico (hash inteiro, sem seed do
+// jogador): o contorno é autoral e fixo, igual pra todo mundo.
+// Lóbulos elípticos unidos + deslocamento por fbm dão a costa
+// gordinha e irregular; os cortes cavam a baía do leste e o
+// recorte do noroeste. Coordenadas em células (2.304 = 9,2 km).
+function hash2(x: number, y: number, seed: number): number {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) +
+    Math.imul(seed, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) & 0xffff) / 65535;
+}
+function valueNoise(x: number, y: number, seed: number): number {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed);
+  const c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x: number, y: number, seed: number): number {
+  return valueNoise(x, y, seed) * 0.55 +
+    valueNoise(x * 2.1, y * 2.1, seed + 1) * 0.3 +
+    valueNoise(x * 4.3, y * 4.3, seed + 2) * 0.15;
+}
+// [cx, cz, rx, rz, seed do ruído, amplitude do deslocamento]
+const HISTORIA_LOBES: [number, number, number, number, number, number][] = [
+  [880, 1150, 700, 800, 7, 0.17],   // miolo da ilha principal
+  [480, 860, 400, 470, 11, 0.18],   // ombro oeste (residencial)
+  [580, 1600, 480, 520, 13, 0.17],  // sudoeste pesado (Parque do Ninho)
+  [1290, 580, 460, 390, 17, 0.16],  // ombro nordeste (industrial)
+  [1240, 1240, 480, 580, 19, 0.16], // centro-leste (comercial/orla)
+  [2010, 950, 225, 205, 23, 0.19],  // Ilha do Descanso
+  [2020, 1580, 270, 240, 29, 0.18], // Ilha do Ninho (final)
+  [1620, 2090, 205, 155, 31, 0.19], // Ilha do Farol
+];
+const HISTORIA_CARVES: [number, number, number, number, number, number][] = [
+  [1640, 1010, 270, 250, 37, 0.15], // baía funda do leste
+  [300, 300, 360, 300, 41, 0.15],   // recorte do noroeste
+];
+export const HISTORIA_ISLAND_CENTERS: [number, number][] = [
+  [2010, 950], [2020, 1580], [1620, 2090],
+];
+function lobeContains(
+  lobe: [number, number, number, number, number, number], x: number, z: number,
+): boolean {
+  const [cx, cz, rx, rz, seed, amp] = lobe;
+  if (Math.abs(x - cx) > rx * 1.4 || Math.abs(z - cz) > rz * 1.4) return false;
+  const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
+  if (d > 1.35) return false;
+  const n = (fbm(x / 260, z / 260, seed) - 0.5) * 2 * amp +
+    (fbm(x / 70, z / 70, seed + 3) - 0.5) * 2 * amp * 0.45;
+  return d < 1 + n;
+}
+export function historiaLandAt(x: number, z: number): boolean {
+  if (!HISTORIA_LOBES.some(lobe => lobeContains(lobe, x, z))) return false;
+  return !HISTORIA_CARVES.some(lobe => lobeContains(lobe, x, z));
+}
+
+export type HistoriaDistrict =
+  'parque' | 'residencial' | 'comercial' | 'industrial' | 'orla' | 'ilha';
+// Distritos da proposta v5, com fronteira ondulada por ruído
+// (bairro de verdade não termina em régua). Fora da ilha
+// principal o distrito é 'ilha' (adjacentes) ou o que a
+// posição disser — quem chama só usa em célula de terra.
+export function historiaDistrictAt(x: number, z: number): HistoriaDistrict {
+  for (const [cx, cz] of HISTORIA_ISLAND_CENTERS)
+    // Perto do centro da adjacente MAS fora da ilha principal:
+    // a costa leste principal passa a menos de 330 células da
+    // Ilha do Descanso e continua sendo cidade, não ilha.
+    if (Math.hypot(x - cx, z - cz) < 330 &&
+        !HISTORIA_LOBES.slice(0, 5).some(lobe => lobeContains(lobe, x, z)))
+      return 'ilha';
+  const w = (fbm(x / 300, z / 300, 53) - 0.5) * 260;
+  const parkD = ((x - 560) / 540) ** 2 + ((z - 1650) / 500) ** 2;
+  if (parkD < 1 + (fbm(x / 220, z / 220, 59) - 0.5) * 0.4) return 'parque';
+  if (x > 1060 + w && z < 800 + w * 0.5) return 'industrial';
+  if (z > 1680 + w * 0.5 && x > 880) return 'orla';
+  if (x > 900 + w && z >= 700) return 'comercial';
+  return 'residencial';
+}
 
 // Prop sólido só no tipo permitido; nada sólido em V/X/M/C.
 const PROP_CELLS: Record<string, string> = {
@@ -746,6 +1050,9 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
       errors.push(`${label} desconectada: ${seen.size}/${total}`);
   };
   connectivity('VX', 'pista', 0.99);
-  connectivity('SPAIEX', 'calçada', 0.95);
+  // Na ilha da História as três ilhas adjacentes são separadas
+  // pelo mar de propósito (chega voando): a calçada da ilha
+  // principal é o componente grande, o resto é ilha.
+  connectivity('SPAIEX', 'calçada', manifest.pattern === 'historia' ? 0.6 : 0.95);
   return errors;
 }

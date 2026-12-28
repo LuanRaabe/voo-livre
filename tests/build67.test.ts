@@ -44,9 +44,10 @@ describe('missão da primeira carta (build 67)', () => {
 
   test('pontos da fatia ficam no bairro do parque (voo curto)', () => {
     const d = (a: any, b: any) => Math.hypot(a.x - b.x, a.z - b.z);
-    expect(d(STORY_POINTS.ninho, STORY_POINTS.correio)).toBeLessThan(600);
-    expect(d(STORY_POINTS.correio, STORY_POINTS.donaCida)).toBeLessThan(800);
-    expect(d(STORY_POINTS.donaCida, STORY_POINTS.neto)).toBeLessThan(800);
+    // Build 74 (ilha): voos um pouco maiores, ainda curtos.
+    expect(d(STORY_POINTS.ninho, STORY_POINTS.correio)).toBeLessThan(700);
+    expect(d(STORY_POINTS.correio, STORY_POINTS.donaCida)).toBeLessThan(1200);
+    expect(d(STORY_POINTS.donaCida, STORY_POINTS.neto)).toBeLessThan(1200);
   });
 
   test('cor: mundo lavado no começo, saturando com o progresso', () => {
@@ -134,13 +135,13 @@ describe('regras do Luan na fatia (build 67)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.31.0'");
-    expect(version).toContain('BUILD_NUMBER = 73');
-    expect(JSON.parse(src('package.json')).version).toBe('1.31.0');
+    expect(version).toContain("VERSION = '1.32.0'");
+    expect(version).toContain('BUILD_NUMBER = 74');
+    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.30.0] - 2026-12-28');
     expect(changelog).toContain('Build 67 — A carta pra casa');
     expect(changelog).toContain('| 67 | minor | v1.29.0 |');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.31.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.32.0...HEAD');
   });
 });

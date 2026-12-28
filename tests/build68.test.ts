@@ -33,7 +33,7 @@ describe('assets da história (build 68)', () => {
 
   test('correio no Parque do Ninho, objetivo na frente, telhado pousável', () => {
     expect(Math.hypot(CORREIO.x - STORY_POINTS.ninho.x,
-      CORREIO.z - STORY_POINTS.ninho.z)).toBeLessThan(160);
+      CORREIO.z - STORY_POINTS.ninho.z)).toBeLessThan(500); // build 74: borda norte do parque da ilha
     const boxes = correioBoxes();
     expect(boxes.length).toBe(2);
     const body = boxes[0];
@@ -71,9 +71,9 @@ describe('assets da história (build 68)', () => {
 
   test('versão build 68 / v1.30.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.31.0'");
-    expect(version).toContain('BUILD_NUMBER = 73');
-    expect(JSON.parse(src('package.json')).version).toBe('1.31.0');
+    expect(version).toContain("VERSION = '1.32.0'");
+    expect(version).toContain('BUILD_NUMBER = 74');
+    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
     expect(src('CHANGELOG.md')).toContain('Build 68');
   });
 });

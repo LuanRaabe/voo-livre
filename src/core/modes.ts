@@ -8,7 +8,11 @@
 // cidade única autoral ("Cidade Grande", 2.304x2.304 células =
 // 9.216 m de lado, 72x72 = 5.184 chunks, 36x a área das cidades
 // do Livre; build 60 dobrou o lado da primeira versão, que o
-// Luan achou pequena), gerada uma vez pelo tools/generate-city.ts e
+// Luan achou pequena; build 74 redesenhou o mapa como ilha
+// gigante gordinha de costa irregular + três ilhas adjacentes
+// maiores — Descanso, Ninho final e Farol —, mar como
+// fronteira e praia em volta), gerada uma vez pelo
+// tools/generate-city.ts e
 // servida como JSON em assets/cities/historia/ (manifest +
 // chunks, mesmo schema v2). Sem "nova cidade": o mapa é o mesmo
 // pra todo mundo, sempre — é sobre ele que missões, ninho e
@@ -39,7 +43,7 @@ export const MODE_INFO: Record<GameMode, ModeInfo> = {
   historia: {
     id: 'historia',
     name: 'Modo História',
-    tagline: 'A carta pra casa: pombo-correio sem memória, cidade gigante fixa e cartas pra entregar. Sem fome.',
+    tagline: 'A carta pra casa: pombo-correio sem memória, ilha gigante fixa e cartas pra entregar. Sem fome.',
   },
 };
 

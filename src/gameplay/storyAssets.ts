@@ -16,7 +16,7 @@ import type { Box } from '../world/collision';
 // (rua do parque): rotação Y de 180°. Caixa do modelo: 7,7 × 9,6
 // × 7,5 m; laje do topo pousável a ~7,9 m, pombal a 9,6 m.
 export const CORREIO = {
-  x: -254, z: 2296, heading: Math.PI,
+  x: -2050, z: 562, heading: Math.PI, // build 74: borda norte do Parque do Ninho da ilha
   halfW: 3.86, halfD: 3.76, roofY: 7.9, height: 9.61,
 };
 

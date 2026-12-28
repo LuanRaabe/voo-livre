@@ -1,6 +1,6 @@
 // Boot + máquina de telas (menu -> carregando -> voando -> pausa).
 // Simulação separada da renderização; aqui só orquestra os módulos.
-import { CONFIG } from './config';
+import { CONFIG, setCityCells } from './config';
 import { Loop } from './core/loop';
 import { StateMachine } from './core/state';
 import { Input } from './core/input';
@@ -8,7 +8,9 @@ import { GamepadInput, padActive } from './core/gamepad';
 import { Save, exportSaveJson, saveBestScore } from './core/save';
 import { buildFlightSummary } from './core/flightSummary';
 import { Quality } from './core/quality';
-import { PATTERNS } from './world/generator';
+import { ALL_PATTERNS, PATTERNS } from './world/generator';
+import { MODE_INFO, STORY_MAP, type GameMode } from './core/modes';
+import { StoryMarkers, nearestStoryMarker } from './gameplay/storyMarkers';
 import type { CityManifest } from './world/cityTypes';
 import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
@@ -110,6 +112,11 @@ const clouds = new CloudLayer(scene);
 const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
 const farCity = new FarCity(scene);
 const effects = new BirdEffects(scene);
+// Build 59: marcadores dos lugares reservados da História
+// (ninho/parceiro/missões), só no mapa fixo.
+const storyMarkers = new StoryMarkers(scene);
+let storyMarkerToastAt = 0;
+let storyMarkerToastName = '';
 
 const assetsReady = preloadAssets().then(() => {
   bots = new Bots(10); scene.add(bots.group);
@@ -218,20 +225,22 @@ const gamepad = new GamepadInput(connected => {
 let padCamDragging = false;
 // Cidade salva (build 52): restaura o padrão e a seed do save, e
 // regenera a cidade gerada quando a seed não é a oficial.
-const savedCity = parseCityKey(save.data.cityKey);
+const savedCity = parseCityKey(save.data.livre.cityKey);
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
   const seed = words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(10 + Math.random() * 90);
   return ensureGeneratedCity(patternId, seed)!;
 }, () => openDebug('menu'), {
-  birdId: save.data.birdId, patternId: savedCity?.patternId ?? 'orla', seed: savedCity?.seed,
+  mode: save.data.mode,
+  birdId: save.data.livre.birdId, patternId: savedCity?.patternId ?? 'orla', seed: savedCity?.seed,
+  storyBirdId: save.data.historia.birdId,
 }, () => downloadSave(), raw => {
   // Importar save: mesma leitura tolerante; inválido não muda nada.
   return save.applyImport(raw) ? save.data : null;
 }, async (patternId, seed) => {
   // Importar/abrir cidade gerada: mesma seed = mesma cidade. Seed
   // oficial volta pro JSON oficial.
-  return seed === PATTERNS[patternId].officialSeed
+  return seed === ALL_PATTERNS[patternId].officialSeed
     ? await fetchManifest(patternId)
     : ensureGeneratedCity(patternId, seed);
 }, () => save.data, () => { save.clear(); });
@@ -249,6 +258,16 @@ function downloadSave() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setManifest(id, m));
+// O manifest da Cidade Grande tem 1,3 MB: só busca quando o
+// jogador abre o Modo História (ou entra nele direto do save).
+let storyManifestRequested = false;
+function requestStoryManifest() {
+  if (storyManifestRequested) return;
+  storyManifestRequested = true;
+  fetchManifest(STORY_MAP.patternId).then(m => menu.setManifest(STORY_MAP.patternId, m));
+}
+menu.onChooseMode = mode => { if (mode === 'historia') requestStoryManifest(); };
+if (save.data.mode === 'historia') requestStoryManifest();
 // Ave 3D animada nos cartões de escolha (build 49).
 const birdPreview = new BirdPreview();
 menu.onBirdCards = canvases => { if (assetLoaded('pombo')) birdPreview.attach(canvases); };
@@ -317,9 +336,16 @@ setupOrbitControls({
   // cidade e teleportar pra cena de captura/medição, sem dirigir
   // o pássaro na mão. Só leitura de estado + reposicionamento.
   start: (patternId: string, birdId = 'pombo') => startGame({
+    mode: patternId === STORY_MAP.patternId ? 'historia' : 'livre',
     birdId, patternId,
-    seed: PATTERNS[patternId].officialSeed, generated: false,
+    seed: ALL_PATTERNS[patternId].officialSeed, generated: false,
   }, { skipIntro: true }),
+  startMode: (mode: GameMode, birdId = 'pombo') => startGame(mode === 'historia'
+    ? { mode, birdId, patternId: STORY_MAP.patternId, seed: STORY_MAP.seed, generated: false }
+    : { mode, birdId, patternId: 'orla', seed: PATTERNS.orla.officialSeed, generated: false },
+    { skipIntro: true }),
+  gameMode: () => currentSel?.mode ?? null,
+  storyMarkers: () => storyMarkers.markers,
   // Build 49: cena/tutorial/ciscar/menu inicial inspecionáveis.
   intro: () => ({ active: intro.active, t: intro.t, hasFlownOnce }),
   skipIntro: () => { finishIntro(); return intro.active; },
@@ -371,6 +397,11 @@ setupOrbitControls({
       screen: state.state, mode,
       city: currentManifest?.pattern || null,
       seed: currentManifest?.seed || null,
+      gameMode: currentSel?.mode ?? null,
+      mapCells: currentManifest?.size ?? null,
+      mapMeters: currentManifest ? currentManifest.size * currentManifest.cellSize : null,
+      chunksTotal: currentManifest ? (currentManifest.size / currentManifest.chunkCells) ** 2 : null,
+      prefetchWindowChunks: streamer ? streamer.prefetchWindowChunks : 0,
       fps,
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
@@ -433,7 +464,7 @@ function pauseGame() {
   state.set('paused');
   saveCurrentBest(); // pausou: recorde já vai pro save
   $('pause-stats').textContent =
-    `${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
+    `${currentSel ? MODE_INFO[currentSel.mode].name + ' · ' : ''}${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
   pauseEl.style.display = 'flex';
 }
 function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
@@ -445,7 +476,7 @@ $('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none
 // o resumo na tela inicial do menu.
 function finishFlightSummary() {
   if (!currentSel) return;
-  const prog = save.progressFor(save.data.cityKey);
+  const prog = save.progressFor(save.modeData().cityKey);
   const summary = buildFlightSummary({
     birdName: species.name,
     cityName: currentManifest?.name ?? currentSel.patternId,
@@ -483,25 +514,36 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     ? ensureGeneratedCity(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
     : await fetchManifest(sel.patternId);
   currentSel = sel; currentManifest = manifest;
+  // Build 63 (modos): o tamanho do mundo segue o mapa (384 no Livre,
+  // 2.304 na História) antes de montar colisão/streaming/silhueta.
+  setCityCells(manifest.size);
   // Build 61: bots de chão sorteados pela seed da cidade.
   bots?.reseed(manifest.pattern + ':' + manifest.seed);
   species = speciesById(sel.birdId);
-  save.data.birdId = sel.birdId;
-  save.data.cityKey = sel.patternId + ':' + sel.seed;
-  save.progressFor(save.data.cityKey).flights++;
+  save.setMode(sel.mode);
+  save.modeData().birdId = sel.birdId;
+  save.modeData().cityKey = sel.patternId + ':' + sel.seed;
+  save.progressFor(save.modeData().cityKey).flights++;
   save.persist();
 
   worldEnv.rebuild(manifest);
   farCity.setManifest(manifest);
   collision = new Collision(manifest);
   streamer = new ChunkStreamer(scene, cityDataFor(sel, manifest), builder);
+  // Mapa grande: pré-leitura em janela rolante ao redor do
+  // jogador, nunca os 5.184 chunks de uma vez (build 59/60).
+  streamer.prefetchWindowChunks = sel.mode === 'historia' ? CONFIG.prefetchWindowChunks : 0;
   streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
   // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
   // massa monta incremental conforme a pré-leitura (direcional, fundo
   // em idle) entrega cada chunk — sem esperar o mapa inteiro.
   streamer.onChunkBuilt = (cx, cz, built) => farCity.setChunkBuilt(cx, cz, built);
   streamer.onChunkData = (chunk) => farCity.addChunk(chunk);
+  // Chunk que ficou longe sai do cache e da silhueta (build 60).
+  streamer.onChunksEvicted = (list) => farCity.removeChunks(list);
   streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z, manifest.spawn.heading);
+  storyMarkers.setManifest(manifest, (x, z) => collision!.surfaceAt(x, z));
+  storyMarkerToastName = '';
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 
@@ -548,7 +590,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
       ('ontouchstart' in window || navigator.maxTouchPoints > 0);
     hud.toast(portraitTouch
       ? 'Dica: gira o celular — em paisagem sobra espaço pra voar'
-      : `${species.name} na ${manifest.name} — bom voo!`, simTime);
+      : `${MODE_INFO[sel.mode].name} · ${species.name} na ${manifest.name} — bom voo!`, simTime);
   }
   input.clearPressed();
 }
@@ -647,7 +689,7 @@ function finishPeck() {
     hud.toast(`+${WORM_SCORE} minhoca! Achou ciscando.`, simTime);
     sound.chirp();
     if (currentSel) {
-      const prog = save.progressFor(save.data.cityKey);
+      const prog = save.progressFor(save.modeData().cityKey);
       prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
       save.persist();
     }
@@ -664,7 +706,7 @@ function onPoopHit(points: number, label: string, x: number, y: number, z: numbe
     : `+${hit.points} cocô no ${label}!`, simTime);
   sound.ding(); followCam.shake = Math.max(followCam.shake, 0.25);
   if (currentSel) {
-    const prog = save.progressFor(save.data.cityKey);
+    const prog = save.progressFor(save.modeData().cityKey);
     prog.poopHits++; prog.bestScore = Math.max(prog.bestScore, score);
     save.persist();
   }
@@ -1008,8 +1050,9 @@ function update(dt: number) {
       }
     }
     // Teto e bordas do mundo: empurra de volta pra cidade
+    // (borda segue o mapa: 768 m no Livre, 2.304 m na História).
     flight.y = Math.min(flight.y, 230);
-    const B = 860;
+    const B = (currentManifest ? currentManifest.size * currentManifest.cellSize : 1536) / 2 + 92;
     if (Math.abs(flight.x) > B || Math.abs(flight.z) > B) {
       flight.x = Math.max(-B, Math.min(B, flight.x));
       flight.z = Math.max(-B, Math.min(B, flight.z));
@@ -1083,7 +1126,7 @@ function update(dt: number) {
       hud.toast(loved ? `+15 ${FOOD_LABEL[item.kind]}! Delícia.` : `+6 ${FOOD_LABEL[item.kind]}… dá pro gasto.`, simTime);
       sound.chirp();
       if (currentSel) {
-        const prog = save.progressFor(save.data.cityKey);
+        const prog = save.progressFor(save.modeData().cityKey);
         prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
         save.persist();
       }
@@ -1092,6 +1135,16 @@ function update(dt: number) {
   }
   if (hunger.hunger < 18 && Math.random() < dt * 0.25)
     hud.toast('Fome! Segue as setas até uma comida', simTime);
+  // Lugar reservado da História por perto: avisa uma vez por
+  // chegada (sem mecânica ainda, build 59).
+  if (storyMarkers.markers.length && simTime > storyMarkerToastAt) {
+    const near = nearestStoryMarker(storyMarkers.markers, flight.x, flight.z, 42);
+    if (near && near.name !== storyMarkerToastName) {
+      storyMarkerToastName = near.name;
+      storyMarkerToastAt = simTime + 20;
+      hud.toast(`${near.name} — chega nas próximas etapas`, simTime);
+    } else if (!near) storyMarkerToastName = '';
+  }
 
   // Cocô voando e alvos
   const targets = [
@@ -1151,6 +1204,7 @@ function render(dt: number, alpha = 1) {
   if (!bird || !collision || !streamer) { renderer.render(scene, camera); return; }
 
   streamer.update(flight.x, flight.z, flight.heading);
+  storyMarkers.update(envTime);
   food.update(simTime, flight.x, flight.z);
   if (peds) peds.update(dt, simTime, flight.x, flight.z, quality.tier);
   if (cars) cars.update(dt, simTime, flight.x, flight.z,
@@ -1263,10 +1317,13 @@ function render(dt: number, alpha = 1) {
 {
   const params = new URLSearchParams(location.search);
   if (params.has('cena')) {
-    const patternId = params.get('cena') === 'centro' ? 'centro' : 'orla';
+    const cena = params.get('cena');
+    const patternId = cena === 'centro' ? 'centro'
+      : cena === 'historia' ? STORY_MAP.patternId : 'orla';
     startGame({
+      mode: patternId === STORY_MAP.patternId ? 'historia' : 'livre',
       birdId: params.get('ave') || 'pombo', patternId,
-      seed: PATTERNS[patternId].officialSeed, generated: false,
+      seed: ALL_PATTERNS[patternId].officialSeed, generated: false,
     }, { skipIntro: true }).then(() => {
       const num = (k: string, dflt: number) => {
         const v = parseFloat(params.get(k) || '');

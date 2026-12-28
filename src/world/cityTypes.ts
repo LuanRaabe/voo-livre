@@ -39,7 +39,7 @@ export interface CityManifest {
   id: string; pattern: string; name: string; seed: string;
   cellSize: number; size: number; chunkCells: number;
   spawn: { x: number; y: number; z: number; heading: number };
-  cells: string; // grid completo (384x384) p/ minimapa, colisão e NPC
+  cells: string; // grid completo (size x size) p/ minimapa, colisão e NPC
   pois: PoiData[];
   sky: string; fog: string; sun: string; ground: string;
 }
@@ -49,15 +49,102 @@ export interface CityData {
   loadChunk: (cx: number, cz: number) => Promise<ChunkData>;
   source: 'json' | 'gerada';
 }
+// Manifest em disco (build 60): a grade vai compactada em
+// dicionário de linhas + RLE por linha (cellsEncoding
+// 'rows-rle-v1'), não como string crua. Na Cidade Grande a grade
+// crua são 5,3 milhões de caracteres (manifest de 5,3 MB: pesado
+// pro celular baixar/parsear e grande demais pro push pelo
+// conector); compactada cai pra ~0,55 MB e expande em
+// milissegundos. Em memória o manifest sempre tem `cells` crua —
+// encode/decode moram só na borda (ferramenta que escreve, loader
+// que lê).
+export const CELLS_ENCODING = 'rows-rle-v1';
+
+function rleEncodeRow(row: string): string {
+  let out = '';
+  let i = 0;
+  while (i < row.length) {
+    let j = i + 1;
+    while (j < row.length && row[j] === row[i]) j++;
+    out += j - i > 1 ? row[i] + (j - i) : row[i];
+    i = j;
+  }
+  return out;
+}
+function rleDecodeRow(enc: string, size: number): string | null {
+  let out = '';
+  let i = 0;
+  while (i < enc.length) {
+    const char = enc[i++];
+    if (!(char in CELL_LEGEND)) return null;
+    let count = 0;
+    while (i < enc.length && enc[i] >= '0' && enc[i] <= '9')
+      count = count * 10 + (enc.charCodeAt(i++) - 48);
+    out += char.repeat(count || 1);
+    if (out.length > size) return null;
+  }
+  return out.length === size ? out : null;
+}
+
+// Manifest em memória -> objeto JSON compacto pra escrever em disco.
+export function encodeManifest(manifest: CityManifest): Record<string, unknown> {
+  const { cells, ...rest } = manifest;
+  const n = manifest.size;
+  const dict = new Map<string, number>();
+  const rowDict: string[] = [];
+  const rowIndex: number[] = [];
+  for (let z = 0; z < n; z++) {
+    const row = cells.slice(z * n, (z + 1) * n);
+    let idx = dict.get(row);
+    if (idx === undefined) {
+      idx = rowDict.length;
+      dict.set(row, idx);
+      rowDict.push(rleEncodeRow(row));
+    }
+    rowIndex.push(idx);
+  }
+  return { ...rest, cellsEncoding: CELLS_ENCODING, rowDict, rowIndex };
+}
+
+// JSON do disco (compacto ou, por compatibilidade, com `cells`
+// crua) -> manifest em memória com a grade expandida. Null se a
+// forma não bate (loader regenera a oficial em memória).
+export function decodeManifest(raw: any): CityManifest | null {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.cells === 'string') return raw as CityManifest;
+  if (raw.cellsEncoding !== CELLS_ENCODING) return null;
+  const n = raw.size;
+  if (!Array.isArray(raw.rowDict) || !Array.isArray(raw.rowIndex) ||
+      raw.rowIndex.length !== n) return null;
+  const rows: string[] = [];
+  for (const enc of raw.rowDict) {
+    if (typeof enc !== 'string') return null;
+    const row = rleDecodeRow(enc, n);
+    if (row === null) return null;
+    rows.push(row);
+  }
+  const parts: string[] = [];
+  for (const idx of raw.rowIndex) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= rows.length) return null;
+    parts.push(rows[idx]);
+  }
+  const { cellsEncoding, rowDict, rowIndex, ...rest } = raw;
+  return { ...rest, cells: parts.join('') } as CityManifest;
+}
+
 // Validação de schema do loader: v1 (célula 16 m, R/B/W) é recusado
 // com erro claro — quem chama regenera a cidade oficial em v2.
 export function manifestSchemaError(m: any): string | null {
   if (!m || typeof m !== 'object') return 'manifest inválido';
   if (m.schemaVersion !== CITY_SCHEMA_VERSION)
     return `schemaVersion ${m.schemaVersion} não suportado (esperado ${CITY_SCHEMA_VERSION})`;
-  if (m.cellSize !== 4 || m.size !== 384 || m.chunkCells !== 32)
+  // Dois tamanhos oficiais — 384 (Modo Livre) e 2.304 (Cidade
+  // Grande da História, build 60; a de 1.152 da build 59 ficou
+  // pequena). Qualquer outro é recusado e o loader regenera.
+  if (m.cellSize !== 4 || m.chunkCells !== 32 || (m.size !== 384 && m.size !== 2304))
     return `geometria inesperada: cellSize=${m.cellSize} size=${m.size} chunkCells=${m.chunkCells}`;
-  if (typeof m.cells !== 'string' || m.cells.length !== 384 * 384)
+  const decoded = decodeManifest(m);
+  if (!decoded || decoded.cells.length !== m.size * m.size)
     return 'grid com tamanho errado';
   if (!m.legend || typeof m.legend !== 'object') return 'manifest sem legenda de tipos';
   return null;

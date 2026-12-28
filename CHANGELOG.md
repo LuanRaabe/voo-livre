@@ -12,6 +12,69 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.27.0] - 2026-12-28
+
+**Build 63 — dois modos: Livre × História, Cidade Grande de 9,2 km
+(minor: funcionalidade nova).** Pedido do Luan: separar primeiro, pensar nas
+partes específicas depois — e, ao testar a primeira versão do mapa
+(4,6 km de lado), "ainda me parece pequeno, FAÇA MAIOR". O jogo atual
+vira o **Modo Livre** intacto (cidades dinâmicas por seed Orla/Centro,
+fome, exploração pra relaxar). O **Modo História** (principal) ganha
+mapa **fixo e muito grande**: a Cidade Grande, 2.304×2.304 células de
+4 m = **9.216 m de lado, 72×72 = 5.184 chunks** (o dobro do lado e 4×
+a área da primeira versão; 36× a área das cidades do Livre,
+1.536 m/144 chunks), gerada uma vez e servida como JSON
+(`data/cities/historia/`), com orla/píer ao norte, centro alto no
+meio, bairros ao redor e o Parque do Ninho (448 m de lado) ao sul.
+Lugares reservados reposicionados com distâncias de cidade grande
+(ninho a ~6,8 km do píer): ninho, parceiro e seis pontos de missão,
+marcados dourados no minimapa/mapa completo, com anel + pilar de luz
+no mundo e aviso ao chegar perto — sem mecânica ainda. Menu inicial
+escolhe o modo; **save separado por modo** (versão 2, com migração do
+save v1 pro compartimento Livre; importar JSON antigo substitui só o
+Livre, exportar leva os dois). A build 59 da main (fila com
+espaçamento) entrou nesta branch por merge; a separação de modos correu na branch como builds 60/61 e foi
+renumerada pra build 63 no merge (a main já tinha builds 60–62).
+Performance do mapa maior (medido em desktop, mesma máquina): rede de
+ruas completa da Cidade Grande em ~1,2 s na abertura (a de 4,6 km
+levava ~0,7 s; sem otimização, o mapa dobrado passaria de 2,8 s) —
+grafo de pedestres compacto em arrays tipados/CSR (~934 mil nós,
+~1,13 milhão de arestas, sem objeto por nó), varreduras de construção
+por código numérico, índice espacial de zebras (carro consulta só o
+entorno, não as ~26,6 mil zebras por passo), pré-leitura em janela
+rolante com **despejo** de cache e silhueta além da janela+margem
+(voar os 9,2 km mantém no máximo 23×23 chunks em memória, dos 5.184)
+e chão distante com textura teto de 1.152 px. Manifest em disco
+compactado (dicionário de linhas + RLE): 0,54 MB em vez dos 5,3 MB da
+grade crua, expandido no loader. Orla/Centro geram byte a byte
+iguais às de antes (só o manifest em disco mudou de formato).
+
+Junto, prédios com cor de verdade na sombra e varandas
+encostadas (na branch, build 61). Das capturas do Luan na preview: prédios de
+perto todos cinza-azulados (medido #6e8491, igual em prédios de
+cores diferentes) e varandas lendo flutuando/descoladas da fachada.
+Causa da cor: fachada na sombra dos vizinhos só recebe o
+hemisfério e a fill, que eram azulados (0xd8f0ff/0xbfe0f5), e a
+paleta pastel da build 33 não tinha saturação pra sobreviver —
+sobrava o azul da luz, não o matiz do prédio (no debug, de perto
+e sem vizinho sombreando, a cor lia certa). Correção em três
+frentes: paleta de fachada mais saturada/funda nos mesmos matizes
+e vidro/guarda-corpo mais escuros (kit regenerado), céu do
+hemisfério quase neutro com chão mais quente e fill menos azul
+(jogo e debug juntos, paridade mantida). Causa da varanda: laje
+fina e pálida encostando exatamente na face da parede, laterais
+do guarda-corpo ausentes no LOD (andares altos e anéis externos —
+de lado sobrava só a faixa da frente) e nenhuma sombra de contato
+nos andares altos. Agora a laje é mais grossa, embutida na parede
+e com lateral na cor sombreada da fachada, as laterais existem
+também no LOD encostando na parede e há mãos-francesas sob a laje;
+o topo da laje segue em 0,69 m (pouso igual). Kit: 2.237 tri
+(orçamento 2.400), LOD 802 (orçamento 1.100). Junto: o push da
+Cidade Grande foi completado (os 400 chunks finais que tinham
+ficado só locais + relatório 3D das skills em
+`docs/avaliacao-3d-skills-build60.md`), com a key do GitHub do
+cofre, autorizado pelo Luan sem pedir permissão a cada lote.
+
 ## [1.26.0] - 2026-12-28
 
 **Build 62 — combo de acertos (minor: funcionalidade nova).** Pedido do
@@ -329,6 +392,7 @@ build 50 é a `v1.17.0`.
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
+| 63 | minor | v1.27.0 | Dois modos (Livre × História), Cidade Grande fixa 9,2 km/5.184 chunks, save por modo, prédios com cor e varandas encostadas (branch builds 60/61 renumeradas) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -405,7 +469,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.26.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.27.0...HEAD
+[1.27.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.0
 [1.26.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.26.0
 [1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1
 [1.25.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.0

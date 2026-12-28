@@ -2,7 +2,7 @@
 import type { ChunkData } from '../world/cityTypes';
 import { CONFIG } from '../config';
 import { assetMesh } from '../assets/glbAssets';
-const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
+const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 export const FOOD_LABEL: Record<string, string> = {
   pizza: 'pizza', fritas: 'batata frita', fruta: 'fruta', peixe: 'peixe', resto: 'resto de praia', pipoca: 'pipoca',
 };
@@ -45,7 +45,7 @@ export class FoodSystem {
     for (const [key, data] of chunks) {
       if (this.builtFor.has(key)) continue;
       this.builtFor.add(key);
-      const ox = (data.chunk[0] * CH - N / 2) * CS, oz = (data.chunk[1] * CH - N / 2) * CS;
+      const ox = (data.chunk[0] * CH - N() / 2) * CS, oz = (data.chunk[1] * CH - N() / 2) * CS;
       for (const f of data.food) {
         const mesh = createFoodModel(f.kind);
         const x = ox + f.x * CS, z = oz + f.z * CS;

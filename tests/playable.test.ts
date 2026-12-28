@@ -135,10 +135,10 @@ describe('galinha e dragão jogáveis (build 56)', () => {
         version: 1, birdId: id, cityKey: 'orla:fortaleza-01',
         progress: {},
       }));
-      expect(data.birdId).toBe(id);
-      expect(SPECIES.some(s => s.id === data.birdId)).toBe(true);
+      expect(data.livre.birdId).toBe(id);
+      expect(SPECIES.some(s => s.id === data.livre.birdId)).toBe(true);
       const round = importSaveJson(exportSaveJson(data));
-      expect(round?.birdId).toBe(id);
+      expect(round?.livre.birdId).toBe(id);
     }
   });
 });

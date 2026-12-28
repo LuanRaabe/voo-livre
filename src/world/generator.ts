@@ -21,6 +21,37 @@ export const PATTERNS: Record<string, typeof ORLA> = { orla: ORLA, centro: CENTR
 const N = CONFIG.cityCells, CS = CONFIG.cellSize, CH = CONFIG.chunkCells;
 export const cellToWorld = (c: number) => (c - N / 2 + 0.5) * CS;
 
+// Build 64: comida por área do mapa.
+// Telhados: comida processada é mais comum. Barracas: comida densa em
+// volta delas. Praia: mais fruta e comida leve, sem fritura.
+export const PROCESSED_FOODS = ['pizza', 'fritas', 'pipoca'];
+export const BEACH_FOOD_WEIGHTS: Record<string, number> = { fruta: 6, peixe: 2, resto: 1 };
+export const ROOF_FOOD_CHANCE = 0.12;
+export const ROOF_PROCESSED_CHANCE = 0.75;
+export const STALL_FOOD_CHANCE = 0.3;
+export const BEACH_FOOD_CHANCE = 0.015;
+function pickWeighted(rng: Rng, weights: Record<string, number>): string {
+  let total = 0;
+  for (const w of Object.values(weights)) total += w;
+  let r = rng.next() * total;
+  for (const [kind, w] of Object.entries(weights)) {
+    r -= w;
+    if (r < 0) return kind;
+  }
+  return Object.keys(weights)[0];
+}
+export function beachFoodKind(rng: Rng): string {
+  return pickWeighted(rng, BEACH_FOOD_WEIGHTS);
+}
+export function roofFoodKind(rng: Rng, foods: readonly string[]): string {
+  if (!foods.length) return 'resto';
+  const processed = foods.filter(f => PROCESSED_FOODS.includes(f));
+  const light = foods.filter(f => !PROCESSED_FOODS.includes(f));
+  if (!processed.length) return rng.pick([...foods]);
+  if (light.length && rng.chance(1 - ROOF_PROCESSED_CHANCE)) return rng.pick(light);
+  return rng.pick(processed);
+}
+
 const STREET_SECTION = ['S', 'V', 'V', 'S'];
 const AVENUE_SECTION = ['S', 'V', 'V', 'P', 'V', 'V', 'S'];
 const AVENUE_WIDE_SECTION = ['S', 'V', 'V', 'V', 'P', 'V', 'V', 'V', 'S']; // 3 faixas por sentido
@@ -335,6 +366,23 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   interface PlacedFood { kind: string; gx: number; gz: number; y: number; }
   const props: PlacedProp[] = [];
   const foods: PlacedFood[] = [];
+  // Célula com barraca de verdade (mesma regra do prop 'barraca'):
+  // fileira do calçadão e interior das áreas E.
+  const isRealStall = (cx: number, cz: number): boolean => {
+    const char = charAt(cx, cz);
+    if (char === 'S')
+      return net.isPromenadeCell(cx, cz) && charAt(cx, cz - 1) === 'A' && net.isStallCell(cx, cz);
+    if (char === 'E')
+      return net.isStallCell(cx, cz) && charAt(cx - 1, cz) === 'E' && charAt(cx + 1, cz) === 'E' &&
+        charAt(cx, cz - 1) === 'E' && charAt(cx, cz + 1) === 'E';
+    return false;
+  };
+  const stallCells = new Set<number>();
+  for (let cz = 0; cz < N; cz++) for (let cx = 0; cx < N; cx++)
+    if (isRealStall(cx, cz)) stallCells.add(idx(cx, cz));
+  const nextToStall = (cx: number, cz: number): boolean =>
+    stallCells.has(idx(cx - 1, cz)) || stallCells.has(idx(cx + 1, cz)) ||
+    stallCells.has(idx(cx, cz - 1)) || stallCells.has(idx(cx, cz + 1));
   const prop = (kind: string, gx: number, gz: number, seed = rng.int(0, 999)) =>
     props.push({ kind, gx, gz, seed });
   const food = (kind: string, gx: number, gz: number, y = 0.4) =>
@@ -382,6 +430,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (along % 8 === 1 && rng.chance(0.12))
           food(rng.pick(pat.foods), gx - dx * 0.2, gz - dz * 0.2);
       }
+      // Barracas: mais comida por metro quadrado em volta delas.
+      if (!stallCells.has(idx(cx, cz)) && nextToStall(cx, cz) && rng.chance(STALL_FOOD_CHANCE))
+        food(rng.pick(pat.foods), gx, gz);
     } else if (char === 'P') {
       if (net.isMedianCell(cx, cz)) {
         // Palmeira no canteiro, longe de zebra/cruzamento.
@@ -409,13 +460,17 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       if (cx % 4 === 2 && cz % 4 === 2)
         prop('guarda-sol', gx + rng.range(-0.15, 0.15), gz + rng.range(-0.15, 0.15));
       if (s === 'S' && cx % 8 === 4) prop('palmeira', gx, gz - 0.1);
-      if (rng.chance(0.004)) food(rng.pick(['resto', 'fritas', 'fruta']), gx, gz);
+      // Praia: mais fruta e comida leve (sem fritura).
+      if (rng.chance(BEACH_FOOD_CHANCE)) food(beachFoodKind(rng), gx, gz);
     } else if (char === 'E') {
       if (net.isStallCell(cx, cz)) {
         const interior = n === 'E' && s === 'E' && w === 'E' && e === 'E';
         if (interior) prop('barraca', gx, gz, 0);
       } else {
         if (rng.chance(0.02)) food(rng.pick(pat.foods), gx, gz, 0.6);
+        // Barracas: mais comida por metro quadrado em volta delas.
+        if (nextToStall(cx, cz) && rng.chance(STALL_FOOD_CHANCE))
+          food(rng.pick(pat.foods), gx, gz, 0.6);
         if (cx % 6 === 0 && cz % 6 === 0) prop('arvore', gx, gz);
       }
     } else if (char === 'I') {
@@ -429,6 +484,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       if (w === 'I' && e === 'I' && cz % 8 === 0) prop('poste', gx, gz);
       if (rng.chance(0.004)) food(rng.pick(['peixe', 'fritas', 'resto']), gx, gz, 1.6);
     }
+  }
+
+  // Telhados: comida processada é mais comum (build 64).
+  for (const b of buildings) {
+    if (!rng.chance(ROOF_FOOD_CHANCE)) continue;
+    food(roofFoodKind(rng, pat.foods), b.x + b.w / 2, b.z + b.d / 2, b.h + 0.4);
   }
 
   // ---------- orientação dos bancos ----------
@@ -592,8 +653,13 @@ export function validateCity(manifest: CityManifest, chunks: ChunkData[]): strin
     }
     for (const f of ch.food) {
       const cell = charAt(ox + Math.floor(f.x), oz + Math.floor(f.z));
-      if (!'SPAEI'.includes(cell))
-        errors.push(`comida sobre '${cell}' no chunk ${ch.chunk}`);
+      if ('SPAIE'.includes(cell)) continue;
+      // Build 64: comida no telhado (célula C) precisa estar na altura
+      // de um prédio do chunk.
+      const roof = cell === 'C' && f.y > 2 &&
+        ch.buildings.some(b => f.x >= b.x && f.x < b.x + b.w &&
+          f.z >= b.z && f.z < b.z + b.d && f.y >= b.h - 0.5);
+      if (!roof) errors.push(`comida sobre '${cell}' no chunk ${ch.chunk}`);
     }
   }
   if (food < 60) errors.push('comida pouca: ' + food);

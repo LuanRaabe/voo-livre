@@ -12,6 +12,22 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.28.0] - 2026-12-28
+
+**Build 64 — comida por área do mapa (minor: funcionalidade nova).**
+Pedido do Luan: a comida agora segue a área do mapa. Em cima de
+telhados, comida processada é mais comum: cada prédio tem 12% de chance
+de ganhar uma comida no centro da laje, na altura do telhado, e 75%
+delas são processadas (pizza, fritas ou pipoca, conforme o cardápio da
+cidade). Em volta das barracas a comida fica mais densa: cada célula
+andável vizinha de uma barraca tem 30% de chance de ganhar comida, bem
+acima das calçadas comuns. Na praia, a chance sobe para 1,5% por célula
+de areia e o sorteio pesa fruta (6), peixe (2) e resto de praia (1),
+sem fritura. As regras puras ficam em `src/world/generator.ts`
+(`PROCESSED_FOODS`, `BEACH_FOOD_WEIGHTS`, `roofFoodKind`,
+`beachFoodKind`), o validador aceita comida no telhado quando ela está
+sobre um prédio e as cidades oficiais foram regeradas.
+
 ## [1.27.0] - 2026-12-28
 
 **Build 63 — comida próxima no minimapa e no mapa completo (minor:
@@ -341,6 +357,7 @@ build 50 é a `v1.17.0`.
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
 | 63 | minor | v1.27.0 | Comida próxima no minimapa e no mapa completo |
+| 64 | minor | v1.28.0 | Comida por área do mapa (telhado, barraca, praia) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -417,7 +434,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.27.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0
 [1.27.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.0
 [1.26.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.26.0
 [1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1

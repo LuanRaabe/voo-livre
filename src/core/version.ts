@@ -12,7 +12,8 @@
 // A build 61 (v1.25.1) são os bots determinísticos pela seed.
 // A build 62 (v1.26.0) é o combo de acertos (multiplicador em acertos seguidos).
 // A build 63 (v1.27.0) é a comida próxima no minimapa e no mapa completo.
-export const VERSION = '1.27.0';
-export const BUILD_NUMBER = 63;
+// A build 64 (v1.28.0) é a comida por área do mapa (telhado, barraca, praia).
+export const VERSION = '1.28.0';
+export const BUILD_NUMBER = 64;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

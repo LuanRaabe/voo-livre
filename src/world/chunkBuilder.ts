@@ -11,7 +11,7 @@
 import { CONFIG, CHUNK_SIZE } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { Materials } from './materials';
-import { hash2, benchPlacements, propRotation, buildingLayout } from './props';
+import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacements } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 
@@ -400,7 +400,7 @@ export class ChunkBuilder {
       // baixos projetam (sol alto, sombra do prédio vem da base);
       // andares altos do chunk central usam o módulo LOD.
       const terreo: Place[] = [], andar: Place[] = [],
-        andarAlto: Place[] = [], topo: Place[] = [];
+        andarAlto: Place[] = [], topo: Place[] = [], caixa: Place[] = [];
       for (const b of data.buildings) {
         const f = footprint(b), lay = buildingLayout(b);
         const cos = Math.cos(lay.ry), sin = Math.sin(lay.ry);
@@ -426,6 +426,12 @@ export class ChunkBuilder {
             ry: lay.ry, variant: lay.variant,
           });
         }
+        // Build 60: caixa-d'água com escala uniforme (sempre redonda)
+        // no mesmo ponto do tile em que ficava dentro do topo.
+        for (const p of roofTankPlacements(b, f.cx, f.cz)) caixa.push({
+          x: p.x, y: p.y, z: p.z, sx: p.s, sy: 1, sz: p.s,
+          ry: p.ry, variant: lay.variant,
+        });
       }
       addAsset(asset, terreo, level >= 1, 'terreo');
       addAsset(asset, andar, level >= 1, 'andar');
@@ -435,6 +441,7 @@ export class ChunkBuilder {
       addAsset(altoAsset, andarAlto, false, 'andar',
         altoAsset + ':andar-alto');
       addAsset(asset, topo, false, 'topo');
+      addAsset(asset, caixa, false, 'caixa-dagua');
     }
 
     // ---------- props GLB por anel ----------

@@ -42,6 +42,7 @@ import { Bots } from './birds/bots';
 import { Hunger } from './gameplay/hunger';
 import { FoodSystem, FOOD_LABEL } from './gameplay/food';
 import { PoopSystem } from './gameplay/poop';
+import { createComboState, registerPoopHit, comboLabel } from './gameplay/combo';
 import { Radar } from './gameplay/radar';
 import { Pedestrians } from './gameplay/pedestrians';
 import { Cars, CAR_HEIGHT } from './gameplay/cars';
@@ -141,6 +142,7 @@ let flight: FlightState = newFlight(0, 40, 0, 0);
 let mode: 'flying' | 'landing' | 'landed' | 'falling' = 'flying';
 let hunger = new Hunger();
 let score = 0, meals = 0, poopHits = 0;
+let combo = createComboState();
 let streamer: ChunkStreamer | null = null;
 let collision: Collision | null = null;
 let peds: Pedestrians | null = null;
@@ -512,9 +514,11 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     ? ensureGeneratedCity(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
     : await fetchManifest(sel.patternId);
   currentSel = sel; currentManifest = manifest;
-  // Build 59/60: o tamanho do mundo segue o mapa (384 no Livre,
+  // Build 63 (modos): o tamanho do mundo segue o mapa (384 no Livre,
   // 2.304 na História) antes de montar colisão/streaming/silhueta.
   setCityCells(manifest.size);
+  // Build 61: bots de chão sorteados pela seed da cidade.
+  bots?.reseed(manifest.pattern + ':' + manifest.seed);
   species = speciesById(sel.birdId);
   save.setMode(sel.mode);
   save.modeData().birdId = sel.birdId;
@@ -548,6 +552,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   flight = newFlight(sp.x, sp.y, sp.z, sp.heading);
   flight.speed = species.cruise;
   mode = 'flying'; hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
+  combo = createComboState(); hud.setCombo(null);
   flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
   bonk.active = 0; bonk.cooldown = 0; bonk.recoilX = 0; bonk.recoilZ = 0;
@@ -694,8 +699,11 @@ function finishPeck() {
 }
 
 function onPoopHit(points: number, label: string, x: number, y: number, z: number) {
-  score += points; poopHits++;
-  hud.toast(`+${points} cocô no ${label}!`, simTime);
+  const hit = registerPoopHit(combo, points, simTime);
+  score += hit.points; poopHits++;
+  hud.toast(hit.active
+    ? `Combo x${hit.multiplier}! +${hit.points} cocô no ${label}!`
+    : `+${hit.points} cocô no ${label}!`, simTime);
   sound.ding(); followCam.shake = Math.max(followCam.shake, 0.25);
   if (currentSel) {
     const prog = save.progressFor(save.modeData().cityKey);
@@ -1283,6 +1291,7 @@ function render(dt: number, alpha = 1) {
     });
   sound.setWind(flight.speed, mode !== 'landed');
   hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');
+  hud.setCombo(comboLabel(combo, simTime));
   hud.tickToast(simTime);
   radar.update(food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5), camera, flight.x, flight.z);
   // Minimapa a cada frame (build 47): antes redesenhava a cada 0,18 s

@@ -12,8 +12,45 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
-**Build 61 — prédio com cor e varanda encostada (v1.25.1, patch,
-branch dos modos).** Das capturas do Luan na preview: prédios de
+## [1.27.0] - 2026-12-28
+
+**Build 63 — dois modos: Livre × História, Cidade Grande de 9,2 km
+(minor: funcionalidade nova).** Pedido do Luan: separar primeiro, pensar nas
+partes específicas depois — e, ao testar a primeira versão do mapa
+(4,6 km de lado), "ainda me parece pequeno, FAÇA MAIOR". O jogo atual
+vira o **Modo Livre** intacto (cidades dinâmicas por seed Orla/Centro,
+fome, exploração pra relaxar). O **Modo História** (principal) ganha
+mapa **fixo e muito grande**: a Cidade Grande, 2.304×2.304 células de
+4 m = **9.216 m de lado, 72×72 = 5.184 chunks** (o dobro do lado e 4×
+a área da primeira versão; 36× a área das cidades do Livre,
+1.536 m/144 chunks), gerada uma vez e servida como JSON
+(`data/cities/historia/`), com orla/píer ao norte, centro alto no
+meio, bairros ao redor e o Parque do Ninho (448 m de lado) ao sul.
+Lugares reservados reposicionados com distâncias de cidade grande
+(ninho a ~6,8 km do píer): ninho, parceiro e seis pontos de missão,
+marcados dourados no minimapa/mapa completo, com anel + pilar de luz
+no mundo e aviso ao chegar perto — sem mecânica ainda. Menu inicial
+escolhe o modo; **save separado por modo** (versão 2, com migração do
+save v1 pro compartimento Livre; importar JSON antigo substitui só o
+Livre, exportar leva os dois). A build 59 da main (fila com
+espaçamento) entrou nesta branch por merge; a separação de modos correu na branch como builds 60/61 e foi
+renumerada pra build 63 no merge (a main já tinha builds 60–62).
+Performance do mapa maior (medido em desktop, mesma máquina): rede de
+ruas completa da Cidade Grande em ~1,2 s na abertura (a de 4,6 km
+levava ~0,7 s; sem otimização, o mapa dobrado passaria de 2,8 s) —
+grafo de pedestres compacto em arrays tipados/CSR (~934 mil nós,
+~1,13 milhão de arestas, sem objeto por nó), varreduras de construção
+por código numérico, índice espacial de zebras (carro consulta só o
+entorno, não as ~26,6 mil zebras por passo), pré-leitura em janela
+rolante com **despejo** de cache e silhueta além da janela+margem
+(voar os 9,2 km mantém no máximo 23×23 chunks em memória, dos 5.184)
+e chão distante com textura teto de 1.152 px. Manifest em disco
+compactado (dicionário de linhas + RLE): 0,54 MB em vez dos 5,3 MB da
+grade crua, expandido no loader. Orla/Centro geram byte a byte
+iguais às de antes (só o manifest em disco mudou de formato).
+
+Junto, prédios com cor de verdade na sombra e varandas
+encostadas (na branch, build 61). Das capturas do Luan na preview: prédios de
 perto todos cinza-azulados (medido #6e8491, igual em prédios de
 cores diferentes) e varandas lendo flutuando/descoladas da fachada.
 Causa da cor: fachada na sombra dos vizinhos só recebe o
@@ -38,40 +75,47 @@ ficado só locais + relatório 3D das skills em
 `docs/avaliacao-3d-skills-build60.md`), com a key do GitHub do
 cofre, autorizado pelo Luan sem pedir permissão a cada lote.
 
-**Build 60 — dois modos: Livre × História, Cidade Grande de 9,2 km
-(v1.25.0, minor).** Pedido do Luan: separar primeiro, pensar nas
-partes específicas depois — e, ao testar a primeira versão do mapa
-(4,6 km de lado), "ainda me parece pequeno, FAÇA MAIOR". O jogo atual
-vira o **Modo Livre** intacto (cidades dinâmicas por seed Orla/Centro,
-fome, exploração pra relaxar). O **Modo História** (principal) ganha
-mapa **fixo e muito grande**: a Cidade Grande, 2.304×2.304 células de
-4 m = **9.216 m de lado, 72×72 = 5.184 chunks** (o dobro do lado e 4×
-a área da primeira versão; 36× a área das cidades do Livre,
-1.536 m/144 chunks), gerada uma vez e servida como JSON
-(`data/cities/historia/`), com orla/píer ao norte, centro alto no
-meio, bairros ao redor e o Parque do Ninho (448 m de lado) ao sul.
-Lugares reservados reposicionados com distâncias de cidade grande
-(ninho a ~6,8 km do píer): ninho, parceiro e seis pontos de missão,
-marcados dourados no minimapa/mapa completo, com anel + pilar de luz
-no mundo e aviso ao chegar perto — sem mecânica ainda. Menu inicial
-escolhe o modo; **save separado por modo** (versão 2, com migração do
-save v1 pro compartimento Livre; importar JSON antigo substitui só o
-Livre, exportar leva os dois). A build 59 da main (fila com
-espaçamento) entrou nesta branch por merge; a separação de modos, que
-corria como build 59 na preview, vira a build 60.
-Performance do mapa maior (medido em desktop, mesma máquina): rede de
-ruas completa da Cidade Grande em ~1,2 s na abertura (a de 4,6 km
-levava ~0,7 s; sem otimização, o mapa dobrado passaria de 2,8 s) —
-grafo de pedestres compacto em arrays tipados/CSR (~934 mil nós,
-~1,13 milhão de arestas, sem objeto por nó), varreduras de construção
-por código numérico, índice espacial de zebras (carro consulta só o
-entorno, não as ~26,6 mil zebras por passo), pré-leitura em janela
-rolante com **despejo** de cache e silhueta além da janela+margem
-(voar os 9,2 km mantém no máximo 23×23 chunks em memória, dos 5.184)
-e chão distante com textura teto de 1.152 px. Manifest em disco
-compactado (dicionário de linhas + RLE): 0,54 MB em vez dos 5,3 MB da
-grade crua, expandido no loader. Orla/Centro geram byte a byte
-iguais às de antes (só o manifest em disco mudou de formato).
+## [1.26.0] - 2026-12-28
+
+**Build 62 — combo de acertos (minor: funcionalidade nova).** Pedido do
+Kanban: acertar cocô em sequência agora multiplica os pontos, até 4×.
+O 1º acerto vale 1×, o 2º em até 6 s vale 2×, o 3º vale 3× e do 4º em
+diante 4×; a janela de 6 s recomeça a cada acerto e, se passar do
+tempo, a sequência volta ao 1×. O HUD ganha o aviso "Combo xN"
+enquanto a sequência está viva, e o toast do acerto mostra o
+multiplicador e os pontos totais. A regra fica em
+`src/gameplay/combo.ts` (funções puras `registerPoopHit`,
+`comboMultiplier`, `comboActive` e `comboLabel`), usada pelo `main.ts`
+no `onPoopHit` e no HUD; recorde e contadores continuam iguais.
+
+## [1.25.1] - 2026-12-28
+
+**Build 61 — bots determinísticos pela seed (patch: correção de
+comportamento).** Pedido do Kanban: o `src/birds/bots.ts` usava
+`Math.random()` nos bots de chão (ponto novo, rumo, pausa e estado de
+idle). Agora o `Bots` usa um `Rng` com seed (o mesmo de `src/core/rng.ts`
+do gerador): o construtor aceita uma seed, `reseed(seed)` troca a seed
+sem recriar os modelos e o `main.ts` passa `pattern:seed` da cidade ao
+iniciar a partida. Os sorteios do bot de chão saíram para o helper puro
+`groundBotSpot(rng, px, pz)`. Assim a mesma seed gera os mesmos bots de
+chão nos mesmos lugares e horários, e o mundo fica reproduzível como o
+resto do jogo.
+
+## [1.25.0] - 2026-12-28
+
+**Build 60 — caixa-d'água sempre redonda e acesso ao teto com colisão
+(minor: correção de mundo).** Pedido do Luan: em prédios largos a
+caixa-d'água ficava oval e a casinha de acesso ao teto não tinha
+colisão (o pássaro atravessava). A caixa-d'água saiu do nó `topo` do kit
+de prédio e virou o nó próprio `caixa-dagua` no GLB; o `topo` continua
+esticado em X/Z pra fechar a footprint, mas a caixa-d'água é instanciada
+com escala uniforme, então fica sempre redonda. A casinha de acesso ao
+teto ganhou caixa de colisão sólida e pousável, casada com o desenho do
+`topo` em cada tile — igual ao telhado: barra quem anda na laje e dá pra
+pousar em cima. `props.ts` ganhou `roofTankPlacements` e
+`roofAccessBoxes` (usados pelo `chunkBuilder` e pela `collision`);
+`tools/assets-pipeline/props.py` e `build_assets.py` geram o nó novo, e
+os GLBs `predio`/`predio-lod` foram regerados em `referencias/*.b64`.
 
 ## [1.24.0] - 2026-12-28
 
@@ -345,8 +389,10 @@ build 50 é a `v1.17.0`.
 | 56 | minor | v1.22.0 | Resumo de fim de voo no menu |
 | 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
 | 59 | minor | v1.24.0 | Fila com espaçamento mais natural (folga de parada por carro) |
-| 60 | minor | v1.25.0 | Dois modos (Livre × História), Cidade Grande fixa 9,2 km/5.184 chunks, save por modo |
-| 61 | patch | v1.25.1 | Prédios com cor de verdade na sombra e varandas encostadas (branch dos modos; número colide com a 61 da main, renumera no merge) |
+| 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
+| 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
+| 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
+| 63 | minor | v1.27.0 | Dois modos (Livre × História), Cidade Grande fixa 9,2 km/5.184 chunks, save por modo, prédios com cor e varandas encostadas (branch builds 60/61 renumeradas) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -423,7 +469,11 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.24.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.27.0...HEAD
+[1.27.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.0
+[1.26.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.26.0
+[1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1
+[1.25.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.0
 [1.24.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.24.0
 [1.23.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.23.0
 [1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0

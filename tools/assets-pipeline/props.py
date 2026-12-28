@@ -518,16 +518,17 @@ def build_predio(lod=False):
                  atlas.uv_fixed('plant'), seg=6, rings=3)
     meshes['terreo'] = m
 
-    # ---- topo: laje, parapeito, caixa-d'água, casinha, antena ----
+    # ---- topo: laje, parapeito, casinha, antena ----
+    # Build 60: a caixa-d'água saiu do topo e virou nó próprio
+    # (mesmas coordenadas locais). O topo é esticado em X/Z pra
+    # fechar a footprint do prédio; com a caixa junto ela virava
+    # oval em prédio largo. O nó 'caixa-dagua' é instanciado com
+    # escala uniforme (chunkBuilder/props.ts), sempre redondo.
     m = Mesh(ao_base=0.85, ao_top=2.0)
     m.box((0, 0.1, 0), (8.3, 0.2, 8.3), atlas.uv_fixed('roof'))
     for sx, sz, w, d in [(0, -4.05, 8.3, 0.24), (0, 4.05, 8.3, 0.24),
                          (-4.05, 0, 0.24, 8.3), (4.05, 0, 0.24, 8.3)]:
         m.box((sx, 0.5, sz), (w, 0.62, d), wall)
-    m.cylinder((-2.2, 1.15, -1.6), 1.35, 1.15, 1.7,
-               atlas.uv_fixed('tank'), seg=8 if lod else 10)
-    m.cone((-2.2, 2.25, -1.6), 1.3, 0.55, atlas.uv_fixed('tankDark'),
-           seg=8 if lod else 10)
     m.box((2.0, 0.95, -1.8), (2.6, 1.55, 2.2), wall_d)       # casinha
     m.box((2.0, 1.8, -1.8), (2.85, 0.14, 2.45), atlas.uv_fixed('trim'))
     m.box((2.0, 0.8, -0.66), (0.8, 1.4, 0.08), atlas.uv_fixed('door'))
@@ -540,6 +541,13 @@ def build_predio(lod=False):
         m.sphere((2.9, 0.55, 1.2), (0.55, 0.45, 0.55),
                  atlas.uv_fixed('plant'), seg=8, rings=5)
     meshes['topo'] = m
+    # Caixa-d'água (cilindro + cone) separada, nas coordenadas do topo.
+    m = Mesh(ao_base=0.85, ao_top=2.0)
+    m.cylinder((-2.2, 1.15, -1.6), 1.35, 1.15, 1.7,
+               atlas.uv_fixed('tank'), seg=8 if lod else 10)
+    m.cone((-2.2, 2.25, -1.6), 1.3, 0.55, atlas.uv_fixed('tankDark'),
+           seg=8 if lod else 10)
+    meshes['caixa-dagua'] = m
     return meshes, atlas
 
 

@@ -33,6 +33,32 @@ let preloadPromise: Promise<void> | null = null;
 export let assetsReady = false;
 export let assetsError = '';
 
+// Build 63 (skills threejs-materials/geometry): todo GLB nasce
+// doubleSided no pipeline, inclusive sólido fechado — desenhar as
+// costas é fill rate jogado fora onde a tela está cheia de prédio.
+// Sólidos fechados viram FrontSide no load; lado duplo fica só
+// onde a superfície é fina de verdade (asa das aves/criaturas,
+// copa de árvore/palmeira, lona da barraca, copa do guarda-sol,
+// corpo do pedestre com roupa sobreposta).
+export const FRONTSIDE_ASSETS = new Set([
+  'predio', 'predio-lod', 'carro', 'banco', 'banco-lod', 'poste',
+  'poste-lod', 'lixeira', 'arbusto', 'pier', 'pizza', 'pipoca',
+  'comida-praia', 'peixe', 'fruta', 'resto', 'nuvem', 'olhos',
+]);
+
+// Build 63 (skill threejs-materials): prop instanciado do mundo
+// não precisa de PBR — roughness 0,62/metalness 0 é quase um
+// Lambert com specular fraco, mas o fragmento Standard é o mais
+// caro do three. Os instanciados viram MeshLambertMaterial (mesmo
+// atlas, mesmo COLOR_0, mesmo aVariant); heróis de perto (aves,
+// pedestre, carro, comidas no chão) seguem Standard.
+export const LAMBERT_ASSETS = new Set([
+  'predio', 'predio-lod', 'arvore', 'arvore-lod', 'palmeira',
+  'palmeira-lod', 'guarda-sol', 'guarda-sol-lod', 'barraca',
+  'barraca-lod', 'banco', 'banco-lod', 'poste', 'poste-lod',
+  'lixeira', 'arbusto', 'pier', 'nuvem',
+]);
+
 function loadOne(name: string): Promise<void> {
   const file = FILES[name] || (name + '.glb');
   return fetch('assets/' + file)
@@ -59,7 +85,30 @@ function loadOne(name: string): Promise<void> {
           // pra qualquer GLB antigo/regenerado.)
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const mat of mats) {
-            if (!mat || !mat.map) continue;
+            if (!mat) continue;
+            if (FRONTSIDE_ASSETS.has(name)) mat.side = THREE.FrontSide;
+            if (!mat.map) continue;
+            // Build 63 (skill threejs-textures): o pedestre ocupa
+            // poucos px na tela, mas a textura 2048×1536 custa
+            // ~16,8 MB de GPU com mips. Redesenha pra metade em
+            // cada eixo no load (tiles de 256² efetivos): GPU cai
+            // 4× sem tocar no GLB nem no UV por grade de variantes.
+            if (name === 'pedestre' && mat.map.image &&
+                !mat.userData.downscaled) {
+              mat.userData.downscaled = true;
+              const img = mat.map.image;
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, img.width >> 1);
+              c.height = Math.max(1, img.height >> 1);
+              c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+              const small = new THREE.CanvasTexture(c);
+              small.colorSpace = mat.map.colorSpace;
+              small.flipY = mat.map.flipY;
+              small.wrapS = mat.map.wrapS; small.wrapT = mat.map.wrapT;
+              mat.map = small;
+              mat.needsUpdate = true;
+              continue;
+            }
             // Pedestre (builds 39-40) e criaturas (build 55) têm
             // textura pintada contínua com UV por charts: mip é o
             // certo pra eles, não o ponto de paleta dos outros.
@@ -304,7 +353,22 @@ export function variantInstancedMaterial(name: string): any {
   if (cached) return cached;
   const band = (ASSET_METRICS[name]?.variantBandRows || 0) / 16;
   const wind = WIND_ASSETS.has(name);
-  const mat = assetMaterial(name).clone();
+  const base = assetMaterial(name);
+  // Lambert pros props do mundo (build 64): mesmo mapa/AO/lado,
+  // sem o custo do fragmento PBR. O aVariant entra igual abaixo
+  // (o chunk uv_vertex existe nos dois materiais).
+  const mat = LAMBERT_ASSETS.has(name)
+    ? new THREE.MeshLambertMaterial({
+        map: base.map || null,
+        vertexColors: !!base.vertexColors,
+        side: base.side,
+        transparent: !!base.transparent,
+        opacity: base.opacity ?? 1,
+        alphaTest: base.alphaTest || 0,
+        emissive: base.emissive ? base.emissive.clone() : 0x000000,
+        emissiveIntensity: base.emissiveIntensity ?? 1,
+      })
+    : base.clone();
   mat.userData.shared = true;
   mat.onBeforeCompile = (shader: any) => {
     shader.uniforms.uWindTime = windTimeUniform;
@@ -327,7 +391,7 @@ export function variantInstancedMaterial(name: string): any {
             : ''));
   };
   mat.customProgramCacheKey = () =>
-    'voo-variant-' + band + (wind ? '-wind' : '');
+    'voo-variant-' + (LAMBERT_ASSETS.has(name) ? 'lambert-' : '') + band + (wind ? '-wind' : '');
   variantMatCache.set(name, mat);
   return mat;
 }

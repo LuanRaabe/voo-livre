@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import {
   Save, SAVE_STORAGE_KEY, StorageLike, cityProgressSummary, citiesWithProgress,
-  defaultSaveData, type SaveData,
+  defaultSaveData, type ModeSave,
 } from '../src/core/save';
 
 const src = (f: string) => readFileSync(f, 'utf8');
@@ -43,8 +43,8 @@ describe('citiesWithProgress (build 54)', () => {
   const progress = (bestScore: number, flights = 1) => ({ bestScore, meals: 0, poopHits: 0, flights });
 
   test('lista só cidades com algum progresso, em ordem de recorde', () => {
-    const data: SaveData = {
-      version: 1, birdId: 'pombo', cityKey: 'orla:fortaleza-01',
+    const data: ModeSave = {
+      birdId: 'pombo', cityKey: 'orla:fortaleza-01',
       progress: {
         'orla:fortaleza-01': progress(20),
         'centro:centro-01': progress(90),
@@ -58,8 +58,8 @@ describe('citiesWithProgress (build 54)', () => {
   });
 
   test('empate de recorde ordena pela chave e não altera o save', () => {
-    const data: SaveData = {
-      version: 1, birdId: 'pombo', cityKey: 'orla:a',
+    const data: ModeSave = {
+      birdId: 'pombo', cityKey: 'orla:a',
       progress: { 'orla:b': progress(10), 'orla:a': progress(10) },
     };
     const before = JSON.stringify(data);
@@ -68,14 +68,14 @@ describe('citiesWithProgress (build 54)', () => {
   });
 
   test('save vazio devolve lista vazia', () => {
-    expect(citiesWithProgress(defaultSaveData())).toEqual([]);
+    expect(citiesWithProgress(defaultSaveData().livre)).toEqual([]);
   });
 
   test('ignora entradas nulas ou com campos inválidos', () => {
     const data = {
-      version: 1, birdId: 'pombo', cityKey: 'orla:a',
+      birdId: 'pombo', cityKey: 'orla:a',
       progress: { 'orla:x': null, 'orla:y': { bestScore: '9', meals: -1, poopHits: NaN, flights: 2 } },
-    } as unknown as SaveData;
+    } as unknown as ModeSave;
     const rows = citiesWithProgress(data);
     expect(rows).toEqual([{ cityKey: 'orla:y', progress: { bestScore: 0, meals: 0, poopHits: 0, flights: 2 } }]);
   });
@@ -87,7 +87,7 @@ describe('citiesWithProgress (build 54)', () => {
     save.progressFor('orla:fortaleza-01').flights = 2;
     save.persist();
     const reloaded = new Save(storage);
-    const rows = citiesWithProgress(reloaded.data);
+    const rows = citiesWithProgress(reloaded.data.livre);
     expect(rows).toHaveLength(1);
     expect(rows[0].cityKey).toBe('orla:fortaleza-01');
     expect(cityProgressSummary(rows[0].progress)).toBe('Recorde 42 · 0 refeições · 0 acertos · 2 voos');
@@ -108,12 +108,12 @@ describe('menu e main (build 54)', () => {
 
   test('cartão de cidade mostra o resumo do progresso da seed exibida', () => {
     expect(menu).toContain('city-progress');
-    expect(menu).toContain("cityProgressSummary(this.getSaveData().progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])");
+    expect(menu).toContain("cityProgressSummary(this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])");
   });
 
   test('menu lê o save atual e atualiza ao abrir a tela inicial e importar', () => {
     expect(menu).toContain('private getSaveData: () => SaveData');
-    expect(menu).toContain('citiesWithProgress(this.getSaveData())');
+    expect(menu).toContain('citiesWithProgress(data[mode])');
     const home = menu.slice(menu.indexOf('  showHome() {'), menu.indexOf('  showSelect() {'));
     expect(home).toContain('this.renderHomeProgress()');
     const importHandler = menu.slice(menu.indexOf("importInput.addEventListener('change'"), menu.indexOf("('#btn-new-city') as HTMLElement"));
@@ -142,15 +142,15 @@ describe('menu e main (build 54)', () => {
 describe('build 54', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.27.0'");
-    expect(version).toContain('BUILD_NUMBER = 65');
-    expect(JSON.parse(src('package.json')).version).toBe('1.27.0');
+    expect(version).toContain("VERSION = '1.28.0'");
+    expect(version).toContain('BUILD_NUMBER = 66');
+    expect(JSON.parse(src('package.json')).version).toBe('1.28.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');
     expect(changelog).toContain('| 53 | patch | v1.19.1 |');
     expect(changelog).toContain('| 54 | minor | v1.20.0 | Progresso por cidade no menu');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.26.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...HEAD');
     expect(changelog).toContain('[1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0');
   });
 });

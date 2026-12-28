@@ -12,8 +12,82 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
-**Build 65 — vento nas copas, environment leve e progresso de boot (skills) (v1.27.0, minor).** Terceira das PRs temáticas das melhorias do relatório 3D das skills: vida, luz e boot. **Vento nas copas** (skills de shaders/game-feel): árvore e palmeira instanciadas balançam por shader no material de variante — fase pela posição da instância, amplitude crescendo com a altura do vértice (tronco fica, copa mexe ±14 cm), um uniform de tempo compartilhado atualizado 1× por frame; a sombra segue estática, diferença imperceptível nessa amplitude. **Environment leve pros heróis** (skills de iluminação/materiais): PMREM gerado de uma ceninha própria (céu, chão quente, sol) sem addon novo no bundle, `scene.environmentIntensity = 0,3` pra pintura do carro e pena das aves lerem de perto sem lavar a paleta; quando os props virarem Lambert (PR skills 1/3), o custo fica só nos heróis. **Progresso real de boot** (skill de loaders): o preload conta cada GLB que assenta e o menu mostra "Carregando modelos… n/37" no primeiro acesso, sumindo ao terminar — antes o menu aparecia sem sinal de que os modelos ainda estavam chegando. Fora de propósito: upgrade do three (r170→r188) e BatchedMesh/carroceria instanciada, que o relatório manda só depois de medir draw calls no aparelho.
+## [1.28.0] - 2026-12-28
 
+**Build 66 — vento nas copas, environment leve e progresso de boot (skills) (minor).** Terceira das PRs temáticas das melhorias do relatório 3D das skills: vida, luz e boot. **Vento nas copas** (skills de shaders/game-feel): árvore e palmeira instanciadas balançam por shader no material de variante — fase pela posição da instância, amplitude crescendo com a altura do vértice (tronco fica, copa mexe ±14 cm), um uniform de tempo compartilhado atualizado 1× por frame; a sombra segue estática, diferença imperceptível nessa amplitude. **Environment leve pros heróis** (skills de iluminação/materiais): PMREM gerado de uma ceninha própria (céu, chão quente, sol) sem addon novo no bundle, `scene.environmentIntensity = 0,3` pra pintura do carro e pena das aves lerem de perto sem lavar a paleta; quando os props virarem Lambert (PR skills 1/3), o custo fica só nos heróis. **Progresso real de boot** (skill de loaders): o preload conta cada GLB que assenta e o menu mostra "Carregando modelos… n/37" no primeiro acesso, sumindo ao terminar — antes o menu aparecia sem sinal de que os modelos ainda estavam chegando. Fora de propósito: upgrade do three (r170→r188) e BatchedMesh/carroceria instanciada, que o relatório manda só depois de medir draw calls no aparelho.
+
+
+## [1.27.2] - 2026-12-28
+
+**Build 65 — água, mar e nuvens pelo tamanho do mundo (skills) (patch).** Segunda das PRs temáticas das melhorias do relatório 3D das skills: água, mar e nuvens acompanhando o tamanho do mundo (item 9 do relatório, o maior ganho visual por esforço da lista). O gradiente raso/fundo do shader de água tinha a linha da praia da Orla cravada (`z ~ -576`); agora é o uniform `uShoreZ`, derivado do manifest pela borda sul da última fileira de células de mar — na Orla dá exatamente os mesmos -576, e num mapa grande com praia em outro z o raso turquesa nasce no lugar certo em vez de o mar nascer todo "fundo". O plano de mar aberto existia só pra Orla e o chão base tinha 4.600 m fixos; agora os dois escalam pelo tamanho do mundo (`max(4.600, mundo × 1,7)`) e o mar aberto entra em qualquer cidade com praia. As nuvens espalhavam numa caixa fixa de 2.300 m ao redor da origem — num mapa de vários km só o centro tinha nuvem; agora a camada recicla ao redor do jogador (caixa de 2.400 m, mesma deriva), então o céu acompanha o voo inteiro. Na Orla/Centro atuais o visual não muda: mesmos valores, só derivados em vez de cravados.
+
+
+## [1.27.1] - 2026-12-28
+
+**Build 64 — performance e materiais das skills (FrontSide, Lambert, sombra seletiva) (patch).** Primeira das PRs temáticas das melhorias do relatório de avaliação 3D contra as skills web/3D (`docs/avaliacao-3d-skills-build60.md`, na PR #22): performance e materiais, sem mudar modelo nem gameplay. Sólidos fechados (prédio, carro, banco, poste, comidas etc.) viram `FrontSide` no load — o pipeline gerava tudo `doubleSided` e desenhar as costas é fill rate jogado fora; lado duplo fica só em asa, copa, lona e guarda-sol. Props instanciados do mundo viram `MeshLambertMaterial` (mesmo atlas, mesmo AO em `COLOR_0`, mesmo `aVariant`): o PBR com roughness 0,62 era quase um Lambert, mas o fragmento Standard é o mais caro do three; heróis de perto (aves, pedestre, carro, comida) seguem Standard. Sombra só onde ela lê: banco, lixeira, arbusto e comida param de projetar (sombra baixa que some no texel do mapa). Chão do anel externo com canvas 256² em vez de 512² (a névoa já come o detalhe): metade da memória e da pintura no streaming. Textura do pedestre redesenhada pra metade em cada eixo no load (tiles efetivos de 256²): GPU de ~16,8 MB pra ~4,2 MB sem tocar no GLB nem no UV de variantes — o download segue igual. Fora desta PR, de propósito: KTX2/Draco (loader/decoder novo no bundle por ganho pequeno no catálogo atual) e `clip.optimize()`/clips não usados do pedestre.
+
+## [1.27.0] - 2026-12-28
+
+**Build 63 — dois modos: Livre × História, Cidade Grande de 9,2 km
+(minor: funcionalidade nova).** Pedido do Luan: separar primeiro, pensar nas
+partes específicas depois — e, ao testar a primeira versão do mapa
+(4,6 km de lado), "ainda me parece pequeno, FAÇA MAIOR". O jogo atual
+vira o **Modo Livre** intacto (cidades dinâmicas por seed Orla/Centro,
+fome, exploração pra relaxar). O **Modo História** (principal) ganha
+mapa **fixo e muito grande**: a Cidade Grande, 2.304×2.304 células de
+4 m = **9.216 m de lado, 72×72 = 5.184 chunks** (o dobro do lado e 4×
+a área da primeira versão; 36× a área das cidades do Livre,
+1.536 m/144 chunks), gerada uma vez e servida como JSON
+(`data/cities/historia/`), com orla/píer ao norte, centro alto no
+meio, bairros ao redor e o Parque do Ninho (448 m de lado) ao sul.
+Lugares reservados reposicionados com distâncias de cidade grande
+(ninho a ~6,8 km do píer): ninho, parceiro e seis pontos de missão,
+marcados dourados no minimapa/mapa completo, com anel + pilar de luz
+no mundo e aviso ao chegar perto — sem mecânica ainda. Menu inicial
+escolhe o modo; **save separado por modo** (versão 2, com migração do
+save v1 pro compartimento Livre; importar JSON antigo substitui só o
+Livre, exportar leva os dois). A build 59 da main (fila com
+espaçamento) entrou nesta branch por merge; a separação de modos correu na branch como builds 60/61 e foi
+renumerada pra build 63 no merge (a main já tinha builds 60–62).
+Performance do mapa maior (medido em desktop, mesma máquina): rede de
+ruas completa da Cidade Grande em ~1,2 s na abertura (a de 4,6 km
+levava ~0,7 s; sem otimização, o mapa dobrado passaria de 2,8 s) —
+grafo de pedestres compacto em arrays tipados/CSR (~934 mil nós,
+~1,13 milhão de arestas, sem objeto por nó), varreduras de construção
+por código numérico, índice espacial de zebras (carro consulta só o
+entorno, não as ~26,6 mil zebras por passo), pré-leitura em janela
+rolante com **despejo** de cache e silhueta além da janela+margem
+(voar os 9,2 km mantém no máximo 23×23 chunks em memória, dos 5.184)
+e chão distante com textura teto de 1.152 px. Manifest em disco
+compactado (dicionário de linhas + RLE): 0,54 MB em vez dos 5,3 MB da
+grade crua, expandido no loader. Orla/Centro geram byte a byte
+iguais às de antes (só o manifest em disco mudou de formato).
+
+Junto, prédios com cor de verdade na sombra e varandas
+encostadas (na branch, build 61). Das capturas do Luan na preview: prédios de
+perto todos cinza-azulados (medido #6e8491, igual em prédios de
+cores diferentes) e varandas lendo flutuando/descoladas da fachada.
+Causa da cor: fachada na sombra dos vizinhos só recebe o
+hemisfério e a fill, que eram azulados (0xd8f0ff/0xbfe0f5), e a
+paleta pastel da build 33 não tinha saturação pra sobreviver —
+sobrava o azul da luz, não o matiz do prédio (no debug, de perto
+e sem vizinho sombreando, a cor lia certa). Correção em três
+frentes: paleta de fachada mais saturada/funda nos mesmos matizes
+e vidro/guarda-corpo mais escuros (kit regenerado), céu do
+hemisfério quase neutro com chão mais quente e fill menos azul
+(jogo e debug juntos, paridade mantida). Causa da varanda: laje
+fina e pálida encostando exatamente na face da parede, laterais
+do guarda-corpo ausentes no LOD (andares altos e anéis externos —
+de lado sobrava só a faixa da frente) e nenhuma sombra de contato
+nos andares altos. Agora a laje é mais grossa, embutida na parede
+e com lateral na cor sombreada da fachada, as laterais existem
+também no LOD encostando na parede e há mãos-francesas sob a laje;
+o topo da laje segue em 0,69 m (pouso igual). Kit: 2.237 tri
+(orçamento 2.400), LOD 802 (orçamento 1.100). Junto: o push da
+Cidade Grande foi completado (os 400 chunks finais que tinham
+ficado só locais + relatório 3D das skills em
+`docs/avaliacao-3d-skills-build60.md`), com a key do GitHub do
+cofre, autorizado pelo Luan sem pedir permissão a cada lote.
 
 ## [1.26.0] - 2026-12-28
 
@@ -332,7 +406,10 @@ build 50 é a `v1.17.0`.
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
-| 65 | minor | v1.27.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
+| 63 | minor | v1.27.0 | Dois modos (Livre × História), Cidade Grande fixa 9,2 km/5.184 chunks, save por modo, prédios com cor e varandas encostadas (branch builds 60/61 renumeradas) |
+| 64 | patch | v1.27.1 | Skills 1/3: FrontSide nos sólidos, Lambert nos props, sombra só onde lê, chão externo 256², textura do pedestre menor na GPU |
+| 65 | patch | v1.27.2 | Skills 2/3: linha da praia do manifest (uShoreZ), mar aberto e chão base escalados, nuvens reciclando ao redor do jogador |
+| 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
 
 ## [0.1.0] - 2026-12-27
 
@@ -409,7 +486,11 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.26.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0
+[1.27.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.2
+[1.27.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.1
+[1.27.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.0
 [1.26.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.26.0
 [1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1
 [1.25.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.0

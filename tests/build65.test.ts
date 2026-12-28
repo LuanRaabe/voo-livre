@@ -1,47 +1,60 @@
-// Build 65: skills 3/3 — vento nas copas por shader, environment
-// leve pros heróis e progresso real de boot.
+// Build 65: skills 2/3 — água/mar/nuvens pelo tamanho do mundo.
+// Linha da praia derivada do manifest (uShoreZ), mar aberto e
+// chão base escalados, nuvens reciclando ao redor do jogador.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
-import { WIND_ASSETS } from '../src/assets/glbAssets';
+import { shorelineZ, wrapCloudCoord, CLOUD_BOX } from '../src/world/environment';
+import { generateCity } from '../src/world/generator';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
-describe('vento, environment e boot das skills (build 65)', () => {
-  test('vento só em árvore/palmeira instanciadas, por altura do vértice', () => {
-    expect([...WIND_ASSETS].sort()).toEqual(
-      ['arvore', 'arvore-lod', 'palmeira', 'palmeira-lod']);
-    const glb = src('src/assets/glbAssets.ts');
-    expect(glb).toContain('uniform float uWindTime;');
-    expect(glb).toContain('float windK = smoothstep(1.8, 5.5, position.y);');
-    expect(glb).toContain("instanceMatrix[3][0] * 0.35");
-    expect(glb).toContain("'-wind'");
-    expect(src('src/main.ts')).toContain('setWindTime(envTime);');
+describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
+  test('linha da praia da Orla deriva exatamente os -576 cravados', () => {
+    const { manifest } = generateCity('orla', 'fortaleza-01');
+    expect(shorelineZ(manifest)).toBe(-576);
   });
 
-  test('environment PMREM próprio, intensidade baixa', () => {
+  test('cidade sem mar não tem linha da praia', () => {
+    const { manifest } = generateCity('centro', 'centro-01');
+    expect(shorelineZ(manifest)).toBeNull();
+  });
+
+  test('praia em outro z (mapa grande) deriva do manifest', () => {
+    const size = 2304;
+    const cells = new Array(size * size).fill('C');
+    for (let gz = 0; gz < 100; gz++)
+      for (let gx = 0; gx < size; gx++) cells[gz * size + gx] = 'M';
+    const manifest: any = { cells: cells.join(''), size, cellSize: 4 };
+    expect(shorelineZ(manifest)).toBe((100 - size / 2) * 4);
+  });
+
+  test('shader usa uShoreZ e o ambiente escala pelo mundo', () => {
+    const mats = src('src/world/materials.ts');
+    expect(mats).toContain('uShoreZ: { value: -576 }');
+    expect(mats).toContain('float depth = clamp((uShoreZ - vWorld.z) / 420.0');
+    expect(mats).not.toContain('(-576.0 - vWorld.z)');
     const env = src('src/world/environment.ts');
-    expect(env).toContain('export function createHeroEnvironment');
-    expect(env).toContain('new THREE.PMREMGenerator(renderer)');
-    const main = src('src/main.ts');
-    expect(main).toContain('scene.environment = createHeroEnvironment(renderer);');
-    expect(main).toContain('scene.environmentIntensity = 0.3;');
+    expect(env).toContain('const span = Math.max(4600, worldSize * 1.7);');
+    expect(env).toContain('mats.setShoreZ(shoreZ);');
+    expect(env).not.toContain("manifest.pattern === 'orla'");
   });
 
-  test('progresso real do preload no menu', () => {
-    const glb = src('src/assets/glbAssets.ts');
-    expect(glb).toContain('onProgress?: (done: number, total: number) => void');
-    expect(glb).toContain('done++; onProgress?.(done, total);');
-    expect(src('src/ui/menu.ts')).toContain('id="assets-progress"');
-    expect(src('src/main.ts')).toContain('Carregando modelos… ${done}/${total}');
+  test('nuvem recicla ao redor do jogador', () => {
+    expect(wrapCloudCoord(0, 0)).toBe(0);
+    expect(wrapCloudCoord(5000, 5000)).toBe(5000);
+    // Longe do centro, enrola pra dentro da caixa do jogador.
+    const wrapped = wrapCloudCoord(0, 5000);
+    expect(Math.abs(wrapped - 5000)).toBeLessThanOrEqual(CLOUD_BOX / 2);
+    expect(src('src/main.ts')).toContain('clouds.update(envTime,');
   });
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.27.0'");
-    expect(version).toContain('BUILD_NUMBER = 65');
-    expect(JSON.parse(src('package.json')).version).toBe('1.27.0');
+    expect(version).toContain("VERSION = '1.28.0'");
+    expect(version).toContain('BUILD_NUMBER = 66');
+    expect(JSON.parse(src('package.json')).version).toBe('1.28.0');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('Build 65 — vento nas copas, environment leve e progresso de boot');
-    expect(changelog).toContain('| 65 | minor | v1.27.0 |');
+    expect(changelog).toContain('Build 65 — água, mar e nuvens pelo tamanho do mundo');
+    expect(changelog).toContain('| 65 | patch | v1.27.2 |');
   });
 });

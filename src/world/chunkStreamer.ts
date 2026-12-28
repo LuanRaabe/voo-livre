@@ -13,7 +13,7 @@
 // leem em idle, sem disputar rede/CPU com a montagem inicial do raio;
 // cada chunk que chega avisa em onChunkData, e a silhueta distante
 // monta incremental a partir disso.
-import { CONFIG, CHUNKS_PER_SIDE } from '../config';
+import { CONFIG, chunksPerSide } from '../config';
 import type { ChunkData, CityData } from './cityTypes';
 import { ChunkBuilder, BuiltChunk, ChunkDetail } from './chunkBuilder';
 
@@ -41,6 +41,16 @@ export class ChunkStreamer {
   // uma vez por chunk: a silhueta distante monta a partir daqui,
   // sem esperar o mapa inteiro.
   onChunkData: (chunk: ChunkData) => void = () => {};
+  // Chunks despejados do cache por ficarem longe da janela
+  // (build 60): a silhueta distante remove as caixas deles, pra
+  // memória acompanhar a janela e não o caminho percorrido.
+  onChunksEvicted: (chunks: [number, number][]) => void = () => {};
+  // Build 59: janela de pré-leitura em chunks (0 = mapa inteiro,
+  // comportamento do Modo Livre). No mapa grande da História o main
+  // liga a janela e ela rola junto com o jogador no update(): só
+  // baixa o que está ao redor, nunca os 5.184 chunks de uma vez.
+  prefetchWindowChunks = 0;
+  private lastPrefetchChunk = '';
   lastError = '';
   updateCalls = 0; buildsAttempted = 0;
   constructor(private scene: any, private city: CityData, private builder: ChunkBuilder) {}
@@ -63,7 +73,14 @@ export class ChunkStreamer {
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const farDist = (CONFIG.streamKeepRadius + 1) * CH * CS;
     const jobs: { cx: number; cz: number; d: number; score: number }[] = [];
-    for (let cz = 0; cz < CHUNKS_PER_SIDE; cz++) for (let cx = 0; cx < CHUNKS_PER_SIDE; cx++) {
+    const win = this.prefetchWindowChunks;
+    const pcx = Math.floor(px / (CS * CH) + chunksPerSide() / 2);
+    const pcz = Math.floor(pz / (CS * CH) + chunksPerSide() / 2);
+    this.lastPrefetchChunk = pcx + ',' + pcz;
+    if (win > 0) this.evictFar(pcx, pcz, win + CONFIG.prefetchEvictMarginChunks);
+    for (let cz = 0; cz < chunksPerSide(); cz++) for (let cx = 0; cx < chunksPerSide(); cx++) {
+      if (win > 0 && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > win) continue;
+      if (win > 0 && (this.prefetched.has(cx + ',' + cz) || this.pending.has(cx + ',' + cz))) continue;
       const wx = (cx * CH - N / 2) * CS + (CH * CS) / 2;
       const wz = (cz * CH - N / 2) * CS + (CH * CS) / 2;
       const dx = wx - px, dz = wz - pz;
@@ -98,20 +115,42 @@ export class ChunkStreamer {
     };
     const n = Math.min(Math.max(1, CONFIG.prefetchConcurrency), jobs.length);
     Promise.all(Array.from({ length: n }, worker)).then(() => {
-      if (gen !== this.gen) return;
+      if (gen !== this.gen || win > 0) return; // janela: sem "mapa inteiro"
       collected.sort((a, b) => a.chunk[1] - b.chunk[1] || a.chunk[0] - b.chunk[0]);
       this.onAllChunks(collected);
     });
   }
 
+  // Despeja do cache o chunk que ficou além da janela + margem
+  // (build 60): voar os 9,2 km da Cidade Grande não acumula os
+  // 5.184 chunks na memória — o cache fica limitado a
+  // (2*(janela+margem)+1)^2. Chunk com 3D na cena ou na fila de
+  // montagem nunca sai (raio de streaming é bem menor que a
+  // janela, então isso é só cinto de segurança). Se o jogador
+  // voltar, a pré-leitura relê e onChunkData avisa de novo.
+  private evictFar(pcx: number, pcz: number, radius: number): void {
+    const evicted: [number, number][] = [];
+    for (const key of [...this.prefetched.keys()]) {
+      if (this.entries.has(key)) continue;
+      const comma = key.indexOf(',');
+      const cx = Number(key.slice(0, comma)), cz = Number(key.slice(comma + 1));
+      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) <= radius) continue;
+      this.prefetched.delete(key);
+      evicted.push([cx, cz]);
+    }
+    if (evicted.length) this.onChunksEvicted(evicted);
+  }
+
   update(px: number, pz: number, heading: number) {
     this.updateCalls++;
-    const ccx = Math.floor(px / (CONFIG.cellSize * CONFIG.chunkCells) + CHUNKS_PER_SIDE / 2);
-    const ccz = Math.floor(pz / (CONFIG.cellSize * CONFIG.chunkCells) + CHUNKS_PER_SIDE / 2);
+    const ccx = Math.floor(px / (CONFIG.cellSize * CONFIG.chunkCells) + chunksPerSide() / 2);
+    const ccz = Math.floor(pz / (CONFIG.cellSize * CONFIG.chunkCells) + chunksPerSide() / 2);
+    if (this.prefetchWindowChunks > 0 && this.lastPrefetchChunk !== ccx + ',' + ccz)
+      this.prefetchAll(px, pz, heading);
     const R = CONFIG.streamRadius;
     const desired = new Set<string>();
     for (let cz = ccz - R; cz <= ccz + R; cz++) for (let cx = ccx - R; cx <= ccx + R; cx++) {
-      if (cx < 0 || cz < 0 || cx >= CHUNKS_PER_SIDE || cz >= CHUNKS_PER_SIDE) continue;
+      if (cx < 0 || cz < 0 || cx >= chunksPerSide() || cz >= chunksPerSide()) continue;
       const key = cx + ',' + cz; desired.add(key);
       // Nível por anel (build 32): 2 centro, 1 vizinho, 0 externo.
       const ring = Math.max(Math.abs(cx - ccx), Math.abs(cz - ccz));
@@ -248,6 +287,7 @@ export class ChunkStreamer {
     this.entries.clear(); this.dataMap.clear(); this.queue = [];
     this.queued.clear(); this.fetching.clear(); this.pending.clear();
     this.prefetched.clear(); this.prefetchedCount = 0;
+    this.lastPrefetchChunk = '';
   }
 }
 export function chunksInRadius(cx: number, cz: number, r: number): string[] {

@@ -9,10 +9,37 @@ import { CONFIG } from '../config';
 import { silhouetteColor } from './farCity';
 
 export const CLOUD_GROUPS = 64;
+// Caixa de reciclagem das nuvens ao redor do jogador (build 64).
+export const CLOUD_BOX = 2400;
+
+// Linha da praia derivada do manifest (build 64): borda sul da
+// última fileira de células de mar (M), em metros de mundo. Na
+// Orla dá exatamente os -576 que estavam cravados no shader; num
+// mapa grande com praia em outro z, o gradiente raso/fundo e o
+// mar aberto acompanham. Sem mar (Centro), null.
+export function shorelineZ(manifest: CityManifest): number | null {
+  const { cells, size, cellSize } = manifest;
+  if (!cells || cells.length !== size * size) return null;
+  for (let gz = size - 1; gz >= 0; gz--) {
+    if (cells.slice(gz * size, (gz + 1) * size).includes('M'))
+      return (gz + 1 - size / 2) * cellSize;
+  }
+  return null;
+}
+
+// Enrola uma coordenada pra caixa de nuvens centrada no jogador.
+export function wrapCloudCoord(base: number, center: number): number {
+  const half = CLOUD_BOX / 2;
+  let rel = (base - center) % CLOUD_BOX;
+  if (rel > half) rel -= CLOUD_BOX;
+  if (rel < -half) rel += CLOUD_BOX;
+  return center + rel;
+}
 
 export class CloudLayer {
   private inst: any = null;
   private count = CLOUD_GROUPS;
+  private base: { x: number; y: number; z: number; s: number; ry: number }[] = [];
 
   constructor(private scene: any) {}
 
@@ -24,21 +51,41 @@ export class CloudLayer {
       inst.material.emissive.setHex(0xcfe2ee);
       inst.material.emissiveIntensity = 0.35;
     }
-    const d = new THREE.Object3D();
+    this.base = [];
     for (let i = 0; i < CLOUD_GROUPS; i++) {
-      const base = 20 + Math.random() * 30;
-      d.position.set((Math.random() - 0.5) * 2300,
-        155 + Math.random() * 95, (Math.random() - 0.5) * 2300);
-      d.scale.setScalar(base);
-      d.rotation.y = Math.random() * 3;
-      d.updateMatrix();
-      inst.setMatrixAt(i, d.matrix);
+      this.base.push({
+        x: (Math.random() - 0.5) * 2300,
+        y: 155 + Math.random() * 95,
+        z: (Math.random() - 0.5) * 2300,
+        s: 20 + Math.random() * 30,
+        ry: Math.random() * 3,
+      });
     }
+    this.inst = inst;
+    this.place(0, 0, 0);
     finishInstanced(inst, new Array(CLOUD_GROUPS).fill(0));
     inst.frustumCulled = false;
     inst.count = this.count;
     this.scene.add(inst);
-    this.inst = inst;
+  }
+
+  private place(envTime: number, px: number, pz: number): void {
+    if (!this.inst) return;
+    const d = new THREE.Object3D();
+    const drift = envTime * 2.4;
+    for (let i = 0; i < this.base.length; i++) {
+      const b = this.base[i];
+      // Build 63: nuvem recicla ao redor do jogador — num mapa de
+      // vários km, a caixa fixa na origem deixava as bordas com
+      // céu limpo. A deriva segue a mesma; só o centro anda junto.
+      d.position.set(wrapCloudCoord(b.x + drift, px), b.y,
+        wrapCloudCoord(b.z, pz));
+      d.scale.setScalar(b.s);
+      d.rotation.y = b.ry;
+      d.updateMatrix();
+      this.inst.setMatrixAt(i, d.matrix);
+    }
+    this.inst.instanceMatrix.needsUpdate = true;
   }
 
   setScale(cloudScale: number): void {
@@ -46,8 +93,8 @@ export class CloudLayer {
     if (this.inst) this.inst.count = this.count;
   }
 
-  update(envTime: number): void {
-    if (this.inst) this.inst.position.x = ((envTime * 2.4 + 1200) % 2400) - 1200;
+  update(envTime: number, px = 0, pz = 0): void {
+    this.place(envTime, px, pz);
   }
 }
 
@@ -81,11 +128,17 @@ export function createHeroEnvironment(renderer: any): any {
 
 export function createLightingAndSky(scene: any) {
   // Luz do jogo = luz do debug (build 33, paridade de cor): mesmo
-  // hemisférico 1,0 e uma fill fria sem sombra levantando o lado
+  // hemisférico 1,0 e uma fill sem sombra levantando o lado
   // oposto ao sol (debug usa 0,55; aqui 0,45 pra não achatar a
   // cena). Sem a fill, costas de ave/prédio liam azul-marinho
   // dessaturado no jogo e coloridas no palco.
-  const hemi = new THREE.HemisphereLight(0xd8f0ff, 0xa08a68, 1.0); scene.add(hemi);
+  // Build 61: céu do hemisfério e fill eram azulados demais
+  // (0xd8f0ff/0xbfe0f5) — fachada na sombra dos vizinhos só
+  // recebe essa luz e lia cinza-azulada igual em todo prédio,
+  // qualquer que fosse a cor da variante (capturas do Luan).
+  // Céu quase neutro + chão mais quente: a sombra continua fria
+  // em relação ao sol, mas o matiz da fachada sobrevive.
+  const hemi = new THREE.HemisphereLight(0xe8f2f7, 0xb59a72, 1.0); scene.add(hemi);
   const SUN_DIR = new THREE.Vector3(0.46, 0.8, 0.38).normalize();
   const sun = new THREE.DirectionalLight(0xfff3d6, 2.7);
   sun.castShadow = true;
@@ -100,7 +153,7 @@ export function createLightingAndSky(scene: any) {
   sun.shadow.camera.near = 340; sun.shadow.camera.far = 780;
   sun.shadow.bias = -0.00015; sun.shadow.normalBias = 0.55;
   scene.add(sun); scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xbfe0f5, 0.45);
+  const fill = new THREE.DirectionalLight(0xd6e6ee, 0.45);
   fill.position.set(-55, 38, -45);
   scene.add(fill); scene.add(fill.target);
 
@@ -174,15 +227,24 @@ export class WorldEnvironment {
     skyUniforms.uTop.value.set(manifest.sky).offsetHSL(0.02, 0.28, -0.25);
     skyUniforms.uSunColor.value.set(manifest.sun);
     mats.water.uniforms.uSun.value.set(manifest.sun);
+    // Build 63 (relatório 3D das skills, item 9): água/mar/chão
+    // base escalam pelo tamanho do mundo e a linha da praia vem
+    // do manifest — antes o shader tinha o z da Orla cravado, o
+    // mar aberto só existia pra Orla e o plano-base de 4.600 m era
+    // menor que um mapa grande.
+    const worldSize = manifest.size * manifest.cellSize;
+    const span = Math.max(4600, worldSize * 1.7);
     // Chão base além do mundo: cinza da silhueta (não grama/areia), pra
     // dentro da névoa ler como horizonte e não como campo vazio.
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(4600, 4600),
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(span, span),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(silhouetteColor(manifest.fog)), fog: true }));
     base.rotation.x = -Math.PI / 2; base.position.y = -0.55; envGroup.add(base);
-    if (manifest.pattern === 'orla') {
+    const shoreZ = shorelineZ(manifest);
+    if (shoreZ !== null) {
+      mats.setShoreZ(shoreZ);
       // Mar aberto além dos chunks, mesmo shader da água da praia.
-      const sea = new THREE.Mesh(new THREE.PlaneGeometry(4600, 2500), mats.water);
-      sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.28, -576 - 1220); envGroup.add(sea);
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(span, 2500), mats.water);
+      sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.28, shoreZ - 1220); envGroup.add(sea);
     }
     scene.add(envGroup);
 

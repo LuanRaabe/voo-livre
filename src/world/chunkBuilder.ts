@@ -15,7 +15,7 @@ import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacement
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 
-const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
+const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 // Raio visual do canto da calçada no cruzamento (m). O carro faz a
 // virada em arco por fora dele (carTraffic TURN_R 3,0 m).
 const CORNER_R = 1.6;
@@ -60,15 +60,15 @@ export class ChunkBuilder {
   constructor(private mats: Materials) {}
   build(data: ChunkData, manifest: CityManifest, level: ChunkDetail): BuiltChunk {
     const group = new THREE.Group();
-    const ox = (data.chunk[0] * CH - N / 2) * CS;
-    const oz = (data.chunk[1] * CH - N / 2) * CS;
+    const ox = (data.chunk[0] * CH - N() / 2) * CS;
+    const oz = (data.chunk[1] * CH - N() / 2) * CS;
     group.position.set(ox, 0, oz);
     const d = new THREE.Object3D();
     const net = streetNetworkFor(manifest);
     // Vizinhos do grid GLOBAL (não só do chunk): cruzamento/zebra na
     // borda do chunk desenha igual ao meio.
     const charAt = (gx: number, gz: number): string =>
-      gx < 0 || gz < 0 || gx >= N || gz >= N ? '' : manifest.cells[gz * N + gx];
+      gx < 0 || gz < 0 || gx >= N() || gz >= N() ? '' : manifest.cells[gz * N() + gx];
     const localCell = (x: number, z: number): string => data.cells[z * CH + x];
     // Canto de calçada no cruzamento: célula S com pista em dois lados
     // perpendiculares. Devolve quais lados dão pra pista.
@@ -94,7 +94,10 @@ export class ChunkBuilder {
 
     // ---------- chão: textura desenhada célula a célula pelo tipo ----------
     if (!tiles) tiles = makeTiles();
-    const S = 16; // px por célula de 4 m (canvas 512, 4 px/m)
+    // Build 63 (skill performance): anel externo com canvas de
+    // 256² (8 px/célula) — a névoa já come o detalhe lá, e cai
+    // metade da memória de GPU e do custo de pintura no streaming.
+    const S = level === 0 ? 8 : 16; // px por célula de 4 m
     const c = document.createElement('canvas'); c.width = c.height = CH * S;
     const g = c.getContext('2d')!;
     const pxPerM = S / CS;
@@ -283,9 +286,10 @@ export class ChunkBuilder {
       const cell = localCell(Math.floor(p.x), Math.floor(p.z));
       if (cell !== 'S' && cell !== 'P' && cell !== 'E') continue;
       g.fillStyle = 'rgba(101,72,45,.85)';
-      g.fillRect(p.x * S - 5, p.z * S - 5, 10, 10);
-      g.strokeStyle = 'rgba(250,246,232,.8)'; g.lineWidth = 1.4;
-      g.strokeRect(p.x * S - 5, p.z * S - 5, 10, 10);
+      const collar = 10 * S / 16; // escala com o canvas (build 63)
+      g.fillRect(p.x * S - collar / 2, p.z * S - collar / 2, collar, collar);
+      g.strokeStyle = 'rgba(250,246,232,.8)'; g.lineWidth = 1.4 * S / 16;
+      g.strokeRect(p.x * S - collar / 2, p.z * S - collar / 2, collar, collar);
     }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -510,6 +514,9 @@ export class ChunkBuilder {
         ry: posteRy(p),
       })), propShadow);
       // Bancos (JSON + derivados do parque), réguas por variante.
+      // Build 63 (skill threejs-lighting): sombra só onde ela lê —
+      // banco/lixeira/arbusto são baixos e a sombra deles some no
+      // texel do mapa; projetar é custo de shadow pass sem leitura.
       addAsset(assetFor('banco'), [
         ...byKind('banco').map(p => ({
           x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
@@ -519,11 +526,11 @@ export class ChunkBuilder {
           x: b.x, y: 0, z: b.z, sx: 1, sy: 1, sz: 1,
           ry: b.rotation, variant: b.colorIndex % 4,
         })),
-      ], propShadow);
+      ], false);
       // Lixeira GLB (build 34: era caixa+tampa procedural).
       addAsset('lixeira', byKind('lixeira').map(p => ({
         x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
-      })), propShadow);
+      })), false);
       // (guarda-corpo do píer: fora deste bloco, todos os anéis)
       // Arbustos esparsos no parque (GLB, variante do atlas).
       const parkCells: [number, number][] = [];
@@ -540,7 +547,7 @@ export class ChunkBuilder {
           variant: Math.floor(hash2(gx, gz, 24) * 6),
         });
       }
-      addAsset('arbusto', bushes, propShadow);
+      addAsset('arbusto', bushes, false);
     }
     return { group, foodMeshes: [] };
   }

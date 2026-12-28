@@ -30,23 +30,23 @@ describe('Save.clear e hasProgress (build 55)', () => {
   test('apaga o progresso, volta ao padrão e remove a chave do armazenamento', () => {
     const storage = new MemoryStorage();
     const save = new Save(storage);
-    save.data.birdId = 'corvo';
-    save.data.cityKey = 'centro:centro-01';
+    save.data.livre.birdId = 'corvo';
+    save.data.livre.cityKey = 'centro:centro-01';
     save.progressFor('centro:centro-01').bestScore = 120;
     save.progressFor('centro:centro-01').flights = 3;
     save.persist();
     expect(save.hasProgress()).toBe(true);
     expect(save.clear()).toBe(true);
-    expect(save.data.birdId).toBe('pombo');
-    expect(save.data.cityKey).toBe('orla:fortaleza-01');
-    expect(save.data.progress).toEqual({});
+    expect(save.data.livre.birdId).toBe('pombo');
+    expect(save.data.livre.cityKey).toBe('orla:fortaleza-01');
+    expect(save.data.livre.progress).toEqual({});
     expect(save.hasProgress()).toBe(false);
     expect(storage.removes).toBe(1);
     expect(storage.getItem(SAVE_STORAGE_KEY)).toBeNull();
     // Recarregar do armazenamento também começa do padrão.
     const reloaded = new Save(storage);
     expect(reloaded.hasProgress()).toBe(false);
-    expect(reloaded.data.birdId).toBe('pombo');
+    expect(reloaded.data.livre.birdId).toBe('pombo');
   });
 
   test('sem removeItem, grava o padrão no lugar', () => {
@@ -67,7 +67,7 @@ describe('Save.clear e hasProgress (build 55)', () => {
     const broken = new Save(new BrokenStorage());
     broken.progressFor('orla:fortaleza-01').poopHits = 2;
     expect(broken.clear()).toBe(false);
-    expect(broken.data.progress).toEqual({});
+    expect(broken.data.livre.progress).toEqual({});
   });
 
   test('hasProgress ignora chaves zeradas e lê o que foi carregado', () => {
@@ -82,10 +82,11 @@ describe('Save.clear e hasProgress (build 55)', () => {
     const save = new Save(new MemoryStorage());
     save.progressFor('orla:fortaleza-01').bestScore = 77;
     const backup = exportSaveJson(save.data);
-    expect(JSON.parse(backup).progress['orla:fortaleza-01'].bestScore).toBe(77);
+    expect(JSON.parse(backup).livre.progress['orla:fortaleza-01'].bestScore).toBe(77);
     save.clear();
     const fresh = JSON.parse(exportSaveJson(save.data));
-    expect(fresh.progress).toEqual({});
+    expect(fresh.livre.progress).toEqual({});
+    expect(fresh.historia.progress).toEqual({});
   });
 });
 
@@ -147,16 +148,16 @@ describe('menu e main (build 55)', () => {
 describe('build 55', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.27.0'");
-    expect(version).toContain('BUILD_NUMBER = 65');
-    expect(JSON.parse(src('package.json')).version).toBe('1.27.0');
+    expect(version).toContain("VERSION = '1.28.0'");
+    expect(version).toContain('BUILD_NUMBER = 66');
+    expect(JSON.parse(src('package.json')).version).toBe('1.28.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');
     expect(changelog).toContain('| 53 | patch | v1.19.1 |');
     expect(changelog).toContain('| 54 | minor | v1.20.0 |');
     expect(changelog).toContain('| 55 | minor | v1.21.0 | Confirmação ao importar e apagar save');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.26.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...HEAD');
     expect(changelog).toContain('[1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0');
   });
 });

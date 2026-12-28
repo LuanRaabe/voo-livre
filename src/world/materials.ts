@@ -10,7 +10,10 @@ function waterMaterial(): any {
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
       { uTime: { value: 0 }, uDeep: { value: new THREE.Color(0x166b9e) },
-        uShallow: { value: new THREE.Color(0x45b8c4) }, uSun: { value: new THREE.Color(0xfff3d6) } },
+        uShallow: { value: new THREE.Color(0x45b8c4) }, uSun: { value: new THREE.Color(0xfff3d6) },
+        // Linha da praia em z de mundo (build 64): vem do manifest
+        // via Materials.setShoreZ; -576 é o valor da Orla.
+        uShoreZ: { value: -576 } },
     ]),
     fog: true,
     vertexShader: `
@@ -25,12 +28,13 @@ function waterMaterial(): any {
       }`,
     fragmentShader: `
       uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSun;
+      uniform float uShoreZ;
       varying vec3 vWorld;
       #include <fog_pars_fragment>
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main() {
-        // raso perto da areia (z ~ -576 na Orla), fundo mar adentro
-        float depth = clamp((-576.0 - vWorld.z) / 420.0, 0.0, 1.0);
+        // raso perto da areia (linha da praia do manifest), fundo mar adentro
+        float depth = clamp((uShoreZ - vWorld.z) / 420.0, 0.0, 1.0);
         vec3 col = mix(uShallow, uDeep, depth);
         vec2 p = vWorld.xz;
         float w1 = sin(p.x * 0.16 + uTime * 1.15 + sin(p.y * 0.21 + uTime * 0.7) * 1.6);
@@ -95,6 +99,9 @@ export class Materials {
   setTime(t: number) {
     this.water.uniforms.uTime.value = t;
     this.foam.uniforms.uTime.value = t;
+  }
+  setShoreZ(z: number) {
+    this.water.uniforms.uShoreZ.value = z;
   }
 }
 export const CELL_COLORS: Record<string, string> = {

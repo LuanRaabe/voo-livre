@@ -70,6 +70,8 @@ export function baseMap(manifest: CityManifest): HTMLCanvasElement {
 
 export interface MapPlayer { x: number; z: number; heading: number; }
 export interface MapFood { kind: string; x: number; z: number; }
+// Ponto do mundo no mapa (trilha de voo, build 69).
+export interface MapPin { x: number; z: number; }
 
 // Comida próxima no minimapa girado: projeta pelo mesmo referencial do
 // pássaro e descarta o que fica fora do círculo visível.

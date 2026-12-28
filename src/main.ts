@@ -17,6 +17,7 @@ import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
 import { drawPlayerMinimap } from './world/minimap';
+import { createFlightTrail, pushFlightTrail, resetFlightTrail } from './world/flightTrail';
 import { MapView } from './ui/mapView';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
@@ -200,6 +201,8 @@ const intro = { active: false, t: 0, dur: 3.4 };
 let peckT = -1; // >=0: ciscando (segundos decorridos)
 let peckCooldown = 0;
 let mapReturnTo: 'flying' | 'paused' = 'flying';
+// Build 69: trilha de voo recente mostrada no mapa completo.
+const flightTrail = createFlightTrail();
 
 const hud = new Hud(document.body, () => pauseGame(), () => { sound.muted = !sound.muted; return sound.muted; });
 // Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
@@ -213,6 +216,7 @@ function openMap() {
   $('pause').style.display = 'none';
   mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading },
     food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, FOOD_RADAR_COUNT));
+  mapView.setTrail(flightTrail.points);
   input.clearPressed();
 }
 function closeMap() {
@@ -378,6 +382,7 @@ setupOrbitControls({
     open: () => { openMap(); return mapView.state(); },
     close: () => { closeMap(); return mapView.state(); },
     state: () => mapView.state(),
+    trail: () => flightTrail.points.map(p => ({ ...p })),
   },
   setQualityTier: (tier: number) => {
     quality.tier = Math.max(0, Math.min(5, tier));
@@ -506,6 +511,7 @@ $('btn-menu').addEventListener('click', () => {
   state.set('menu'); menu.showHome(); menu.setVisible(true);
   hud.setVisible(false); touch.setVisible(false); radar.hide();
   minimapEl.style.display = 'none';
+  resetFlightTrail(flightTrail); mapView.setTrail(flightTrail.points);
 });
 
 async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {}) {
@@ -564,6 +570,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   flight.speed = species.cruise;
   mode = 'flying'; hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
   combo = createComboState(); hud.setCombo(null);
+  resetFlightTrail(flightTrail); mapView.setTrail(flightTrail.points);
   flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
   bonk.active = 0; bonk.cooldown = 0; bonk.recoilX = 0; bonk.recoilZ = 0;
@@ -1315,6 +1322,7 @@ function render(dt: number, alpha = 1) {
   // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
   // Pausado ele já está desenhado e nada se move, então não redesenha.
   if (state.state === 'flying' && currentManifest) {
+    pushFlightTrail(flightTrail, flight.x, flight.z);
     drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading }, radarFoods);
   }
   hud.debug(debugOn

@@ -12,6 +12,21 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.31.0] - 2026-12-28
+
+**Build 69 — trilha de voo no mapa completo (minor: funcionalidade nova).**
+Pedido do Kanban: o mapa completo agora desenha o caminho recente do
+pássaro, para lembrar onde achou algo e ler o voo. A cada quadro de voo
+o jogo guarda a posição, com passo mínimo de 6 m entre pontos para não
+amontoar pontos parados, só os últimos 320 pontos (cerca de 2 km de
+caminho) e recomeço automático se houver um salto maior que 500 m
+(teleporte ou troca de cidade). A trilha aparece como linha clara com
+contorno escuro e um ponto no início, desenhada por cima do mapa e
+abaixo de comida e POIs. Começar outra partida ou voltar ao menu limpa
+a trilha. As regras puras ficam em `src/world/flightTrail.ts`
+(`createFlightTrail`, `pushFlightTrail`, `resetFlightTrail`), o desenho
+em `src/ui/mapView.ts` (`setTrail`) e a coleta em `src/main.ts`.
+
 ## [1.30.0] - 2026-12-28
 
 **Build 68 — comida por área do mapa (minor: funcionalidade nova).**
@@ -443,6 +458,7 @@ build 50 é a `v1.17.0`.
 | 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
 | 67 | minor | v1.29.0 | Comida próxima no minimapa e no mapa completo (branch comida-no-mapa, builds 63/66 renumeradas) |
 | 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia; mesma branch, builds 64/67 renumeradas) |
+| 69 | minor | v1.31.0 | Trilha de voo recente no mapa completo |
 
 ## [0.1.0] - 2026-12-27
 
@@ -519,7 +535,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
 [1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0

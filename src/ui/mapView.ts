@@ -5,7 +5,7 @@ import type { CityManifest } from '../world/cityTypes';
 import { isStoryReservedKind } from '../core/modes';
 import {
   baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject,
-  MAP_ZOOM_MIN, MAP_ZOOM_MAX, type MapFood, type MapPlayer,
+  MAP_ZOOM_MIN, MAP_ZOOM_MAX, type MapFood, type MapPlayer, type MapPin,
 } from '../world/minimap';
 import { foodCssColor } from '../gameplay/food';
 
@@ -16,6 +16,7 @@ export class MapView {
   private titleEl: HTMLElement;
   private manifest: CityManifest | null = null;
   private foods: MapFood[] = [];
+  private trail: MapPin[] = [];
   private player: MapPlayer = { x: 0, z: 0, heading: 0 };
   private centerX = 0;
   private centerZ = 0;
@@ -116,8 +117,14 @@ export class MapView {
       open: this.isOpen, centerX: this.centerX, centerZ: this.centerZ,
       playerX: this.player.x, playerZ: this.player.z,
       zoom: this.zoom, scale: this.scale(), minZoom: MAP_ZOOM_MIN, maxZoom: MAP_ZOOM_MAX,
-      foodCount: this.foods.length,
+      foodCount: this.foods.length, trailCount: this.trail.length,
     };
+  }
+
+  // Trilha de voo da sessão (build 69): cópia dos pontos recentes.
+  setTrail(points: readonly MapPin[]) {
+    this.trail = points.map(p => ({ x: p.x, z: p.z }));
+    if (this.isOpen) this.draw();
   }
 
   private scale() { return this.fitScale * this.zoom; }
@@ -173,6 +180,21 @@ export class MapView {
     g.imageSmoothingEnabled = false;
     g.drawImage(baseMap(manifest), toX(-world / 2), toY(-world / 2), world * scale, world * scale);
     g.imageSmoothingEnabled = true;
+
+    // Trilha de voo (build 69): linha clara com contorno escuro por
+    // cima do mapa, antes de comida e POIs para não cobri-los.
+    if (this.trail.length >= 2) {
+      const pts = this.trail.map(t => mapProject(this.centerX, this.centerZ, scale, this.w, this.h, t.x, t.z));
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      g.lineWidth = 5; g.strokeStyle = 'rgba(23,48,66,.55)'; g.stroke();
+      g.lineWidth = 2.4; g.strokeStyle = '#fff3bf'; g.stroke();
+      g.beginPath(); g.arc(pts[0].x, pts[0].y, 4, 0, Math.PI * 2);
+      g.fillStyle = '#fff3bf'; g.fill();
+      g.lineWidth = 1.6; g.strokeStyle = '#173042'; g.stroke();
+    }
 
     // Comida próxima (build 63): mesmos pontos do radar, cor por tipo.
     for (const f of this.foods) {

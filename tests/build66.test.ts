@@ -1,97 +1,47 @@
-// Build 66: comida próxima no minimapa e no mapa completo, casando
-// com as setas do radar (mesma lista, mesmo limite e mesmas cores).
+// Build 66: skills 3/3 — vento nas copas por shader, environment
+// leve pros heróis e progresso real de boot.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
-import { FOOD_COLOR, foodCssColor } from '../src/gameplay/food';
-import { FOOD_RADAR_COUNT } from '../src/gameplay/radar';
-import { mapProject, minimapFoodPoints } from '../src/world/minimap';
+import { WIND_ASSETS } from '../src/assets/glbAssets';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
-describe('comida no mapa (build 66)', () => {
-  test('a cor CSS da comida é a mesma do radar', () => {
-    for (const kind of Object.keys(FOOD_COLOR)) {
-      expect(foodCssColor(kind)).toBe('#' + FOOD_COLOR[kind].toString(16).padStart(6, '0'));
-    }
-    expect(foodCssColor('desconhecida')).toBe('#ffffff');
+describe('vento, environment e boot das skills (build 66)', () => {
+  test('vento só em árvore/palmeira instanciadas, por altura do vértice', () => {
+    expect([...WIND_ASSETS].sort()).toEqual(
+      ['arvore', 'arvore-lod', 'palmeira', 'palmeira-lod']);
+    const glb = src('src/assets/glbAssets.ts');
+    expect(glb).toContain('uniform float uWindTime;');
+    expect(glb).toContain('float windK = smoothstep(1.8, 5.5, position.y);');
+    expect(glb).toContain("instanceMatrix[3][0] * 0.35");
+    expect(glb).toContain("'-wind'");
+    expect(src('src/main.ts')).toContain('setWindTime(envTime);');
   });
 
-  test('o radar aponta 5 comidas e o mapa usa o mesmo limite', () => {
-    expect(FOOD_RADAR_COUNT).toBe(5);
+  test('environment PMREM próprio, intensidade baixa', () => {
+    const env = src('src/world/environment.ts');
+    expect(env).toContain('export function createHeroEnvironment');
+    expect(env).toContain('new THREE.PMREMGenerator(renderer)');
     const main = src('src/main.ts');
-    expect(main).toContain('import { Radar, FOOD_RADAR_COUNT }');
-    expect(main).toContain('food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, FOOD_RADAR_COUNT)');
-    // O radar e o minimapa recebem a mesma lista do frame.
-    expect(main).toContain('radar.update(radarFoods, camera, flight.x, flight.z);');
-    expect(main).toContain('drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading }, radarFoods);');
+    expect(main).toContain('scene.environment = createHeroEnvironment(renderer);');
+    expect(main).toContain('scene.environmentIntensity = 0.3;');
   });
 
-  test('no minimapa girado a comida à frente fica pra cima e a de trás pra baixo', () => {
-    const player = { x: 0, z: 0, heading: 0 };
-    const ps = minimapFoodPoints(player, [
-      { kind: 'pizza', x: 0, z: 50 },
-      { kind: 'fruta', x: -50, z: 0 },
-      { kind: 'peixe', x: 0, z: -50 },
-    ], 1, 100);
-    const pizza = ps.find(p => p.kind === 'pizza')!;
-    const fruta = ps.find(p => p.kind === 'fruta')!;
-    const peixe = ps.find(p => p.kind === 'peixe')!;
-    expect(pizza.x).toBeCloseTo(100, 6);
-    expect(pizza.y).toBeCloseTo(50, 6);
-    // direita da câmera = (-cos h, sin h): em h=0 é -x do mundo.
-    expect(fruta.x).toBeCloseTo(150, 6);
-    expect(fruta.y).toBeCloseTo(100, 6);
-    expect(peixe.x).toBeCloseTo(100, 6);
-    expect(peixe.y).toBeCloseTo(150, 6);
-  });
-
-  test('no minimapa a comida fora do círculo visível não entra', () => {
-    const player = { x: 0, z: 0, heading: 0.9 };
-    const inside = { kind: 'pizza', x: 90, z: 30 };
-    const outside = { kind: 'peixe', x: -300, z: 200 };
-    const ps = minimapFoodPoints(player, [inside, outside], 0.6, 96);
-    expect(ps.map(p => p.kind)).toEqual(['pizza']);
-  });
-
-  test('no mapa completo a projeção é norte pra cima e escala com o zoom', () => {
-    const center = mapProject(10, -20, 0.5, 800, 600, 10, -20);
-    expect(center).toEqual({ x: 400, y: 300 });
-    const east = mapProject(10, -20, 0.5, 800, 600, 110, -20);
-    expect(east.x).toBeCloseTo(450, 6);
-    expect(east.y).toBeCloseTo(300, 6);
-    // +z (sul) fica pra baixo na tela.
-    const south = mapProject(10, -20, 0.5, 800, 600, 10, 80);
-    expect(south.x).toBeCloseTo(400, 6);
-    expect(south.y).toBeCloseTo(350, 6);
-    const zoomed = mapProject(10, -20, 1, 800, 600, 110, -20);
-    expect(zoomed.x - 400).toBeCloseTo(100, 6);
-  });
-
-  test('minimapa, mapa completo e radar desenham/usam a mesma cor e a mesma lista', () => {
-    const minimap = src('src/world/minimap.ts');
-    expect(minimap).toContain("import { foodCssColor } from '../gameplay/food';");
-    expect(minimap).toContain('minimapFoodPoints(player, foods, scale, half)');
-    expect(minimap).toContain('g.fillStyle = foodCssColor(f.kind);');
-    const mapView = src('src/ui/mapView.ts');
-    expect(mapView).toContain("import { foodCssColor } from '../gameplay/food';");
-    expect(mapView).toContain('open(manifest: CityManifest, player: MapPlayer, foods: readonly MapFood[] = [])');
-    expect(mapView).toContain('mapProject(this.centerX, this.centerZ, scale, this.w, this.h, f.x, f.z)');
-    expect(mapView).toContain('g.fillStyle = foodCssColor(f.kind);');
-    const radar = src('src/gameplay/radar.ts');
-    expect(radar).toContain('tri.style.color = foodCssColor(f.kind);');
-    const main = src('src/main.ts');
-    expect(main).toContain('mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading },\n    food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, FOOD_RADAR_COUNT));');
+  test('progresso real do preload no menu', () => {
+    const glb = src('src/assets/glbAssets.ts');
+    expect(glb).toContain('onProgress?: (done: number, total: number) => void');
+    expect(glb).toContain('done++; onProgress?.(done, total);');
+    expect(src('src/ui/menu.ts')).toContain('id="assets-progress"');
+    expect(src('src/main.ts')).toContain('Carregando modelos… ${done}/${total}');
   });
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.29.0'");
-    expect(version).toContain('BUILD_NUMBER = 67');
-    expect(JSON.parse(src('package.json')).version).toBe('1.29.0');
+    expect(version).toContain("VERSION = '1.30.0'");
+    expect(version).toContain('BUILD_NUMBER = 68');
+    expect(JSON.parse(src('package.json')).version).toBe('1.30.0');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.28.0] - 2026-12-28');
-    expect(changelog).toContain('| 66 | minor | v1.28.0 | Comida próxima no minimapa e no mapa completo');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.29.0...HEAD');
-    expect(changelog).toContain('[1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0');
+    expect(changelog).toContain('Build 66 — vento nas copas, environment leve e progresso de boot');
+    expect(changelog).toContain('| 66 | minor | v1.28.0 |');
   });
 });

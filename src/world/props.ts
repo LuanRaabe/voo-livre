@@ -164,6 +164,67 @@ export function buildingLayout(
   };
 }
 
+// Build 60: topo do kit GLB no mundo (mesma conta do chunkBuilder).
+export const ROOF_SLAB_TOP = 0.055;
+export const ROOF_TOP_Y = -0.145; // base do nó topo em relação a b.h
+export const ROOF_ACCESS_TOP = 1.725; // topo da casinha acima de b.h, no kit
+export interface RoofTankPlacement { x: number; y: number; z: number; s: number; ry: number; }
+// Caixa-d'água separada do topo e sempre redonda: o topo do kit é
+// esticado em X/Z (sx, sz) pra fechar a footprint, o que deixava o
+// cilindro oval em prédio largo. A caixa usa escala uniforme
+// s = min(sx, sz) e fica no mesmo ponto do tile do topo.
+export function roofTankPlacements(
+  b: { x: number; z: number; w: number; d: number; h: number; palette: number },
+  cx: number, cz: number,
+): RoofTankPlacement[] {
+  const lay = buildingLayout(b);
+  const sx = lay.tileW / 8.34, sz = lay.depth / 8.34;
+  const s = Math.min(sx, sz);
+  const cos = Math.cos(lay.ry), sin = Math.sin(lay.ry);
+  const out: RoofTankPlacement[] = [];
+  for (let t = 0; t < lay.nx; t++) {
+    const off = (t - (lay.nx - 1) / 2) * lay.tileW;
+    const tx = cx + off * cos, tz = cz - off * sin;
+    // A geometria da caixa fica em (-2,2, -1,6) local: a escala
+    // uniforme anda (-2,2·s, -1,6·s); o offset devolve o ponto
+    // escalado do tile (-2,2·sx, -1,6·sz).
+    const dx = -2.2 * sx + 2.2 * s, dz = -1.6 * sz + 1.6 * s;
+    out.push({
+      x: tx + dx * cos + dz * sin, y: b.h + ROOF_TOP_Y,
+      z: tz - dx * sin + dz * cos, s, ry: lay.ry,
+    });
+  }
+  return out;
+}
+// Caixas de colisão da casinha de acesso ao teto (mesma posição e
+// escala do nó topo), uma por tile. Igual ao telhado: sólida, barra
+// quem anda na laje e dá pra pousar em cima vindo do voo.
+export function roofAccessBoxes(
+  b: { x: number; z: number; w: number; d: number; h: number; palette: number },
+  cx: number, cz: number,
+): SolidBox[] {
+  const lay = buildingLayout(b);
+  const sx = lay.tileW / 8.34, sz = lay.depth / 8.34;
+  const cos = Math.cos(lay.ry), sin = Math.sin(lay.ry);
+  const out: SolidBox[] = [];
+  for (let t = 0; t < lay.nx; t++) {
+    const off = (t - (lay.nx - 1) / 2) * lay.tileW;
+    const tx = cx + off * cos, tz = cz - off * sin;
+    const lx = 2.0 * sx, lz = -1.8 * sz;
+    const wx = tx + lx * cos + lz * sin, wz = tz - lx * sin + lz * cos;
+    // Telhado da casinha no kit: 2,85 × 2,45 locais, topo local 1,87.
+    const hx = 1.425 * sx, hz = 1.225 * sz;
+    const ex = Math.abs(hx * cos) + Math.abs(hz * sin);
+    const ez = Math.abs(hx * sin) + Math.abs(hz * cos);
+    out.push({
+      minX: wx - ex, maxX: wx + ex, minZ: wz - ez, maxZ: wz + ez,
+      baseY: b.h + ROOF_SLAB_TOP, h: b.h + ROOF_ACCESS_TOP,
+      surfaceY: b.h + ROOF_ACCESS_TOP, kind: 'acesso-teto',
+    });
+  }
+  return out;
+}
+
 // Caixas sólidas de um chunk, em coordenadas de mundo.
 export function propBoxesForChunk(data: ChunkData): SolidBox[] {
   const ox = (data.chunk[0] * CH - N / 2) * CS;

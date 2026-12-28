@@ -121,6 +121,14 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(minimap).not.toContain('if (reserved) { g.lineWidth = 1.2; g.strokeStyle = \'#173042\'; g.stroke(); }');
   });
 
+  test('seta de comida do radar fica opaca e com contorno escuro mesmo na tela', () => {
+    const radar = src('src/gameplay/radar.ts');
+    expect(radar).toContain("el.style.opacity = '1';");
+    expect(radar).not.toContain("'0.55'");
+    const css = src('src/ui/styles.css');
+    expect(css).toContain('text-shadow: -1px -1px 0 #173042, 1px -1px 0 #173042, -1px 1px 0 #173042, 1px 1px 0 #173042,');
+  });
+
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.31.0'");

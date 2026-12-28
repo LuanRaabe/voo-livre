@@ -34,6 +34,10 @@ no mapa completo, no minimapa e no preview) ganharam contorno escuro
 (`#173042`) em vez do branco, que sumia sobre telhados e ruas claras,
 e ficaram um pouco maiores; o alfinete do minimapa também usa contorno
 escuro. A comida clara (pipoca) agora se destaca no fundo do mapa.
+As setas de comida do radar em jogo (`src/gameplay/radar.ts`) pararam de
+ficar com opacidade 0,55 quando a comida está na tela: agora ficam
+opacas (1) e com contorno escuro forte no CSS (`.ra-tri`), para não
+sumirem contra prédios e céu.
 
 ## [1.30.0] - 2026-12-28
 

@@ -21,6 +21,9 @@ export function createFoodModel(kind: string): any {
   const g = new THREE.Group();
   const mesh = assetMesh(FOOD_ASSET[kind] || 'resto');
   mesh.name = 'comida';
+  // Build 63: comida é item de chão pequeno — sombra projetada
+  // não lê e custa shadow pass (skill threejs-lighting).
+  mesh.traverse((o: any) => { if (o.isMesh) o.castShadow = false; });
   if (kind === 'pizza') { mesh.scale.setScalar(0.95); mesh.position.y = 0.05; }
   else if (kind === 'fritas') { mesh.scale.setScalar(0.82); mesh.position.y = 0.28; }
   g.add(mesh);

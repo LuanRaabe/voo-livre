@@ -12,6 +12,9 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 63 — performance e materiais das skills (FrontSide, Lambert, sombra seletiva) (v1.26.1, patch).** Primeira das PRs temáticas das melhorias do relatório de avaliação 3D contra as skills web/3D (`docs/avaliacao-3d-skills-build60.md`, na PR #22): performance e materiais, sem mudar modelo nem gameplay. Sólidos fechados (prédio, carro, banco, poste, comidas etc.) viram `FrontSide` no load — o pipeline gerava tudo `doubleSided` e desenhar as costas é fill rate jogado fora; lado duplo fica só em asa, copa, lona e guarda-sol. Props instanciados do mundo viram `MeshLambertMaterial` (mesmo atlas, mesmo AO em `COLOR_0`, mesmo `aVariant`): o PBR com roughness 0,62 era quase um Lambert, mas o fragmento Standard é o mais caro do three; heróis de perto (aves, pedestre, carro, comida) seguem Standard. Sombra só onde ela lê: banco, lixeira, arbusto e comida param de projetar (sombra baixa que some no texel do mapa). Chão do anel externo com canvas 256² em vez de 512² (a névoa já come o detalhe): metade da memória e da pintura no streaming. Textura do pedestre redesenhada pra metade em cada eixo no load (tiles efetivos de 256²): GPU de ~16,8 MB pra ~4,2 MB sem tocar no GLB nem no UV de variantes — o download segue igual. Fora desta PR, de propósito: KTX2/Draco (loader/decoder novo no bundle por ganho pequeno no catálogo atual) e `clip.optimize()`/clips não usados do pedestre.
+
+
 ## [1.26.0] - 2026-12-28
 
 **Build 62 — combo de acertos (minor: funcionalidade nova).** Pedido do
@@ -329,6 +332,7 @@ build 50 é a `v1.17.0`.
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
+| 63 | patch | v1.26.1 | Skills 1/3: FrontSide nos sólidos, Lambert nos props, sombra só onde lê, chão externo 256², textura do pedestre menor na GPU |
 
 ## [0.1.0] - 2026-12-27
 

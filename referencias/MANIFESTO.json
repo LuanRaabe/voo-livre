@@ -411,8 +411,8 @@
  },
  {
   "arquivo": "carta.glb",
-  "bytes": 30832,
-  "sha256": "c5f8739460503ccca5fc3512836211d3dc7a87e5c60c8be82bfb680e5b85ea58"
+  "bytes": 33048,
+  "sha256": "e365d3a9e05eafaf3be9b69fb6cf9532ca0ccb433c700d4bbb2e7d3afde41caa"
  },
  {
   "arquivo": "comida-praia-referencia-34.png",
@@ -431,8 +431,8 @@
  },
  {
   "arquivo": "correio.glb",
-  "bytes": 148620,
-  "sha256": "04face027c785cf5c4b91968c33d0138018fb9b29c6be07a9f9751d66b4aa7ff"
+  "bytes": 187980,
+  "sha256": "c82f6838a773f9fcaf94e20cd9f0ea9bf2c581c8e99dd753135ce68bfce60522"
  },
  {
   "arquivo": "corvo-gaivota-hunyuan-preview.png",
@@ -928,5 +928,10 @@
   "arquivo": "preview-skin-poses.png",
   "bytes": 660262,
   "sha256": "e796fac3511bcfd1c997ce2a889c2b2ba80a78eb921b6f74d33deb9187318e1b"
+ },
+ {
+  "arquivo": "preview-correio-textura.png",
+  "bytes": 509764,
+  "sha256": "d6c1d4b18152997a24ee3b56e4329fc4a2c7ba76f41dc9b7c88e939dfd134759"
  }
 ]

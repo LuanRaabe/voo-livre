@@ -141,13 +141,13 @@ describe('código e versão (build 59)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.30.1'");
-    expect(version).toContain('BUILD_NUMBER = 69');
-    expect(JSON.parse(src('package.json')).version).toBe('1.30.1');
+    expect(version).toContain("VERSION = '1.30.2'");
+    expect(version).toContain('BUILD_NUMBER = 70');
+    expect(JSON.parse(src('package.json')).version).toBe('1.30.2');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.24.0] - 2026-12-28');
     expect(changelog).toContain('| 59 | minor | v1.24.0 | Fila com espaçamento mais natural');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.1...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.2...HEAD');
     expect(changelog).toContain('[1.24.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.24.0');
   });
 });

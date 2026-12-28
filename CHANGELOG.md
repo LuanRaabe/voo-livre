@@ -12,6 +12,27 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.30.2] - 2026-12-28
+
+**Build 70 — textura do correio refeita, lisinha igual à
+barraquinha (patch).** A textura da build 68 ficou respingada:
+os retângulos pintados por posição não casavam com a geometria
+derretida do Hunyuan e, na projeção em caixa, o telhado pintava
+por cima dos texels do toldo, da placa e das caixas. Agora cada
+face do correio é classificada numa região pela geometria de
+verdade (parede amarela, telhado terracota, placa com envelope,
+toldo listrado, porta, vitrine, caixas azuis, faixa de
+buraquinhos, mureta e pombal de madeira, base de pedra), a
+fronteira entre regiões é suavizada pela vizinhança e a textura
+contínua embutida no GLB pinta cor chapada por região, com um
+tile próprio do atlas por região (parede tem um por fachada),
+detalhes gráficos recortados pela região, atlas dilatado pro
+mipmap não borrar a borda e normais com vinco pro sombreamento
+ficar nítido como nos props construídos. Prova lado a lado
+correio × barraquinha e antes/depois em
+`referencias/preview-correio-textura.png.b64`
+(`tools/assets-pipeline/preview_correio.py`).
+
 ## [1.30.1] - 2026-12-28
 
 **Build 69 — catálogo do debug reorganizado (patch).** A lista de
@@ -474,6 +495,8 @@ build 50 é a `v1.17.0`.
 | 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
 | 67 | minor | v1.29.0 | A carta pra casa: primeira fatia da história (parceiro, correio, primeira carta, memória e cor); História só pombo e sem fome; mudo na pausa |
 | 68 | minor | v1.30.0 | Assets da história: correio Hunyuan pousável, carta com lacre, Dona Cida/neto nomeados, balão de fala |
+| 69 | patch | v1.30.1 | Catálogo do debug em grupos por assunto, Dona Cida/neto com entrada própria, busca sem acento |
+| 70 | patch | v1.30.2 | Textura do correio refeita lisinha igual à barraquinha: região chapada por geometria, tile por região, envelope nítido |
 
 ## [0.1.0] - 2026-12-27
 
@@ -550,7 +573,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.1...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.2...HEAD
+[1.30.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.2
 [1.30.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.1
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0

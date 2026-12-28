@@ -153,9 +153,17 @@ describe('comida por área do mapa (build 64)', () => {
     expect(STALL_FOOD_CHANCE).toBeGreaterThan(0.12); // acima da calçada comum
     expect(BEACH_FOOD_CHANCE).toBeGreaterThan(0.004); // acima da praia antiga
     const gen = src('src/world/generator.ts');
-    expect(gen).toContain('food(roofFoodKind(rng, pat.foods), b.x + b.w / 2, b.z + b.d / 2, b.h + 0.4);');
-    expect(gen).toContain('if (rng.chance(BEACH_FOOD_CHANCE)) food(beachFoodKind(rng), gx, gz);');
-    expect(gen).toContain('if (!stallCells.has(idx(cx, cz)) && nextToStall(cx, cz) && rng.chance(STALL_FOOD_CHANCE))');
+    // RNGs próprios pras comidas novas: o rng principal não muda de
+    // sequência e os props existentes não se deslocam.
+    expect(gen).toContain("new Rng(patternId + ':' + seed + ':roof-food')");
+    expect(gen).toContain("new Rng(patternId + ':' + seed + ':stall-food')");
+    expect(gen).toContain("new Rng(patternId + ':' + seed + ':beach-food')");
+    expect(gen).toContain('food(roofFoodKind(roofFoodRng, pat.foods), b.x + b.w / 2, b.z + b.d / 2, b.h + 0.4);');
+    expect(gen).toContain('if (beachFoodRng.chance(BEACH_FOOD_CHANCE)) food(beachFoodKind(beachFoodRng), gx, gz);');
+    expect(gen).toContain('if (!stallCells.has(idx(cx, cz)) && nextToStall(cx, cz) && stallFoodRng.chance(STALL_FOOD_CHANCE))');
+    expect(gen).not.toContain('rng.chance(ROOF_FOOD_CHANCE)');
+    expect(gen).not.toContain('rng.chance(STALL_FOOD_CHANCE)');
+    expect(gen).not.toContain('rng.chance(BEACH_FOOD_CHANCE)');
     expect(gen).toContain('const roof = cell === \'C\' && f.y > 2');
   });
 

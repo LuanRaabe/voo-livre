@@ -65,6 +65,11 @@ interface RoadLine {
 export function generateCity(patternId: string, seed: string): { manifest: CityManifest; chunks: ChunkData[] } {
   const pat = PATTERNS[patternId] || ORLA;
   const rng = new Rng(patternId + ':' + seed);
+  // Build 64: RNGs próprios pra comida nova (telhado, barraca, praia) pra
+  // não deslocar a sequência de sorteios dos props existentes.
+  const roofFoodRng = new Rng(patternId + ':' + seed + ':roof-food');
+  const stallFoodRng = new Rng(patternId + ':' + seed + ':stall-food');
+  const beachFoodRng = new Rng(patternId + ':' + seed + ':beach-food');
   const cells: string[] = new Array(N * N).fill('C');
   const idx = (x: number, z: number) => z * N + x;
   const pois: PoiData[] = [];
@@ -431,8 +436,8 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
           food(rng.pick(pat.foods), gx - dx * 0.2, gz - dz * 0.2);
       }
       // Barracas: mais comida por metro quadrado em volta delas.
-      if (!stallCells.has(idx(cx, cz)) && nextToStall(cx, cz) && rng.chance(STALL_FOOD_CHANCE))
-        food(rng.pick(pat.foods), gx, gz);
+      if (!stallCells.has(idx(cx, cz)) && nextToStall(cx, cz) && stallFoodRng.chance(STALL_FOOD_CHANCE))
+        food(stallFoodRng.pick(pat.foods), gx, gz);
     } else if (char === 'P') {
       if (net.isMedianCell(cx, cz)) {
         // Palmeira no canteiro, longe de zebra/cruzamento.
@@ -461,7 +466,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         prop('guarda-sol', gx + rng.range(-0.15, 0.15), gz + rng.range(-0.15, 0.15));
       if (s === 'S' && cx % 8 === 4) prop('palmeira', gx, gz - 0.1);
       // Praia: mais fruta e comida leve (sem fritura).
-      if (rng.chance(BEACH_FOOD_CHANCE)) food(beachFoodKind(rng), gx, gz);
+      if (beachFoodRng.chance(BEACH_FOOD_CHANCE)) food(beachFoodKind(beachFoodRng), gx, gz);
     } else if (char === 'E') {
       if (net.isStallCell(cx, cz)) {
         const interior = n === 'E' && s === 'E' && w === 'E' && e === 'E';
@@ -469,8 +474,8 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       } else {
         if (rng.chance(0.02)) food(rng.pick(pat.foods), gx, gz, 0.6);
         // Barracas: mais comida por metro quadrado em volta delas.
-        if (nextToStall(cx, cz) && rng.chance(STALL_FOOD_CHANCE))
-          food(rng.pick(pat.foods), gx, gz, 0.6);
+        if (nextToStall(cx, cz) && stallFoodRng.chance(STALL_FOOD_CHANCE))
+          food(stallFoodRng.pick(pat.foods), gx, gz, 0.6);
         if (cx % 6 === 0 && cz % 6 === 0) prop('arvore', gx, gz);
       }
     } else if (char === 'I') {
@@ -488,8 +493,8 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
 
   // Telhados: comida processada é mais comum (build 64).
   for (const b of buildings) {
-    if (!rng.chance(ROOF_FOOD_CHANCE)) continue;
-    food(roofFoodKind(rng, pat.foods), b.x + b.w / 2, b.z + b.d / 2, b.h + 0.4);
+    if (!roofFoodRng.chance(ROOF_FOOD_CHANCE)) continue;
+    food(roofFoodKind(roofFoodRng, pat.foods), b.x + b.w / 2, b.z + b.d / 2, b.h + 0.4);
   }
 
   // ---------- orientação dos bancos ----------

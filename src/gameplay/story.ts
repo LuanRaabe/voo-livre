@@ -26,9 +26,21 @@ export interface StoryPoint { x: number; z: number; name: string; }
 // curto um do outro (primeira rota é pra aprender, não cansar).
 export const STORY_POINTS: Record<string, StoryPoint> = {
   ninho: { x: -318, z: 2370, name: 'Parque do Ninho' },
-  correio: { x: -254, z: 2050, name: 'Correio dos pombos' },
+  // Build 68: o correio é um prédio de verdade no Parque do
+  // Ninho (storyAssets.ts); o objetivo é pousar na frente dele
+  // (ou no telhado, que é pousável).
+  correio: { x: -254, z: 2286, name: 'Correio dos pombos' },
   donaCida: { x: -650, z: 1650, name: 'Sobrado azul da Dona Cida' },
-  neto: { x: -250, z: 1250, name: 'Casa do neto (cortina amarela)' },
+  neto: { x: -238, z: 1250, name: 'Casa do neto (cortina amarela)' },
+};
+
+// Falas curtas dos balões (build 68), por quem fala e etapa.
+export const STORY_SPEECH: Record<string, { name: string; text: string }> = {
+  parceiro: { name: 'Parceiro', text: 'Segue meu voo. Tem um lugar que tu precisa ver.' },
+  correio: { name: 'Correio dos pombos', text: 'Fecha no fim do mês… a menos que as cartas voltem.' },
+  donaCida: { name: 'Dona Cida', text: 'Leva pro meu neto, meu filho. Janela de cortina amarela.' },
+  donaCidaDepois: { name: 'Dona Cida', text: 'Vou deixar milho na janela todo dia, ouviu?' },
+  neto: { name: 'Neto da Dona Cida', text: 'É da vó?! Eu sabia que o pombo voltava!' },
 };
 
 // Raio de pouso que conta como "chegou" no objetivo (metros).

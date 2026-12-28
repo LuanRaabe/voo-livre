@@ -347,6 +347,27 @@ const extraGlbModels: DebugModel[] = [
     variants: colorVariants([0xf06a12, 0x14100c, 0x241611],
       ['Pombo (laranja)', 'Corvo (escuro)', 'Gaivota (marrom)']),
   },
+  {
+    id: 'correio', name: 'Correio dos pombos', group: 'História',
+    origin: 'GLB Hunyuan3D limpo (QEM, peso na frente) + textura ' +
+      'contínua assada no GLB (build 68)',
+    kind: 'glb', sourceId: 'correio',
+    note: 'Prédio da história no Parque do Ninho: placa do ' +
+      'envelope, toldo listrado, caixas azuis, pombal no topo. ' +
+      'Telhado pousável. ' + metricsNote('correio'),
+    animations: staticAnim,
+    variants: [{ id: '0', name: 'Padrão' }],
+  },
+  {
+    id: 'carta', name: 'Carta / envelope', group: 'História',
+    origin: 'Construída da referência + textura assada (build 68)',
+    kind: 'glb', sourceId: 'carta',
+    note: 'Envelope fofinho com lacre vermelho e barbante: na ' +
+      'mão da Dona Cida, amarrada na pata do jogador e na mão ' +
+      'do neto depois da entrega. ' + metricsNote('carta'),
+    animations: staticAnim,
+    variants: [{ id: '0', name: 'Padrão' }],
+  },
 ];
 
 const foodModels: DebugModel[] = Object.keys(FOOD_LABEL).map(kind => ({

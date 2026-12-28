@@ -386,68 +386,68 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 1
   },
   "galinha": {
-      "tris": 4299,
-      "verts": 2321,
-      "drawCalls": 1,
-      "variantBandRows": 0,
-      "variantGrid": [
-          3,
-          1
-      ],
-      "budget": 4500,
-      "bytes": 285548,
-      "uniqueTris": 4299,
-      "uniquePrimitives": 1,
-      "beforeTris": 10000,
-      "beforeChars": 0
+    "tris": 4299,
+    "verts": 2321,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "variantGrid": [
+      3,
+      1
+    ],
+    "budget": 4500,
+    "bytes": 285548,
+    "uniqueTris": 4299,
+    "uniquePrimitives": 1,
+    "beforeTris": 10000,
+    "beforeChars": 0
   },
   "galinha-lod": {
-      "tris": 1650,
-      "verts": 956,
-      "drawCalls": 1,
-      "variantBandRows": 0,
-      "variantGrid": [
-          3,
-          1
-      ],
-      "budget": 1800,
-      "bytes": 122128,
-      "uniqueTris": 1650,
-      "uniquePrimitives": 1,
-      "beforeTris": 10000,
-      "beforeChars": 0
+    "tris": 1650,
+    "verts": 956,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "variantGrid": [
+      3,
+      1
+    ],
+    "budget": 1800,
+    "bytes": 122128,
+    "uniqueTris": 1650,
+    "uniquePrimitives": 1,
+    "beforeTris": 10000,
+    "beforeChars": 0
   },
   "dragao": {
-      "tris": 4300,
-      "verts": 2274,
-      "drawCalls": 1,
-      "variantBandRows": 0,
-      "variantGrid": [
-          3,
-          1
-      ],
-      "budget": 4500,
-      "bytes": 348948,
-      "uniqueTris": 4300,
-      "uniquePrimitives": 1,
-      "beforeTris": 10000,
-      "beforeChars": 0
+    "tris": 4300,
+    "verts": 2274,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "variantGrid": [
+      3,
+      1
+    ],
+    "budget": 4500,
+    "bytes": 348948,
+    "uniqueTris": 4300,
+    "uniquePrimitives": 1,
+    "beforeTris": 10000,
+    "beforeChars": 0
   },
   "dragao-lod": {
-      "tris": 1649,
-      "verts": 911,
-      "drawCalls": 1,
-      "variantBandRows": 0,
-      "variantGrid": [
-          3,
-          1
-      ],
-      "budget": 1800,
-      "bytes": 141328,
-      "uniqueTris": 1649,
-      "uniquePrimitives": 1,
-      "beforeTris": 10000,
-      "beforeChars": 0
+    "tris": 1649,
+    "verts": 911,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "variantGrid": [
+      3,
+      1
+    ],
+    "budget": 1800,
+    "bytes": 141328,
+    "uniqueTris": 1649,
+    "uniquePrimitives": 1,
+    "beforeTris": 10000,
+    "beforeChars": 0
   },
   "pedestre": {
     "tris": 2163,
@@ -486,5 +486,29 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "beforeChars": 130216,
     "uniqueTris": 2876,
     "uniquePrimitives": 2
+  },
+  "correio": {
+    "tris": 4200,
+    "bytes": 184548,
+    "verts": 4231,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "uniqueTris": 4200,
+    "uniquePrimitives": 1,
+    "beforeTris": 10000,
+    "beforeChars": 0,
+    "budget": 4500
+  },
+  "carta": {
+    "tris": 1224,
+    "bytes": 33632,
+    "verts": 888,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "uniqueTris": 1224,
+    "uniquePrimitives": 1,
+    "beforeTris": 0,
+    "beforeChars": 0,
+    "budget": 1300
   }
 };

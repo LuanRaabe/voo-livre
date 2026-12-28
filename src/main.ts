@@ -12,11 +12,14 @@ import { ALL_PATTERNS, PATTERNS } from './world/generator';
 import { MODE_INFO, STORY_MAP, type GameMode } from './core/modes';
 import { StoryMarkers, nearestStoryMarker } from './gameplay/storyMarkers';
 import {
-  STORY_POINTS, STORY_CARDS, defaultStoryProgress, isStoryStage,
-  storyObjective, storyOnLanded, storySaturation, type StoryStage,
+  STORY_POINTS, STORY_CARDS, STORY_SPEECH, defaultStoryProgress,
+  isStoryStage, storyObjective, storyOnLanded, storySaturation,
+  type StoryStage,
 } from './gameplay/story';
 import { Partner } from './gameplay/partner';
+import { StoryAssets, correioBoxes } from './gameplay/storyAssets';
 import { StoryCard } from './ui/storyCard';
+import { SpeechBubble } from './ui/speechBubble';
 import { createFoodModel } from './gameplay/food';
 import type { CityManifest } from './world/cityTypes';
 import { Materials } from './world/materials';
@@ -133,7 +136,9 @@ let storyMarkerToastName = '';
 // Build 67: história jogável — parceiro, cartão/objetivo e o
 // milho na janela do neto depois da primeira entrega.
 const partner = new Partner(scene);
+const storyAssets = new StoryAssets(scene);
 const storyCard = new StoryCard(document.body);
+const speechBubble = new SpeechBubble(document.body);
 let storyProgress = defaultStoryProgress();
 let storyMilho: any = null;
 const isStory = () => currentSel?.mode === 'historia';
@@ -578,6 +583,7 @@ $('btn-menu').addEventListener('click', () => {
   state.set('menu'); menu.showHome(); menu.setVisible(true);
   hud.setVisible(false); touch.setVisible(false); radar.hide();
   partner.hide(); storyCard.hideObjective(); storyCard.hideCard();
+  speechBubble.hide(); storyAssets.clear();
   clearStoryMilho();
   (renderer.domElement as HTMLElement).style.filter = '';
   minimapEl.style.display = 'none';
@@ -642,6 +648,17 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     ? { ...defaultStoryProgress(), ...(save.data.historia.story ?? {}) }
     : defaultStoryProgress();
   clearStoryMilho();
+  // Build 68: correio pousável + Dona Cida/neto + cartas no mundo.
+  if (sel.mode === 'historia') {
+    collision.setExtraBoxes(correioBoxes());
+    storyAssets.spawn((x, z) => collision!.surfaceAt(x, z),
+      storyProgress.delivered.length > 0);
+    storyAssets.setLetterState(storyProgress.stage);
+  } else {
+    collision.setExtraBoxes([]);
+    storyAssets.clear();
+    speechBubble.hide();
+  }
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 
@@ -659,6 +676,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     mode = 'landed';
     hunger.hunger = 100; // sem fome no História; energia fica
     partner.place(nest.x + 3.2, gy + STAND_HEIGHT, nest.z + 1.5, Math.PI);
+    storyAssets.attachLegLetter(bird.group);
     if (storyProgress.delivered.length) spawnStoryMilho();
   } else {
     partner.hide();
@@ -1291,6 +1309,7 @@ function update(dt: number) {
         save.persist();
         const card = STORY_CARDS[event];
         if (card) storyCard.showCard(card.title, card.text, card.button);
+        storyAssets.setLetterState(storyProgress.stage);
         if (event === 'entregou-carta') {
           spawnStoryMilho();
           applyStorySaturation();
@@ -1303,6 +1322,36 @@ function update(dt: number) {
     const stage: StoryStage = isStoryStage(storyProgress.stage)
       ? storyProgress.stage : 'acorda';
     const surfY = (x: number, z: number) => collision!.surfaceAt(x, z);
+    storyAssets.update(dt);
+    // Balão de fala (build 68): quem está perto e tem o que dizer
+    // na etapa atual. Cartão aberto esconde o balão.
+    {
+      const anchors = storyAssets.anchors();
+      const near = (pt: { x: number; z: number }, r: number) =>
+        Math.hypot(pt.x - flight.x, pt.z - flight.z) < r;
+      let speech: { name: string; text: string } | null = null;
+      let anchor: { x: number; y: number; z: number } | null = null;
+      if (stage === 'acorda' && mode === 'landed') {
+        speech = STORY_SPEECH.parceiro;
+        anchor = { x: partner.x, y: partner.y + 1.1, z: partner.z };
+      } else if ((stage === 'acorda' || stage === 'correio')
+          && near(STORY_POINTS.correio, 42)) {
+        speech = STORY_SPEECH.correio; anchor = anchors.correio;
+      } else if (stage === 'pegar-carta'
+          && near(STORY_POINTS.donaCida, 30)) {
+        speech = STORY_SPEECH.donaCida; anchor = anchors.cida;
+      } else if (stage === 'primeira-entregue'
+          && near(STORY_POINTS.donaCida, 26)) {
+        speech = STORY_SPEECH.donaCidaDepois; anchor = anchors.cida;
+      } else if ((stage === 'entregar-carta'
+            || stage === 'primeira-entregue')
+          && near(STORY_POINTS.neto, 30)) {
+        speech = STORY_SPEECH.neto; anchor = anchors.neto;
+      }
+      if (speech && anchor && !storyCard.cardOpen)
+        speechBubble.show(speech.name, speech.text, anchor);
+      else speechBubble.hide();
+    }
     if (stage === 'acorda' && mode !== 'landed') {
       // Guiando: voa na frente rumo ao correio; se o jogador
       // ficar pra trás, circula esperando sobre o correio.
@@ -1395,6 +1444,7 @@ function render(dt: number, alpha = 1) {
 
   streamer.update(flight.x, flight.z, flight.heading);
   storyMarkers.update(envTime);
+  speechBubble.update(camera);
   food.update(simTime, flight.x, flight.z);
   if (peds) peds.update(dt, simTime, flight.x, flight.z, quality.tier);
   if (cars) cars.update(dt, simTime, flight.x, flight.z,

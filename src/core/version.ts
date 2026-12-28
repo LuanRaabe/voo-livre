@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–67
+// VERSION é o SemVer derivado da contabilidade das builds 1–68
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -23,7 +23,12 @@
 // guiando ao correio, primeira carta entregue, memória e cor do
 // bairro; História sem escolha de personagem (só pombo) e sem
 // fome (energia fica); mudo sai do HUD pra pausa.
-export const VERSION = '1.29.0';
-export const BUILD_NUMBER = 67;
+// A build 68 (v1.30.0, minor) dá corpo aos assets da história:
+// correio dos pombos (GLB Hunyuan limpo + textura assada,
+// pousável no Parque do Ninho), carta/envelope com lacre na pata
+// e nas mãos, Dona Cida e neto nomeados no mundo e balão de fala
+// preso aos personagens.
+export const VERSION = '1.30.0';
+export const BUILD_NUMBER = 68;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

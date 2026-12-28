@@ -25,6 +25,9 @@ export class Collision {
   buildingBoxes: Box[] = [];
   propBoxes: Box[] = [];
   parapetBoxes: Box[] = [];
+  // Caixas autorais fora dos chunks (build 68: correio da
+  // história). Sobrevivem ao rebuild dos chunks ativos.
+  extraBoxes: Box[] = [];
   // Geometria urbana compartilhada (calçada/asfalto/zebra/grafo de
   // pedestres) — carros, pedestres e desenho leem daqui.
   readonly street: StreetNetwork;
@@ -93,8 +96,15 @@ export class Collision {
       }
       this.propBoxes.push(...propBoxesForChunk(data));
     }
+    this.reindex();
+  }
+  setExtraBoxes(boxes: Box[]) {
+    this.extraBoxes = boxes;
+    this.reindex();
+  }
+  private reindex() {
     this.index.clear();
-    for (const b of [...this.buildingBoxes, ...this.propBoxes, ...this.parapetBoxes]) {
+    for (const b of [...this.buildingBoxes, ...this.propBoxes, ...this.parapetBoxes, ...this.extraBoxes]) {
       const x0 = Math.floor(b.minX / BUCKET), x1 = Math.floor(b.maxX / BUCKET);
       const z0 = Math.floor(b.minZ / BUCKET), z1 = Math.floor(b.maxZ / BUCKET);
       for (let bz = z0; bz <= z1; bz++) for (let bx = x0; bx <= x1; bx++) {

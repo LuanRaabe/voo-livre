@@ -21,6 +21,9 @@ export const ASSET_NAMES = [
   // Build 34: últimos procedurais viram GLB (fonte única).
   'lixeira', 'arbusto', 'peixe', 'fruta', 'pipoca', 'resto',
   'nuvem', 'olhos',
+  // Build 68: assets da história (correio Hunyuan limpo e carta
+  // da referência, textura contínua assada nos dois).
+  'correio', 'carta',
 ] as const;
 export type AssetName = typeof ASSET_NAMES[number];
 
@@ -44,6 +47,7 @@ export const FRONTSIDE_ASSETS = new Set([
   'predio', 'predio-lod', 'carro', 'banco', 'banco-lod', 'poste',
   'poste-lod', 'lixeira', 'arbusto', 'pier', 'pizza', 'pipoca',
   'comida-praia', 'peixe', 'fruta', 'resto', 'nuvem', 'olhos',
+  'correio', 'carta',
 ]);
 
 // Build 63 (skill threejs-materials): prop instanciado do mundo
@@ -113,7 +117,8 @@ function loadOne(name: string): Promise<void> {
             // textura pintada contínua com UV por charts: mip é o
             // certo pra eles, não o ponto de paleta dos outros.
             if (name === 'pedestre' || name.startsWith('galinha')
-                || name.startsWith('dragao')) continue;
+                || name.startsWith('dragao')
+                || name === 'correio' || name === 'carta') continue;
             mat.map.minFilter = THREE.LinearFilter;
             mat.map.generateMipmaps = false;
             mat.map.needsUpdate = true;

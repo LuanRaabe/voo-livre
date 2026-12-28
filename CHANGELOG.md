@@ -12,6 +12,29 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.30.0] - 2026-12-28
+
+**Build 68 — assets da história: correio, carta, personagens e
+balão de fala (minor: funcionalidade nova).** Os placeholders da
+primeira fatia ganham corpo, um asset por vez pelo pipeline das
+aves. **Correio dos pombos**: GLB gerado no Hunyuan3D a partir da
+referência (10.000 tri, só forma), limpo com weld/despike/Taubin
+de vinco e QEM com peso na frente até 4.200 tri, textura contínua
+pintada por texel e assada no GLB (parede amarela, telha
+terracota, placa do envelope, toldo listrado, caixas azuis,
+pombal no topo) — prédio de verdade no Parque do Ninho, com
+colisão e telhado pousável. **Carta**: envelope construído da
+referência (corpo fofinho, lacre vermelho, barbante, listras de
+carta aérea) amarrado na pata do jogador desde a abertura, na mão
+da Dona Cida até pegar e na mão do neto depois da entrega.
+**Dona Cida e neto** nomeados no mundo (modelo do pedestre em
+escala/roupa próprias até os GLBs deles saírem do Hunyuan —
+referências 3/4 prontas em `referencias/`). **Balão de fala**
+preso ao personagem (parceiro, correio, Dona Cida, neto), com nome
+e fala curta por etapa, projetado pra tela sem bloquear os
+controles. Correio e carta entram no menu de debug (grupo
+História) como fonte única do jogo.
+
 ## [1.29.0] - 2026-12-28
 
 **Build 67 — A carta pra casa: primeira fatia jogável da história
@@ -432,6 +455,7 @@ build 50 é a `v1.17.0`.
 | 65 | patch | v1.27.2 | Skills 2/3: linha da praia do manifest (uShoreZ), mar aberto e chão base escalados, nuvens reciclando ao redor do jogador |
 | 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
 | 67 | minor | v1.29.0 | A carta pra casa: primeira fatia da história (parceiro, correio, primeira carta, memória e cor); História só pombo e sem fome; mudo na pausa |
+| 68 | minor | v1.30.0 | Assets da história: correio Hunyuan pousável, carta com lacre, Dona Cida/neto nomeados, balão de fala |
 
 ## [0.1.0] - 2026-12-27
 
@@ -508,7 +532,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.29.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.0...HEAD
+[1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
 [1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0
 [1.27.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.2

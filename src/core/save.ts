@@ -19,6 +19,17 @@ export interface ModeSave {
   birdId: string;
   cityKey: string; // "pattern:seed"
   progress: Record<string, CityProgress>;
+  // Só no História (build 67): progresso da história "A carta pra
+  // casa" — etapa da missão, memórias, cor do bairro e entregas.
+  story?: StoryProgress;
+}
+// Progresso do Modo História. Etapa é string pra leitura tolerante
+// (etapa desconhecida cai em 'acorda' no parse).
+export interface StoryProgress {
+  stage: string;
+  memories: string[];
+  colorLevel: number; // 0 lavado .. 1 vivo
+  delivered: string[];
 }
 export interface SaveData {
   version: 2;
@@ -35,7 +46,8 @@ export const SAVE_STORAGE_KEY = 'voo-livre:save';
 
 export function defaultModeSave(mode: GameMode): ModeSave {
   return mode === 'historia'
-    ? { birdId: 'pombo', cityKey: STORY_CITY_KEY, progress: {} }
+    ? { birdId: 'pombo', cityKey: STORY_CITY_KEY, progress: {},
+        story: { stage: 'acorda', memories: [], colorLevel: 0, delivered: [] } }
     : { birdId: 'pombo', cityKey: 'orla:fortaleza-01', progress: {} };
 }
 
@@ -67,6 +79,19 @@ function parseModeSave(raw: any, mode: GameMode): ModeSave {
         poopHits: count(q.poopHits), flights: count(q.flights),
       };
     }
+  }
+  if (mode === 'historia' && raw.story && typeof raw.story === 'object' &&
+      !Array.isArray(raw.story)) {
+    const st = raw.story as any;
+    const strs = (v: unknown) => Array.isArray(v)
+      ? v.filter((x: unknown) => typeof x === 'string') as string[] : [];
+    data.story = {
+      stage: typeof st.stage === 'string' && st.stage ? st.stage : 'acorda',
+      memories: strs(st.memories),
+      colorLevel: typeof st.colorLevel === 'number' && Number.isFinite(st.colorLevel)
+        ? Math.max(0, Math.min(1, st.colorLevel)) : 0,
+      delivered: strs(st.delivered),
+    };
   }
   return data;
 }
@@ -185,7 +210,10 @@ export class Save {
   hasProgress(mode?: GameMode): boolean {
     const modes: GameMode[] = mode ? [mode] : ['livre', 'historia'];
     return modes.some(m => Object.values(this.data[m].progress)
-      .some(p => p && (p.bestScore > 0 || p.meals > 0 || p.poopHits > 0 || p.flights > 0)));
+      .some(p => p && (p.bestScore > 0 || p.meals > 0 || p.poopHits > 0 || p.flights > 0))
+      || (m === 'historia' && !!this.data.historia.story &&
+        (this.data.historia.story.stage !== 'acorda' ||
+         this.data.historia.story.delivered.length > 0)));
   }
 }
 

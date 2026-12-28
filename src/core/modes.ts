@@ -39,7 +39,7 @@ export const MODE_INFO: Record<GameMode, ModeInfo> = {
   historia: {
     id: 'historia',
     name: 'Modo História',
-    tagline: 'Uma cidade só, fixa e gigante (9,2 km de lado), com ninho, parceiro e missões a caminho.',
+    tagline: 'A carta pra casa: pombo-correio sem memória, cidade gigante fixa e cartas pra entregar. Sem fome.',
   },
 };
 

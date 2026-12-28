@@ -75,7 +75,10 @@ describe('Save no navegador (v2, separado por modo)', () => {
     expect(data.mode).toBe('livre');
     expect(data.livre.birdId).toBe('corvo');
     expect(data.livre.progress['centro:asa-31'].bestScore).toBe(90);
-    expect(data.historia).toEqual({ birdId: 'pombo', cityKey: 'historia:historia-01', progress: {} });
+    expect(data.historia).toEqual({
+      birdId: 'pombo', cityKey: 'historia:historia-01', progress: {},
+      story: { stage: 'acorda', memories: [], colorLevel: 0, delivered: [] },
+    });
   });
 
   test('campos inválidos são saneados sem perder o resto', () => {

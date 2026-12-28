@@ -11,6 +11,13 @@ import { Quality } from './core/quality';
 import { ALL_PATTERNS, PATTERNS } from './world/generator';
 import { MODE_INFO, STORY_MAP, type GameMode } from './core/modes';
 import { StoryMarkers, nearestStoryMarker } from './gameplay/storyMarkers';
+import {
+  STORY_POINTS, STORY_CARDS, defaultStoryProgress, isStoryStage,
+  storyObjective, storyOnLanded, storySaturation, type StoryStage,
+} from './gameplay/story';
+import { Partner } from './gameplay/partner';
+import { StoryCard } from './ui/storyCard';
+import { createFoodModel } from './gameplay/food';
 import type { CityManifest } from './world/cityTypes';
 import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
@@ -123,6 +130,55 @@ const effects = new BirdEffects(scene);
 const storyMarkers = new StoryMarkers(scene);
 let storyMarkerToastAt = 0;
 let storyMarkerToastName = '';
+// Build 67: história jogável — parceiro, cartão/objetivo e o
+// milho na janela do neto depois da primeira entrega.
+const partner = new Partner(scene);
+const storyCard = new StoryCard(document.body);
+let storyProgress = defaultStoryProgress();
+let storyMilho: any = null;
+const isStory = () => currentSel?.mode === 'historia';
+function applyStorySaturation() {
+  const el = renderer.domElement as HTMLElement;
+  el.style.transition = 'filter 2.5s ease';
+  el.style.filter = isStory()
+    ? `saturate(${storySaturation(storyProgress.colorLevel).toFixed(2)})` : '';
+}
+function refreshStoryObjective() {
+  if (!isStory() || !collision) { storyCard.hideObjective(); return; }
+  const stage = isStoryStage(storyProgress.stage) ? storyProgress.stage : 'acorda';
+  const obj = storyObjective(stage);
+  storyMarkers.setTarget(obj ? obj.point : null,
+    (x, z) => collision!.surfaceAt(x, z));
+  if (!obj) { storyCard.hideObjective(); return; }
+  const d = Math.hypot(obj.point.x - flight.x, obj.point.z - flight.z);
+  storyCard.setObjective(obj.text, d, stage === 'entregar-carta');
+}
+function spawnStoryMilho() {
+  if (storyMilho || !collision) return;
+  const pt = STORY_POINTS.neto;
+  const y = collision.surfaceAt(pt.x, pt.z);
+  storyMilho = new THREE.Group();
+  storyMilho.name = 'milho-na-janela';
+  const foodModel = createFoodModel('fruta');
+  foodModel.position.set(pt.x, y + 1.2, pt.z);
+  storyMilho.add(foodModel);
+  // Bandeirinhas coloridas na janela: a mudança visível da entrega.
+  const colors = [0xe63946, 0xffd23f, 0x2a9d8f, 0xff8fab, 0x4cc9f0];
+  for (let i = 0; i < 9; i++) {
+    const flag = new THREE.Mesh(
+      new THREE.ConeGeometry(0.55, 1.1, 3),
+      new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide }));
+    flag.position.set(pt.x - 6 + i * 1.5, y + 4.6 - Math.sin(i / 8 * Math.PI) * 0.7, pt.z);
+    flag.rotation.x = Math.PI;
+    storyMilho.add(flag);
+  }
+  scene.add(storyMilho);
+}
+function clearStoryMilho() {
+  if (!storyMilho) return;
+  scene.remove(storyMilho);
+  storyMilho = null;
+}
 
 const assetsReady = preloadAssets((done, total) => {
   const el = document.getElementById('assets-progress');
@@ -201,7 +257,7 @@ let peckT = -1; // >=0: ciscando (segundos decorridos)
 let peckCooldown = 0;
 let mapReturnTo: 'flying' | 'paused' = 'flying';
 
-const hud = new Hud(document.body, () => pauseGame(), () => { sound.muted = !sound.muted; return sound.muted; });
+const hud = new Hud(document.body, () => pauseGame());
 // Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
 const mapView = new MapView(() => closeMap());
 const minimapEl = $('minimap') as HTMLCanvasElement;
@@ -356,6 +412,12 @@ setupOrbitControls({
     { skipIntro: true }),
   gameMode: () => currentSel?.mode ?? null,
   storyMarkers: () => storyMarkers.markers,
+  story: () => ({
+    progress: storyProgress, partnerVisible: partner.visible,
+    partner: { x: partner.x, y: partner.y, z: partner.z, landed: partner.landed },
+    cardOpen: storyCard.cardOpen,
+    saturation: (renderer.domElement as HTMLElement).style.filter,
+  }),
   // Build 49: cena/tutorial/ciscar/menu inicial inspecionáveis.
   intro: () => ({ active: intro.active, t: intro.t, hasFlownOnce }),
   skipIntro: () => { finishIntro(); return intro.active; },
@@ -473,12 +535,23 @@ function pauseGame() {
   if (state.state !== 'flying') return;
   state.set('paused');
   saveCurrentBest(); // pausou: recorde já vai pro save
-  $('pause-stats').textContent =
-    `${currentSel ? MODE_INFO[currentSel.mode].name + ' · ' : ''}${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
+  $('pause-stats').textContent = isStory()
+    ? `${MODE_INFO.historia.name} · ${species.name} · ${currentManifest?.name} · ${storyProgress.delivered.length} carta entregue · ${score} pts · ${BUILD_LABEL}`
+    : `${currentSel ? MODE_INFO[currentSel.mode].name + ' · ' : ''}${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
+  syncMuteButton();
   pauseEl.style.display = 'flex';
 }
 function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
 $('btn-resume').addEventListener('click', resumeGame);
+// Build 67: mudo mora na pausa (saiu do HUD), nos dois modos.
+function syncMuteButton() {
+  const b = $('btn-mute-pause');
+  b.textContent = sound.muted ? 'Som: desligado' : 'Som: ligado';
+  b.setAttribute('aria-pressed', String(sound.muted));
+}
+$('btn-mute-pause').addEventListener('click', () => {
+  sound.init(); sound.muted = !sound.muted; syncMuteButton();
+});
 $('btn-debug-pause').addEventListener('click', () => openDebug('paused'));
 $('btn-pause-map').addEventListener('click', () => openMap());
 $('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; tutorial.hide(); if (currentSel) startGame(currentSel); });
@@ -504,10 +577,15 @@ $('btn-menu').addEventListener('click', () => {
   if (bird) bird.group.visible = false; // nada do voo anterior no menu
   state.set('menu'); menu.showHome(); menu.setVisible(true);
   hud.setVisible(false); touch.setVisible(false); radar.hide();
+  partner.hide(); storyCard.hideObjective(); storyCard.hideCard();
+  clearStoryMilho();
+  (renderer.domElement as HTMLElement).style.filter = '';
   minimapEl.style.display = 'none';
 });
 
 async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {}) {
+  // Build 67: História é só o pombo, venha de onde vier a seleção.
+  if (sel.mode === 'historia') sel = { ...sel, birdId: 'pombo' };
   sound.init();
   state.set('loading');
   $('loading').style.display = 'flex';
@@ -515,7 +593,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   menu.setVisible(false);
   // Dispose caprichado da cidade anterior
   if (streamer) { streamer.disposeAll(); streamer = null; }
-  food.clear(); poop.drops.forEach(d => poop.group.remove(d.mesh)); poop.drops = [];
+  food.clear(); food.group.visible = sel.mode === 'livre';
+  poop.drops.forEach(d => poop.group.remove(d.mesh)); poop.drops = [];
   if (peds) { peds.clear(); scene.remove(peds.group); }
   if (cars) { cars.clear(); scene.remove(cars.group); }
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
@@ -543,7 +622,11 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   // Mapa grande: pré-leitura em janela rolante ao redor do
   // jogador, nunca os 5.184 chunks de uma vez (build 59/60).
   streamer.prefetchWindowChunks = sel.mode === 'historia' ? CONFIG.prefetchWindowChunks : 0;
-  streamer.onChange = () => { if (streamer && collision) { collision.rebuild(streamer.dataMap); food.sync(streamer.dataMap); } };
+  streamer.onChange = () => { if (streamer && collision) {
+    collision.rebuild(streamer.dataMap);
+    // Sem comida no História (build 67): nada de sincronizar food.
+    if (sel.mode === 'livre') food.sync(streamer.dataMap);
+  } };
   // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
   // massa monta incremental conforme a pré-leitura (direcional, fundo
   // em idle) entrega cada chunk — sem esperar o mapa inteiro.
@@ -554,6 +637,11 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z, manifest.spawn.heading);
   storyMarkers.setManifest(manifest, (x, z) => collision!.surfaceAt(x, z));
   storyMarkerToastName = '';
+  // Build 67: progresso da história vem do save do modo.
+  storyProgress = sel.mode === 'historia'
+    ? { ...defaultStoryProgress(), ...(save.data.historia.story ?? {}) }
+    : defaultStoryProgress();
+  clearStoryMilho();
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 
@@ -562,6 +650,21 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   flight = newFlight(sp.x, sp.y, sp.z, sp.heading);
   flight.speed = species.cruise;
   mode = 'flying'; hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
+  if (sel.mode === 'historia') {
+    // Acorda pousado no Parque do Ninho, parceiro do lado.
+    const nest = STORY_POINTS.ninho;
+    const gy = collision.surfaceAt(nest.x, nest.z);
+    flight = newFlight(nest.x, gy + STAND_HEIGHT, nest.z, Math.PI);
+    flight.speed = 0;
+    mode = 'landed';
+    hunger.hunger = 100; // sem fome no História; energia fica
+    partner.place(nest.x + 3.2, gy + STAND_HEIGHT, nest.z + 1.5, Math.PI);
+    if (storyProgress.delivered.length) spawnStoryMilho();
+  } else {
+    partner.hide();
+  }
+  hud.setHungerVisible(sel.mode === 'livre');
+  applyStorySaturation();
   combo = createComboState(); hud.setCombo(null);
   flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
@@ -580,6 +683,25 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   $('loading').style.display = 'none';
   state.set('flying');
   peckT = -1; peckCooldown = 0;
+  if (sel.mode === 'historia') {
+    // Sem cena de entrada nem tutorial genérico: o cartão de
+    // abertura conta a história e o objetivo guia o voo.
+    hud.setVisible(true); touch.setVisible(true);
+    minimapEl.style.display = 'block';
+    refreshStoryObjective();
+    const stage = isStoryStage(storyProgress.stage) ? storyProgress.stage : 'acorda';
+    if (stage === 'acorda') {
+      const card = STORY_CARDS.abertura;
+      storyCard.showCard(card.title, card.text, card.button);
+    } else if (stage === 'primeira-entregue') {
+      hud.toast('A primeira carta já foi entregue. O bairro lembra de ti.', simTime);
+    } else {
+      hud.toast('De volta à Cidade Grande — a carta continua na pata.', simTime);
+    }
+    input.clearPressed();
+    return;
+  }
+  storyCard.hideObjective(); storyCard.hideCard();
   // Cena de entrada (build 49): só na primeira entrada da sessão.
   // Câmera de frente, céu de fundo, ave chegando rápido; depois ela
   // gira pras costas dele e o jogador assume, com o mini tutorial.
@@ -694,7 +816,7 @@ function finishPeck() {
   peckCooldown = PECK_COOLDOWN;
   tutorial.complete('peck');
   if (rollWorm()) {
-    hunger.eat(WORM_HUNGER);
+    if (!isStory()) hunger.eat(WORM_HUNGER);
     score += WORM_SCORE; meals++;
     hud.toast(`+${WORM_SCORE} minhoca! Achou ciscando.`, simTime);
     sound.chirp();
@@ -761,6 +883,7 @@ function update(dt: number) {
     return;
   }
   simTime += dt;
+  if (isStory()) hunger.hunger = 100;
   if (input.pressed('F2')) {
     if (state.state === 'menu') openDebug('menu');
     else if (state.state === 'paused') openDebug('paused');
@@ -770,7 +893,7 @@ function update(dt: number) {
   if (input.pressed('Escape') || input.pressed('KeyP') || gamepad.pressed.start) {
     if (state.state === 'flying') pauseGame(); else if (state.state === 'paused') resumeGame();
   }
-  if (input.pressed('KeyM')) sound.muted = !sound.muted;
+  if (input.pressed('KeyM')) { sound.muted = !sound.muted; syncMuteButton(); }
   if (input.pressed('Backquote') || input.pressed('F9')) debugOn = !debugOn;
   if (state.state !== 'flying' || !collision || !bird) return;
   prevFlight = { ...flight }; // p/ interpolar o render (build 15)
@@ -1104,7 +1227,7 @@ function update(dt: number) {
     active: mode === 'landed',
     swimming: swimmingNow,
     hasInput: hasBirdInput,
-    canSleep: hunger.hunger >= 18 && startle.active <= 0,
+    canSleep: (isStory() || hunger.hunger >= 18) && startle.active <= 0,
   });
   if (idleStep.turnRate !== 0 && mode === 'landed')
     flight.heading -= idleStep.turnRate * dt;
@@ -1123,8 +1246,9 @@ function update(dt: number) {
     rippleAt = simTime + (moving ? 0.42 : 1.5);
   }
 
-  // Comer: perto e baixo (ou pousado do lado)
-  for (const item of food.items) {
+  // Comer: perto e baixo (ou pousado do lado). Só no Livre:
+  // História não tem mecânica de fome/comida (build 67).
+  for (const item of isStory() ? [] : food.items) {
     if (item.eaten) continue;
     const d = Math.hypot(item.x - flight.x, item.z - flight.z);
     if (d < 3.2 && Math.abs(item.y - flight.y) < 3.0) {
@@ -1143,17 +1267,70 @@ function update(dt: number) {
       break;
     }
   }
-  if (hunger.hunger < 18 && Math.random() < dt * 0.25)
+  if (!isStory() && hunger.hunger < 18 && Math.random() < dt * 0.25)
     hud.toast('Fome! Segue as setas até uma comida', simTime);
   // Lugar reservado da História por perto: avisa uma vez por
   // chegada (sem mecânica ainda, build 59).
-  if (storyMarkers.markers.length && simTime > storyMarkerToastAt) {
+  if (!isStory() && storyMarkers.markers.length && simTime > storyMarkerToastAt) {
     const near = nearestStoryMarker(storyMarkers.markers, flight.x, flight.z, 42);
     if (near && near.name !== storyMarkerToastName) {
       storyMarkerToastName = near.name;
       storyMarkerToastAt = simTime + 20;
       hud.toast(`${near.name} — chega nas próximas etapas`, simTime);
     } else if (!near) storyMarkerToastName = '';
+  }
+
+  // Build 67: história — pousar no objetivo avança a missão;
+  // parceiro guia/segue/dorme junto.
+  if (isStory()) {
+    if (mode === 'landed' && !storyCard.cardOpen) {
+      const { progress, event } = storyOnLanded(storyProgress, flight.x, flight.z);
+      if (event) {
+        storyProgress = progress;
+        save.data.historia.story = { ...progress };
+        save.persist();
+        const card = STORY_CARDS[event];
+        if (card) storyCard.showCard(card.title, card.text, card.button);
+        if (event === 'entregou-carta') {
+          spawnStoryMilho();
+          applyStorySaturation();
+          score += 50;
+          sound.ding();
+        } else sound.chirp();
+        refreshStoryObjective();
+      }
+    }
+    const stage: StoryStage = isStoryStage(storyProgress.stage)
+      ? storyProgress.stage : 'acorda';
+    const surfY = (x: number, z: number) => collision!.surfaceAt(x, z);
+    if (stage === 'acorda' && mode !== 'landed') {
+      // Guiando: voa na frente rumo ao correio; se o jogador
+      // ficar pra trás, circula esperando sobre o correio.
+      const c = STORY_POINTS.correio;
+      const playerDist = Math.hypot(c.x - flight.x, c.z - flight.z);
+      const partnerDist = Math.hypot(c.x - partner.x, c.z - partner.z);
+      if (partnerDist < 46 && playerDist > 170) {
+        const a = simTime * 0.35;
+        partner.update(dt, simTime,
+          { x: c.x + Math.cos(a) * 42, y: 52, z: c.z + Math.sin(a) * 42,
+            landed: false, sleeping: false }, surfY);
+      } else {
+        partner.update(dt, simTime,
+          { x: c.x, y: 46, z: c.z, landed: playerDist < 60, sleeping: false }, surfY);
+      }
+    } else if (mode === 'landed') {
+      partner.update(dt, simTime,
+        { x: flight.x + 3.2, y: flight.y, z: flight.z + 1.5,
+          landed: true, sleeping: idle.sleeping }, surfY);
+    } else {
+      const back = 9, side = 4.5;
+      partner.update(dt, simTime, {
+        x: flight.x - Math.sin(flight.heading) * back + Math.cos(flight.heading) * side,
+        y: flight.y + 1.6,
+        z: flight.z - Math.cos(flight.heading) * back - Math.sin(flight.heading) * side,
+        landed: false, sleeping: false,
+      }, surfY);
+    }
   }
 
   // Cocô voando e alvos
@@ -1306,7 +1483,19 @@ function render(dt: number, alpha = 1) {
   hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');
   hud.setCombo(comboLabel(combo, simTime));
   hud.tickToast(simTime);
-  radar.update(food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5), camera, flight.x, flight.z);
+  if (isStory()) {
+    const stage = isStoryStage(storyProgress.stage) ? storyProgress.stage : 'acorda';
+    const obj = storyObjective(stage);
+    radar.updateTargets(obj ? [{
+      x: obj.point.x, y: collision.surfaceAt(obj.point.x, obj.point.z) + 4,
+      z: obj.point.z, color: '#ffd23f',
+    }] : [], camera, flight.x, flight.z);
+    if (obj) storyCard.setObjective(obj.text,
+      Math.hypot(obj.point.x - flight.x, obj.point.z - flight.z),
+      stage === 'entregar-carta');
+  } else {
+    radar.update(food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5), camera, flight.x, flight.z);
+  }
   // Minimapa a cada frame (build 47): antes redesenhava a cada 0,18 s
   // com a posição crua da simulação, andando em trancos enquanto o
   // jogo voava liso. Agora usa a mesma posição/rumo interpolados do

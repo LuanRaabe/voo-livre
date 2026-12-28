@@ -1,25 +1,26 @@
-// HUD: energia, fome, velocidade/altitude, pontos, toast e debug.
+// HUD: energia, fome (só Modo Livre), velocidade/altitude,
+// pontos, toast e debug. O mudo mora no menu de pausa (build 67).
 // Build 49: a dica de controles troca conforme o aparelho em uso
 // (controlHints) — o main chama setHint quando contexto/situação muda.
 export class Hud {
   el: HTMLElement;
   private energyFill: HTMLElement; private hungerFill: HTMLElement;
+  private hungerRow: HTMLElement;
   private scoreEl: HTMLElement; private speedEl: HTMLElement; private toastEl: HTMLElement;
   private comboEl: HTMLElement;
   private debugEl: HTMLElement; private toastUntil = 0;
   private hintEl: HTMLElement; private landedLabel = 'pousado';
-  constructor(parent: HTMLElement, onPause: () => void, onMute: () => boolean) {
+  constructor(parent: HTMLElement, onPause: () => void) {
     this.el = document.createElement('div');
     this.el.id = 'hud';
     this.el.innerHTML = `
       <div id="hud-top">
         <div class="hud-bars">
           <div class="bar-row"><span>Energia</span><div class="bar"><div id="bar-energy"></div></div></div>
-          <div class="bar-row"><span>Fome</span><div class="bar"><div id="bar-hunger"></div></div></div>
+          <div class="bar-row" id="row-hunger"><span>Fome</span><div class="bar"><div id="bar-hunger"></div></div></div>
         </div>
         <div id="hud-score">0 pts</div>
         <div id="hud-buttons">
-          <button id="btn-mute" aria-label="Som">♪</button>
           <button id="btn-pause" aria-label="Pausar">❚❚</button>
         </div>
       </div>
@@ -40,10 +41,11 @@ export class Hud {
     this.debugEl = this.el.querySelector('#debug')!;
     this.hintEl = this.el.querySelector('#hud-hint')!;
     (this.el.querySelector('#btn-pause') as HTMLElement).addEventListener('click', onPause);
-    const muteBtn = this.el.querySelector('#btn-mute') as HTMLElement;
-    muteBtn.addEventListener('click', () => { muteBtn.textContent = onMute() ? '♪̶' : '♪'; });
+    this.hungerRow = this.el.querySelector('#row-hunger')!;
   }
   setVisible(v: boolean) { this.el.style.display = v ? 'block' : 'none'; }
+  // Build 67: sem mecânica de fome no Modo História — a barra some.
+  setHungerVisible(v: boolean) { this.hungerRow.style.display = v ? 'flex' : 'none'; }
   setHint(text: string, landedLabel: string) {
     if (this.hintEl.textContent !== text) this.hintEl.textContent = text;
     this.landedLabel = landedLabel;

@@ -12,6 +12,27 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.29.0] - 2026-12-28
+
+**Build 67 — A carta pra casa: primeira fatia jogável da história
+(minor: funcionalidade nova).** O Modo História ganha o começo da
+história aprovada: tu acorda pousado no Parque do Ninho, sem
+memória, com a carta "pra casa" amarrada na pata; o parceiro (pombo
+que te conhece de antes) pousa do teu lado, te guia voando até o
+correio dos pombos — que vai fechar no fim do mês — e depois voa
+junto, pousa perto e dorme junto. Primeira carta completa: pegar
+com a Dona Cida no sobrado azul, voar com seta e distância até o
+neto da cortina amarela, pousar e entregar; a entrega destrava a
+memória "o peso de uma carta", a Dona Cida deixa milho e
+bandeirinhas na janela e o bairro ganha um pouco de cor (o mundo
+começa lavado e satura conforme as entregas). Progresso da missão,
+memórias e cor ficam no save do História. Regras do Luan nesta
+fatia: História **sem escolha de personagem** (só o pombo; o Livre
+mantém os cinco), **sem mecânica de fome/comida** (sem barra, sem
+aviso, sem penalidade — a energia de voo fica, regenerando no
+planeio e no descanso) e o **mudo sai do HUD pra dentro do menu de
+pausa**, nos dois modos.
+
 ## [1.28.0] - 2026-12-28
 
 **Build 66 — vento nas copas, environment leve e progresso de boot (skills) (minor).** Terceira das PRs temáticas das melhorias do relatório 3D das skills: vida, luz e boot. **Vento nas copas** (skills de shaders/game-feel): árvore e palmeira instanciadas balançam por shader no material de variante — fase pela posição da instância, amplitude crescendo com a altura do vértice (tronco fica, copa mexe ±14 cm), um uniform de tempo compartilhado atualizado 1× por frame; a sombra segue estática, diferença imperceptível nessa amplitude. **Environment leve pros heróis** (skills de iluminação/materiais): PMREM gerado de uma ceninha própria (céu, chão quente, sol) sem addon novo no bundle, `scene.environmentIntensity = 0,3` pra pintura do carro e pena das aves lerem de perto sem lavar a paleta; quando os props virarem Lambert (PR skills 1/3), o custo fica só nos heróis. **Progresso real de boot** (skill de loaders): o preload conta cada GLB que assenta e o menu mostra "Carregando modelos… n/37" no primeiro acesso, sumindo ao terminar — antes o menu aparecia sem sinal de que os modelos ainda estavam chegando. Fora de propósito: upgrade do three (r170→r188) e BatchedMesh/carroceria instanciada, que o relatório manda só depois de medir draw calls no aparelho.
@@ -410,6 +431,7 @@ build 50 é a `v1.17.0`.
 | 64 | patch | v1.27.1 | Skills 1/3: FrontSide nos sólidos, Lambert nos props, sombra só onde lê, chão externo 256², textura do pedestre menor na GPU |
 | 65 | patch | v1.27.2 | Skills 2/3: linha da praia do manifest (uShoreZ), mar aberto e chão base escalados, nuvens reciclando ao redor do jogador |
 | 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
+| 67 | minor | v1.29.0 | A carta pra casa: primeira fatia da história (parceiro, correio, primeira carta, memória e cor); História só pombo e sem fome; mudo na pausa |
 
 ## [0.1.0] - 2026-12-27
 
@@ -486,7 +508,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.29.0...HEAD
+[1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
 [1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0
 [1.27.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.2
 [1.27.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.1

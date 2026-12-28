@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–66
+// VERSION é o SemVer derivado da contabilidade das builds 1–67
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -18,7 +18,12 @@
 // A build 64 (v1.27.1, patch) é performance e materiais das skills (FrontSide, Lambert, sombra seletiva).
 // A build 65 (v1.27.2, patch) é água, mar e nuvens pelo tamanho do mundo (skills).
 // A build 66 (v1.28.0, minor) é vento nas copas, environment leve e progresso de boot (skills).
-export const VERSION = '1.28.0';
-export const BUILD_NUMBER = 66;
+// A build 67 (v1.29.0, minor) é a primeira fatia jogável da
+// história "A carta pra casa": acordar no Parque do Ninho, parceiro
+// guiando ao correio, primeira carta entregue, memória e cor do
+// bairro; História sem escolha de personagem (só pombo) e sem
+// fome (energia fica); mudo sai do HUD pra pausa.
+export const VERSION = '1.29.0';
+export const BUILD_NUMBER = 67;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

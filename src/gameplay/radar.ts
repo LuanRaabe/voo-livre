@@ -12,9 +12,18 @@ export class Radar {
     }
   }
   update(foods: FoodItem[], camera: any, px: number, pz: number) {
+    this.updateTargets(foods.map(f => ({
+      x: f.x, y: f.y, z: f.z,
+      color: '#' + FOOD_COLOR[f.kind].toString(16).padStart(6, '0'),
+    })), camera, px, pz);
+  }
+  // Alvos genéricos (build 67: objetivo da história usa a mesma
+  // seta com distância das comidas).
+  updateTargets(targets: { x: number; y: number; z: number; color: string }[],
+                camera: any, px: number, pz: number) {
     const w = window.innerWidth, h = window.innerHeight, margin = 54;
     this.arrows.forEach((el, i) => {
-      const f = foods[i];
+      const f = targets[i];
       if (!f) { el.style.display = 'none'; return; }
       const v = new THREE.Vector3(f.x, f.y + 2, f.z).project(camera);
       let x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
@@ -27,7 +36,7 @@ export class Radar {
       el.style.transform = `translate(${cx - 22}px, ${cy - 22}px)`;
       const tri = el.querySelector('.ra-tri') as HTMLElement;
       tri.style.transform = `rotate(${onScreen ? Math.PI : angle}rad)`;
-      tri.style.color = '#' + FOOD_COLOR[f.kind].toString(16).padStart(6, '0');
+      tri.style.color = f.color;
       (el.querySelector('.ra-dist') as HTMLElement).textContent = Math.round(Math.hypot(f.x - px, f.z - pz)) + 'm';
       el.style.opacity = onScreen ? '0.55' : '1';
     });

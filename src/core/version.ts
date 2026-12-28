@@ -22,7 +22,8 @@
 // (branch comida-no-mapa, builds 63/66 renumeradas no merge).
 // A build 68 (v1.30.0, minor) é a comida por área do mapa (telhado, barraca, praia)
 // (mesma branch, builds 64/67 renumeradas no merge).
-export const VERSION = '1.30.0';
-export const BUILD_NUMBER = 68;
+// A build 71 (v1.31.1, patch) simetriza o modelo do pombo no pipeline de assets.
+export const VERSION = '1.31.1';
+export const BUILD_NUMBER = 71;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -147,6 +147,95 @@ def top4_weights(full):
     return idx.astype(np.uint8), w
 
 
+def symmetrize_pigeon(verts, colors, weights, bones, tolerance=0.08):
+    """Espelha pares próximos de vértices em ambos os lados do pombo.
+
+    O Hunyuan deixa diferenças de forma, pintura e skin. Pares próximos
+    são alinhados pela média; vértices restantes podem casar entre grupos
+    do rig, com o peso espelhado para manter a deformação simétrica.
+    """
+    verts = verts.copy()
+    colors = colors.astype(float, copy=True)
+    weights = weights.copy()
+    dominant = weights.argmax(axis=1)
+    bone_index = {name: i for i, name in enumerate(bones)}
+    mirror_bone = np.arange(len(bones))
+    bone_pairs = [
+        ('body', 'body'), ('head', 'head'),
+        ('wingRInner', 'wingLInner'), ('wingROuter', 'wingLOuter'),
+        ('tail', 'tail'), ('legR', 'legL'),
+    ]
+    for right, left in bone_pairs:
+        if right in bone_index and left in bone_index:
+            mirror_bone[bone_index[right]] = bone_index[left]
+            mirror_bone[bone_index[left]] = bone_index[right]
+
+    pairs = 0
+    paired = np.zeros(len(verts), dtype=bool)
+
+    def align_pair(right_id, left_id):
+        nonlocal pairs
+        midpoint = (verts[right_id] +
+                    verts[left_id] * np.array([-1.0, 1.0, 1.0])) * 0.5
+        verts[right_id] = midpoint
+        verts[left_id] = midpoint * np.array([-1.0, 1.0, 1.0])
+
+        color = (colors[right_id] + colors[left_id]) * 0.5
+        colors[right_id] = color
+        colors[left_id] = color
+
+        right_weights = weights[right_id].copy()
+        mirrored_weights = weights[left_id, mirror_bone]
+        average_weights = (right_weights + mirrored_weights) * 0.5
+        weights[right_id] = average_weights
+        weights[left_id] = average_weights[mirror_bone]
+        paired[[right_id, left_id]] = True
+        pairs += 1
+
+    for right_name, left_name in bone_pairs:
+        if right_name not in bone_index or left_name not in bone_index:
+            continue
+        right_ids = np.flatnonzero(
+            (dominant == bone_index[right_name]) & (verts[:, 0] > 0.02))
+        left_ids = np.flatnonzero(
+            (dominant == bone_index[left_name]) & (verts[:, 0] < -0.02))
+        if not len(right_ids) or not len(left_ids):
+            continue
+
+        mirrored_left = verts[left_ids] * np.array([-1.0, 1.0, 1.0])
+        delta = verts[right_ids, None, :] - mirrored_left[None, :, :]
+        distance_sq = np.sum(delta * delta, axis=2)
+        right_match = distance_sq.argmin(axis=1)
+        left_match = distance_sq.argmin(axis=0)
+        for right_pos, left_pos in enumerate(right_match):
+            if (left_match[left_pos] != right_pos
+                    or distance_sq[right_pos, left_pos] > tolerance ** 2):
+                continue
+            right_id, left_id = right_ids[right_pos], left_ids[left_pos]
+            align_pair(right_id, left_id)
+
+    right_ids = np.flatnonzero((~paired) & (verts[:, 0] > 0.02))
+    left_ids = np.flatnonzero((~paired) & (verts[:, 0] < -0.02))
+    if len(right_ids) and len(left_ids):
+        mirrored_left = verts[left_ids] * np.array([-1.0, 1.0, 1.0])
+        delta = verts[right_ids, None, :] - mirrored_left[None, :, :]
+        distance_sq = np.sum(delta * delta, axis=2)
+        right_pos, left_pos = np.where(distance_sq <= tolerance ** 2)
+        if len(right_pos):
+            mirrored_weights = weights[left_ids[left_pos]][:, mirror_bone]
+            weight_delta = weights[right_ids[right_pos]] - mirrored_weights
+            weight_distance_sq = np.sum(weight_delta * weight_delta, axis=1)
+            order = np.lexsort((weight_distance_sq,
+                                distance_sq[right_pos, left_pos]))
+            for candidate in order:
+                right_id = right_ids[right_pos[candidate]]
+                left_id = left_ids[left_pos[candidate]]
+                if paired[right_id] or paired[left_id]:
+                    continue
+                align_pair(right_id, left_id)
+    return verts, colors, weights, pairs
+
+
 def color_atlas(colors, max_colors=192):
     """Quantiza cores numa paleta do atlas 256² (grade 16×16).
     Devolve (png_bytes, uv_por_item, atribuição, nº de cores).
@@ -225,6 +314,10 @@ def build_bird(name, target=2800):
     wval = np.array(data['weights']).reshape(-1, 4)
     for k in range(4):
         np.add.at(full, (np.arange(len(verts)), widx[:, k]), wval[:, k])
+    if name == 'pombo':
+        verts, colors, full, pairs = symmetrize_pigeon(
+            verts, colors, full, bones)
+        print(f'pombo: {pairs} pares de vértices espelhados')
     before = len(tris)
     nv, nt, attrs, _inv, _source = decimate_to(
         verts, tris, target,

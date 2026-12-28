@@ -386,72 +386,68 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 1
   },
   "galinha": {
-      "tris": 2779,
-      "verts": 1515,
+      "tris": 4299,
+      "verts": 2321,
       "drawCalls": 1,
       "variantBandRows": 0,
       "variantGrid": [
           3,
           1
       ],
-      "budget": 2850,
-      "before": 10000,
-      "bytes": 243432,
+      "budget": 4500,
+      "bytes": 285548,
+      "uniqueTris": 4299,
+      "uniquePrimitives": 1,
       "beforeTris": 10000,
-      "beforeChars": 0,
-      "uniqueTris": 2779,
-      "uniquePrimitives": 1
+      "beforeChars": 0
   },
   "galinha-lod": {
-      "tris": 1118,
-      "verts": 645,
+      "tris": 1650,
+      "verts": 956,
       "drawCalls": 1,
       "variantBandRows": 0,
       "variantGrid": [
           3,
           1
       ],
-      "budget": 1200,
-      "before": 10000,
-      "bytes": 106220,
+      "budget": 1800,
+      "bytes": 122128,
+      "uniqueTris": 1650,
+      "uniquePrimitives": 1,
       "beforeTris": 10000,
-      "beforeChars": 0,
-      "uniqueTris": 1118,
-      "uniquePrimitives": 1
+      "beforeChars": 0
   },
   "dragao": {
-      "tris": 2761,
-      "verts": 1334,
+      "tris": 4300,
+      "verts": 2274,
       "drawCalls": 1,
       "variantBandRows": 0,
       "variantGrid": [
           3,
           1
       ],
-      "budget": 2850,
-      "before": 10000,
-      "bytes": 534004,
+      "budget": 4500,
+      "bytes": 348948,
+      "uniqueTris": 4300,
+      "uniquePrimitives": 1,
       "beforeTris": 10000,
-      "beforeChars": 0,
-      "uniqueTris": 2761,
-      "uniquePrimitives": 1
+      "beforeChars": 0
   },
   "dragao-lod": {
-      "tris": 1106,
-      "verts": 553,
+      "tris": 1649,
+      "verts": 911,
       "drawCalls": 1,
       "variantBandRows": 0,
       "variantGrid": [
           3,
           1
       ],
-      "budget": 1200,
-      "before": 10000,
-      "bytes": 378524,
+      "budget": 1800,
+      "bytes": 141328,
+      "uniqueTris": 1649,
+      "uniquePrimitives": 1,
       "beforeTris": 10000,
-      "beforeChars": 0,
-      "uniqueTris": 1106,
-      "uniquePrimitives": 1
+      "beforeChars": 0
   },
   "pedestre": {
     "tris": 2163,

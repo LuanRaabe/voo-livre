@@ -34,19 +34,28 @@ O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
   os antigos (`pombo-model`, `bird-model`, `prop-model`,
   `afk-model`, `meshclean`, `pose-preview`) foram apagados na
   build 34 — não geravam mais nenhum GLB atual.
-- `criaturas.py` — galinha e dragão (builds 52–55, só debug):
-  originais do Hunyuan3D (`referencias/*-hunyuan.glb.b64`)
-  limpos e decimados como as aves; galinha com skin harmônica
-  própria (9 ossos), dragão com o rig do afk.ai tipo `dragon`
-  (`referencias/afk/dragao-afk.glb.gz.b64`, 99 ossos + clips
-  Idle/Walk/Fly Flap/Fly Glide/Take Off/Land preservados na
-  decimação, com tuck da asa e grounding medidos nos clips).
-  Textura contínua pintada e assada no GLB (UV por charts de
-  parte do corpo, 3 tiles de variante, mipmaps — nada de
-  triângulo pintado/atlas-paleta) e LODs.
-  `preview_criaturas.py` gera a folha de comparação com as
-  aves na mesma escala, amostrando a textura pelo UV e posando
-  o dragão pelos clips do GLB.
+- `criaturas.py` — galinha e dragão (build 58, jogáveis):
+  refeitos do começo a partir dos originais do Hunyuan3D
+  (`referencias/*-hunyuan.glb.b64`) pelo método das aves —
+  remesh volumétrico SDF (`meshclean.py`, res 224, iso
+  compensado pra caixa igual à do base) derrete espinhos/
+  franja e devolve superfície lisa e fechada seguindo a
+  silhueta do base; cluster ~16k + Taubin + QEM com peso por
+  região até ~4,3k tri (LOD ~1,65k), normais suaves. Skin
+  harmônica própria (galinha 9 ossos como as aves; dragão
+  quadrúpede 11 ossos, rig original — o AFK de 99 ossos das
+  builds 55-57 saiu do jogo e fica em `referencias/afk/`),
+  asa do dragão em tamanho normal aberta na horizontal no
+  repouso. Textura contínua pintada por texel e assada no
+  GLB (UV por charts de parte do corpo, 3 tiles de variante
+  1024, mipmaps — nada de triângulo pintado/atlas-paleta).
+  `preview_criaturas.py` gera a folha base × novo (mesma
+  pose/escala), close de superfície, poses e variantes.
+  Requer scipy além de numpy/Pillow (EDT do SDF).
+- `meshclean.py` — limpeza de malha da build 19 (despike,
+  Taubin com peso por diedro, QEM com penalidade de agulha,
+  métricas de espinho) + remesh SDF vetorizado (marching
+  tetrahedra por `np.unique` nos segmentos da grade).
 - `organic.py` — aves e pedestre por decimação controlada
   (cluster de vértices com média de atributos) dos originais
   aprovados, preservando pesos de skin, clips do AFK e a pisada

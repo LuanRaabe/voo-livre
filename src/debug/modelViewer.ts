@@ -12,8 +12,7 @@ import { BirdAnimationDriver } from './birdAnimations';
 import { speciesById } from '../birds/species';
 import { createBirdModel, BirdModel } from '../birds/birdModel';
 import {
-  createCreatureModel, CreatureModel, CreatureId,
-  GALINHA_BONES, DRAGAO_BONE_COUNT,
+  createCreatureModel, CreatureModel, CreatureId, CREATURE_BONES,
 } from '../birds/creatureModel';
 import { createCarModel, spinCarWheels, applyCarColor, WHEEL_R } from '../gameplay/cars';
 import { createPedestrianGlb, type PedestrianModel } from '../gameplay/pedestrianModel';
@@ -33,9 +32,11 @@ const PART_LABELS: Record<string, string> = {
   wingRInner: 'Asa direita (ombro)', wingROuter: 'Asa direita (ponta)',
   wingLInner: 'Asa esquerda (ombro)', wingLOuter: 'Asa esquerda (ponta)',
   legR: 'Perna direita', legL: 'Perna esquerda', olhos: 'Olhos',
+  legFR: 'Pata dianteira direita', legFL: 'Pata dianteira esquerda',
+  legBR: 'Pata traseira direita', legBL: 'Pata traseira esquerda',
   skin: 'Corpo (skin única, 9 ossos)',
   galinha: 'Corpo (skin única, 9 ossos)',
-  dragao: 'Corpo (skin única, 99 ossos AFK)',
+  dragao: 'Corpo (skin única, 11 ossos)',
   pedestre: 'Corpo (skin, 66 ossos)',
   carroceria: 'Carroceria', roda: 'Rodas (4)', comida: 'Comida',
   anel: 'Anel de destaque', tronco: 'Tronco', copa: 'Copas', arbusto: 'Arbusto',
@@ -594,9 +595,7 @@ export class ModelViewer {
     if (m.kind === 'pedestrian')
       extra += '<div><span>Esqueleto</span><strong>19 ossos próprios · 8 clips autorais</strong></div>';
     if (m.kind === 'creature')
-      extra += m.sourceId === 'dragao'
-        ? `<div><span>Esqueleto</span><strong>${DRAGAO_BONE_COUNT} ossos AFK · clips embutidos no GLB</strong></div>`
-        : `<div><span>Esqueleto</span><strong>${GALINHA_BONES.length} ossos próprios · animação por código</strong></div>`;
+      extra += `<div><span>Esqueleto</span><strong>${CREATURE_BONES[m.sourceId as CreatureId].length} ossos próprios · animação por código</strong></div>`;
     if (m.kind === 'bird') {
       const sp = speciesById(m.sourceId);
       extra += `<div><span>Envergadura</span><strong>${fmtM(sp.wingspan * sp.scale)}</strong></div>` +

@@ -59,9 +59,9 @@ export class BirdPreview {
         const span = sp.wingspan * sp.scale;
         entry = { id: sp.id, model, canvas, g: canvas.getContext('2d')!,
           phase: this.birds.length * 1.7, baseScale: model.group.scale.x,
-          // teto 2,3: as asonas do dragão (build 57, span 3,4 m)
-          // pedem câmera mais longe; as aves ficam abaixo do teto
-          frameDist: Math.max(0.72, Math.min(2.3, span / 1.05)),
+          // teto 1,75: a asa larga do dragão (span ~1,95 m)
+          // pede câmera mais longe; as aves ficam abaixo do teto
+          frameDist: Math.max(0.72, Math.min(1.75, span / 1.05)),
           lookY: sp.kind === 'criatura' ? 0.30 : 0.28 };
         this.birds.push(entry);
       }

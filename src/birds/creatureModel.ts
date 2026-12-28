@@ -1,19 +1,22 @@
-// Criaturas jogáveis (build 56): galinha rechonchuda de
+// Criaturas jogáveis (build 58): galinha rechonchuda de
 // asinhas curtas e dragãozinho quadrúpede de asas bem largas,
-// na escolha de personagens junto das aves. GLBs do Hunyuan3D
-// decimados no pipeline das aves (tools/assets-pipeline/
-// criaturas.py) com textura pintada nítida embutida (build 56:
-// pintura analítica por texel, tile 1024 — a da build 55 saiu
-// borrada). Galinha: skin própria de 9 ossos como as aves,
-// animação por código. Dragão: rig do afk.ai tipo `dragon`
-// (último rig grátis, autorizado pelo Luan) — 99 ossos e clips
-// embutidos no GLB (Idle/Walk fecham a asa junto ao corpo;
-// Fly Flap/Fly Glide com o ângulo da asa remapeado no pipeline
-// pra batida no plano horizontal, build 56), tocados com
-// crossfade. O adaptador createCreatureBird traduz a BirdPose
-// do jogo (mesma das aves) pras animações de cada criatura.
+// na escolha de personagens junto das aves. Modelos refeitos
+// do começo a partir dos GLBs base do Hunyuan3D pelo método
+// das aves (remesh volumétrico SDF + QEM, superfície lisa sem
+// pontas seguindo o base à risca; tools/assets-pipeline/
+// criaturas.py), textura pintada nítida por texel embutida no
+// GLB. Galinha: skin própria de 9 ossos como as aves. Dragão:
+// de volta ao rig ORIGINAL de 11 ossos (builds 52-54) e à asa
+// em tamanho normal — o rig AFK de 99 ossos e a asa dobrada
+// das builds 55-57 saíram do jogo a pedido do Luan (o AFK
+// original fica em referencias/afk/). Os dois animam por
+// código: asa do dragão fecha junto ao corpo no chão como as
+// aves e bate no plano horizontal (ponta sobe/desce, membrana
+// deitada, sem espinho). O adaptador createCreatureBird
+// traduz a BirdPose do jogo (mesma das aves) pras animações
+// de cada criatura.
 import {
-  cloneAsset, applyVariantUV, assetAnimations, assetMesh,
+  cloneAsset, applyVariantUV, assetMesh,
 } from '../assets/glbAssets';
 import type { Species } from './species';
 import type { BirdPose } from './animation';
@@ -38,14 +41,14 @@ export const CREATURE_ANIMS: Record<CreatureId, CreatureAnimDef[]> = {
       description: 'Bicadas no chão com rabo empinado e arranhada pra trás.' },
   ],
   dragao: [
-    { id: 'idle', name: 'Idle (asas fechadas)', duration: 2,
-      description: 'Clip Idle do rig AFK: asonas fechadas atrás das costas, respiração e rabo balançando.' },
-    { id: 'andar', name: 'Andar (quadrúpede)', duration: 1.33,
-      description: 'Clip Walk do rig AFK: marcha de quatro patas com as asonas fechadas atrás das costas.' },
-    { id: 'bater-asas', name: 'Bater asonas', duration: 1.36,
-      description: 'Clip Fly Flap do rig AFK (desacelerado): batida ampla no plano horizontal, ponta 2x mais longe (build 57).' },
-    { id: 'planar', name: 'Planar', duration: 2,
-      description: 'Clip Fly Glide do rig AFK: asonas abertas em V leve, ~3,4 m de envergadura planando.' },
+    { id: 'idle', name: 'Idle (asas fechadas)', duration: 3.2,
+      description: 'Respira fundo, asas fechadas junto ao corpo como as aves, rabo balançando.' },
+    { id: 'andar', name: 'Andar (quadrúpede)', duration: 2.4,
+      description: 'Marcha de quatro patas em diagonal, asas fechadas quicando nas costas.' },
+    { id: 'bater-asas', name: 'Bater asas largas', duration: 2.6,
+      description: 'Batida lenta e poderosa no plano horizontal: a ponta sobe e desce com a membrana deitada, sem espinho.' },
+    { id: 'planar', name: 'Planar', duration: 3.6,
+      description: 'Asas bem largas abertas em V leve (~1,95 m de envergadura), planando com balanço suave.' },
   ],
 };
 
@@ -63,31 +66,25 @@ export const CREATURE_VARIANTS: Record<CreatureId,
   ],
 };
 
-export const GALINHA_BONES = ['body', 'head', 'wingRInner',
-  'wingROuter', 'wingLInner', 'wingLOuter', 'tail', 'legR',
-  'legL'];
-
-// Dragão: animação do debug -> clip AFK embutido no GLB.
-// rate desacelera o Fly Flap (0,75 s cru é rápido demais pra
-// asa larga); lift tira a sola do chão nos clips de voo.
-export const DRAGAO_CLIPS: Record<string, {
-  clip: string; rate: number; groundSpeed: number; lift: number;
-}> = {
-  idle: { clip: 'Idle', rate: 1, groundSpeed: 0, lift: 0 },
-  andar: { clip: 'Walk', rate: 0.9, groundSpeed: 1.15, lift: 0 },
-  'bater-asas': { clip: 'Fly Flap', rate: 0.55,
-                  groundSpeed: 1.6, lift: 0.12 },
-  planar: { clip: 'Fly Glide', rate: 1, groundSpeed: 2.4,
-            lift: 0.12 },
+export const CREATURE_BONES: Record<CreatureId, string[]> = {
+  galinha: ['body', 'head', 'wingRInner', 'wingROuter',
+            'wingLInner', 'wingLOuter', 'tail', 'legR', 'legL'],
+  dragao: ['body', 'head', 'wingRInner', 'wingROuter',
+           'wingLInner', 'wingLOuter', 'tail',
+           'legFR', 'legFL', 'legBR', 'legBL'],
 };
-export const DRAGAO_BONE_COUNT = 99;
+export const GALINHA_BONES = CREATURE_BONES.galinha;
+export const DRAGAO_BONES = CREATURE_BONES.dragao;
 
-// Pose pura da galinha (testável sem navegador):
+// Pose pura das criaturas (testável sem navegador):
 // rotações/deslocamentos por osso a partir da pose de repouso
-// do GLB (+z frente, pés no chão). Asa direita levanta com rz
-// positivo, esquerda com rz negativo; cabeça ciscando é rx
-// positivo (bico pra baixo). O dragão não tem pose por código:
-// quem manda são os clips AFK embutidos no GLB.
+// do GLB (+z frente, pés no chão; galinha com asinha dobrada
+// no flanco, dragão com asa aberta na horizontal). Asa direita
+// levanta com rz positivo, esquerda com rz negativo — a batida
+// é no plano horizontal (ponta sobe/desce em arco lateral, sem
+// cruzar o corpo nem virar espinho); varrer a asa pra trás
+// (fechar junto ao corpo) é ry com sinal por lado. Cabeça
+// ciscando é rx positivo (bico pra baixo).
 export interface BonePose {
   rx: number; ry: number; rz: number;
   dx: number; dy: number; dz: number; scale: number;
@@ -102,22 +99,26 @@ const bone = (): BonePose => ({
   rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, scale: 1,
 });
 
-export function creaturePose(animId: string,
+export function creaturePose(id: CreatureId, animId: string,
                              t: number,
                              flapAmount = 1): CreaturePose {
   const bones: Record<string, BonePose> = {};
-  for (const name of GALINHA_BONES) bones[name] = bone();
+  for (const name of CREATURE_BONES[id]) bones[name] = bone();
   const b = bones.body, head = bones.head, tail = bones.tail;
   const wR = bones.wingRInner, wRO = bones.wingROuter;
   const wL = bones.wingLInner, wLO = bones.wingLOuter;
-  const wings = (inner: number, outer: number) => {
+  const wings = (inner: number, outer: number, sweep = 0,
+                 outerSweep = 0) => {
     wR.rz = inner; wL.rz = -inner;
     wRO.rz = outer; wLO.rz = -outer;
+    // varredura pra trás (fechar a asa junto ao corpo)
+    wR.ry = sweep; wL.ry = -sweep;
+    wRO.ry = outerSweep; wLO.ry = -outerSweep;
   };
   let y = 0, groundSpeed = 0;
   const TAU = Math.PI * 2;
 
-  {
+  if (id === 'galinha') {
     const legR = bones.legR, legL = bones.legL;
     switch (animId) {
       case 'andar': {
@@ -179,6 +180,78 @@ export function creaturePose(animId: string,
         y = 0.004 * Math.sin(t * 2.4);
       }
     }
+  } else {
+    const legFR = bones.legFR, legFL = bones.legFL;
+    const legBR = bones.legBR, legBL = bones.legBL;
+    const tuck = (rx: number) => {
+      legFR.rx = legFL.rx = legBR.rx = legBL.rx = rx;
+    };
+    // Asa fechada como as aves: abaixa (rz negativo), dobra o
+    // segmento externo de volta e varre pra trás junto ao
+    // corpo — medido no GLB (build 58): span fechado ~1,17 m
+    // contra ~1,97 m aberto, ponta acima da sola, sem espinho
+    // pra cima. Varredura forte (45°/70°) é o que fecha sem
+    // arrastar: só baixar o braço deixava span 1,31 m e a
+    // ponta abaixo do chão.
+    const folded = (bounce: number) =>
+      wings(-0.87 + bounce, 0.35, 0.79, 1.22);
+    switch (animId) {
+      case 'andar': {
+        const ph = t * TAU * 1.7;
+        // marcha quadrúpede: pares diagonais juntos
+        legFR.rx = legBL.rx = 0.55 * Math.sin(ph);
+        legFL.rx = legBR.rx = 0.55 * Math.sin(ph + Math.PI);
+        b.rz = 0.045 * Math.sin(ph);
+        head.rx = 0.07 * Math.sin(ph * 2);
+        head.dy = 0.015 * Math.sin(ph * 2);
+        folded(0.05 * Math.sin(ph * 2));
+        tail.ry = 0.28 * Math.sin(ph);
+        y = 0.02 * Math.abs(Math.sin(ph));
+        groundSpeed = 1.15;
+        break;
+      }
+      case 'bater-asas': {
+        // flapAmount: 1 = batida cheia; 0 = planeio em V leve
+        // (mesmo envelope da galinha, pro ciclo bater/planar).
+        const env = Math.max(0, Math.min(1.25, flapAmount));
+        const ph = t * TAU * 2.3; // lenta e poderosa: asa larga
+        const flap = Math.sin(ph);
+        const glideInner = 0.14 + 0.04 * Math.sin(t * 1.3);
+        wings(
+          glideInner + env * (0.16 + 0.52 * flap - glideInner),
+          0.18 + env * (0.38 * Math.sin(ph - 0.65)),
+          0.04 * (1 - env), 0.06 * (1 - env));
+        b.rx = -0.08 + 0.05 * flap * env;
+        head.rx = -0.08;
+        tuck(0.5);
+        tail.rx = -0.12 + 0.08 * Math.sin(ph - 1);
+        y = env * (0.30 + 0.11 * Math.sin(ph - 0.9));
+        groundSpeed = 1.6;
+        break;
+      }
+      case 'planar': {
+        wings(0.14 + 0.05 * Math.sin(t * 1.3),
+              0.20 + 0.07 * Math.sin(t * 1.3 - 0.5), 0.04, 0.06);
+        b.rz = 0.10 * Math.sin(t * 0.9);
+        b.rx = 0.04;
+        head.rx = -0.05;
+        head.ry = 0.12 * Math.sin(t * 0.9);
+        tuck(0.65);
+        tail.ry = 0.15 * Math.sin(t * 1.1);
+        tail.rx = -0.06;
+        y = 0.50 + 0.05 * Math.sin(t * 1.3 + 0.6);
+        groundSpeed = 2.4;
+        break;
+      }
+      default: { // idle, asas fechadas junto ao corpo
+        b.scale = 1 + 0.018 * Math.sin(t * 1.8);
+        folded(0.03 * Math.sin(t * 1.1));
+        head.ry = 0.25 * Math.sin(t * 0.6);
+        head.rx = 0.05 * Math.sin(t * 0.9);
+        tail.ry = 0.22 * Math.sin(t * 1.4);
+        tail.rx = 0.05 * Math.sin(t * 1.4 + 1);
+      }
+    }
   }
   return { bones, y, groundSpeed };
 }
@@ -209,46 +282,12 @@ export function createCreatureModel(id: CreatureId, variant = 0,
     }
   });
 
-  if (id === 'dragao') {
-    // Clips AFK embutidos no GLB, com crossfade entre eles: a
-    // transição idle/andar (asa fechada) <-> bater/planar (asa
-    // aberta) é a mistura suave dos clips, como o pedestre.
-    const mixer = new THREE.AnimationMixer(scene);
-    const actions: Record<string, any> = {};
-    for (const clip of assetAnimations(asset)) {
-      const action = mixer.clipAction(clip);
-      action.setLoop(THREE.LoopRepeat, Infinity);
-      actions[clip.name] = action;
-    }
-    let current: any = null;
-    let currentId = '';
-    const animate = (_t: number, animId: string, dt = 1 / 60,
-                     rate = 1) => {
-      const def = DRAGAO_CLIPS[animId] || DRAGAO_CLIPS.idle;
-      if (animId !== currentId && actions[def.clip]) {
-        const next = actions[def.clip];
-        next.reset();
-        next.enabled = true;
-        next.setEffectiveWeight(1);
-        next.play();
-        if (current) current.crossFadeTo(next, 0.35, false);
-        current = next;
-        currentId = animId;
-      }
-      if (current) current.setEffectiveTimeScale(def.rate * rate);
-      mixer.update(dt);
-      return { y: def.lift, groundSpeed: def.groundSpeed };
-    };
-    animate(0, 'idle', 0);
-    return { group, kind: id, bones: bonesByName, animate };
-  }
-
   const rest: Record<string, any> = {};
   for (const [name, boneObj] of Object.entries(bonesByName))
     rest[name] = boneObj.position.clone();
   const animate = (t: number, animId: string, _dt = 1 / 60,
                    _rate = 1, flapAmount = 1) => {
-    const pose = creaturePose(animId, t, flapAmount);
+    const pose = creaturePose(id, animId, t, flapAmount);
     for (const [name, p] of Object.entries(pose.bones)) {
       const boneObj = bonesByName[name];
       if (!boneObj) continue;
@@ -264,22 +303,21 @@ export function createCreatureModel(id: CreatureId, variant = 0,
 }
 
 // ------------------------------------------------------------------
-// Olhos de calota (build 56): mesmo olhos.glb das aves (íris
-// laranja, variante 0), preso no osso da cabeça por cima do
-// olho pintado — é parte da definição que o Luan pediu. A
-// galinha tem ossos sem rotação (posição local direta); o
-// dragão converte a posição mundial do bind pro referencial
-// do osso head do rig AFK.
+// Olhos de calota: mesmo olhos.glb das aves (íris laranja,
+// variante 0), preso no osso da cabeça por cima do olho
+// pintado — é parte da definição que o Luan pediu. Ossos sem
+// rotação de repouso: a posição mundial do bind converte
+// direto pro referencial do osso head.
 // ------------------------------------------------------------------
 const EYE_PLACEMENT: Record<CreatureId, {
   r: number; world: [number, number, number];
   dir: [number, number, number];
 }> = {
-  // centro do olho no GLB final (marco normalizado ±0,27/0,50/
-  // 0,58 × escala do pipeline), raio grande e fofo
-  galinha: { r: 0.047, world: [0.119, 0.580, 0.227],
+  // centro do olho no GLB final (marco normalizado × escala
+  // do pipeline), raio grande e fofo
+  galinha: { r: 0.047, world: [0.106, 0.587, 0.227],
              dir: [0.52, 0.16, 0.84] },
-  dragao: { r: 0.042, world: [0.127, 0.730, 0.680],
+  dragao: { r: 0.042, world: [0.127, 0.661, 0.681],
             dir: [0.46, 0.10, 0.88] },
 };
 
@@ -318,15 +356,14 @@ function addCreatureEyes(creature: CreatureModel, id: CreatureId) {
 }
 
 // ------------------------------------------------------------------
-// Adaptador jogável (build 56): traduz a BirdPose do jogo (a
-// mesma que pombo/corvo/gaivota consomem) pras animações de
-// cada criatura, com os overlays de corpo (bank, squash,
+// Adaptador jogável: traduz a BirdPose do jogo (a mesma que
+// pombo/corvo/gaivota consomem) pras animações de cada
+// criatura, com os overlays de corpo (bank, squash,
 // agachamento, sono) que as aves fazem no modelo gerado.
-// Galinha: poses por código (andar rebolando sincronizado com
-// walkPhase, ciscar, bater asinhas com envelope, planeio
-// esforçado). Dragão: clips AFK com crossfade — idle/andar de
-// quatro com asa fechada no chão, Fly Flap batendo e Fly Glide
-// planando no ar (asa no plano horizontal, build 56).
+// Os dois por poses de código sincronizadas com walkPhase:
+// galinha rebolando/ciscando/batendo asinhas com envelope;
+// dragão andando de quatro com asa fechada no chão, batendo
+// no plano horizontal e planando em V leve no ar.
 // ------------------------------------------------------------------
 export function createCreatureBird(
   sp: Species, opts: BirdModelOptions = {},
@@ -386,11 +423,13 @@ export function createCreatureBird(
       next = id === 'dragao' ? 'planar' : 'bater-asas';
     animId = next;
 
-    if (id === 'galinha') {
+    {
       // Andar sincronizado com a distância (walkPhase do main:
-      // passada completa a cada 0,85 m; a pose rebola a 2,1 Hz).
+      // passada completa a cada 0,85 m; galinha rebola a
+      // 2,1 Hz, dragão marcha a 1,7 Hz).
+      const walkHz = id === 'galinha' ? 2.1 : 1.7;
       const animT = animId === 'andar'
-        ? pose.walkPhase / (Math.PI * 2 * 2.1)
+        ? pose.walkPhase / (Math.PI * 2 * walkHz)
         : animId === 'ciscar' ? peckClock : t;
       creature.animate(animT, animId, step, 1,
         landed ? 1 : Math.max(0.12, sm.flap));
@@ -403,14 +442,6 @@ export function createCreatureBird(
         head.rotation.x += pose.headDrop * 0.9
           + sm.sleep * 0.55 + pose.headLook * 0.4;
       }
-    } else {
-      // Dragão: clip anda na velocidade do chão e bate mais
-      // rápido no flare/decolagem (pose.flapRate das aves).
-      const rate = animId === 'andar'
-        ? Math.max(0.35, Math.abs(pose.walkAmount) * 1.5)
-        : animId === 'bater-asas'
-          ? Math.max(0.8, pose.flapRate * 0.75) : 1;
-      creature.animate(t, animId, step, rate);
     }
 
     // Corpo: galinha voa com o corpo horizontal (no chão é um
@@ -458,11 +489,11 @@ export function createCreatureBird(
   } as BirdPose, 0);
   return {
     group,
-    wingL: creature.bones.wingLInner || creature.bones.shoulder_r,
-    wingR: creature.bones.wingRInner || creature.bones.shoulder_l,
+    wingL: creature.bones.wingLInner,
+    wingR: creature.bones.wingRInner,
     head: creature.bones.head,
     body: inner,
     animate,
-    kind: id === 'galinha' ? 'galinha-hunyuan' : 'dragao-afk',
+    kind: id + '-hunyuan',
   };
 }

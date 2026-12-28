@@ -107,9 +107,11 @@ const birdModels: DebugModel[] = SPECIES
   ];
 });
 
-// Builds 52–56: galinha e dragãozinho — jogáveis desde a
-// build 56 (escolha de personagens), com as animações próprias
-// inspecionáveis aqui (mesmo modelo do jogo, olhos inclusos).
+// Galinha e dragãozinho — jogáveis desde a build 56 (escolha
+// de personagens), refeitos do começo na build 58 (SDF liso
+// fiel ao base, rig próprio, asa normal), com as animações
+// próprias inspecionáveis aqui (mesmo modelo do jogo, olhos
+// inclusos).
 const creatureModels: DebugModel[] = ([
   {
     id: 'galinha', name: 'Galinha',
@@ -119,32 +121,31 @@ const creatureModels: DebugModel[] = ([
   },
   {
     id: 'dragao', name: 'Dragãozinho',
-    note: 'Quadrúpede fofo de asonas de membrana (build 57: ' +
-      'o dobro de envergadura, ~3,4 m planando), chifrinhos, ' +
-      'barriga de placas e rabo com ponta de seta. Rig do ' +
-      'afk.ai tipo dragon (99 ossos, clips Idle/Walk/Fly Flap/' +
-      'Fly Glide): asa fecha atrás das costas no chão, bate ' +
-      'no plano horizontal e plana em V leve.',
+    note: 'Quadrúpede fofo de asas largas de membrana em ' +
+      'tamanho normal (~1,95 m planando), chifrinhos, barriga ' +
+      'de placas e rabo com ponta de seta. Rig original de ' +
+      '11 ossos e animação por código: asa fecha junto ao ' +
+      'corpo no chão como as aves, bate no plano horizontal ' +
+      'e plana em V leve.',
   },
 ] as { id: CreatureId; name: string; note: string }[]).flatMap(c => {
   const animations = CREATURE_ANIMS[c.id].map(a => ({ ...a }));
   const variants = CREATURE_VARIANTS[c.id].map((v, i) => ({
     id: String(i), name: v.name, color: v.color,
   }));
-  const origin = c.id === 'dragao'
-    ? 'GLB Hunyuan3D + rig afk.ai tipo dragon, decimado no ' +
-      'pipeline das aves, textura pintada nítida por texel ' +
-      '(tile 1024) e clips embutidos no GLB (build 56)'
-    : 'GLB Hunyuan3D decimado no pipeline das aves + textura ' +
-      'pintada nítida por texel (tile 1024) embutida no GLB ' +
-      '+ animação por código (build 56)';
+  const origin = 'GLB base Hunyuan3D refeito pelo método das ' +
+    'aves (remesh SDF liso sem pontas + QEM, build 58), ' +
+    'textura pintada nítida por texel (tile 1024) embutida ' +
+    'no GLB, skin própria (' +
+    (c.id === 'dragao' ? '11 ossos quadrúpede' : '9 ossos') +
+    ') e animação por código';
   return [
     {
       id: c.id, name: c.name, group: 'Personagens',
       origin, kind: 'creature' as const, sourceId: c.id,
       assetId: c.id,
-      note: c.note + ' Jogável na escolha de personagens ' +
-        '(build 56). ' + metricsNote(c.id),
+      note: c.note + ' Jogável na escolha de personagens. ' +
+        metricsNote(c.id),
       animations, variants,
     },
     {

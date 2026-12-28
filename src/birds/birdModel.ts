@@ -14,7 +14,7 @@ export interface BirdModel {
   group: any; wingL: any; wingR: any; head: any; body: any;
   animate: (t: number, pose: BirdPose, dt?: number) => void;
   kind: string; // 'pombo-hunyuan' | 'corvo-hunyuan' | 'gaivota-hunyuan'
-  // | 'galinha-hunyuan' | 'dragao-afk' (build 56)
+  // | 'galinha-hunyuan' | 'dragao-hunyuan' (builds 56/58)
 }
 export interface BirdModelOptions {
   shadow?: boolean; // bots voando longe não precisam projetar sombra
@@ -25,7 +25,7 @@ export interface BirdModelOptions {
 export function birdModelKindForSpecies(id: string): string {
   if (id === 'pombo') return 'pombo-hunyuan';
   if (id === 'galinha') return 'galinha-hunyuan';
-  if (id === 'dragao') return 'dragao-afk';
+  if (id === 'dragao') return 'dragao-hunyuan';
   return GENERATED_CONFIGS[id]?.kind ?? 'pombo-hunyuan';
 }
 

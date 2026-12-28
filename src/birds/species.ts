@@ -69,16 +69,17 @@ export const SPECIES: Species[] = [
     stats: { velocidade: 2, agilidade: 3, planeio: 1, fome: 4 },
   },
   {
-    // Dragãozinho quadrúpede de asonas (build 57: o dobro de
-    // envergadura, ~3,4 m planando): voo forte (flapPower
-    // 10,5, o maior do elenco) e planeio longo (sink 0,55,
-    // melhor que a gaivota), dreno baixo. No chão anda de
-    // quatro com as asas fechadas atrás das costas. Come de
-    // tudo. bodyRadius segue o corpo (a asa não colide).
+    // Dragãozinho quadrúpede de asas bem largas (build 58: asa
+    // de volta ao tamanho normal do base, ~1,95 m planando, e
+    // rig original de 11 ossos): voo forte (flapPower 10,5, o
+    // maior do elenco) e planeio longo (sink 0,55, melhor que
+    // a gaivota), dreno baixo. No chão anda de quatro com as
+    // asas fechadas junto ao corpo. Come de tudo. bodyRadius
+    // segue o corpo (a asa não colide).
     id: 'dragao', name: 'Dragãozinho', kind: 'criatura', walkSpeed: 3.0, bodyRadius: 0.46,
-    tagline: 'Quadrúpede de asonas enormes. Voo forte, planeio longo, come de tudo.',
+    tagline: 'Quadrúpede de asas bem largas. Voo forte, planeio longo, come de tudo.',
     cruise: 20, maxSpeed: 34, minSpeed: 8, turnRate: 1.0, flapPower: 10.5, sink: 0.55, staminaDrain: 5,
-    diet: ['pizza', 'fritas', 'pipoca', 'fruta', 'peixe', 'resto'], waterLanding: false, scale: 1, wingspan: 3.4,
+    diet: ['pizza', 'fritas', 'pipoca', 'fruta', 'peixe', 'resto'], waterLanding: false, scale: 1, wingspan: 1.95,
     flapHz: 1.7, burstBeats: [2, 3], glideTime: [2.2, 4.0], // asa larga: batida lenta, planeio longo
     colors: { body: 0x43b45e, wing: 0x63c96f, head: 0x43b45e, neck: 0xf3e5b8, beak: 0x2e8f4e, tail: 0x2a9d7a, tip: 0x2a9d7a,
       belly: 0xf3e5b8, covert: 0x63c96f, primary: 0x2a9d7a, accent: 0xf6ead2, eye: 0xf27a1a, leg: 0x2e8f4e },

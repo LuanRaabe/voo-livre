@@ -12,6 +12,36 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 58 — galinha e dragão refeitos do começo (mesma
+candidata a v1.19.0).** Pedido do Luan: "recomeça os modelos
+do dragão e galinha do começo, faz como os pássaros, segue o
+modelo base a risca, alinha todos os vértices de cada
+triângulo para se tornar uma superficie sem pontas" — e, em
+seguida, textura que faça sentido, asa do dragão de volta ao
+normal e ao rig original. Os dois foram refeitos a partir dos
+GLBs base do Hunyuan pelo método das aves (builds 19/20):
+remesh volumétrico SDF (res 224, iso compensado pra caixa
+sair igual à do base, sem esticar eixo) derrete a franja/
+espinhos e devolve superfície lisa e fechada seguindo a
+silhueta do base; cluster + Taubin + QEM com peso por região
+(cabeça/crista/chifres/membrana/seta preservados) até ~4,3k
+tri (LOD ~1,65k; orçamento maior que o das aves porque a
+2,8k o QEM derretia a cara do dragão), despike/Taubin leves
+e normais suaves. Textura repintada analítica por texel no
+esquema GLB das aves (UV por charts, 3 tiles 1024, bordas
+duras: crista/barbela/bico e fileiras de penas; barriga de
+placas, membrana com veias, chifres/espinhos creme). Dragão
+de volta ao rig original de 11 ossos e à asa em tamanho
+normal (~1,95 m planando, desfaz o dobro da build 57): o rig
+AFK de 99 ossos sai do jogo (original preservado em
+`referencias/afk/`) e a animação volta a ser por código —
+asa fechando junto ao corpo no chão como as aves, batida no
+plano horizontal sem espinho, marcha quadrúpede. Galinha
+mantém skin de 9 ossos; os dois seguem jogáveis com os
+parâmetros da build 56. Folha base × novo (mesma pose/
+escala), close de superfície, poses e variantes em
+`referencias/preview-galinha-dragao.png.b64`.
+
 **Build 57 — asas do dragãozinho com o dobro de envergadura
 (mesma candidata a v1.19.0).** Pedido do Luan ("escalar as
 asas do dragão e deixar o dobro do tamanho"): bake na malha

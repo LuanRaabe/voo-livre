@@ -1,59 +1,37 @@
 #!/usr/bin/env python3
-"""Criaturas jogáveis (build 57): galinha rechonchuda de asinhas
-curtas e dragãozinho quadrúpede de asas bem largas, refeitos pelo
-Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem textura) a partir das
-referências 3/4 da build 53 — mesma rota das aves, substituindo
-os procedurais da build 52.
+"""Criaturas jogáveis (build 58): galinha rechonchuda de asinhas
+curtas e dragãozinho quadrúpede de asas bem largas, REFEITOS do
+começo a partir dos GLBs base do Hunyuan3D-2.1
+(referencias/{galinha,dragao}-hunyuan.glb.b64), pelo mesmo
+método das aves (builds 19/20) — pedido do Luan: "segue o
+modelo base a risca, alinha todos os vértices de cada triângulo
+para se tornar uma superfície sem pontas".
 
-Pipeline (o mesmo das aves, organic.py): limpeza da malha crua
-(solda de vértices, degenerados, cascas soltas, espinhos),
-galinha com skin própria por pesos harmônicos (9 ossos como as
-aves) e asinha dobrada no flanco na pose de repouso; dragão com
-o rig do afk.ai tipo `dragon` (build 55, último rig grátis da
-conta, autorizado pelo Luan: 99 ossos, quatro patas, asa com
-cinco segmentos + penas de membrana e clips Idle/Walk/Fly Flap/
-Fly Glide/Take Off/Land — idle/andar fecham a asa junto ao
-corpo, bater/planar abrem no sentido certo, sem espinho).
-Decimação por cluster com partição por grupo de osso dominante
-até ~2.800 tri (LOD ~1.100) preservando os pesos, UV contínuo
-por charts de parte do corpo e textura pintada embutida no GLB
-(3 tiles de variante, sampler com mipmaps), AO assado em
-COLOR_0, 1 material, GLB fonte única debug+jogo. Galinha anima
-por código e o dragão pelos clips, em
-src/birds/creatureModel.ts; desde a build 56 os dois são
-personagens jogáveis (espécies em src/birds/species.ts).
-
-Build 56 (correções do Luan no aparelho): a textura da build 55
-saiu sem definição — o campo de cor era suave POR VÉRTICE da
-malha decimada, assado em tile 512 com blur. Agora a pintura é
-analítica POR TEXEL (posição/normal/pesos interpolados no
-raster, cor avaliada em cada texel com bordas duras e detalhe
-pintado: penas/escamas em fileiras, placas da barriga, veias
-da membrana, olho/crista/barbela/chifres nítidos), tile 1024
-(LOD 512), sem blur e sem vazar cor entre charts/tiles. E a
-asa do dragão batia na vertical (ponta cruzando por cima do
-corpo, x +0,68 -> -0,17): os clips de voo do AFK têm o ângulo
-da asa remapeado no pipeline pra batida no plano horizontal
-(ponta sobe/desce, membrana deitada), idle/andar intactos.
-
-Build 57 (pedido do Luan: "escalar as asas do dragão e
-deixar o dobro do tamanho"): bake na malha antes da
-decimação — envergadura 2x ao longo do eixo ombro->ponta
-da pose bind e corda 1,45x, com fator suave pelo peso de
-asa (corpo/patas/cabeça intactos; escala uniforme no osso
-do ombro foi testada e esparramava a asa fechada pelo
-chão). Textura repintada por texel já nas proporções
-novas (veias/braço proporcionais, UV da asa remapeado),
-planeio ~3,5 m de envergadura. Asa dobrada ganha tuck
-extra (wing_1 Z±30° no Idle/Walk) pra fechar atrás das
-costas sem arrastar no chão, e o arco da batida encurta
-(-34°..44° -> 4°..36°) pra ponta 2x mais longe não
-varrer o chão decolando.
+Pipeline: remesh volumétrico SDF do base (meshclean.sdf_remesh,
+res 224, sigma 0,4, iso compensado pra caixa sair igual à do
+base) derrete a franja/espinhos do Hunyuan e devolve superfície
+lisa e fechada; cluster até ~16k tri + Taubin + QEM com
+penalidade de agulha e peso por região (cabeça/crista/chifres/
+ponta de asa/rabo preservados) até ~4,3k tri (LOD ~1,65k),
+despike/Taubin leves e normais suaves. Skin harmônica própria
+(galinha 9 ossos como as aves; dragão de volta ao rig ORIGINAL
+de 11 ossos das builds 52-54, quadrúpede — o rig AFK de 99
+ossos sai do jogo e fica só em referencias/afk/), pose de
+repouso canônica (asinha dobrada no flanco; asa do dragão
+aberta na horizontal, tamanho NORMAL — desfaz o dobro da
+build 57) e animação por código em src/birds/creatureModel.ts
+(batida no plano horizontal, asa fechando junto ao corpo no
+chão como as aves). Textura pintada analítica POR TEXEL
+embutida no GLB (UV por charts de parte do corpo, 3 tiles de
+variante 1024, mipmaps, bordas duras — esquema das aves, nada
+de triângulo pintado), AO assado em COLOR_0, 1 material, GLB
+fonte única debug+jogo. Jogáveis desde a build 56 (espécies e
+parâmetros em src/birds/species.ts).
 
 Originais versionados em referencias/{galinha,dragao}-hunyuan
-.glb.b64 e o rig AFK em referencias/afk/dragao-afk.glb.gz.b64
-(+ MANIFESTO.json); é deles que este script regenera, sem
-depender de cota/login.
+.glb.b64 (+ MANIFESTO.json); é deles que este script regenera,
+sem depender de cota/login. Requer numpy, Pillow e scipy
+(EDT do SDF, como na build 19).
 
 Uso: python3 tools/assets-pipeline/criaturas.py
 Escreve assets/{galinha,dragao}{,-lod}.glb, as cópias versionadas
@@ -72,16 +50,23 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from glblib import GlbWriter
+from meshclean import despike, quality_report, sdf_remesh, simplify, taubin
 from organic import decimate_to, smooth_normals, top4_weights
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / 'assets'
 REF = ROOT / 'referencias'
-BUDGET = 2850        # mesmo orçamento das aves (~2,8k tri)
-LOD_BUDGET = 1200
-TARGET = 2760        # alvo da decimação (tolerância de 3% do organic)
-LOD_TARGET = 1100
-BUILD = 57
+# Build 58: orçamento maior que o das aves (~2,8k) porque a
+# superfície lisa fiel ao base pede alocação de triângulos nas
+# partes finas (crista, chifres, membrana, seta do rabo) — a
+# 2,8k o QEM derretia a cara do dragão (medido). Continua
+# 1 draw call e o LOD dos bots segue leve.
+BUDGET = 4500
+LOD_BUDGET = 1800
+TARGET = 4300        # alvo do QEM pós-SDF
+LOD_TARGET = 1650
+CLUSTER_TARGET = 16000   # cluster intermediário antes do QEM
+BUILD = 58
 
 
 # ------------------------------------------------------------------
@@ -122,9 +107,8 @@ def _edges(tris):
 
 
 def cleanup(pos, tris):
-    """Solda vértices duplicados, remove triângulos degenerados,
-    fica com a maior casca e apara espinhos (vértice muito longe
-    do centroide dos vizinhos volta metade do caminho)."""
+    """Solda vértices duplicados, remove triângulos degenerados
+    e fica com a maior casca (preparo pro remesh SDF)."""
     key = np.round(pos / 1e-5).astype(np.int64)
     _, first, inverse = np.unique(key, axis=0, return_index=True,
                                    return_inverse=True)
@@ -154,20 +138,8 @@ def cleanup(pos, tris):
     pos = pos[mask]
     tris = remap[tris]
     tris = tris[(tris >= 0).all(axis=1)]
-    # espinhos: desvio do centroide dos vizinhos muito acima do
-    # típico da malha (mediana ~0,01-0,013 nas duas criaturas)
-    edges = _edges(tris)
-    acc = np.zeros_like(pos)
-    cnt = np.zeros(len(pos))
-    np.add.at(acc, edges[:, 0], pos[edges[:, 1]])
-    np.add.at(acc, edges[:, 1], pos[edges[:, 0]])
-    np.add.at(cnt, edges[:, 0], 1)
-    np.add.at(cnt, edges[:, 1], 1)
-    centroid = acc / np.maximum(cnt, 1)[:, None]
-    dev = np.linalg.norm(pos - centroid, axis=1)
-    spike = dev > 0.055
-    pos = pos.copy()
-    pos[spike] = (pos[spike] + centroid[spike]) / 2
+    # espinhos/franja: quem derrete é o remesh SDF
+    # (build 58), sem puxar vértice do base na mão.
     return pos, tris
 
 
@@ -333,8 +305,8 @@ GALINHA_VARIANTS = [
     dict(body=0xb9c8d4, shade=0x7f97aa, belly=0xe8f0f5,
          wing=0x91a9bc, wing_tip=0x5f7d94),
 ]
-GALINHA_SCALE = 0.392     # altura final ~0,78 m
-GALINHA_XSTRETCH = 1.12   # ovo mais rechonchudo de frente
+GALINHA_SCALE = 0.392     # altura final ~0,78 m, sem esticar
+                          # eixo nenhum (build 58: base à risca)
 
 
 def _galinha_seeds(pos):
@@ -476,24 +448,33 @@ def _galinha_colors(verts, normals, weights, norm, pal):
 
 
 # ------------------------------------------------------------------
-# Dragãozinho quadrúpede, asas bem largas (rig AFK, build 55)
+# Dragãozinho quadrúpede, asas bem largas (11 ossos, rig
+# original das builds 52-54, de volta na build 58)
 # Marcos medidos (normalizado): ponta da asa (±0,90, 0,63, 0,60),
 # ombro (±0,27, -0,10, 0,54), focinho z~0,99, olhos
 # (±0,155, 0,16, 0,83), chifres y~0,36, patas dianteiras z~0,52,
 # traseiras z~0,12, rabo z~-0,99, pés y~-0,65.
-#
-# A build 54 batia a asa no plano frontal da geração (sentido
-# errado, espinho pra cima). O Luan autorizou gastar o último
-# rig grátis do afk.ai: tipo `dragon` sobre o GLB original do
-# Hunyuan. Veio bom (99 ossos, clips com asa fechando no idle/
-# andar e batida natural), então o pipeline só decima/texturiza
-# preservando pesos e clips. Os 13 nomes abaixo são os GRUPOS
-# dos 99 ossos AFK pra cor/chart/partição da decimação.
+# A pose de repouso abre a asa na horizontal (pré-pose abaixo);
+# idle/andar fecham junto ao corpo e bater/planar abrem no
+# plano horizontal, por código (creatureModel.ts). O rig AFK
+# de 99 ossos (builds 55-57) saiu do jogo a pedido do Luan; o
+# original continua em referencias/afk/dragao-afk.glb.gz.b64.
 # ------------------------------------------------------------------
-DRAGAO_GROUPS = ['body', 'head',
-                 'wingRInner', 'wingROuter', 'wingRFinger',
-                 'wingLInner', 'wingLOuter', 'wingLFinger',
-                 'tail', 'legFR', 'legFL', 'legBR', 'legBL']
+DRAGAO_BONES = ['body', 'head', 'wingRInner', 'wingROuter',
+                'wingLInner', 'wingLOuter', 'tail',
+                'legFR', 'legFL', 'legBR', 'legBL']
+DRAGAO_PARENTS = [-1, 0, 0, 2, 0, 4, 0, 0, 0, 0, 0]
+# pivôs no espaço final (metros, pés no chão, +z frente, asa
+# aberta na horizontal). O pivô externo fica SOBRE o braço da
+# asa na pose aberta (build 58: o da build 54 ficava 15 cm
+# acima da membrana, na pose erguida da geração, e a batida
+# orbitava fora do eixo).
+DRAGAO_PIVOTS = [(0, 0.28, 0.24), (0, 0.54, 0.51),
+                 (0.22, 0.45, 0.44), (0.68, 0.43, 0.48),
+                 (-0.22, 0.45, 0.44), (-0.68, 0.43, 0.48),
+                 (0, 0.22, -0.12),
+                 (0.16, 0.27, 0.43), (-0.16, 0.27, 0.43),
+                 (0.20, 0.30, 0.10), (-0.20, 0.30, 0.10)]
 # variantes da textura contínua: verde / azul / coral.
 DRAGAO_VARIANTS = [
     dict(body=0x43b45e, shade=0x1f7a4d, belly=0xf3e5b8,
@@ -503,19 +484,112 @@ DRAGAO_VARIANTS = [
     dict(body=0xdd6353, shade=0xa83a32, belly=0xf7ddc0,
          membrane=0xf7ab90, membrane_tip=0xd95f4e, arm=0xc9503f),
 ]
-DRAGAO_SCALE = 0.82       # corpo; asa escalada abaixo (build 57)
-DRAGAO_WING_BONES = [2, 3, 4, 5, 6, 7]
-# Build 57: asa com o dobro de envergadura (bake na malha).
-# Span 2x ao longo do eixo ombro->ponta da pose bind, corda
-# 1,45x no perpendicular — área ~2,9x sem dobrar a espessura
-# do braço nem transformar a membrana numa vela quadrada.
-DRAGAO_WING_SPAN = 2.0
-DRAGAO_WING_CHORD = 1.45
+DRAGAO_SCALE = 0.82       # envergadura final ~1,95 m planando
+
+
+def _dragao_seeds(pos):
+    x, y, z = pos[:, 0], pos[:, 1], pos[:, 2]
+    label = -np.ones(len(pos), dtype=int)
+
+    def seed(i, mask):
+        label[mask & (label < 0)] = i
+
+    # prioridade: asa > patas > rabo > corpo > cabeça
+    # caixas largas (build 58): o braço erguido do base passa
+    # por x~0,65/y~0,36; fora da caixa ele recebia peso de
+    # cabeça/corpo e ficava pra trás na pré-pose (espinho).
+    seed(3, (x > 0.58) & (y > -0.38) & (z > 0.24) & (z < 0.86))
+    seed(5, (x < -0.58) & (y > -0.38) & (z > 0.24) & (z < 0.86))
+    seed(2, (x > 0.26) & (x < 0.64) & (y > -0.32) & (y < 0.48)
+         & (z > 0.30) & (z < 0.86))
+    seed(4, (x < -0.26) & (x > -0.64) & (y > -0.32) & (y < 0.48)
+         & (z > 0.30) & (z < 0.86))
+    seed(7, (x > 0.08) & (x < 0.34) & (y < -0.44)
+         & (z > 0.36) & (z < 0.75))
+    seed(8, (x < -0.08) & (x > -0.34) & (y < -0.44)
+         & (z > 0.36) & (z < 0.75))
+    seed(9, (x > 0.10) & (x < 0.38) & (y < -0.38)
+         & (z > -0.04) & (z < 0.32))
+    seed(10, (x < -0.10) & (x > -0.38) & (y < -0.38)
+         & (z > -0.04) & (z < 0.32))
+    seed(6, (z < -0.28) & (y > -0.65) & (y < -0.12)
+         & (np.abs(x) < 0.18))
+    seed(0, (np.abs(x) < 0.28) & (y > -0.58) & (y < 0.08)
+         & (z > -0.05) & (z < 0.70))
+    seed(1, (z > 0.70) & (y > -0.14) & (np.abs(x) < 0.32))
+    seed(1, (z > 0.60) & (y > 0.04) & (np.abs(x) < 0.30))
+    seed(1, (y > 0.28) & (z > 0.42) & (np.abs(x) < 0.34))
+    return label
+
+
+def _dragao_prepose(pos, weights):
+    """Asas erguidas da geração -> abertas na horizontal
+    (repouso das aves; idle/andar fecham por animação)."""
+    pos = pos.copy()
+    for side, inner, outer in [(1, 2, 3), (-1, 4, 5)]:
+        factor = _smoothstep(weights[:, inner] + weights[:, outer],
+                             0.12, 0.85)
+        shoulder = (side * 0.27, -0.10, 0.54)
+        pos = _rot_about(pos, shoulder, (0, 0, 1),
+                         math.radians(-side * 56), factor)
+        outer_factor = _smoothstep(weights[:, outer], 0.15, 0.85)
+        wrist = (side * 0.78, 0.16, 0.58)
+        pos = _rot_about(pos, wrist, (0, 0, 1),
+                         math.radians(side * 10), outer_factor)
+    return pos
+
+
+
+def _dragao_arm_points(side, transform):
+    """Polilinha do braço da asa no espaço final (pra separar
+    membrana de braço e desenhar as veias na pintura): ombro ->
+    pulso -> ponta, pela mesma pré-pose + escala da malha."""
+    shoulder = np.array([side * 0.27, -0.10, 0.54])
+    wrist = np.array([side * 0.62, 0.38, 0.58])
+    tip = np.array([side * 0.90, 0.63, 0.60])
+    pts = np.array([shoulder, wrist, tip])
+    pts = _rot_about(pts, shoulder, (0, 0, 1),
+                     math.radians(-side * 56), np.ones(3))
+    pts[1:] = _rot_about(pts[1:], (side * 0.78, 0.16, 0.58),
+                         (0, 0, 1), math.radians(side * 10),
+                         np.ones(2))
+    return transform(pts)
+
+
+def _galinha_face_weights(verts, faces):
+    """Peso do QEM por região (build 58): cabeça/crista/bico,
+    asinha, rabo e pés guardam triângulos; o corpo ovo, liso,
+    cede. Sem isso o QEM derrete a cara a 4,3k tri."""
+    c = verts[faces].mean(axis=1)
+    x, y, z = c[:, 0], c[:, 1], c[:, 2]
+    w = np.ones(len(faces))
+    w[np.abs(x) > 0.45] *= 3          # asinhas
+    w[z < -0.55] *= 4                 # rabo em leque
+    w[y < -0.72] *= 3                 # pernas/pés
+    head = (y > 0.25) & (z > 0.20) & (np.abs(x) < 0.45)
+    w[head] *= 8
+    w[head & (y > 0.72)] *= 2         # crista
+    return w
+
+
+def _dragao_face_weights(verts, faces):
+    """Idem pro dragão: cabeça/chifres/focinho, membrana, seta
+    do rabo e patas preservados na decimação."""
+    c = verts[faces].mean(axis=1)
+    x, y, z = c[:, 0], c[:, 1], c[:, 2]
+    w = np.ones(len(faces))
+    w[np.abs(x) > 0.55] *= 3          # asas/membrana
+    w[z < -0.55] *= 8                 # rabo + ponta de seta
+    w[y < -0.45] *= 3                 # patas/garras
+    head = (z > 0.42) & (y > -0.25) & (np.abs(x) < 0.42)
+    w[head] *= 10
+    w[head & (y > 0.20)] *= 2         # chifres/orelhas
+    return w
 
 
 def _dragao_colors(verts, normals, weights, norm, pal,
                    arm_polylines):
-    """Pintura nítida do dragão, avaliada POR TEXEL (build 56):
+    """Pintura nítida do dragão, avaliada POR TEXEL:
     escamas em fileiras com borda, barriga de placas com linhas
     definidas, membrana com veias finas a partir dos segmentos,
     chifres com anéis, olho definido sob a calota 3D."""
@@ -547,7 +621,7 @@ def _dragao_colors(verts, normals, weights, norm, pal,
     # Membrana: peso de asa longe do braço; braço na cor do
     # corpo escurecida; veias finas e definidas dos segmentos
     # até a borda de fuga (duas ordens de veia).
-    wing_w = weights[:, DRAGAO_WING_BONES].sum(axis=1)
+    wing_w = weights[:, [2, 3, 4, 5]].sum(axis=1)
     arm_dist = np.full(len(verts), 9.0)
     vein_dist = np.full(len(verts), 9.0)
     vein2_dist = np.full(len(verts), 9.0)
@@ -555,29 +629,32 @@ def _dragao_colors(verts, normals, weights, norm, pal,
         arm = arm_polylines[side]
         for a, b in zip(arm, arm[1:]):
             arm_dist = np.minimum(arm_dist, _seg_dist(verts, a, b))
-        # build 57: veias acompanham a asa 2x (comprimento na
-        # corda nova, largura proporcional pra não sumir entre
-        # texels do chart — a pintura é refeita, não esticada)
-        for a in arm[2:5]:
-            b = a + np.array([side * 0.07, -0.44, -0.06])
+        # veias do braço até a borda de fuga (asa aberta na
+        # horizontal: fuga é -z, descendo um pouco). Começam em
+        # pontos ao longo do braço, duas ordens de veia.
+        starts = [arm[0] * 0.45 + arm[1] * 0.55,
+                  arm[1] * 0.65 + arm[2] * 0.35,
+                  arm[1] * 0.30 + arm[2] * 0.70]
+        for a in starts:
+            b = a + np.array([side * 0.04, -0.10, -0.30])
             vein_dist = np.minimum(vein_dist,
                                    _seg_dist(verts, a, b))
-            b2 = a + np.array([side * 0.28, -0.44, -0.15])
+            b2 = a + np.array([side * 0.20, -0.10, -0.26])
             vein2_dist = np.minimum(vein2_dist,
                                     _seg_dist(verts, a, b2))
     membrane = (_hard(wing_w, 0.38, 0.10)
                 * _hard(arm_dist, 0.084, 0.024))
     color = _mix(color, pal['membrane'], membrane)
-    finger_w = weights[:, [4, 7]].sum(axis=1)
+    finger_w = weights[:, [3, 5]].sum(axis=1)
     color = _mix(color, pal['membrane_tip'],
                  membrane * _hard(
                      np.maximum(finger_w,
-                                (np.abs(verts[:, 0]) - 0.55) / 1.85),
+                                (np.abs(verts[:, 0]) - 0.62) / 0.42),
                      0.42, 0.10) * 0.8)
     # Nervuras da membrana entre as veias: sombra suave em
-    # leque a partir do ombro (centro na ponta nova da asa).
+    # leque a partir do ombro.
     fan = 0.5 + 0.5 * np.sin(np.arctan2(
-        np.abs(verts[:, 0]) - 0.12, 1.70 - verts[:, 1]) * 22.0)
+        np.abs(verts[:, 0]) - 0.22, 0.50 - verts[:, 2]) * 22.0)
     color *= (1 - membrane * 0.07 * fan)[:, None]
     color = _mix(color, pal['arm'],
                  _hard(wing_w, 0.42, 0.10)
@@ -591,7 +668,7 @@ def _dragao_colors(verts, normals, weights, norm, pal,
            * _hard(np.abs(x), 0.26, 0.03)
            * (1 - _hard(np.abs(y - 0.24), 0.14, 0.03))
            * (1 - _hard(np.abs(z - 0.60), 0.16, 0.03)))
-    arrow = weights[:, 8] * _hard(-z, 0.80, 0.04)
+    arrow = weights[:, 6] * _hard(-z, 0.80, 0.04)
     color = _mix(color, pal['membrane'],
                  np.maximum(ear, _hard(arrow, 0.4, 0.1)))
     # Chifres (com anéis), espinhos do dorso e garras em creme,
@@ -606,11 +683,11 @@ def _dragao_colors(verts, normals, weights, norm, pal,
     spine = ((1 - _hard(np.abs(x), 0.062, 0.018))
              * _hard(y - spine_y, -0.008, 0.012)
              * (1 - _hard(z, 0.54, 0.04))
-             * _hard(np.maximum(weights[:, 0], weights[:, 8]),
+             * _hard(np.maximum(weights[:, 0], weights[:, 6]),
                      0.35, 0.12))
-    leg_w = weights[:, [9, 10, 11, 12]].sum(axis=1)
+    leg_w = weights[:, [7, 8, 9, 10]].sum(axis=1)
     claw = (_hard(leg_w, 0.45, 0.12)
-            * _hard(-y, 0.54, 0.025)
+            * _hard(-y, 0.605, 0.02)
             * np.maximum(_hard(z, 0.62, 0.04),
                          _hard(z, 0.22, 0.04)
                          * (1 - _hard(-z, -0.18, 0.04))))
@@ -645,14 +722,35 @@ SPECIES = {
     'galinha': {
         'bones': GALINHA_BONES, 'parents': GALINHA_PARENTS,
         'pivots': GALINHA_PIVOTS, 'variants': GALINHA_VARIANTS,
-        'scale': GALINHA_SCALE, 'xstretch': GALINHA_XSTRETCH,
+        'scale': GALINHA_SCALE,
         'seeds': _galinha_seeds, 'prepose': _galinha_prepose,
+        'face_weights': _galinha_face_weights,
         'colors': lambda verts, normals, weights, norm, pal, _tr:
             _galinha_colors(verts, normals, weights, norm, pal),
-        'route': 'Hunyuan3D-2.1 Gen Shape (10.000 tri) -> limpeza '
-                 '-> skin harmônica de 9 ossos -> decimação '
-                 'cluster, UV contínuo por charts + textura '
-                 'pintada embutida (3 tiles de variante)',
+        'route': 'Hunyuan3D-2.1 Gen Shape (10.000 tri) -> remesh '
+                 'volumétrico SDF (superfície lisa sem pontas, '
+                 'silhueta do base) -> cluster+QEM -> skin '
+                 'harmônica de 9 ossos, UV contínuo por charts '
+                 '+ textura pintada embutida (3 tiles)',
+    },
+    'dragao': {
+        'bones': DRAGAO_BONES, 'parents': DRAGAO_PARENTS,
+        'pivots': DRAGAO_PIVOTS, 'variants': DRAGAO_VARIANTS,
+        'scale': DRAGAO_SCALE,
+        'seeds': _dragao_seeds, 'prepose': _dragao_prepose,
+        'face_weights': _dragao_face_weights,
+        'colors': lambda verts, normals, weights, norm, pal, tr:
+            _dragao_colors(
+                verts, normals, weights, norm, pal,
+                {side: _dragao_arm_points(side, tr)
+                 for side in (1, -1)}),
+        'route': 'Hunyuan3D-2.1 Gen Shape (10.000 tri) -> remesh '
+                 'volumétrico SDF (superfície lisa sem pontas, '
+                 'silhueta do base) -> cluster+QEM -> skin '
+                 'harmônica quadrúpede de 11 ossos (rig '
+                 'original), asa em tamanho normal aberta na '
+                 'horizontal, UV contínuo por charts + textura '
+                 'pintada embutida (3 tiles)',
     },
 }
 
@@ -720,12 +818,11 @@ def _uv_coords(name, verts):
             1 - clip((y - 0.28) / 0.62)])
         tail = np.column_stack([
             clip((z + 0.86) / 0.82), 1 - clip(y / 0.38)])
-        # asa na pose bind do AFK (erguida, build 57 com o
-        # dobro de envergadura): u = envergadura lateral,
-        # v = altura (ponta em cima, membrana embaixo)
+        # asa aberta na horizontal (repouso): u = envergadura
+        # lateral, v = corda (borda de ataque em cima no chart)
         wing = np.column_stack([
-            clip((np.abs(x) - 0.12) / 1.30),
-            clip((1.72 - y) / 1.85)])
+            clip((np.abs(x) - 0.10) / 0.95),
+            1 - clip((z - 0.02) / 0.62)])
         leg_centers = [(0.16, 0.43), (-0.16, 0.43),
                        (0.20, 0.10), (-0.20, 0.10)]
         leg_h = 0.32
@@ -916,43 +1013,63 @@ def _bake_texture(name, verts, faces, face_charts, corner_uv,
     return buf.getvalue()
 
 
+_SDF_CACHE = {}
+
+
+def _remeshed(name):
+    """Base Hunyuan -> SDF -> cluster ~16k + Taubin (cacheado:
+    o LOD reusa a mesma malha limpa, só o QEM muda de alvo)."""
+    if name not in _SDF_CACHE:
+        pos, tris = load_original(name)
+        before = len(tris)
+        pos, tris = cleanup(pos, tris)
+        verts, faces = sdf_remesh(pos, tris, res=224, sigma=0.4,
+                                  iso=-1.4)
+        verts, faces, _a, _i, _s = decimate_to(
+            verts, faces, CLUSTER_TARGET, {})
+        verts = taubin(verts, faces, pairs=4, crease_deg=180.0)
+        _SDF_CACHE[name] = (verts, faces, before)
+    return _SDF_CACHE[name]
+
+
 def build_creature(name, lod=False):
     cfg = SPECIES[name]
     bones = cfg['bones']
-    pos, tris = load_original(name)
-    before = len(tris)
-    pos, tris = cleanup(pos, tris)
-    weights = harmonic_weights(pos, tris, cfg['seeds'](pos),
+    dense, dense_faces, before = _remeshed(name)
+    target = LOD_TARGET if lod else TARGET
+    verts, faces = simplify(
+        dense, dense_faces, target,
+        face_weight=cfg['face_weights'](dense, dense_faces),
+        area_power=1.0, free_optimal=0.35, flip_dot=0.05,
+        link_condition=True)
+    verts = despike(verts, faces, iterations=8, threshold=0.22)
+    verts = taubin(verts, faces, pairs=5, crease_deg=55.0)
+    surface = quality_report(verts, faces)
+    # skin harmônica na malha já lisa/decimada (pose do base);
+    # a pré-pose de repouso vem depois, pelos pesos.
+    weights = harmonic_weights(verts, faces, cfg['seeds'](verts),
                                len(bones))
-    if cfg.get('clean_weights'):
-        weights = cfg['clean_weights'](pos, weights)
-    posed = cfg['prepose'](pos, weights)
+    posed = cfg['prepose'](verts, weights)
     scale = cfg['scale']
-    stretch = np.array([scale * cfg['xstretch'], scale, scale])
     y_min = posed[:, 1].min()
     x_center = (posed[:, 0].min() + posed[:, 0].max()) / 2
 
     def transform(points):
-        out = np.asarray(points, dtype=float) * stretch
+        out = np.asarray(points, dtype=float) * scale
         out = out.copy()
-        out[:, 0] -= x_center * stretch[0]
+        out[:, 0] -= x_center * scale
         out[:, 1] -= y_min * scale
         return out
 
     def inverse(points):
         out = points.copy()
-        out[:, 0] = out[:, 0] / stretch[0] + x_center
+        out[:, 0] = out[:, 0] / scale + x_center
         out[:, 1] = out[:, 1] / scale + y_min
         out[:, 2] = out[:, 2] / scale
         return out
 
-    final = transform(posed)
-    target = LOD_TARGET if lod else TARGET
-    verts, faces, attrs, _inv, _src = decimate_to(
-        final, tris, target, {'weights': weights},
-        partition=weights.argmax(axis=1))
-    dec_weights = attrs['weights']
-    dec_weights = np.clip(dec_weights, 0, None)
+    verts = transform(posed)
+    dec_weights = np.clip(weights, 0, None)
     dec_weights /= np.maximum(
         dec_weights.sum(axis=1, keepdims=True), 1e-9)
     normals = smooth_normals(verts, faces)
@@ -1047,572 +1164,13 @@ def build_creature(name, lod=False):
         'ao': 'COLOR_0 assado por vértice',
         'bones': bones, 'variantBandRows': 0,
         'variantGrid': [3, 1], 'budget': budget, 'lod': lod,
+        'surface': {
+            'boundaryEdges': surface['boundary'],
+            'dihedral60Pct': round(surface['dih60_pct'], 2),
+            'dihedral90Pct': round(surface['dih90_pct'], 2),
+            'needlePct': round(surface['needle_pct'], 2),
+        },
         'route': cfg['route']}
-    info = {'tris': tris_out, 'verts': len(pos_out), 'drawCalls': 1,
-            'variantBandRows': 0, 'variantGrid': [3, 1],
-            'budget': budget, 'before': before}
-    return writer, mesh_node, info
-
-
-# ------------------------------------------------------------------
-# Dragão pelo rig AFK (build 55): decima e texturiza preservando
-# os 99 ossos, os pesos e os clips do afk.ai tipo `dragon`.
-# ------------------------------------------------------------------
-DRAGAO_CLIPS = ['Idle', 'Walk', 'Fly Flap', 'Fly Glide',
-                'Take Off', 'Land']
-
-
-def _afk_group(joint_name):
-    """99 ossos AFK -> 13 grupos (cor/chart/partição).
-    No AFK, `_l` é o lado +x (nossa direita) e `_r` o -x."""
-    n = joint_name
-    side = 'R' if n.endswith('_l') else 'L'
-    if n.startswith(('head', 'mouth', 'horn')):
-        return DRAGAO_GROUPS.index('head')
-    if n.startswith('tail'):
-        return DRAGAO_GROUPS.index('tail')
-    if n.startswith(('front_leg', 'front_ankle', 'front_foot',
-                     'front_toes', 'collar_anchor')):
-        return DRAGAO_GROUPS.index('legF' + side)
-    if n.startswith(('back_leg', 'back_ankle', 'back_foot',
-                     'back_toes', 'hips_anchor')):
-        return DRAGAO_GROUPS.index('legB' + side)
-    if n.startswith('shoulder') or n.startswith(
-            ('wing_1', 'wing_2', 'wing_feather_1', 'wing_feather_2')):
-        return DRAGAO_GROUPS.index('wing' + side + 'Inner')
-    if n.startswith(('wing_3', 'wing_feather_3')):
-        return DRAGAO_GROUPS.index('wing' + side + 'Outer')
-    if n.startswith(('wing_4', 'wing_5', 'wing_tip',
-                     'wing_feather_4', 'wing_feather_5')):
-        return DRAGAO_GROUPS.index('wing' + side + 'Finger')
-    return DRAGAO_GROUPS.index('body')
-
-
-def _load_afk_dragon():
-    """GLB rigado versionado em referencias/afk/ (gzip+base64)."""
-    raw = gzip.decompress(base64.b64decode(
-        (REF / 'afk' / 'dragao-afk.glb.gz.b64').read_text()))
-    json_len = struct.unpack('<I', raw[12:16])[0]
-    gltf = json.loads(raw[20:20 + json_len])
-    bin_start = 20 + json_len + 8
-
-    def accessor(idx):
-        acc = gltf['accessors'][idx]
-        view = gltf['bufferViews'][acc['bufferView']]
-        comps = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4,
-                 'MAT4': 16}[acc['type']]
-        dtype = {5126: '<f4', 5125: '<u4', 5123: '<u2',
-                 5121: '<u1'}[acc['componentType']]
-        start = bin_start + view.get('byteOffset', 0) \
-            + acc.get('byteOffset', 0)
-        return np.frombuffer(raw, dtype=dtype,
-                             count=acc['count'] * comps,
-                             offset=start).reshape(acc['count'],
-                                                   comps)
-
-    prim = gltf['meshes'][0]['primitives'][0]
-    pos = accessor(prim['attributes']['POSITION']).astype(float)
-    tris = accessor(prim['indices']).ravel().reshape(-1, 3).astype(int)
-    joints = accessor(prim['attributes']['JOINTS_0']).astype(int)
-    weights4 = accessor(prim['attributes']['WEIGHTS_0']).astype(float)
-    skin = gltf['skins'][0]
-    joint_nodes = skin['joints']
-    joint_names = [gltf['nodes'][j]['name'] for j in joint_nodes]
-    full = np.zeros((len(pos), len(joint_nodes)))
-    for c in range(4):
-        np.add.at(full, (np.arange(len(pos)), joints[:, c]),
-                  weights4[:, c])
-    ibm = accessor(skin['inverseBindMatrices']).reshape(
-        -1, 4, 4).transpose(0, 2, 1)
-    return gltf, accessor, pos, tris, full, joint_nodes, \
-        joint_names, ibm
-
-
-def _quat_matrix(q):
-    x, y, z, w = q
-    return np.array([
-        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w),
-         2 * (x * z + y * w), 0],
-        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z),
-         2 * (y * z - x * w), 0],
-        [2 * (x * z - y * w), 2 * (y * z + x * w),
-         1 - 2 * (x * x + y * y), 0],
-        [0, 0, 0, 1.0]])
-
-
-def _dragao_scale_wings(final, group_weights, arm_polylines):
-    """Build 57: asas com o dobro de envergadura, bake na
-    malha bind (antes da decimação/pintura).
-
-    Cada vértice de asa anda ao longo do eixo ombro->ponta
-    da pose bind (erguida, ~45° pra cima/fora) até dobrar a
-    coordenada de envergadura, e 1,45x no perpendicular
-    (corda). O fator é suave pelo peso de grupo da asa, então
-    a raiz funde no corpo sem rasgar e corpo/patas/cabeça
-    ficam intactos. Os ossos/clips AFK não mudam: o skinning
-    carrega os vértices mais longe do ombro, e bater/fechar/
-    planar seguem os mesmos ângulos com a ponta 2x mais
-    longe. A polilinha do braço (pintura da membrana) recebe
-    a mesma transformação com fator cheio.
-    """
-    out = final.copy()
-    scaled_arms = {}
-    for side, cols in [(1, [2, 3, 4]), (-1, [5, 6, 7])]:
-        shoulder = arm_polylines[side][0]
-        wing_w = group_weights[:, cols].sum(axis=1)
-        # eixo ombro->ponta medido na malha (vértice de asa
-        # mais lateral), projetado no plano frontal
-        tip = final[(wing_w > 0.9)
-                    & (np.sign(final[:, 0]) == side)]
-        tip = tip[np.argmax(np.abs(tip[:, 0]))]
-        axis = tip - shoulder
-        axis[2] = 0
-        axis = axis / np.linalg.norm(axis)
-
-        def displace(points, factor):
-            rel = points - shoulder
-            span_coord = np.maximum(rel @ axis, 0)
-            perp = rel - np.outer(rel @ axis, axis)
-            return points + factor[:, None] * (
-                (DRAGAO_WING_SPAN - 1) * np.outer(span_coord, axis)
-                + (DRAGAO_WING_CHORD - 1) * perp)
-
-        factor = _smoothstep(wing_w, 0.15, 0.85)
-        out = displace(out, factor)
-        arm = arm_polylines[side]
-        scaled_arms[side] = displace(
-            arm.copy(), np.ones(len(arm)))
-    return out, scaled_arms
-
-
-def build_dragao_afk(lod=False):
-    gltf, accessor, pos, tris, full, joint_nodes, joint_names, \
-        ibm = _load_afk_dragon()
-    before = len(tris)
-    scale = DRAGAO_SCALE
-    y_min = pos[:, 1].min()
-    x_center = (pos[:, 0].min() + pos[:, 0].max()) / 2
-
-    def transform(points):
-        out = np.asarray(points, dtype=float) * scale
-        out = out.copy()
-        out[:, 0] -= x_center * scale
-        out[:, 1] -= y_min * scale
-        return out
-
-    def inverse(points):
-        out = points.copy()
-        out[:, 0] = out[:, 0] / scale + x_center
-        out[:, 1] = out[:, 1] / scale + y_min
-        out[:, 2] = out[:, 2] / scale
-        return out
-
-    group_of = np.array([_afk_group(n) for n in joint_names])
-    group_weights = np.zeros((len(pos), len(DRAGAO_GROUPS)))
-    for gi in range(len(DRAGAO_GROUPS)):
-        cols = group_of == gi
-        if cols.any():
-            group_weights[:, gi] = full[:, cols].sum(axis=1)
-
-    # polilinha do braço (pose bind) pra cor da membrana
-    parent = {}
-    for i, node in enumerate(gltf['nodes']):
-        for child in node.get('children', []):
-            parent[child] = i
-    world = {}
-
-    def node_world(i):
-        if i in world:
-            return world[i]
-        node = gltf['nodes'][i]
-        m = _quat_matrix(node.get('rotation', [0, 0, 0, 1]))
-        m[:3, :3] *= np.array(node.get('scale', [1, 1, 1]))
-        m[:3, 3] = node.get('translation', [0, 0, 0])
-        if i in parent:
-            m = node_world(parent[i]) @ m
-        world[i] = m
-        return m
-
-    joint_pos = {name: node_world(joint_nodes[i])[:3, 3]
-                 for i, name in enumerate(joint_names)}
-    arm_polylines = {}
-    for side, suffix in [(1, '_l'), (-1, '_r')]:
-        pts = [joint_pos[f'shoulder{suffix}']]
-        pts += [joint_pos[f'wing_{k}{suffix}'] for k in range(1, 6)]
-        pts.append(joint_pos[f'wing_tip{suffix}'])
-        arm_polylines[side] = transform(np.array(pts))
-
-    final = transform(pos)
-    # build 57: asa 2x na malha bind; a coordenada anatômica
-    # (normalizada, pré-escala) viaja como atributo da
-    # decimação pra pintura continuar nos marcos medidos
-    # (olho/chifre/barriga) sem a asa gigante vazar pras
-    # máscaras do corpo.
-    norm_attr = inverse(final)
-    final, arm_polylines = _dragao_scale_wings(
-        final, group_weights, arm_polylines)
-    target = LOD_TARGET if lod else TARGET
-    verts, faces, attrs, _inv, _src = decimate_to(
-        final, tris, target,
-        {'weights': full, 'groups': group_weights,
-         'norm': norm_attr},
-        partition=group_weights.argmax(axis=1))
-    dec_full = np.clip(attrs['weights'], 0, None)
-    dec_full /= np.maximum(dec_full.sum(axis=1, keepdims=True), 1e-9)
-    dec_groups = np.clip(attrs['groups'], 0, None)
-    dec_groups /= np.maximum(dec_groups.sum(axis=1, keepdims=True),
-                              1e-9)
-    normals = smooth_normals(verts, faces)
-    norm_verts = attrs['norm']
-    face_groups = dec_groups[faces].mean(axis=1)
-    face_charts, corner_uv = _face_uvs(
-        'dragao', verts, faces, face_groups, DRAGAO_GROUPS)
-    tile = 512 if lod else 1024
-    texture_png = _bake_texture(
-        'dragao', verts, faces, face_charts, corner_uv, normals,
-        dec_groups, norm_verts,
-        lambda v, n, w, nv, pal: _dragao_colors(
-            v, n, w, nv, pal, arm_polylines),
-        DRAGAO_VARIANTS, tile)
-    # AO pela altura do corpo (~1,05 m até a ponta da asa
-    # antiga erguida): a asa 2x da build 57 não escurece o
-    # corpo inteiro só por subir mais alto no bind.
-    height = min(max(verts[:, 1].max(), 1e-6), 1.05)
-    ao = np.clip(0.74 + 0.26 * verts[:, 1] / height, 0.70, 1.0)
-    ao = ao * (0.88 + 0.12 * np.maximum(0, normals[:, 1]))
-    joints, skin_weights = top4_weights(dec_full)
-
-    corner_map = {}
-    pos_out, nor_out, uv_out, ao_out = [], [], [], []
-    joint_out, weight_out, index = [], [], []
-    for face_i, face in enumerate(faces):
-        for corner, vi in enumerate(face):
-            local_uv = corner_uv[face_i, corner]
-            key = (int(vi), face_charts[face_i],
-                   round(float(local_uv[0]), 4),
-                   round(float(local_uv[1]), 4))
-            ci = corner_map.get(key)
-            if ci is None:
-                ci = len(pos_out)
-                corner_map[key] = ci
-                pos_out.append(tuple(verts[vi]))
-                nor_out.append(tuple(normals[vi]))
-                uv_out.append(
-                    (float(np.clip(local_uv[0], 0, 1)) / 3,
-                     float(np.clip(local_uv[1], 0, 1))))
-                ao_out.append(float(ao[vi]))
-                joint_out.append(tuple(int(j) for j in joints[vi]))
-                weight_out.append(
-                    tuple(float(w) for w in skin_weights[vi]))
-            index.append(ci)
-
-    writer = GlbWriter(
-        texture_png,
-        generator=f'voo-livre assets-pipeline (build {BUILD})',
-        min_filter=9987,
-        material_name='textura-pintada',
-        texture_name=f'textura-continua-{tile * 3}x{tile}')
-    mesh_idx, tris_out = writer.add_mesh(
-        'dragao', pos_out, nor_out, uv_out, ao_out, index,
-        joints=joint_out, weights=weight_out, quantized=False)
-
-    # Hierarquia AFK só escalada (traduções locais × escala,
-    # rotações intactas — é o rig que fecha a asa no idle); o
-    # offset norm->final (pés no chão) vai no nó raiz, acima do
-    # esqueleto, pra conjugação da IBM fechar exata.
-    node_of_joint = {node: i for i, node in enumerate(joint_nodes)}
-    bone_nodes = []
-    for i, node_id in enumerate(joint_nodes):
-        node = gltf['nodes'][node_id]
-        local = np.array(node.get('translation', [0, 0, 0]),
-                         dtype=float) * scale
-        bone_nodes.append(writer.add_node(
-            joint_names[i], translation=list(local),
-            rotation=node.get('rotation'),
-            scale=node.get('scale')))
-    for i, node_id in enumerate(joint_nodes):
-        children = [bone_nodes[node_of_joint[c]]
-                    for c in gltf['nodes'][node_id].get('children', [])
-                    if c in node_of_joint]
-        if children:
-            writer.nodes[bone_nodes[i]]['children'] = children
-    # IBM' = S·IBM·S⁻¹·T(-offset): com o offset no nó raiz,
-    # mundo_final·IBM'·v_final = offset + escala·(pose norm)
-    # +0,065: os clips AFK afundam a sola até ~7 cm abaixo do
-    # bind; grounding medido nos clips de chão (Idle/Walk)
-    offset = np.array([-x_center * scale,
-                       -y_min * scale + 0.065, 0.0])
-    scale_m = np.diag([scale, scale, scale, 1.0])
-    unoffset = np.eye(4)
-    unoffset[:3, 3] = -offset
-    ibm_final = scale_m @ ibm @ np.linalg.inv(scale_m) @ unoffset
-    ibm_flat = ibm_final.transpose(0, 2, 1).ravel()
-    ibm_view = writer.add_view(
-        struct.pack('<%df' % len(ibm_flat), *ibm_flat))
-    ibm_acc = writer.add_accessor(ibm_view, 5126, len(joint_nodes),
-                                  'MAT4')
-    writer.skins.append({'name': 'dragao-skin',
-                         'joints': bone_nodes,
-                         'inverseBindMatrices': ibm_acc,
-                         'skeleton': bone_nodes[0]})
-    mesh_node = writer.add_node('dragao', mesh=mesh_idx, skin=0,
-                                translation=list(offset),
-                                children=[bone_nodes[0]])
-
-    # Build 56: asa batendo no plano horizontal. Medido no clip
-    # Fly Flap do AFK, a ponta da asa ia de x +0,68 a -0,17
-    # cruzando por cima do corpo (batida de borboleta na
-    # vertical, membrana em pé) e o Fly Glide planava em V
-    # fechado de 63°. Correção: em cada keyframe dos clips de
-    # voo, o ângulo da asa (ombro->ponta, no plano frontal) é
-    # remapeado pra faixa de batida de ave — ponta sobe/desce
-    # com a membrana deitada — girando o ombro em torno do eixo
-    # de voo (z mundial). Idle/Walk (asa fechada aprovada) e o
-    # resto do corpo ficam intactos; o timing do AFK é o mesmo.
-    def _quat_mul(a, b):
-        ax, ay, az, aw = a
-        bx, by, bz, bw = b
-        return np.array([
-            aw * bx + ax * bw + ay * bz - az * by,
-            aw * by - ax * bz + ay * bw + az * bx,
-            aw * bz + ax * by - ay * bx + az * bw,
-            aw * bw - ax * bx - ay * by - az * bz])
-
-    def _quat_from_matrix(m):
-        t = np.trace(m)
-        if t > 0:
-            r = math.sqrt(t + 1.0) * 2
-            q = np.array([(m[2, 1] - m[1, 2]) / r,
-                          (m[0, 2] - m[2, 0]) / r,
-                          (m[1, 0] - m[0, 1]) / r, r / 4])
-        elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
-            r = math.sqrt(1.0 + m[0, 0] - m[1, 1] - m[2, 2]) * 2
-            q = np.array([r / 4, (m[0, 1] + m[1, 0]) / r,
-                          (m[0, 2] + m[2, 0]) / r,
-                          (m[2, 1] - m[1, 2]) / r])
-        elif m[1, 1] > m[2, 2]:
-            r = math.sqrt(1.0 + m[1, 1] - m[0, 0] - m[2, 2]) * 2
-            q = np.array([(m[0, 1] + m[1, 0]) / r, r / 4,
-                          (m[1, 2] + m[2, 1]) / r,
-                          (m[0, 2] - m[2, 0]) / r])
-        else:
-            r = math.sqrt(1.0 + m[2, 2] - m[0, 0] - m[1, 1]) * 2
-            q = np.array([(m[0, 2] + m[2, 0]) / r,
-                          (m[1, 2] + m[2, 1]) / r, r / 4,
-                          (m[1, 0] - m[0, 1]) / r])
-        return q / np.linalg.norm(q)
-
-    def _slerp(q0, q1, t):
-        dot = float(np.dot(q0, q1))
-        if dot < 0:
-            q1, dot = -q1, -dot
-        if dot > 0.9995:
-            q = q0 + t * (q1 - q0)
-            return q / np.linalg.norm(q)
-        th = math.acos(min(1.0, dot))
-        return (math.sin((1 - t) * th) * q0
-                + math.sin(t * th) * q1) / math.sin(th)
-
-    def _clip_world(anim, time):
-        """Matrizes mundiais de todos os nós num instante do clip
-        (espaço normalizado do AFK, antes da escala final)."""
-        over = {}
-        for channel in anim['channels']:
-            sampler = anim['samplers'][channel['sampler']]
-            times = accessor(sampler['input']).ravel().astype(float)
-            values = accessor(sampler['output']).astype(float)
-            k = int(np.clip(np.searchsorted(times, time) - 1,
-                            0, len(times) - 2))
-            span = times[k + 1] - times[k]
-            f = 0.0 if span == 0 else (time - times[k]) / span
-            f = float(np.clip(f, 0, 1))
-            if channel['target']['path'] == 'rotation':
-                value = _slerp(values[k], values[k + 1], f)
-            else:
-                value = values[k] * (1 - f) + values[k + 1] * f
-            over.setdefault(channel['target']['node'], {})[
-                channel['target']['path']] = value
-        cache = {}
-
-        def world(i):
-            if i in cache:
-                return cache[i]
-            node = gltf['nodes'][i]
-            o = over.get(i, {})
-            m = _quat_matrix(o.get('rotation',
-                                   node.get('rotation',
-                                            [0, 0, 0, 1])))
-            m[:3, :3] *= np.array(o.get('scale',
-                                        node.get('scale',
-                                                 [1, 1, 1])))
-            m[:3, 3] = o.get('translation',
-                             node.get('translation', [0, 0, 0]))
-            if i in parent:
-                m = world(parent[i]) @ m
-            cache[i] = m
-            return m
-
-        return {i: world(i) for i in range(len(gltf['nodes']))}
-
-    # clip -> (ângulo-alvo mínimo, máximo) da asa em graus:
-    # batida ampla no plano horizontal; planeio em V leve.
-    # Build 57: com a ponta 2x mais longe, o arco angular
-    # da batida encurta (-34°..44° -> 4°..36°): o curso da
-    # ponta continua amplo em metros, mas ela não varre
-    # 0,6 m abaixo do corpo/chão decolando nem sobe em V
-    # fechado — asa grande bate mais raso, como albatroz.
-    WING_REMAP = {'Fly Flap': (4.0, 36.0),
-                  'Take Off': (4.0, 36.0),
-                  'Land': (4.0, 36.0),
-                  'Fly Glide': (8.0, 20.0)}
-    wing_corrected = {}
-    for clip_name, (phi_lo, phi_hi) in WING_REMAP.items():
-        anim = next(a for a in gltf['animations']
-                    if a['name'] == clip_name)
-        for side, suffix in [(1, '_l'), (-1, '_r')]:
-            sh_name = f'shoulder{suffix}'
-            sh_node = joint_nodes[joint_names.index(sh_name)]
-            tip_node = joint_nodes[
-                joint_names.index(f'wing_tip{suffix}')]
-            channel = next(
-                ch for ch in anim['channels']
-                if ch['target']['node'] == sh_node
-                and ch['target']['path'] == 'rotation')
-            sampler = anim['samplers'][channel['sampler']]
-            times = accessor(sampler['input']).ravel().astype(float)
-            values = accessor(sampler['output']).astype(float)
-            corrected = values.copy()
-            for ki, time in enumerate(times):
-                world = _clip_world(anim, float(time))
-                sh = world[sh_node][:3, 3]
-                tip = world[tip_node][:3, 3]
-                alpha = math.degrees(math.atan2(
-                    tip[1] - sh[1], side * (tip[0] - sh[0])))
-                # remapeia o ângulo medido do AFK (-20°..110°)
-                # pra faixa alvo, preservando fase/easing
-                u = np.clip((alpha + 20.0) / 130.0, 0, 1)
-                phi = phi_lo + u * (phi_hi - phi_lo)
-                delta = math.radians(side * (phi - alpha))
-                q_z = np.array([0, 0, math.sin(delta / 2),
-                                math.cos(delta / 2)])
-                q_parent = _quat_from_matrix(
-                    world[parent[sh_node]][:3, :3])
-                q_parent_inv = q_parent * np.array([-1, -1, -1, 1])
-                q_local = _quat_mul(
-                    q_parent_inv,
-                    _quat_mul(q_z,
-                              _quat_mul(q_parent, values[ki])))
-                corrected[ki] = q_local / np.linalg.norm(q_local)
-            wing_corrected[(clip_name, sh_name)] = corrected
-
-    # clips AFK: rotações quantizadas int16, tradução da raiz no
-    # espaço final, demais traduções escaladas.
-    for clip_name in DRAGAO_CLIPS:
-        anim = next(a for a in gltf['animations']
-                    if a['name'] == clip_name)
-        samplers, channels = [], []
-        time_cache = {}
-        for channel in anim['channels']:
-            sampler = anim['samplers'][channel['sampler']]
-            times = accessor(sampler['input']).ravel().astype(float)
-            values = accessor(sampler['output']).astype(float)
-            path = channel['target']['path']
-            node_id = channel['target']['node']
-            if node_id not in node_of_joint:
-                continue
-            t_key = times.tobytes()
-            if t_key not in time_cache:
-                t_view = writer.add_view(
-                    struct.pack('<%df' % len(times), *times))
-                time_cache[t_key] = writer.add_accessor(
-                    t_view, 5126, len(times), 'SCALAR',
-                    minmax=([float(times.min())],
-                            [float(times.max())]))
-            if path == 'rotation':
-                joint_name = joint_names[node_of_joint[node_id]]
-                # build 56: ombro com o ângulo da asa remapeado
-                # pra batida no plano horizontal (ver acima)
-                if (clip_name, joint_name) in wing_corrected:
-                    values = wing_corrected[
-                        (clip_name, joint_name)].copy()
-                # Correções medidas nos clips AFK: o rabo arrasta
-                # ~20 cm abaixo do chão nos clips de chão (+22°
-                # local levanta a cadeia) e a asa do Idle/Walk
-                # fica meio aberta (ombro Z24 + wing_1 Y18 fecha
-                # junto ao corpo). Build 57: a asa 2x dobrada
-                # esparramava pelo chão com só isso (span Idle
-                # 1,69 m, ponta atrás do rabo arrastando); o
-                # tuck extra wing_1 Z±30° levanta a asa dobrada
-                # atrás das costas (span Idle ~1,15 m, ponta
-                # sem afundar abaixo da sola).
-                clip_offsets = {}
-                if clip_name in ('Idle', 'Walk', 'Take Off', 'Land'):
-                    clip_offsets['tail_1'] = [((1, 0, 0), 22)]
-                if clip_name in ('Idle', 'Walk'):
-                    clip_offsets.update({
-                        'shoulder_l': [((0, 0, 1), 24)],
-                        'shoulder_r': [((0, 0, 1), -24)],
-                        'wing_1_l': [((0, 1, 0), -18),
-                                     ((0, 0, 1), 30)],
-                        'wing_1_r': [((0, 1, 0), 18),
-                                     ((0, 0, 1), -30)]})
-                for axis, degrees in clip_offsets.get(
-                        joint_name, []):
-                    half = math.radians(degrees) / 2
-                    dq = np.array([axis[0] * math.sin(half),
-                                   axis[1] * math.sin(half),
-                                   axis[2] * math.sin(half),
-                                   math.cos(half)])
-                    x, y, z, w = (values[:, i] for i in range(4))
-                    values = np.column_stack([
-                        w * dq[0] + x * dq[3] + y * dq[2] - z * dq[1],
-                        w * dq[1] - x * dq[2] + y * dq[3] + z * dq[0],
-                        w * dq[2] + x * dq[1] - y * dq[0] + z * dq[3],
-                        w * dq[3] - x * dq[0] - y * dq[1] - z * dq[2]])
-                    values /= np.maximum(
-                        np.linalg.norm(values, axis=1,
-                                       keepdims=True), 1e-9)
-                q = np.clip(np.round(values * 32767), -32767, 32767)
-                data = q.astype('<i2').tobytes()
-                v_view = writer.add_view(data)
-                v_acc = writer.add_accessor(
-                    v_view, 5122, len(values), 'VEC4',
-                    normalized=True)
-            else:
-                values = values * scale
-                data = values.astype('<f4').tobytes()
-                v_view = writer.add_view(data)
-                v_acc = writer.add_accessor(
-                    v_view, 5126, len(values), 'VEC3')
-            samplers.append({'input': time_cache[t_key],
-                             'output': v_acc,
-                             'interpolation': 'LINEAR'})
-            channels.append({
-                'sampler': len(samplers) - 1,
-                'target': {'node': bone_nodes[node_of_joint[node_id]],
-                           'path': path}})
-        writer.animations.append({'name': clip_name,
-                                  'samplers': samplers,
-                                  'channels': channels})
-
-    budget = LOD_BUDGET if lod else BUDGET
-    writer.extras = {
-        'build': BUILD, 'tris': tris_out, 'drawCalls': 1,
-        'atlas': f'{tile * 3}x{tile} textura pintada contínua '
-                 f'(3 tiles {tile}x{tile} de variante)',
-        'uv': 'charts contínuos por parte do corpo '
-              '(main/head/tail/legs/wingR/wingL)',
-        'ao': 'COLOR_0 assado por vértice',
-        'bones': joint_names, 'clips': DRAGAO_CLIPS,
-        'variantBandRows': 0, 'variantGrid': [3, 1],
-        'budget': budget, 'lod': lod,
-        'route': 'Hunyuan3D-2.1 Gen Shape (10.000 tri) -> rig '
-                 'afk.ai tipo dragon (99 ossos, clips Idle/Walk/'
-                 'Fly Flap/Fly Glide/Take Off/Land) -> asa 2x '
-                 'bake na malha (envergadura 2x, corda 1,45x, '
-                 'build 57) -> decimação cluster preservando '
-                 'pesos, UV contínuo por charts + textura '
-                 'pintada embutida (3 tiles)'}
     info = {'tris': tris_out, 'verts': len(pos_out), 'drawCalls': 1,
             'variantBandRows': 0, 'variantGrid': [3, 1],
             'budget': budget, 'before': before}
@@ -1621,7 +1179,7 @@ def build_dragao_afk(lod=False):
 
 BUILDERS = {
     'galinha': lambda lod=False: build_creature('galinha', lod),
-    'dragao': lambda lod=False: build_dragao_afk(lod),
+    'dragao': lambda lod=False: build_creature('dragao', lod),
 }
 
 

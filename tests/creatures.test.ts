@@ -1,13 +1,15 @@
-// Criaturas jogáveis (builds 56–57): galinha rechonchuda de
-// asinhas curtas e dragãozinho quadrúpede de asonas (build
-// 57: o dobro de envergadura, ~3,4 m planando),
-// na escolha de personagens. Textura pintada nítida por texel
-// embutida no GLB (UV por charts + 3 tiles de variante de
-// 1024, bordas duras — a da build 55 saiu borrada). Galinha:
-// skin própria de 9 ossos e animação por código. Dragão: rig
-// do afk.ai tipo `dragon` (99 ossos, clips embutidos) — asa
-// fecha atrás das costas no chão e bate no plano horizontal
-// (build 56: antes batia na vertical, cruzando o corpo).
+// Criaturas jogáveis (build 58): galinha rechonchuda de
+// asinhas curtas e dragãozinho quadrúpede de asas bem largas,
+// REFEITOS do começo a partir dos GLBs base do Hunyuan3D pelo
+// método das aves (remesh volumétrico SDF + QEM): superfície
+// lisa sem pontas seguindo o base à risca (zero aresta de
+// borda, diedro alto só nas quinas legítimas), textura
+// pintada nítida por texel embutida no GLB (UV por charts +
+// 3 tiles de variante de 1024, bordas duras). Galinha: skin
+// própria de 9 ossos. Dragão: rig ORIGINAL de 11 ossos e asa
+// em tamanho normal (sem rig AFK de 99 ossos, sem asa
+// dobrada) — asa fecha junto ao corpo no chão como as aves e
+// bate no plano horizontal, tudo por código.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { ASSET_NAMES } from '../src/assets/glbAssets';
@@ -15,8 +17,8 @@ import { ASSET_METRICS } from '../src/assets/assetMetrics';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 import { SPECIES } from '../src/birds/species';
 import {
-  CREATURE_ANIMS, CREATURE_VARIANTS, DRAGAO_BONE_COUNT,
-  DRAGAO_CLIPS, GALINHA_BONES, creaturePose, CreatureId,
+  CREATURE_ANIMS, CREATURE_BONES, CREATURE_VARIANTS,
+  DRAGAO_BONES, GALINHA_BONES, creaturePose, CreatureId,
 } from '../src/birds/creatureModel';
 
 type Mat = number[]; // 4x4 row-major
@@ -110,33 +112,24 @@ function parseGlb(name: string) {
            bbox, imageSize };
 }
 
-// Posiciona a malha por um clip embutido (mesma conta do
-// AnimationMixer): amostra canais, mundo dos nós, skinning.
-function poseClip(model: ReturnType<typeof parseGlb>,
-                  clipName: string, time: number) {
-  const { gltf, accessor } = model;
-  const anim = gltf.animations.find((a: any) =>
-    a.name === clipName);
-  const overrides = new Map<number, any>();
-  for (const channel of anim.channels) {
-    const sampler = anim.samplers[channel.sampler];
-    const times = accessor(sampler.input).flat();
-    const values = accessor(sampler.output);
-    const duration = times[times.length - 1];
-    const tt = duration > 0 ? time % duration : 0;
-    let k = times.findIndex((v: number) => v > tt) - 1;
-    k = Math.max(0, Math.min(k, times.length - 2));
-    const span = times[k + 1] - times[k];
-    const f = span === 0 ? 0 : (tt - times[k]) / span;
-    const value = channel.target.path === 'rotation'
-      ? slerp(values[k], values[k + 1], f)
-      : values[k].map((v: number, i: number) =>
-          v * (1 - f) + values[k + 1][i] * f);
-    if (!overrides.has(channel.target.node))
-      overrides.set(channel.target.node, {});
-    overrides.get(channel.target.node)[channel.target.path] =
-      value;
-  }
+// Posiciona a malha por uma pose de código (creaturePose):
+// rotações Euler XYZ nos ossos do GLB + skinning pelos pesos,
+// a mesma conta do runtime (three).
+const rotX = (a: number): Mat => [
+  1, 0, 0, 0, 0, Math.cos(a), -Math.sin(a), 0,
+  0, Math.sin(a), Math.cos(a), 0, 0, 0, 0, 1];
+const rotY = (a: number): Mat => [
+  Math.cos(a), 0, Math.sin(a), 0, 0, 1, 0, 0,
+  -Math.sin(a), 0, Math.cos(a), 0, 0, 0, 0, 1];
+const rotZ = (a: number): Mat => [
+  Math.cos(a), -Math.sin(a), 0, 0, Math.sin(a), Math.cos(a), 0, 0,
+  0, 0, 1, 0, 0, 0, 0, 1];
+
+function poseBones(model: ReturnType<typeof parseGlb>,
+                   id: CreatureId, animId: string, time: number,
+                   flapAmount = 1) {
+  const { gltf } = model;
+  const pose = creaturePose(id, animId, time, flapAmount);
   const parents = new Map<number, number>();
   gltf.nodes.forEach((node: any, i: number) => {
     for (const child of node.children || []) parents.set(child, i);
@@ -145,20 +138,23 @@ function poseClip(model: ReturnType<typeof parseGlb>,
   const world = (idx: number): Mat => {
     if (cache.has(idx)) return cache.get(idx)!;
     const node = gltf.nodes[idx];
-    const over = overrides.get(idx) || {};
-    const m = quatMat(over.rotation || node.rotation ||
-                      [0, 0, 0, 1]);
-    const scale = over.scale || node.scale || [1, 1, 1];
-    for (let r = 0; r < 3; r++)
-      for (let c = 0; c < 3; c++) m[r * 4 + c] *= scale[c];
-    const tr = over.translation || node.translation || [0, 0, 0];
-    m[3] = tr[0]; m[7] = tr[1]; m[11] = tr[2];
+    const p = pose.bones[node.name];
+    let m: Mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    if (p) {
+      m = mul(rotX(p.rx), mul(rotY(p.ry), rotZ(p.rz)));
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 3; c++) m[r * 4 + c] *= p.scale;
+    }
+    const tr = node.translation || [0, 0, 0];
+    m[3] = tr[0] + (p ? p.dx : 0);
+    m[7] = tr[1] + (p ? p.dy : 0);
+    m[11] = tr[2] + (p ? p.dz : 0);
     const parent = parents.get(idx);
     const out = parent === undefined ? m : mul(world(parent), m);
     cache.set(idx, out);
     return out;
   };
-  const ibmRaw = accessor(gltf.skins[0].inverseBindMatrices);
+  const ibmRaw = model.accessor(gltf.skins[0].inverseBindMatrices);
   const skin = gltf.skins[0].joints.map((nodeIdx: number,
                                          j: number) => {
     const ibm: Mat = new Array(16);
@@ -167,24 +163,87 @@ function poseClip(model: ReturnType<typeof parseGlb>,
         ibm[r * 4 + c] = ibmRaw[j][c * 4 + r];
     return mul(world(nodeIdx), ibm);
   });
-  return model.pos.map((p, i) => {
+  return model.pos.map((pt, i) => {
     const out = [0, 0, 0];
     const wsum = model.weights[i].reduce((a, b) => a + b, 0) || 1;
     for (let k = 0; k < 4; k++) {
       const m = skin[model.joints[i][k]];
       const w = model.weights[i][k] / wsum;
       for (let r = 0; r < 3; r++)
-        out[r] += w * (m[r * 4] * p[0] + m[r * 4 + 1] * p[1] +
-                       m[r * 4 + 2] * p[2] + m[r * 4 + 3]);
+        out[r] += w * (m[r * 4] * pt[0] + m[r * 4 + 1] * pt[1] +
+                       m[r * 4 + 2] * pt[2] + m[r * 4 + 3]);
     }
     return out;
   });
 }
 
+// Métricas de superfície da malha soldada por posição (os
+// cantos duplicados por chart não contam como borda).
+function surfaceMetrics(model: ReturnType<typeof parseGlb>) {
+  const keyOf = (pt: number[]) =>
+    pt.map(v => Math.round(v / 1e-5)).join(',');
+  const remap = new Map<string, number>();
+  const verts: number[][] = [];
+  const inv = model.pos.map(pt => {
+    const k = keyOf(pt);
+    let idx = remap.get(k);
+    if (idx === undefined) {
+      idx = verts.length;
+      remap.set(k, idx);
+      verts.push(pt);
+    }
+    return idx;
+  });
+  const tris: number[][] = [];
+  for (let i = 0; i < model.index.length; i += 3) {
+    const t = [inv[model.index[i]], inv[model.index[i + 1]],
+               inv[model.index[i + 2]]];
+    if (t[0] !== t[1] && t[1] !== t[2] && t[2] !== t[0])
+      tris.push(t);
+  }
+  const edgeCount = new Map<string, number>();
+  const edgeFaces = new Map<string, number[]>();
+  tris.forEach((t, fi) => {
+    for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) {
+      const k = a < b ? a + ',' + b : b + ',' + a;
+      edgeCount.set(k, (edgeCount.get(k) || 0) + 1);
+      if (!edgeFaces.has(k)) edgeFaces.set(k, []);
+      edgeFaces.get(k)!.push(fi);
+    }
+  });
+  const faceNormal = tris.map(t => {
+    const [a, b, c] = [verts[t[0]], verts[t[1]], verts[t[2]]];
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1],
+               u[2] * v[0] - u[0] * v[2],
+               u[0] * v[1] - u[1] * v[0]];
+    const ln = Math.hypot(...n) || 1;
+    return n.map(x => x / ln);
+  });
+  let boundary = 0, dih60 = 0, dih90 = 0, manifold = 0;
+  for (const [k, count] of edgeCount) {
+    if (count === 1) boundary++;
+    if (count === 2) {
+      manifold++;
+      const [f0, f1] = edgeFaces.get(k)!;
+      const dot = faceNormal[f0].reduce(
+        (sum, v, i) => sum + v * faceNormal[f1][i], 0);
+      const deg = Math.acos(Math.max(-1, Math.min(1, dot))) *
+        180 / Math.PI;
+      if (deg > 60) dih60++;
+      if (deg > 90) dih90++;
+    }
+  }
+  return { boundary, tris: tris.length,
+           dih60Pct: 100 * dih60 / Math.max(1, manifold),
+           dih90Pct: 100 * dih90 / Math.max(1, manifold) };
+}
+
 const spanOf = (pts: number[][]) =>
   Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]));
 
-describe('criaturas jogáveis (builds 56–57)', () => {
+describe('criaturas jogáveis (build 58)', () => {
   test('catálogo: galinha e dragão + LODs, jogáveis', () => {
     for (const id of ['galinha', 'galinha-lod', 'dragao',
                       'dragao-lod']) {
@@ -211,15 +270,14 @@ describe('criaturas jogáveis (builds 56–57)', () => {
       for (const lod of [false, true]) {
         const name = id + (lod ? '-lod' : '');
         const m = parseGlb(name);
-        expect(m.gltf.extras.build, name).toBe(57);
+        expect(m.gltf.extras.build, name).toBe(58);
         expect(m.gltf.extras.variantGrid, name).toEqual([3, 1]);
         expect(m.gltf.extras.variantBandRows, name).toBe(0);
         expect(m.gltf.materials[0].name, name)
           .toBe('textura-pintada');
         expect(m.gltf.images[0].name, name)
           .toContain('textura-continua');
-        // Tile 1024 (LOD 512): definição de verdade, o dobro
-        // da build 55 em cada eixo.
+        // Tile 1024 (LOD 512): definição de verdade.
         expect(m.imageSize, name)
           .toEqual(lod ? [1536, 512] : [3072, 1024]);
         expect(m.gltf.samplers[0].minFilter, name).toBe(9987);
@@ -244,11 +302,13 @@ describe('criaturas jogáveis (builds 56–57)', () => {
           .toEqual([3, 1]);
         expect(ASSET_METRICS[name].variantBandRows, name).toBe(0);
       }
-      expect(ASSET_METRICS[id].tris, id).toBeLessThanOrEqual(2850);
+      // Orçamento da build 58: superfície lisa fiel ao base
+      // pede mais triângulos que as aves (~2,8k); LOD leve.
+      expect(ASSET_METRICS[id].tris, id).toBeLessThanOrEqual(4500);
       expect(ASSET_METRICS[id + '-lod'].tris, id)
         .toBeLessThan(ASSET_METRICS[id].tris / 2);
       expect(ASSET_METRICS[id + '-lod'].tris, id)
-        .toBeLessThanOrEqual(1200);
+        .toBeLessThanOrEqual(1800);
       expect(CREATURE_VARIANTS[id].length, id).toBe(3);
     }
   });
@@ -265,7 +325,7 @@ describe('criaturas jogáveis (builds 56–57)', () => {
     for (const anim of CREATURE_ANIMS.galinha) {
       for (let i = 0; i <= 240; i++) {
         const pose = creaturePose(
-          anim.id, i / 240 * anim.duration * 2);
+          'galinha', anim.id, i / 240 * anim.duration * 2);
         for (const p of Object.values(pose.bones))
           for (const v of Object.values(p))
             expect(Number.isFinite(v), anim.id).toBe(true);
@@ -278,7 +338,7 @@ describe('criaturas jogáveis (builds 56–57)', () => {
                        number) => {
       let max = -Infinity;
       for (let i = 0; i <= 480; i++)
-        max = Math.max(max, pick(creaturePose(anim, i / 60)));
+        max = Math.max(max, pick(creaturePose('galinha', anim, i / 60)));
       return max;
     };
     expect(maxOver('ciscar', p => p.bones.head.rx))
@@ -286,77 +346,116 @@ describe('criaturas jogáveis (builds 56–57)', () => {
     expect(maxOver('bater-asas', p => p.bones.wingRInner.rz))
       .toBeGreaterThan(1.1);
     expect(maxOver('bater-asas', p => p.y)).toBeGreaterThan(0.1);
-    const walk = creaturePose('andar', 0.12);
+    const walk = creaturePose('galinha', 'andar', 0.12);
     expect(Math.sign(walk.bones.legR.rx))
       .toBe(-Math.sign(walk.bones.legL.rx));
   });
 
-  test('dragão: rig AFK de 99 ossos com clips embutidos', () => {
+  test('superfície lisa sem pontas, fiel ao base (SDF)', () => {
+    for (const id of ['galinha', 'dragao'] as CreatureId[]) {
+      for (const lod of [false, true]) {
+        const name = id + (lod ? '-lod' : '');
+        const m = parseGlb(name);
+        const surf = surfaceMetrics(m);
+        // Casca fechada: zero aresta de borda.
+        expect(surf.boundary, name).toBe(0);
+        // Diedro alto só nas quinas legítimas (crista, bico,
+        // chifres, borda da membrana): builds 55-57 tinham
+        // 15-20% acima de 60° no modelo principal (aves atuais
+        // 14-24%); o SDF derruba pra 6,0% (galinha) e 9,3%
+        // (dragão, que tem espinho/chifre de propósito). O LOD
+        // de 1,65k tri é mais grosso por desenho.
+        expect(surf.dih60Pct, name).toBeLessThan(lod ? 18 : 10);
+        expect(surf.dih90Pct, name).toBeLessThan(lod ? 8 : 4);
+        expect(m.gltf.extras.surface.boundaryEdges, name).toBe(0);
+        expect(m.gltf.extras.route, name).toContain('SDF');
+      }
+    }
+    // Caixa fiel ao base (sem esticar eixo, sem asa dobrada):
+    // galinha ~0,78 m de altura; dragão ~1,95 m de envergadura
+    // na pose aberta e ~1,05 m de altura do corpo.
+    const galinha = parseGlb('galinha');
+    expect(galinha.bbox[1].max - galinha.bbox[1].min)
+      .toBeGreaterThan(0.72);
+    expect(galinha.bbox[1].max - galinha.bbox[1].min)
+      .toBeLessThan(0.82);
+    const dragao = parseGlb('dragao');
+    expect(dragao.bbox[0].max - dragao.bbox[0].min)
+      .toBeGreaterThan(1.80);
+    expect(dragao.bbox[0].max - dragao.bbox[0].min)
+      .toBeLessThan(2.10);
+    expect(dragao.bbox[1].min).toBeGreaterThan(-0.02);
+  });
+
+  test('dragão: rig original de 11 ossos, sem clips AFK', () => {
     const m = parseGlb('dragao');
     const jointNames = m.gltf.skins[0].joints.map(
       (j: number) => m.gltf.nodes[j].name);
-    expect(jointNames.length).toBe(DRAGAO_BONE_COUNT);
-    for (const bone of ['shoulder_l', 'wing_1_l', 'wing_5_l',
-                        'wing_tip_r', 'front_leg_l', 'back_leg_r',
-                        'tail_1', 'head'])
-      expect(jointNames, bone).toContain(bone);
-    expect(m.gltf.extras.route).toContain('afk.ai');
-    const clipNames = m.gltf.animations.map((a: any) => a.name);
-    for (const def of Object.values(DRAGAO_CLIPS))
-      expect(clipNames, def.clip).toContain(def.clip);
-    expect(clipNames).toContain('Take Off');
-    expect(clipNames).toContain('Land');
+    expect(jointNames).toEqual(DRAGAO_BONES);
+    expect(CREATURE_BONES.dragao.length).toBe(11);
+    expect(m.gltf.animations ?? []).toEqual([]);
+    expect(m.gltf.extras.route).toContain('11 ossos');
+    expect(m.gltf.extras.route).not.toContain('afk');
     const lod = parseGlb('dragao-lod');
-    expect(lod.gltf.skins[0].joints.length)
-      .toBe(DRAGAO_BONE_COUNT);
-    expect(lod.gltf.animations.map((a: any) => a.name))
-      .toEqual(clipNames);
+    expect(lod.gltf.skins[0].joints.map(
+      (j: number) => lod.gltf.nodes[j].name)).toEqual(DRAGAO_BONES);
+    // poses por código finitas em todas as animações
+    for (const anim of CREATURE_ANIMS.dragao)
+      for (let i = 0; i <= 240; i++) {
+        const pose = creaturePose(
+          'dragao', anim.id, i / 240 * anim.duration * 2);
+        for (const p of Object.values(pose.bones))
+          for (const v of Object.values(p))
+            expect(Number.isFinite(v), anim.id).toBe(true);
+      }
+    const walk = creaturePose('dragao', 'andar', 0.12);
+    // marcha quadrúpede: diagonais juntas, pares opostos
+    expect(Math.sign(walk.bones.legFR.rx))
+      .toBe(Math.sign(walk.bones.legBL.rx));
+    expect(Math.sign(walk.bones.legFR.rx))
+      .toBe(-Math.sign(walk.bones.legFL.rx));
   });
 
   test('dragão: asa fecha no chão e bate no plano horizontal', () => {
     const m = parseGlb('dragao');
-    const sample = (clip: string, duration: number) => {
+    const sample = (anim: string, duration: number) => {
       const spans: number[] = [];
       const mins: number[] = [];
       const maxs: number[] = [];
-      for (let i = 0; i <= 40; i++) {
-        const pts = poseClip(m, clip, duration * i / 40);
-        for (const p of pts)
-          for (const v of p) expect(Number.isFinite(v)).toBe(true);
+      for (let i = 0; i <= 60; i++) {
+        const pts = poseBones(m, 'dragao', anim,
+                              duration * i / 60);
+        for (const pt of pts)
+          for (const v of pt) expect(Number.isFinite(v)).toBe(true);
         spans.push(spanOf(pts));
-        mins.push(Math.min(...pts.map(p => p[1])));
-        maxs.push(Math.max(...pts.map(p => p[1])));
+        mins.push(Math.min(...pts.map(pt => pt[1])));
+        maxs.push(Math.max(...pts.map(pt => pt[1])));
       }
       return { spanMin: Math.min(...spans),
                spanMax: Math.max(...spans),
                yMin: Math.min(...mins), yMax: Math.max(...maxs) };
     };
-    const idle = sample('Idle', 2);
-    const walk = sample('Walk', 1.333);
-    const flap = sample('Fly Flap', 0.75);
-    const glide = sample('Fly Glide', 2);
-    // Build 57: asa dobrada fecha atrás das costas sem
-    // esparramar (span Idle ~1,09 m, Walk ~0,96 m — menor
-    // que o da asa antiga) e sem afundar abaixo da sola.
-    expect(idle.spanMax).toBeLessThan(1.25);
-    expect(walk.spanMax).toBeLessThan(1.1);
+    const idle = sample('idle', 3.2);
+    const walk = sample('andar', 2.4);
+    const flap = sample('bater-asas', 2.6);
+    const glide = sample('planar', 3.6);
+    // Asa fechada junto ao corpo no chão (span ~0,95 m, bem
+    // menor que os ~1,95 m abertos), sem afundar abaixo da
+    // sola e sem espinho pra cima.
+    expect(idle.spanMax).toBeLessThan(1.20);
+    expect(walk.spanMax).toBeLessThan(1.20);
     expect(idle.yMax).toBeLessThan(0.95);
-    expect(walk.yMax).toBeLessThan(1.05);
-    // Planeio com o dobro de envergadura (span ~3,4 m contra
-    // ~1,8 m da build 56) e batida no plano horizontal: a
-    // envergadura nunca fecha cruzando o corpo (span mínimo
-    // do flap ~2,65 m) e a ponta sobe alto sem virar espinho
-    // (span continua largo no topo da batida).
-    expect(glide.spanMin).toBeGreaterThan(3.2);
-    expect(flap.spanMax).toBeGreaterThan(3.4);
-    expect(flap.spanMin).toBeGreaterThan(2.4);
+    expect(walk.yMax).toBeLessThan(0.95);
+    expect(idle.yMin).toBeGreaterThan(-0.06);
+    expect(walk.yMin).toBeGreaterThan(-0.08);
+    // Planeio em tamanho normal (~1,95 m) e batida no plano
+    // horizontal: a envergadura nunca fecha cruzando o corpo
+    // e a ponta sobe sem virar espinho vertical.
+    expect(glide.spanMin).toBeGreaterThan(1.70);
+    expect(glide.spanMax).toBeLessThan(2.10);
+    expect(flap.spanMax).toBeGreaterThan(1.80);
+    expect(flap.spanMin).toBeGreaterThan(1.15);
     expect(flap.yMax).toBeGreaterThan(glide.yMax); // ponta sobe
-    expect(flap.yMax).toBeLessThan(1.85);
-    for (const s of [idle, walk, glide])
-      expect(s.yMin).toBeGreaterThan(-0.12);
-    // A ponta da asona varre ~0,22 m abaixo da sola no fundo
-    // da batida (no ar é o curso natural; decolando é um
-    // instante de clip no chão, como os 0,10 m da asa antiga).
-    expect(flap.yMin).toBeGreaterThan(-0.30);
+    expect(flap.yMax).toBeLessThan(1.45);
   });
 });

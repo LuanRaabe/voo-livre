@@ -119,7 +119,7 @@ describe('galinha e dragão jogáveis (build 56)', () => {
       let max = -Infinity;
       for (let i = 0; i <= 240; i++)
         max = Math.max(max,
-          creaturePose('bater-asas', i / 60, flapAmount)
+          creaturePose('galinha', 'bater-asas', i / 60, flapAmount)
             .bones.wingRInner.rz);
       return max;
     };

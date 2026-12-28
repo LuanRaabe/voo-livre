@@ -12,6 +12,32 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 61 — prédio com cor e varanda encostada (v1.25.1, patch,
+branch dos modos).** Das capturas do Luan na preview: prédios de
+perto todos cinza-azulados (medido #6e8491, igual em prédios de
+cores diferentes) e varandas lendo flutuando/descoladas da fachada.
+Causa da cor: fachada na sombra dos vizinhos só recebe o
+hemisfério e a fill, que eram azulados (0xd8f0ff/0xbfe0f5), e a
+paleta pastel da build 33 não tinha saturação pra sobreviver —
+sobrava o azul da luz, não o matiz do prédio (no debug, de perto
+e sem vizinho sombreando, a cor lia certa). Correção em três
+frentes: paleta de fachada mais saturada/funda nos mesmos matizes
+e vidro/guarda-corpo mais escuros (kit regenerado), céu do
+hemisfério quase neutro com chão mais quente e fill menos azul
+(jogo e debug juntos, paridade mantida). Causa da varanda: laje
+fina e pálida encostando exatamente na face da parede, laterais
+do guarda-corpo ausentes no LOD (andares altos e anéis externos —
+de lado sobrava só a faixa da frente) e nenhuma sombra de contato
+nos andares altos. Agora a laje é mais grossa, embutida na parede
+e com lateral na cor sombreada da fachada, as laterais existem
+também no LOD encostando na parede e há mãos-francesas sob a laje;
+o topo da laje segue em 0,69 m (pouso igual). Kit: 2.237 tri
+(orçamento 2.400), LOD 802 (orçamento 1.100). Junto: o push da
+Cidade Grande foi completado (os 400 chunks finais que tinham
+ficado só locais + relatório 3D das skills em
+`docs/avaliacao-3d-skills-build60.md`), com a key do GitHub do
+cofre, autorizado pelo Luan sem pedir permissão a cada lote.
+
 **Build 60 — dois modos: Livre × História, Cidade Grande de 9,2 km
 (v1.25.0, minor).** Pedido do Luan: separar primeiro, pensar nas
 partes específicas depois — e, ao testar a primeira versão do mapa
@@ -320,6 +346,7 @@ build 50 é a `v1.17.0`.
 | 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
 | 59 | minor | v1.24.0 | Fila com espaçamento mais natural (folga de parada por carro) |
 | 60 | minor | v1.25.0 | Dois modos (Livre × História), Cidade Grande fixa 9,2 km/5.184 chunks, save por modo |
+| 61 | patch | v1.25.1 | Prédios com cor de verdade na sombra e varandas encostadas (branch dos modos; número colide com a 61 da main, renumera no merge) |
 
 ## [0.1.0] - 2026-12-27
 

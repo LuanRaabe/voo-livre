@@ -84,7 +84,9 @@ describe('Cidade Grande gerada (build 60)', () => {
     // Spawn ao sul, rumo ao centro/orla (heading PI = -z).
     expect(manifest.spawn.heading).toBe(Math.PI);
     expect(manifest.spawn.z).toBeGreaterThan(3000);
-  });
+    // Validar 5.184 chunks passa dos 5 s padrão em máquina lenta
+    // (build 61: timeout explícito, a validação em si é a mesma).
+  }, 30000);
 
   test('lugares reservados marcados: ninho, parceiro e missões', () => {
     const reserved = historia.manifest.pois.filter(p => isStoryReservedKind(p.kind));
@@ -234,9 +236,9 @@ describe('ligação menu/main (build 60)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.25.0'");
-    expect(version).toContain('BUILD_NUMBER = 60');
-    expect(JSON.parse(src('package.json')).version).toBe('1.25.0');
+    expect(version).toContain("VERSION = '1.25.1'");
+    expect(version).toContain('BUILD_NUMBER = 61');
+    expect(JSON.parse(src('package.json')).version).toBe('1.25.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 60 — dois modos');
     expect(changelog).toContain('| 60 | minor | v1.25.0 |');

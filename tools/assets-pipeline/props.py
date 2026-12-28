@@ -400,15 +400,23 @@ def build_predio(lod=False):
     # ambiente azul do céu) e liam bege/cinza, diferente do debug
     # de perto no fundo neutro. Saturação ~1,75× mantendo o matiz
     # e o valor — prédio da orla é colorido mesmo.
-    facade = [0xf1bb92, 0xb5ded2, 0xeed482, 0xbbcfeb, 0xf1a4af,
-              0xcfbbeb]
-    atlas = Atlas([facade, [shade(c, 0.88) for c in facade]])
-    for name, color in [('trim', 0xf7f3e8), ('glass', 0x5da9c4),
-                        ('glassDark', 0x2f7494), ('rail', 0x9fd4d9),
+    # Build 61: ainda lavava. No aparelho do Luan os prédios de
+    # perto liam todos cinza-azulados (#6e8491 medido nas capturas,
+    # igual em prédios diferentes): fachada na sombra dos vizinhos
+    # só recebe hemisfério/fill azulados, e o pastel da build 33
+    # não tinha saturação pra sobreviver a isso — o matiz sumia e
+    # sobrava o azul da luz. Paleta um passo mais saturada e mais
+    # funda (mesmos matizes), vidro e guarda-corpo mais escuros
+    # pra janela/varanda lerem contra a fachada na sombra.
+    facade = [0xeda06f, 0x7fc9b4, 0xe8c355, 0x84aede, 0xe97f92,
+              0xab8fdd]
+    atlas = Atlas([facade, [shade(c, 0.86) for c in facade]])
+    for name, color in [('trim', 0xf7f3e8), ('glass', 0x2e7fa8),
+                        ('glassDark', 0x1d5a7d), ('rail', 0x63b6c4),
                         ('ac', 0xdfe5ea), ('plant', 0x4e8f52),
                         ('plantDark', 0x35704a), ('tank', 0x4a7fa5),
                         ('tankDark', 0x38617f), ('roof', 0xc4a484),
-                        ('shopGlass', 0x5a8a9c), ('door', 0x6e4525)]:
+                        ('shopGlass', 0x3d6e80), ('door', 0x6e4525)]:
         atlas.color(name, color)
     awning_colors = [0xd95f4b, 0x3f8f83, 0xe3b34c, 0xdd7a52]
     meshes = {}
@@ -447,13 +455,27 @@ def build_predio(lod=False):
                          else (0.1, 0.1, 1.62))
                 m.box(c2, size2, atlas.uv_fixed('trim'))
             if face == 0:  # varandas só na frente (+z)
-                m.box((x, 0.62, 4.5), (2.1, 0.14, 1.0),
-                      atlas.uv_fixed('trim'))
+                # Build 61: a varanda lia flutuando/descolada no
+                # jogo. Causas: laje fina (0,14) e pálida encostando
+                # exatamente na face da parede (z=4,0) sem entrar
+                # nela, laterais do guarda-corpo ausentes no LOD
+                # (andares altos e anéis externos são LOD — de lado
+                # sobrava só a faixa da frente, sem ligação visual
+                # com a fachada) e nenhuma sombra de contato nos
+                # andares altos. Agora: laje mais grossa embutida
+                # 0,16 na parede com lateral na cor sombreada da
+                # fachada (amarra na parede), laterais também no
+                # LOD encostando na parede e duas mãos-francesas
+                # sob a laje. Topo da laje segue em 0,69 (pouso).
+                m.box((x, 0.60, 4.42), (2.1, 0.18, 1.16),
+                      wall_d, uv_top=atlas.uv_fixed('trim'))
                 m.box((x, 1.12, 4.96), (2.1, 0.85, 0.06),
                       atlas.uv_fixed('rail'), ao_extra=0.95)
-                for sx in (() if lod else (-1, 1)):
-                    m.box((x + sx * 1.02, 1.12, 4.5), (0.06, 0.85, 0.95),
+                for sx in (-1, 1):
+                    m.box((x + sx * 1.02, 1.12, 4.48), (0.08, 0.85, 1.0),
                           atlas.uv_fixed('rail'))
+                    m.box((x + sx * 0.85, 0.30, 4.30), (0.12, 0.72, 0.12),
+                          wall_d, rot=rot_matrix(rx=42))
                 if i != 1 and not lod:  # plantinhas na varanda
                     m.sphere((x + 0.7, 0.95, 4.75), (0.24, 0.2, 0.24),
                              atlas.uv_fixed('plant'), seg=6, rings=3)

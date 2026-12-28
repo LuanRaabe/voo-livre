@@ -106,14 +106,19 @@ def _project(chart, p, lo, span):
     return 1 - q[0], q[1]  # -z
 
 
-def bake_texture(verts, faces, normals, color_fn, tile=512, parts=None):
+def bake_texture(verts, faces, normals, color_fn, tile=512, parts=None,
+                 background=(246, 196, 83)):
     """Rasteriza as faces no atlas e pinta cada texel pela posição
     3D interpolada. Devolve (png, uvs por canto de face)."""
     lo = verts.min(axis=0)
     span = np.maximum(verts.max(axis=0) - lo, 1e-6)
     W, H = tile * 3, tile * 2
     img = np.zeros((H, W, 3), dtype=np.uint8)
-    img[:] = (246, 196, 83)
+    img[:] = background
+    # Profundidade por texel ao longo do eixo do chart: quem está
+    # na frente pinta por cima (o lacre não vaza pro verso da
+    # carta, a placa não é apagada pela parede de trás).
+    depth_buf = np.full((H, W), -1e9)
     pad = 6  # respiro do chart pra mip não vazar cor do vizinho
     corner_uv = np.zeros((len(faces), 3, 2))
     face_normals = np.cross(verts[faces[:, 1]] - verts[faces[:, 0]],
@@ -132,18 +137,20 @@ def bake_texture(verts, faces, normals, color_fn, tile=512, parts=None):
             py = cy * tile + pad + (1 - v) * (tile - 2 * pad)
             pts.append((px, py))
             corner_uv[fi, k] = (px / W, py / H)
-        # rasteriza com dilatação simples (3 passadas deslocadas)
-        for dx, dy in ((0, 0), (2, 0), (-2, 0), (0, 2), (0, -2)):
-            _raster(img, pts, dx, dy, verts, face, normals,
-                    color_fn, parts[fi] if parts is not None else 0)
+        axis_vec = np.zeros(3)
+        axis_vec[chart // 2] = 1 if chart % 2 == 0 else -1
+        _raster(img, depth_buf, pts, verts, face, normals,
+                color_fn, parts[fi] if parts is not None else 0,
+                axis_vec)
     buf = BytesIO()
     Image.fromarray(img).save(buf, 'PNG', optimize=True)
     return buf.getvalue(), corner_uv
 
 
-def _raster(img, pts, dx, dy, verts, face, normals, color_fn, part):
+def _raster(img, depth_buf, pts, verts, face, normals, color_fn,
+            part, axis_vec):
     H, W = img.shape[:2]
-    (x0, y0), (x1, y1), (x2, y2) = [(p[0] + dx, p[1] + dy) for p in pts]
+    (x0, y0), (x1, y1), (x2, y2) = pts
     minx = max(0, int(math.floor(min(x0, x1, x2))))
     maxx = min(W - 1, int(math.ceil(max(x0, x1, x2))))
     miny = max(0, int(math.floor(min(y0, y1, y2))))
@@ -167,8 +174,12 @@ def _raster(img, pts, dx, dy, verts, face, normals, color_fn, part):
            + w1[..., None] * normals[face[1]]
            + w2[..., None] * normals[face[2]])
     colors = color_fn(pos, nrm, part)
+    depth = pos @ axis_vec
     sub = img[miny:maxy + 1, minx:maxx + 1]
-    sub[inside] = colors[inside]
+    dsub = depth_buf[miny:maxy + 1, minx:maxx + 1]
+    paint = inside & (depth >= dsub - 1e-4)
+    sub[paint] = colors[paint]
+    dsub[paint] = np.maximum(dsub[paint], depth[paint])
 
 
 def write_glb(path, name, verts, faces, corner_uv, texture_png,
@@ -425,8 +436,8 @@ def _disc(center, radius, thick, seg=18):
     ring = seg + 1
     for i in range(seg):
         j = (i + 1) % seg
-        faces.append((ring, ring + 1 + j, ring + 1 + i))      # frente
-        faces.append((0, 1 + i, 1 + j))                        # trás
+        faces.append((ring, ring + 1 + i, ring + 1 + j))      # frente
+        faces.append((0, 1 + j, 1 + i))                        # trás
         faces.append((1 + i, ring + 1 + i, ring + 1 + j))      # borda
         faces.append((1 + i, ring + 1 + j, 1 + j))
     return np.array(verts), np.array(faces)
@@ -497,8 +508,9 @@ def build_carta():
     faces = np.vstack(faces)
     parts = np.array(parts)
     normals = vertex_normals(verts, faces)
-    texture, corner_uv = bake_texture(verts, faces, normals,
-                                      carta_color, tile=256, parts=parts)
+    texture, corner_uv = bake_texture(
+        verts, faces, normals, carta_color, tile=256, parts=parts,
+        background=(250, 238, 214))
     ao = np.full(len(verts), 0.96)
     metrics = write_glb(
         ASSETS / 'carta.glb', 'carta', verts, faces, corner_uv,

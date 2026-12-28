@@ -489,7 +489,7 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
   },
   "correio": {
     "tris": 4200,
-    "bytes": 184548,
+    "bytes": 148620,
     "verts": 4231,
     "drawCalls": 1,
     "variantBandRows": 0,
@@ -501,7 +501,7 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
   },
   "carta": {
     "tris": 1224,
-    "bytes": 33632,
+    "bytes": 30832,
     "verts": 888,
     "drawCalls": 1,
     "variantBandRows": 0,

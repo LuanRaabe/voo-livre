@@ -16,9 +16,12 @@ import { FOOD_LABEL, FOOD_ASSET } from '../gameplay/food';
 // Tons de folha (variantes do atlas de arvore/arbusto GLB).
 const LEAF_COLORS = [0x4e8f52, 0x5da05e, 0x3f7f4c, 0x6fae63, 0x7fae57, 0x35704a];
 import { ASSET_METRICS } from '../assets/glbAssets';
+import {
+  CREATURE_ANIMS, CREATURE_VARIANTS, CreatureId,
+} from '../birds/creatureModel';
 
 export type DebugModelKind =
-  'bird' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect';
+  'bird' | 'creature' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
 }
@@ -64,7 +67,10 @@ export function metricsNote(asset: string): string {
     `${kb} KB fora do bundle, 1 material, AO assado.${unique}${before}`;
 }
 
-const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
+// Aves do elenco (galinha/dragão têm entradas próprias de
+// criatura abaixo, com as animações deles — build 56).
+const birdModels: DebugModel[] = SPECIES
+  .filter(sp => sp.kind === 'ave').flatMap(sp => {
   const animations = BIRD_ANIMATION_DEFS
     .filter(a => !a.gullOnly || sp.waterLanding)
     .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description }));
@@ -97,6 +103,59 @@ const birdModels: DebugModel[] = SPECIES.flatMap(sp => {
         metricsNote(sp.id + '-lod'),
       animations,
       variants,
+    },
+  ];
+});
+
+// Galinha e dragãozinho — jogáveis desde a build 56 (escolha
+// de personagens), refeitos do começo na build 58 (SDF liso
+// fiel ao base, rig próprio, asa normal), com as animações
+// próprias inspecionáveis aqui (mesmo modelo do jogo, olhos
+// inclusos).
+const creatureModels: DebugModel[] = ([
+  {
+    id: 'galinha', name: 'Galinha',
+    note: 'Bem rechonchuda, asinhas curtas, crista e barbela ' +
+      'vermelhas, rabo empinado em leque. Skin de 9 ossos como ' +
+      'as aves; bater asinhas é esforço cômico.',
+  },
+  {
+    id: 'dragao', name: 'Dragãozinho',
+    note: 'Quadrúpede fofo de asas largas de membrana em ' +
+      'tamanho normal (~1,95 m planando), chifrinhos, barriga ' +
+      'de placas e rabo com ponta de seta. Rig original de ' +
+      '11 ossos e animação por código: asa fecha junto ao ' +
+      'corpo no chão como as aves, bate no plano horizontal ' +
+      'e plana em V leve.',
+  },
+] as { id: CreatureId; name: string; note: string }[]).flatMap(c => {
+  const animations = CREATURE_ANIMS[c.id].map(a => ({ ...a }));
+  const variants = CREATURE_VARIANTS[c.id].map((v, i) => ({
+    id: String(i), name: v.name, color: v.color,
+  }));
+  const origin = 'GLB base Hunyuan3D refeito pelo método das ' +
+    'aves (remesh SDF liso sem pontas + QEM, build 58), ' +
+    'textura pintada nítida por texel (tile 1024) embutida ' +
+    'no GLB, skin própria (' +
+    (c.id === 'dragao' ? '11 ossos quadrúpede' : '9 ossos') +
+    ') e animação por código';
+  return [
+    {
+      id: c.id, name: c.name, group: 'Personagens',
+      origin, kind: 'creature' as const, sourceId: c.id,
+      assetId: c.id,
+      note: c.note + ' Jogável na escolha de personagens. ' +
+        metricsNote(c.id),
+      animations, variants,
+    },
+    {
+      id: c.id + '-lod', name: c.name + ' (LOD)',
+      group: 'Personagens',
+      origin, kind: 'creature' as const, sourceId: c.id,
+      assetId: c.id + '-lod', lod: true,
+      note: 'Versão leve do mesmo modelo, mesma skin e ' +
+        'animações. ' + metricsNote(c.id + '-lod'),
+      animations, variants,
     },
   ];
 });
@@ -339,7 +398,8 @@ const effectModels: DebugModel[] = [
 ];
 
 export const DEBUG_MODELS: DebugModel[] = [
-  ...birdModels, ...glbModels, ...lodModels, ...extraGlbModels,
+  ...birdModels, ...creatureModels, ...glbModels, ...lodModels,
+  ...extraGlbModels,
   ...foodModels, ...effectModels,
 ];
 export const debugModelById = (id: string) =>

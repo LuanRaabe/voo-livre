@@ -13,22 +13,27 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #menu { position: fixed; inset: 0; overflow-y: auto; z-index: 30;
   background: linear-gradient(180deg, rgba(88,170,220,.82), rgba(23,64,92,.88));
   padding: max(env(safe-area-inset-top, 0px), 12px) 14px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px); }
-#menu-inner { max-width: 880px; margin: 0 auto; }
+#menu-inner { max-width: 1060px; margin: 0 auto; }
 #menu h1 { margin: 6px 0 2px; font-size: clamp(2.1rem, 7vw, 3.4rem); color: #fff;
   letter-spacing: .01em; text-shadow: 0 3px 0 rgba(23,64,92,.45); }
 .menu-sub { margin: 0 0 14px; color: #eaf6fd; font-size: 1.02rem; }
 #menu h2 { color: #fff; margin: 16px 0 8px; font-size: 1.05rem; text-transform: uppercase; letter-spacing: .14em; }
-#bird-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+/* Build 56: cinco personagens lado a lado no desktop,
+   3+2 no tablet, empilhados no celular. */
+#bird-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+@media (max-width: 920px) {
+  #bird-cards { grid-template-columns: repeat(3, 1fr); }
+}
 #city-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .bird-card, .city-card { text-align: left; border: 3px solid transparent; border-radius: 14px;
   background: rgba(255,255,255,.94); padding: 12px; display: flex; flex-direction: column; gap: 5px;
   box-shadow: 0 6px 18px rgba(10,40,60,.28); transition: border-color .12s, transform .12s; }
 .bird-card.selected, .city-card.selected { border-color: #ffd23f; transform: translateY(-2px); }
 .bird-svg { width: 100%; height: 44px; }
-.bird-card strong, .city-card strong { font-size: 1.2rem; }
+.bird-card strong, .city-card strong { font-size: 1.08rem; }
 .tagline { font-size: .86rem; line-height: 1.3; color: #40586b; }
 .stat { display: flex; align-items: center; gap: 8px; font-size: .74rem; color: #5a7185; }
-.stat > span:first-child { width: 72px; flex: none; }
+.stat > span:first-child { width: 64px; flex: none; }
 .stat-bar { flex: 1; height: 7px; background: #dde7ee; border-radius: 4px; overflow: hidden; }
 .stat-bar i { display: block; height: 100%; background: #2a9d8f; border-radius: 4px; }
 .city-card { flex-direction: row; align-items: center; gap: 12px; }

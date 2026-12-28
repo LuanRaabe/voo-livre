@@ -7,11 +7,22 @@
 
 ## Onde está cada modelo hoje
 
-Todos os **33 modelos ativos** do jogo e do menu de debug são `.glb` com atlas de
+Todos os **37 modelos ativos** do jogo e do menu de debug são `.glb` com atlas de
 paleta 256² e AO em `COLOR_0`, listados em `src/assets/glbAssets.ts` (`ASSET_NAMES`):
 
 - **Aves (3 + LODs):** `pombo`, `corvo`, `gaivota` e `pombo-lod`, `corvo-lod`,
   `gaivota-lod` — com skin de 9 ossos e variantes de LOD para bots/anel externo.
+- **Criaturas jogáveis (builds 52-58):** `galinha` e `dragao`
+  + LODs — base Hunyuan3D-2.1 (`referencias/*-hunyuan.glb.b64`)
+  refeito do começo na build 58 pelo método das aves (remesh
+  SDF liso fiel ao base + QEM, `tools/assets-pipeline/
+  criaturas.py` + `meshclean.py`): galinha com skin própria de
+  9 ossos, dragão quadrúpede com o rig original de 11 ossos e
+  asa em tamanho normal (o rig AFK de 99 ossos das builds
+  55-57 saiu do jogo; original em
+  `referencias/afk/dragao-afk.glb.gz.b64`). Textura contínua
+  pintada por texel embutida no GLB (UV por charts, 3
+  variantes), animação por código, jogáveis desde a build 56.
 - **Estruturas e props (todos em GLB, nenhum procedural de modelo):** `barraca`,
   `palmeira`, `guarda-sol`, `arvore`, `banco`, `poste`, `predio` (kit térreo +
   andares + topo), `pier` (deck + guarda-corpo separados) e os LODs

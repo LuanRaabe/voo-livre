@@ -1,9 +1,11 @@
-// Escolha de pássaro em 3D animado (build 49): os três modelos
-// reais do jogo (mesmo GLB/rig da partida e do debug) batendo asa
-// nos cartões do menu. Um renderer WebGL só, fora da tela, desenha
-// cada ave e copia pros <canvas> dos cartões — nada de 3 contextos
-// WebGL novos no celular. Sem GLB (falha de carga), o cartão fica
-// com a silhueta SVG de reserva.
+// Escolha de personagem em 3D animado (build 49; cinco
+// personagens na build 56): os modelos reais do jogo (mesmo
+// GLB/rig da partida e do debug) batendo asa nos cartões do
+// menu — galinha nas asinhas frenéticas, dragão nas asas
+// largas. Um renderer WebGL só, fora da tela, desenha cada um
+// e copia pros <canvas> dos cartões — nada de 5 contextos
+// WebGL novos no celular. Sem GLB (falha de carga), o cartão
+// fica com a silhueta SVG de reserva.
 import { SPECIES } from '../birds/species';
 import { createBirdModel, BirdModel } from '../birds/birdModel';
 import { playerPose } from '../birds/animation';
@@ -15,6 +17,8 @@ interface PreviewBird {
   g: CanvasRenderingContext2D;
   phase: number;
   baseScale: number; // group.scale já vem na escala da espécie
+  frameDist: number; // distância da câmera pelo tamanho dele
+  lookY: number;
 }
 
 export class BirdPreview {
@@ -50,8 +54,15 @@ export class BirdPreview {
         const model = createBirdModel(sp, { shadow: false });
         model.group.visible = false;
         this.scene.add(model.group);
+        // Enquadramento pelo tamanho: dragão de asa larga pede
+        // câmera mais longe, galinha rechonchuda mais perto.
+        const span = sp.wingspan * sp.scale;
         entry = { id: sp.id, model, canvas, g: canvas.getContext('2d')!,
-          phase: this.birds.length * 1.7, baseScale: model.group.scale.x };
+          phase: this.birds.length * 1.7, baseScale: model.group.scale.x,
+          // teto 1,75: a asa larga do dragão (span ~1,95 m)
+          // pede câmera mais longe; as aves ficam abaixo do teto
+          frameDist: Math.max(0.72, Math.min(1.75, span / 1.05)),
+          lookY: sp.kind === 'criatura' ? 0.30 : 0.28 };
         this.birds.push(entry);
       }
       entry.canvas = canvas;
@@ -74,6 +85,9 @@ export class BirdPreview {
       const baseYaw = selected ? 0.55 : 0.95;
       b.model.group.rotation.set(-0.06, baseYaw + Math.sin(t * 0.7 + b.phase) * 0.22, 0, 'YXZ');
       b.model.group.scale.setScalar(b.baseScale * (selected ? 1.14 : 1));
+      this.camera.position.set(1.2 * b.frameDist, 0.6 * b.frameDist,
+        1.9 * b.frameDist);
+      this.camera.lookAt(0, b.lookY, 0);
       b.model.animate(t + b.phase, playerPose({
         mode: 'flying', flapping: true,
         flapAmount: selected ? 1 : 0.55,

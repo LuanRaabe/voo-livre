@@ -369,12 +369,15 @@ class GlbWriter:
     malhas com skin em float (escala no nó quebraria o bind)."""
 
     def __init__(self, atlas_png, generator='voo-livre assets-pipeline (build 31)',
-                 min_filter=9729):
+                 min_filter=9729, material_name='atlas-paleta',
+                 texture_name='atlas-paleta-256'):
         self.atlas_png = atlas_png
         # 9729 Linear sem mip (UV pontual de paleta); 9987 com mip
-        # só pra textura contínua (pedestre build 38).
+        # só pra textura contínua (pedestre build 38, criaturas 55).
         self.min_filter = min_filter
         self.generator = generator
+        self.material_name = material_name
+        self.texture_name = texture_name
         self.chunks = []
         self.buffer_views = []
         self.accessors = []
@@ -500,14 +503,14 @@ class GlbWriter:
             'nodes': self.nodes,
             'meshes': self.meshes,
             'materials': [{
-                'name': 'atlas-paleta',
+                'name': self.material_name,
                 'pbrMetallicRoughness': {
                     'baseColorTexture': {'index': 0},
                     'metallicFactor': 0.0, 'roughnessFactor': 0.62},
                 'doubleSided': True,
             }],
             'textures': [{'source': 0, 'sampler': 0}],
-            'images': [{'name': 'atlas-paleta-256', 'mimeType': 'image/png',
+            'images': [{'name': self.texture_name, 'mimeType': 'image/png',
                         'bufferView': image_view}],
             # minFilter Linear SEM mipmaps (build 33): o UV de
             # cada face é um ponto no centro da célula da paleta,

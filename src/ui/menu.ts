@@ -1,7 +1,8 @@
 // Menu inicial (build 49): primeira tela é um menu de verdade —
-// Jogar ou Modelos (debug) — e só depois a escolha de pássaro
-// (3D animado, birdPreview) + cidade. Antes o jogo abria direto
-// na tela de seleção.
+// Jogar ou Modelos (debug) — e só depois a escolha de
+// personagem (3D animado, birdPreview) + cidade. Build 56:
+// cinco personagens — pombo, corvo, gaivota, galinha e
+// dragãozinho — nos mesmos cartões.
 import { SPECIES } from '../birds/species';
 import { PATTERNS } from '../world/generator';
 import { parseCityKey } from '../world/cityLoader';
@@ -49,7 +50,7 @@ export class Menu {
       <div id="menu-inner">
         <section id="menu-home">
           <h1>Voo Livre</h1>
-          <p class="menu-sub">Um pássaro, uma cidade estilo Fortaleza e o céu inteiro. Come, plana, cisca atrás de minhoca e acerta cocô em quem passar.</p>
+          <p class="menu-sub">Um personagem, uma cidade estilo Fortaleza e o céu inteiro. Come, plana, cisca atrás de minhoca e acerta cocô em quem passar.</p>
           <div id="home-actions">
             <button id="btn-play">Jogar</button>
             <button id="btn-models" title="Ver cada modelo do jogo e suas animações">Modelos</button>
@@ -78,7 +79,7 @@ export class Menu {
             <button id="btn-back-home" aria-label="Voltar ao menu inicial">← Menu</button>
             <h1 class="select-title">Quem vai voar?</h1>
           </div>
-          <h2>Pássaro</h2>
+          <h2>Personagem</h2>
           <div id="bird-cards"></div>
           <h2>Cidade</h2>
           <div id="city-cards"></div>

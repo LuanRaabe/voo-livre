@@ -1,5 +1,10 @@
 [
  {
+  "arquivo": "afk/dragao-afk.glb",
+  "bytes": 2368816,
+  "sha256": "f9453cb71aa2e315032d37928872eff0bb048727cbc5ba4f10ce8978575a72f7"
+ },
+ {
   "arquivo": "afk/pedestre-afk.glb",
   "bytes": 13358264,
   "sha256": "0dc846b56e81d549659ca4f6376c7d25f4ac170dc3187bfb447e35e75857d80f"
@@ -420,6 +425,16 @@
   "sha256": "979a97f1f2c5e3e52d04ee2c81a4f22d1ca66eb3f89f46b1dabbc24f0b3b2358"
  },
  {
+  "arquivo": "dragao-hunyuan.glb",
+  "bytes": 180256,
+  "sha256": "21adefdadac8a7a861b85194d4b685c98f8b7bbeac10b53843524a79e9a9c0e2"
+ },
+ {
+  "arquivo": "dragao-referencia.png",
+  "bytes": 1064964,
+  "sha256": "d560390ea845c4a5dcf1ac70ff8ae6b8eb895a9911f2a0683b78f0b0832c9aa8"
+ },
+ {
   "arquivo": "estruturas-geradas-preview.png",
   "bytes": 189180,
   "sha256": "1b5b2b811be3d23e4e2b9c8145d5e5de301ada5840b53613b0076543d3977860"
@@ -453,6 +468,16 @@
   "arquivo": "gaivota-referencia-34.png",
   "bytes": 631671,
   "sha256": "2934679e8c502bfaeccf75bc6a91262acaf5892d00a8e27843a59e71766d32b7"
+ },
+ {
+  "arquivo": "galinha-hunyuan.glb",
+  "bytes": 180836,
+  "sha256": "84392d269fd05e35068f60abd76013fef9011fca653659c0aa2cd0c5ecb2559b"
+ },
+ {
+  "arquivo": "galinha-referencia.png",
+  "bytes": 546642,
+  "sha256": "1e310ec188fbd89edb5c3a248e95c5a50755a04883457a6dad86f1a8a6a3542c"
  },
  {
   "arquivo": "guarda-sol-hunyuan-34.glb",

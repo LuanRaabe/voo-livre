@@ -25,7 +25,7 @@ testes e servidor local. Sem framework de UI e sem engine extra.
   chão/telhado/varanda, fome/energia, comidas com setas de radar, pontos por cocô
   em pedestre/carro, pedestres, tráfego com freio em zebra, bandos de bots,
   save por cidade, áudio procedural, pausa e controles touch (joystick + botões).
-- **Fonte única de modelos:** jogo e menu de debug consomem os **mesmos 33 GLBs**
+- **Fonte única de modelos:** jogo e menu de debug consomem os **mesmos 37 GLBs**
   (atlas de paleta 256², AO em `COLOR_0`, variantes por coluna do atlas). O
   pedestre (build 39, refeito do base Hunyuan; ossos/pesos refeitos na
   build 40) tem textura pintada sobre UV por parte do corpo (12 roupas em
@@ -52,7 +52,7 @@ bun test             # roda a suíte de testes (restaura os GLBs antes se faltar
 bun run typecheck    # checagem estática tsc --noEmit
 bun run generate     # regenera data/cities/<padrão>/ a partir de seed + padrão
 bun run validate     # valida os JSONs das cidades oficiais
-bun run restore-assets # força restauração dos 33 GLBs em assets/ (--force)
+bun run restore-assets # força restauração dos 37 GLBs em assets/ (--force)
 ```
 
 Para publicar `dist-space/` em uma pasta externa de hospedagem, use

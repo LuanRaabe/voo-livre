@@ -11,6 +11,8 @@ export const ASSET_NAMES = [
   'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
   'predio', 'pier', 'pizza', 'comida-praia',
   'pombo', 'corvo', 'gaivota', 'pombo-lod', 'corvo-lod', 'gaivota-lod',
+  // Build 52: criaturas novas (só debug, pra aprovação visual).
+  'galinha', 'galinha-lod', 'dragao', 'dragao-lod',
   'pedestre', 'carro',
   // Build 32: LODs do mundo (anel externo dos chunks) — mesmo
   // builder/atlas dos originais, detalhe cortado (props.py lod=True).
@@ -58,10 +60,11 @@ function loadOne(name: string): Promise<void> {
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const mat of mats) {
             if (!mat || !mat.map) continue;
-            // Pedestre (builds 39-40) tem textura pintada contínua:
-            // mip é o certo pra ele, não o ponto de paleta dos
-            // outros assets.
-            if (name === 'pedestre') continue;
+            // Pedestre (builds 39-40) e criaturas (build 55) têm
+            // textura pintada contínua com UV por charts: mip é o
+            // certo pra eles, não o ponto de paleta dos outros.
+            if (name === 'pedestre' || name.startsWith('galinha')
+                || name.startsWith('dragao')) continue;
             mat.map.minFilter = THREE.LinearFilter;
             mat.map.generateMipmaps = false;
             mat.map.needsUpdate = true;

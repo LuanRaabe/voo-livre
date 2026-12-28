@@ -12,6 +12,153 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.23.0] - 2026-12-28
+
+**Galinha e dragãozinho jogáveis (build 58, minor: conteúdo novo).**
+As builds 52–58 desta entrega correram na branch
+`thes/galinha-dragao` (PR #14) em paralelo às builds 52–56 da main
+(v1.19.0–v1.22.0, PRs #15–#20) — a numeração de build colide entre
+as duas linhas; vale a etiqueta da preview aprovada pelo Luan
+(build 58) e a versão é o minor seguinte ao da main. A build 57
+(asas do dragão com o dobro de envergadura) foi preview e foi
+revertida pela 58. Resumo do que entra: dois personagens novos na
+escolha (cinco cartões 3D animados), modelos refeitos do começo
+pelo método das aves (superfície SDF lisa, textura GLB pintada,
+asa do dragão em tamanho normal, rig original de 11 ossos),
+galinha de voo curto que cisca e dragão quadrúpede de planeio
+longo, bots das duas espécies. O diário build a build da branch
+segue abaixo.
+
+**Build 58 — galinha e dragão refeitos do começo (v1.23.0).** Pedido do Luan: "recomeça os modelos
+do dragão e galinha do começo, faz como os pássaros, segue o
+modelo base a risca, alinha todos os vértices de cada
+triângulo para se tornar uma superficie sem pontas" — e, em
+seguida, textura que faça sentido, asa do dragão de volta ao
+normal e ao rig original. Os dois foram refeitos a partir dos
+GLBs base do Hunyuan pelo método das aves (builds 19/20):
+remesh volumétrico SDF (res 224, iso compensado pra caixa
+sair igual à do base, sem esticar eixo) derrete a franja/
+espinhos e devolve superfície lisa e fechada seguindo a
+silhueta do base; cluster + Taubin + QEM com peso por região
+(cabeça/crista/chifres/membrana/seta preservados) até ~4,3k
+tri (LOD ~1,65k; orçamento maior que o das aves porque a
+2,8k o QEM derretia a cara do dragão), despike/Taubin leves
+e normais suaves. Textura repintada analítica por texel no
+esquema GLB das aves (UV por charts, 3 tiles 1024, bordas
+duras: crista/barbela/bico e fileiras de penas; barriga de
+placas, membrana com veias, chifres/espinhos creme). Dragão
+de volta ao rig original de 11 ossos e à asa em tamanho
+normal (~1,95 m planando, desfaz o dobro da build 57): o rig
+AFK de 99 ossos sai do jogo (original preservado em
+`referencias/afk/`) e a animação volta a ser por código —
+asa fechando junto ao corpo no chão como as aves, batida no
+plano horizontal sem espinho, marcha quadrúpede. Galinha
+mantém skin de 9 ossos; os dois seguem jogáveis com os
+parâmetros da build 56. Folha base × novo (mesma pose/
+escala), close de superfície, poses e variantes em
+`referencias/preview-galinha-dragao.png.b64`.
+
+**Build 57 — asas do dragãozinho com o dobro de envergadura
+(v1.23.0, preview revertida pela build 58).** Pedido do Luan ("escalar as
+asas do dragão e deixar o dobro do tamanho"): bake na malha
+antes da decimação — envergadura 2x ao longo do eixo
+ombro->ponta e corda 1,45x, fator suave pelo peso de asa,
+corpo/patas/cabeça intactos (escala uniforme no osso do
+ombro foi testada e esparramava a asa fechada pelo chão).
+Planeio de ~1,8 m pra ~3,4 m de envergadura, batida no plano
+horizontal com arco angular mais raso (4°..36°) pra ponta
+não varrer o chão decolando, e tuck extra no Idle/Walk pra
+asona dobrada fechar atrás das costas sem arrastar (span
+fechado ~1,08 m, menor que o da asa antiga). Textura
+repintada por texel já nas proporções novas (veias/braço
+proporcionais, UV da asa remapeado), cartão do menu com
+câmera mais longe pro dragão. Prova antes/depois em
+`referencias/prova-asa-dragao-build57.png.b64`.
+
+**Build 56 — galinha e dragãozinho jogáveis (v1.23.0).** Os dois entram na escolha de personagens (cinco
+cartões 3D animados: pombo, corvo, gaivota, galinha,
+dragãozinho), jogáveis de verdade no mesmo trilho de
+física/save/tutorial das aves. Galinha: voo curto e esforçado
+(cruzeiro 11 m/s, empuxo fraco, cansa em ~5 s de batida,
+plana mal), anda rebolando, cisca e adora pipoca. Dragãozinho:
+quadrúpede no chão com as asas fechadas, voo forte (cruzeiro
+20 m/s) e planeio longo, come de tudo. Bots também aparecem
+de galinha/dragão. Correções do Luan no aparelho: a textura
+da build 55 tinha zero definição — refeita com pintura
+analítica por texel em tile 1024 (bordas duras, fileiras de
+penas/escamas, placas da barriga, veias da membrana,
+olho/crista/barbela/chifres nítidos, olho de calota 3D como
+nas aves); e a asa do dragão batia na vertical cruzando o
+corpo — clips de voo com o ângulo da asa remapeado no
+pipeline pra batida no plano horizontal (ponta sobe/desce,
+membrana deitada, planeio em V leve de ~1,8 m de
+envergadura). Provas em
+`referencias/prova-close-textura-build56.png.b64` e
+`referencias/prova-batida-dragao-build56.png.b64`.
+
+**Build 55 — textura contínua e rig AFK do dragão (correção da
+build 54, v1.23.0).** Pedido do Luan ao ver a
+build 54 no debug: galinha e dragão saem do atlas-paleta de cores
+chapadas por face ("triângulos pintados") e ganham textura
+contínua embutida no GLB — UV por charts de parte do corpo
+(corpo/cabeça/rabo/pernas/asas), campo de cor suave assado em
+1536×512 com os 3 tiles de variante (LOD 768×256), mipmaps e AO em
+`COLOR_0`, no mesmo esquema visual das aves. A asa do dragão batia
+no sentido errado e deixava um espinho pra cima; o Luan autorizou
+gastar o último rig grátis do afk.ai ("pode gastar"): tipo
+`dragon` sobre o GLB original do Hunyuan, 99 ossos e clips
+Idle/Walk/Fly Flap/Fly Glide/Take Off/Land embutidos no GLB
+decimado (pesos preservados; tuck extra da asa no Idle/Walk,
+grounding e rabo corrigidos medindo os clips). Idle/andar fecham
+as asas junto ao corpo como as aves, bater/planar abrem no
+sentido certo sem espinho, com crossfade entre clips no debug.
+Galinha mantém skin e animações por código. Seguem só no debug
+pra aprovação. Rig original em
+`referencias/afk/dragao-afk.glb.gz.b64`; folha antes/depois e
+poses em `referencias/preview-galinha-dragao.png.b64`.
+
+**Build 54 — galinha e dragão pelo Hunyuan3D (v1.23.0).** Com o login do Luan no Hugging Face, os
+dois GLBs saíram do Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem
+textura) e substituem os procedurais da build 52 pelo mesmo
+pipeline das aves (`tools/assets-pipeline/criaturas.py`): limpeza
+da malha crua, skin própria por pesos harmônicos (galinha 9 ossos
+como as aves; dragão quadrúpede 11 ossos), pose de repouso
+canônica (asinha dobrada no flanco; asa do dragão aberta na
+horizontal), decimação por cluster até ~2,8k tri + LODs ~1,1k,
+pintura por classe geométrica em atlas-paleta de cores chapadas
+(galinha branca de crista vermelha e bico laranja; dragão verde
+de barriga clara e asas de membrana) com 3 variantes cada e AO
+assado. Originais versionados em
+`referencias/{galinha,dragao}-hunyuan.glb.b64` (+ manifesto).
+Seguem **só no menu de debug** pra aprovação visual — ainda não
+são jogáveis. Folha de comparação nova com pombo/corvo/gaivota na
+mesma escala em `referencias/preview-galinha-dragao.png.b64`.
+
+**Build 53 — referências Hunyuan da galinha e do dragão (cota
+bloqueou a geração).** Luan pediu refazer as duas criaturas pelo
+Hunyuan3D, como pombo/corvo/gaivota. Referências 3/4 novas no mesmo
+estilo facetado das aves em `referencias/galinha-referencia.png.b64`
+e `referencias/dragao-referencia.png.b64` (manifesto atualizado).
+Tentativa de geração no Hunyuan3D-2.1 (Hugging Face, Gen Shape) em
+2026-12-27: **cota ZeroGPU estourada** — 90 s pedidos contra 70 s
+restantes na sessão anônima, liberação em ~22 h. Sem PRO: os modelos
+procedurais da build 52 ficam como estão até a cota liberar (ou
+gerar logado na conta gratuita); aí entram pelo mesmo pipeline
+(limpeza, ~2.850 tri, atlas-paleta, skin 9/11 ossos, LOD, debug).
+
+**Build 52 — criaturas novas no debug (minor: conteúdo novo).** Galinha bem rechonchuda de asinhas curtas (corpo
+ovo, crista/barbela vermelhas, rabo empinado; skin de 9 ossos como
+as aves) e dragãozinho quadrúpede de asas bem largas de membrana
+(chifrinhos, barriga clara, rabo com ponta de seta; skin própria
+de 11 ossos), gerados proceduralmente no pipeline do carro
+(`tools/assets-pipeline/criaturas.py`, atlas-paleta, AO assado,
+~2,4–2,8k tri + LODs) com 3 variantes de cor cada e animações por
+código (galinha: idle, andar, bater asinhas, ciscar; dragão: idle,
+andar quadrúpede, bater asas, planar). Entram **só no menu de
+debug** pra aprovação visual — ainda não são jogáveis. Folha de
+comparação com pombo/corvo/gaivota na mesma escala em
+`referencias/preview-galinha-dragao.png.b64`.
+
 ## [1.22.0] - 2026-12-27
 
 **Build 56 — resumo de fim de voo.** Ao sair do voo pelo botão
@@ -125,6 +272,7 @@ build 50 é a `v1.17.0`.
 | 54 | minor | v1.20.0 | Progresso por cidade no menu, na PR #17 |
 | 55 | minor | v1.21.0 | Confirmação ao importar e apagar save, na PR #18 |
 | 56 | minor | v1.22.0 | Resumo de fim de voo no menu |
+| 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -201,7 +349,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.22.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.23.0
 [1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0
 [1.21.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.21.0
 [1.20.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.20.0

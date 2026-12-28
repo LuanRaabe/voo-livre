@@ -171,7 +171,8 @@ let zzzAt = 0, rippleAt = 0;
 // Segurar Espaço/Asa durante o pouso não decola sozinho no toque:
 // precisa soltar e apertar de novo (E/botão de pouso são diretos).
 let flapTakeoffArmed = true;
-const BIRD_RADIUS = 0.34; // corpo do pássaro na escala nova
+// Raio do corpo por espécie (build 56: dragão maior, galinha menor).
+const birdRadius = () => species.bodyRadius;
 let dynamicHitAt = 0;
 // Build 49: cena de entrada + tutorial só na primeira entrada da
 // sessão; ciscar com timer/cooldown próprios.
@@ -529,7 +530,9 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   hasFlownOnce = true;
   if (firstEntry) {
     intro.active = true; intro.t = 0;
-    flight.speed = 30;
+    // Cena de entrada na velocidade do personagem (galinha não
+    // chega a 30 m/s nem na cena).
+    flight.speed = Math.max(17, Math.min(30, species.cruise * 1.6));
     hud.setVisible(false); touch.setVisible(false);
     minimapEl.style.display = 'none';
     $('intro-skip').style.display = 'block';
@@ -768,7 +771,7 @@ function update(dt: number) {
       if (takeoff.phase === 'crouch') {
         // Agachando: não anda, só vira devagar. Se o chão sumir
         // (borda), vira resgate em queda em vez de pulo do nada.
-        mode = stepGround(flight, mode, input.turn * 0.3, 0, groundSurface, dt);
+        mode = stepGround(flight, mode, input.turn * 0.3, 0, groundSurface, dt, species.walkSpeed);
         if (mode === 'falling') { startTakeoff(takeoff, false); mode = 'flying'; sound.flap(); }
       } else {
         // Passinhos de ajuste: sobrou velocidade do toque, ele anda
@@ -783,8 +786,8 @@ function update(dt: number) {
         }
         // Ciscando ele fica no lugar bicando o chão (build 49).
         mode = peckT >= 0
-          ? stepGround(flight, mode, 0, 0, groundSurface, dt)
-          : stepGround(flight, mode, input.turn, input.walk, groundSurface, dt);
+          ? stepGround(flight, mode, 0, 0, groundSurface, dt, species.walkSpeed)
+          : stepGround(flight, mode, input.turn, input.walk, groundSurface, dt, species.walkSpeed);
         if (was === 'falling' && mode === 'landed') {
           sound.thud();
           settleDuration = 0.36; settleRemaining = settleDuration; settleSpeed = 2.5;
@@ -799,14 +802,14 @@ function update(dt: number) {
       hunger.update(dt, false, species.staminaDrain);
       // Mundo miúdo no chão: tronco empurra na queda (copa não, build 49);
       // pedestre se assusta e carro freia ao encostar andando.
-      if (mode === 'falling') collision.resolve(flight, BIRD_RADIUS);
+      if (mode === 'falling') collision.resolve(flight, birdRadius());
       if (peds) for (const b of peds.bodies(simTime)) {
-        if (resolveCircleBody(flight, b, BIRD_RADIUS, dt).hit) {
+        if (resolveCircleBody(flight, b, birdRadius(), dt).hit) {
           b.scare(flight.x, flight.z); settleSpeed = 0;
         }
       }
       if (cars) for (const b of cars.bodies(simTime)) {
-        if (resolveAabbBody(flight, b, BIRD_RADIUS, dt).hit) {
+        if (resolveAabbBody(flight, b, birdRadius(), dt).hit) {
           b.brake(); settleSpeed = 0;
           if (simTime > dynamicHitAt) { sound.thud(); dynamicHitAt = simTime + 0.45; }
         }
@@ -907,7 +910,7 @@ function update(dt: number) {
     // fora, nunca snap pra cima.
     const speedBeforeHit = flight.speed;
     const { contact, surface: s2, hit: wallHit, hitNormal } =
-      collision.resolveFlightSurface(flight, prevY, BIRD_RADIUS);
+      collision.resolveFlightSurface(flight, prevY, birdRadius());
     if (wallHit) {
       // Bonk (build 15): bateu mesmo assim (sem susto prévio ou
       // pousando) — reação proporcional ao impacto, penas, shake
@@ -972,7 +975,7 @@ function update(dt: number) {
           saveCurrentBest(); // pousou no carro: grava o recorde
           break;
         }
-        const hit = resolveAabbBody(flight, b, BIRD_RADIUS, dt);
+        const hit = resolveAabbBody(flight, b, birdRadius(), dt);
         if (hit.hit) {
           flight.speed *= 0.7; b.brake();
           if (simTime > dynamicHitAt) { sound.thud(); dynamicHitAt = simTime + 0.45; }
@@ -980,7 +983,7 @@ function update(dt: number) {
       }
       if (mode === 'flying' || mode === 'landing') {
         if (peds) for (const b of peds.bodies(simTime)) {
-          const hit = resolveCircleBody(flight, b, BIRD_RADIUS, dt);
+          const hit = resolveCircleBody(flight, b, birdRadius(), dt);
           if (hit.hit) {
             flight.speed *= 0.82; b.scare(flight.x, flight.z);
             if (simTime > dynamicHitAt) { sound.thud(); dynamicHitAt = simTime + 0.45; }

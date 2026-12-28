@@ -148,15 +148,18 @@ def top4_weights(full):
 
 
 def symmetrize_pigeon(verts, colors, weights, bones, tolerance=0.08):
-    """Espelha pares próximos de vértices em ambos os lados do pombo.
+    """Espelha pares do rig e corrige pesos da bochecha direita.
 
-    O Hunyuan deixa diferenças de forma, pintura e skin. Pares próximos
-    são alinhados pela média; vértices restantes podem casar entre grupos
-    do rig, com o peso espelhado para manter a deformação simétrica.
+    O Hunyuan deixa diferenças de forma, pintura e skin. Manter o grupo
+    dominante evita transferir pesos de asa para a cabeça ou o corpo.
+    Na bochecha direita, o grupo asa interna é um erro de origem; o par
+    espelhado da cabeça fornece os pesos corretos.
     """
     verts = verts.copy()
+    original_verts = verts.copy()
     colors = colors.astype(float, copy=True)
     weights = weights.copy()
+    paired = np.zeros(len(verts), dtype=bool)
     dominant = weights.argmax(axis=1)
     bone_index = {name: i for i, name in enumerate(bones)}
     mirror_bone = np.arange(len(bones))
@@ -171,9 +174,8 @@ def symmetrize_pigeon(verts, colors, weights, bones, tolerance=0.08):
             mirror_bone[bone_index[left]] = bone_index[right]
 
     pairs = 0
-    paired = np.zeros(len(verts), dtype=bool)
 
-    def align_pair(right_id, left_id):
+    def align_pair(right_id, left_id, head_weights=None):
         nonlocal pairs
         midpoint = (verts[right_id] +
                     verts[left_id] * np.array([-1.0, 1.0, 1.0])) * 0.5
@@ -184,21 +186,56 @@ def symmetrize_pigeon(verts, colors, weights, bones, tolerance=0.08):
         colors[right_id] = color
         colors[left_id] = color
 
-        right_weights = weights[right_id].copy()
-        mirrored_weights = weights[left_id, mirror_bone]
-        average_weights = (right_weights + mirrored_weights) * 0.5
-        weights[right_id] = average_weights
-        weights[left_id] = average_weights[mirror_bone]
+        if head_weights is None:
+            right_weights = weights[right_id].copy()
+            mirrored_weights = weights[left_id, mirror_bone]
+            average_weights = (right_weights + mirrored_weights) * 0.5
+            weights[right_id] = average_weights
+            weights[left_id] = average_weights[mirror_bone]
+        else:
+            weights[right_id] = head_weights
+            weights[left_id] = head_weights[mirror_bone]
         paired[[right_id, left_id]] = True
         pairs += 1
+
+    right_name, left_name = 'wingRInner', 'head'
+    if right_name in bone_index and left_name in bone_index:
+        right_ids = np.flatnonzero(
+            (dominant == bone_index[right_name])
+            & (original_verts[:, 0] > 0.02))
+        left_ids = np.flatnonzero(
+            (dominant == bone_index[left_name])
+            & (original_verts[:, 0] < -0.02))
+        if len(right_ids) and len(left_ids):
+            mirrored_left = (original_verts[left_ids]
+                             * np.array([-1.0, 1.0, 1.0]))
+            delta = (original_verts[right_ids, None, :]
+                     - mirrored_left[None, :, :])
+            distance_sq = np.sum(delta * delta, axis=2)
+            right_match = distance_sq.argmin(axis=1)
+            left_match = distance_sq.argmin(axis=0)
+            for right_pos, left_pos in enumerate(right_match):
+                if (left_match[left_pos] != right_pos
+                        or distance_sq[right_pos, left_pos] > tolerance ** 2):
+                    continue
+                right_id, left_id = right_ids[right_pos], left_ids[left_pos]
+                head_weights = weights[left_id, mirror_bone].copy()
+                for wing in ('wingRInner', 'wingROuter',
+                             'wingLInner', 'wingLOuter'):
+                    if wing in bone_index:
+                        head_weights[bone_index[wing]] = 0
+                head_weights /= head_weights.sum()
+                align_pair(right_id, left_id, head_weights)
 
     for right_name, left_name in bone_pairs:
         if right_name not in bone_index or left_name not in bone_index:
             continue
         right_ids = np.flatnonzero(
-            (dominant == bone_index[right_name]) & (verts[:, 0] > 0.02))
+            (~paired) & (dominant == bone_index[right_name])
+            & (verts[:, 0] > 0.02))
         left_ids = np.flatnonzero(
-            (dominant == bone_index[left_name]) & (verts[:, 0] < -0.02))
+            (~paired) & (dominant == bone_index[left_name])
+            & (verts[:, 0] < -0.02))
         if not len(right_ids) or not len(left_ids):
             continue
 
@@ -213,26 +250,6 @@ def symmetrize_pigeon(verts, colors, weights, bones, tolerance=0.08):
                 continue
             right_id, left_id = right_ids[right_pos], left_ids[left_pos]
             align_pair(right_id, left_id)
-
-    right_ids = np.flatnonzero((~paired) & (verts[:, 0] > 0.02))
-    left_ids = np.flatnonzero((~paired) & (verts[:, 0] < -0.02))
-    if len(right_ids) and len(left_ids):
-        mirrored_left = verts[left_ids] * np.array([-1.0, 1.0, 1.0])
-        delta = verts[right_ids, None, :] - mirrored_left[None, :, :]
-        distance_sq = np.sum(delta * delta, axis=2)
-        right_pos, left_pos = np.where(distance_sq <= tolerance ** 2)
-        if len(right_pos):
-            mirrored_weights = weights[left_ids[left_pos]][:, mirror_bone]
-            weight_delta = weights[right_ids[right_pos]] - mirrored_weights
-            weight_distance_sq = np.sum(weight_delta * weight_delta, axis=1)
-            order = np.lexsort((weight_distance_sq,
-                                distance_sq[right_pos, left_pos]))
-            for candidate in order:
-                right_id = right_ids[right_pos[candidate]]
-                left_id = left_ids[left_pos[candidate]]
-                if paired[right_id] or paired[left_id]:
-                    continue
-                align_pair(right_id, left_id)
     return verts, colors, weights, pairs
 
 

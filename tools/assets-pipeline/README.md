@@ -59,8 +59,11 @@ O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
 - `organic.py` — aves e pedestre por decimação controlada
   (cluster de vértices com média de atributos) dos originais
   aprovados, preservando pesos de skin, clips do AFK e a pisada
-  corrigida da build 25; no pombo, pares próximos de vértices dos dois
-  lados são espelhados em posição, cor e pesos de skin. Entradas
+  corrigida da build 25; no pombo, pares próximos do mesmo grupo do rig
+  são espelhados em posição, cor e pesos de skin. Vértices da bochecha
+  direita rotulados como asa usam os pesos do par espelhado da cabeça,
+  sem influência dos ossos da asa.
+  Entradas
   versionadas em
   `referencias/bird-*.json.gz.b64` e `referencias/ped.json.gz.b64`
   (exportadas dos dados embutidos da build 29 antes da remoção).

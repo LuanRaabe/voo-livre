@@ -13,10 +13,10 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 ## [Não publicado]
 
 **Build 71 — modelo simétrico do pombo (patch).** O pipeline agora
-alinha vértices próximos dos dois lados do corpo e espelha suas cores e
-pesos de skin. Isso reduz as diferenças da malha original que deixavam
-o modelo assimétrico e faziam partes do corpo deformarem de forma
-diferente durante as animações.
+alinha vértices próximos do mesmo grupo do rig nos dois lados e espelha
+suas cores e pesos de skin sem misturar grupos. Na bochecha direita,
+remove a influência dos ossos da asa e usa os pesos da cabeça espelhada,
+evitando que ela seja puxada pela animação da asa.
 
 ## [1.30.0] - 2026-12-28
 

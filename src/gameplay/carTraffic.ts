@@ -7,7 +7,7 @@
 import { CONFIG } from '../config';
 import { StreetNetwork, Crosswalk, cellLeft, cellTop, worldToCell } from '../world/street';
 
-const CS = CONFIG.cellSize, N = CONFIG.cityCells;
+const CS = CONFIG.cellSize; const N = () => CONFIG.cityCells;
 export const CAR_LENGTH = 4.3;
 export const CAR_WIDTH = 1.9;
 export const CAR_HEIGHT = 1.55;
@@ -63,8 +63,8 @@ const TURN_R = 3.0;                    // raio do arco da virada (m)
 const TURN_T = TURN_R;                 // começa/termina R antes/depois do cruzamento das faixas
 export const TURN_DUR = 1.12;          // duração da virada (s), ~ TURN_SPEED no arco
 
-const cellIndex = (c: number) => Math.floor(c / CS + N / 2);
-const cellCenter = (i: number) => (i - N / 2 + 0.5) * CS;
+const cellIndex = (c: number) => Math.floor(c / CS + N() / 2);
+const cellCenter = (i: number) => (i - N() / 2 + 0.5) * CS;
 const headingFor = (axis: CarAxis, dir: number) =>
   axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
 
@@ -128,7 +128,7 @@ export function laneLateralFor(grid: RoadGrid, x: number, z: number, axis: CarAx
     ? 'VX'.includes(grid.cellAt(cellCenter(i), z))
     : 'VX'.includes(grid.cellAt(x, cellCenter(i)));
   while (lo > 0 && isRoad(lo - 1)) lo--;
-  while (hi < N - 1 && isRoad(hi + 1)) hi++;
+  while (hi < N() - 1 && isRoad(hi + 1)) hi++;
   if (hi - lo >= 3) { // avenida: faixa externa da pista da mão direita
     if (axis === 'z') return dir > 0 ? cellCenter(lo) : cellCenter(hi);
     return dir > 0 ? cellCenter(hi) : cellCenter(lo);
@@ -360,14 +360,19 @@ function crossingZoneAhead(grid: RoadGrid, c: CarState): CrossingZone | null {
   const lateral = c.axis === 'z' ? c.x : c.z;
   const longitudinal = c.axis === 'z' ? c.z : c.x;
   let best: CrossingZone | null = null;
-  for (const cw of grid.street.crosswalks) {
+  // Build 60: só zebras do entorno (índice espacial), com teto de
+  // 160 m à frente. Zona mais longe que isso nunca freia
+  // (rampToStop satura em ~9 m) e ceder pra ela também não muda
+  // a escala — devolver null dá o mesmo resultado sem varrer as
+  // ~25 mil zebras do mapa de 9,2 km a cada carro, a cada passo.
+  for (const cw of grid.street.crosswalksNear(c.x, c.z, 192)) {
     if (cw.roadAxis !== c.axis || !cw.stopLines.some(l => l.dir === c.dir)) continue;
     const latMin = c.axis === 'z' ? cw.rect.minX : cw.rect.minZ;
     const latMax = c.axis === 'z' ? cw.rect.maxX : cw.rect.maxZ;
     if (lateral < latMin - 0.6 || lateral > latMax + 0.6) continue;
     const stopCoord = crosswalkStopCoord(cw, c.axis, c.dir);
     const dStop = (stopCoord - longitudinal) * c.dir;
-    if (dStop < -(CAR_LENGTH + XLINE_GAP + 1.5)) continue; // já passou
+    if (dStop < -(CAR_LENGTH + XLINE_GAP + 1.5) || dStop > 160) continue; // já passou / longe demais pra importar
     if (best && dStop >= best.dStop) continue;
     const nearEdge = c.axis === 'z'
       ? (c.dir > 0 ? cw.rect.minZ : cw.rect.maxZ)
@@ -462,7 +467,11 @@ export function crosswalkBrakeScale(grid: RoadGrid, c: CarState,
   // cruzamento): é nela que ele para, mesmo que o pedestre esteja
   // na zebra do outro lado do cruzamento. Assim não para no meio.
   let firstDist = Infinity;
-  for (const cw of grid.street.crosswalks) {
+  // Build 60: entorno apenas (índice espacial). Zebra a mais de
+  // 80 m não freia (rampToStop satura em ~9 m); sem zebra no
+  // entorno, firstDist infinito devolve 1, igual ao cálculo
+  // varrendo o mapa inteiro.
+  for (const cw of grid.street.crosswalksNear(c.x, c.z, 80)) {
     if (cw.roadAxis !== c.axis || !across(cw.rect)) continue;
     const d = distTo(cw);
     if (d < -CAR_LENGTH) continue; // já passou da zebra

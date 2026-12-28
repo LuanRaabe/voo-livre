@@ -180,7 +180,9 @@ export class ModelViewer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xe9eff3);
     this.camera = new THREE.PerspectiveCamera(46, 1, 0.05, 400);
-    const hemi = new THREE.HemisphereLight(0xd8f0ff, 0xa08a68, 1.0);
+    // Mesma luz do jogo (build 61: céu/fill menos azulados pra
+    // fachada na sombra não ler cinza-azulada).
+    const hemi = new THREE.HemisphereLight(0xe8f2f7, 0xb59a72, 1.0);
     this.scene.add(hemi);
     this.sun = new THREE.DirectionalLight(0xfff3d6, 2.6);
     this.sun.castShadow = true;
@@ -188,7 +190,7 @@ export class ModelViewer {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun); this.scene.add(this.sun.target);
-    const fill = new THREE.DirectionalLight(0xbfe0f5, 0.55);
+    const fill = new THREE.DirectionalLight(0xd6e6ee, 0.55);
     fill.position.set(-4, 3, -5);
     this.scene.add(fill);
     this.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48),

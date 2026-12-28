@@ -2,6 +2,7 @@
 // pássaro, com arrastar pra mover, roda/pinça/botões pra zoom e seta
 // indicando o rumo. O jogo pausa enquanto o mapa está aberto.
 import type { CityManifest } from '../world/cityTypes';
+import { isStoryReservedKind } from '../core/modes';
 import {
   baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject,
   MAP_ZOOM_MIN, MAP_ZOOM_MAX, type MapFood, type MapPlayer,
@@ -189,13 +190,20 @@ export class MapView {
     for (const poi of manifest.pois) {
       const x = toX(poi.x), y = toY(poi.z);
       if (x < -40 || x > this.w + 40 || y < -40 || y > this.h + 40) continue;
-      g.beginPath(); g.arc(x, y, 4.5, 0, Math.PI * 2);
-      g.fillStyle = '#e63946'; g.fill();
-      g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
-      if (showLabels) {
+      // Lugares reservados da História (build 59): dourados,
+      // maiores e com nome mesmo com a cidade inteira na tela —
+      // no mapa de 9,2 km os outros rótulos só aparecem no zoom.
+      const reserved = isStoryReservedKind(poi.kind);
+      g.beginPath(); g.arc(x, y, reserved ? 7 : 4.5, 0, Math.PI * 2);
+      g.fillStyle = reserved ? '#ffd23f' : '#e63946'; g.fill();
+      g.lineWidth = 2; g.strokeStyle = reserved ? '#173042' : '#fff'; g.stroke();
+      if (showLabels || reserved) {
+        // Reservado rotula um pouco acima pra não colidir com o
+        // nome do lugar comum vizinho (Mercadão × missões dele).
+        const ly = reserved ? y - 11 : y;
         g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)';
-        g.strokeText(poi.name, x + 8, y);
-        g.fillStyle = '#173042'; g.fillText(poi.name, x + 8, y);
+        g.strokeText(poi.name, x + 10, ly);
+        g.fillStyle = '#173042'; g.fillText(poi.name, x + 10, ly);
       }
     }
 

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { generateCity, PATTERNS } from '../src/world/generator';
 import { cityDataFor, ensureGeneratedCity, generatedCache, parseCityKey } from '../src/world/cityLoader';
-import { exportSaveJson, importSaveJson } from '../src/core/save';
+import { importSaveJson } from '../src/core/save';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const GEN_SEED = 'brisa-42';
@@ -45,7 +45,7 @@ describe('regerar cidade gerada pela seed (build 52)', () => {
 
   test('cidade restaurada usa os chunks gerados, não o JSON oficial', async () => {
     const manifest = ensureGeneratedCity('centro', 'asa-31')!;
-    const sel = { birdId: 'pombo', patternId: 'centro', seed: 'asa-31', generated: true };
+    const sel = { mode: 'livre' as const, birdId: 'pombo', patternId: 'centro', seed: 'asa-31', generated: true };
     const data = cityDataFor(sel, manifest);
     expect(data.source).toBe('gerada');
     const chunk = await data.loadChunk(0, 0);
@@ -61,11 +61,12 @@ describe('regerar cidade gerada pela seed (build 52)', () => {
 
 describe('ida e volta pelo save (build 52)', () => {
   test('save com seed gerada mantém a chave e restaura a cidade certa', () => {
-    const raw = exportSaveJson({
+    // JSON v1 antigo (builds 51–58) migra pro compartimento Livre.
+    const raw = JSON.stringify({
       version: 1, birdId: 'pombo', cityKey: 'orla:' + GEN_SEED, progress: {},
     });
     const data = importSaveJson(raw)!;
-    const city = parseCityKey(data.cityKey)!;
+    const city = parseCityKey(data.livre.cityKey)!;
     expect(city).toEqual({ patternId: 'orla', seed: GEN_SEED, generated: true });
     expect(ensureGeneratedCity(city.patternId, city.seed)!.seed).toBe(GEN_SEED);
   });
@@ -74,7 +75,7 @@ describe('ida e volta pelo save (build 52)', () => {
     const data = importSaveJson(JSON.stringify({
       version: 1, birdId: 'gaivota', cityKey: 'centro:' + PATTERNS.centro.officialSeed, progress: {},
     }))!;
-    expect(parseCityKey(data.cityKey)).toEqual({
+    expect(parseCityKey(data.livre.cityKey)).toEqual({
       patternId: 'centro', seed: PATTERNS.centro.officialSeed, generated: false,
     });
   });
@@ -88,25 +89,25 @@ describe('ligação no menu e no main (build 52)', () => {
     expect(menu).toContain('seed !== PATTERNS[initial.patternId].officialSeed');
     expect(menu).toContain('onRestoreCity');
     expect(menu).not.toContain('O menu só restaura o padrão');
-    expect(menu).toContain('parseCityKey(data.cityKey)');
+    expect(menu).toContain('parseCityKey(data.livre.cityKey)');
   });
 
   test('main regenera a cidade gerada salva ao abrir e ao importar', () => {
     const main = src('src/main.ts');
-    expect(main).toContain('parseCityKey(save.data.cityKey)');
+    expect(main).toContain('parseCityKey(save.data.livre.cityKey)');
     expect(main).toContain('seed: savedCity?.seed');
     expect(main).toContain('ensureGeneratedCity');
     expect(main).toContain('menu.setManifest(savedCity.patternId, m)');
-    expect(main).toContain('seed === PATTERNS[patternId].officialSeed');
+    expect(main).toContain('seed === ALL_PATTERNS[patternId].officialSeed');
     const loader = src('src/world/cityLoader.ts');
     expect(loader).toContain('export function parseCityKey');
     expect(loader).toContain('export function ensureGeneratedCity');
   });
 
-  test('build 52 entra no build 64 e versão 1.28.0 no package e no version', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 64');
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.28.0'");
-    expect(JSON.parse(src('package.json')).version).toBe('1.28.0');
+  test('build 52 entra no build 63 e versão 1.27.0 no package e no version', () => {
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 67');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.29.0'");
+    expect(JSON.parse(src('package.json')).version).toBe('1.29.0');
     expect(src('CHANGELOG.md')).toContain('## [1.22.0]');
     expect(src('CHANGELOG.md')).toContain('| 52 | minor | v1.19.0 | Reabrir cidade gerada salva');
   });

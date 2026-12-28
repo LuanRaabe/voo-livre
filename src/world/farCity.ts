@@ -7,8 +7,9 @@
 // Build 45: a silhueta monta incremental, chunk a chunk conforme a
 // pré-leitura avança (sem esperar os 144), e esconder/restaurar um
 // chunk sobe pra GPU só o trecho de matrizes dele (updateRange).
-import { CONFIG, WORLD_SIZE } from '../config';
+import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
+import { paintCellGrid } from './minimap';
 
 // Cores do chão distante (sem textura de célula, só a mancha do tipo de
 // quadra): cinzas neutros, sem verde de grama nem areia berrante, pra
@@ -75,19 +76,17 @@ export class FarCity {
     this.dispose();
     this.fogHex = manifest.fog;
     const N = manifest.size;
-    const c = document.createElement('canvas'); c.width = c.height = N;
-    const g = c.getContext('2d')!;
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      g.fillStyle = FAR_GROUND_COLORS[manifest.cells[z * N + x]] || '#90979c';
-      g.fillRect(x, z, 1, 1);
-    }
+    const c = document.createElement('canvas');
+    // Teto de 1.152 px (build 60): o chão distante é massa cinza
+    // dentro da névoa; textura cheia de 2.304 px só gastaria GPU.
+    paintCellGrid(c, manifest, FAR_GROUND_COLORS, '#90979c', 1152);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
+      new THREE.PlaneGeometry(N * CONFIG.cellSize, N * CONFIG.cellSize),
       new THREE.MeshBasicMaterial({ map: tex, fog: true }));
     plane.rotation.x = -Math.PI / 2;
     plane.position.set(0, -0.08, 0);
@@ -117,6 +116,33 @@ export class FarCity {
     this.writeChunk(this.mesh, key, this.built.has(key), new THREE.Object3D());
     this.mesh.count = this.count;
     this.markRange(start, list.length);
+  }
+
+  // Remove as caixas dos chunks despejados do cache de
+  // pré-leitura (build 60) e compacta o buffer de instâncias:
+  // a silhueta acompanha a janela ao redor do jogador, não o
+  // caminho percorrido nos 9,2 km. Chunk removido que voltar
+  // entra de novo via addChunk (onChunkData dispara na releitura).
+  removeChunks(list: [number, number][]): void {
+    let removed = false;
+    for (const [cx, cz] of list) {
+      const key = cx + ',' + cz;
+      if (this.boxes.delete(key)) { this.range.delete(key); removed = true; }
+    }
+    if (!removed || !this.mesh) return;
+    // Compactação: reescreve as matrizes dos chunks restantes em
+    // sequência (são no máximo os da janela, ~289 chunks) e
+    // sobe o buffer inteiro uma vez — despejo acontece ao cruzar
+    // fronteira de chunk, não por frame.
+    const d = new THREE.Object3D();
+    this.count = 0;
+    for (const key of this.boxes.keys()) {
+      this.range.set(key, this.count);
+      this.writeChunk(this.mesh, key, this.built.has(key), d);
+      this.count += this.boxes.get(key)!.length;
+    }
+    this.mesh.count = this.count;
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 
   // Monta a silhueta inteira de uma vez (compat: testes e qualquer

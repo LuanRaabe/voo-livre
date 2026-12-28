@@ -48,3 +48,26 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
 export function createPigeon(sp: Species, opts: BirdModelOptions = {}): BirdModel {
   return createGeneratedBird(sp, PIGEON_CONFIG, opts);
 }
+
+// Pombo construído por peças (build 72, tools/assets-pipeline/
+// pombo.py) — SÓ no debug, pra comparar com o atual lado a lado
+// antes de qualquer troca no jogo. Mesmo referencial de malha,
+// mesmos pivôs e mesmo rig de 9 ossos do pombo atual, então a
+// animação é a mesma sem ajuste; a cabeça já nasce reta e
+// simétrica (nada de endireitar referência virada) e os olhos
+// são equidistantes do bico, na mesma altura, embutidos na
+// calota da cabeça construída.
+export const PIGEON_NEW_CONFIG: GeneratedBirdConfig = {
+  ...PIGEON_CONFIG,
+  kind: 'pombo-construido', asset: 'pombo-novo',
+  eyePlacements: [[0.15, 0.24, 0.28], [-0.15, 0.24, 0.28]],
+  headStraighten: 0, headBaseX: 0, headRoll: 0, headAxisX: 0,
+  eyes: [
+    { center: [0.15, 0.47, 0.74], dir: [0.52, 0.22, 0.83] },
+    { center: [-0.15, 0.47, 0.74], dir: [-0.52, 0.22, 0.83] },
+  ],
+};
+
+export function createPigeonNovo(sp: Species, opts: BirdModelOptions = {}): BirdModel {
+  return createGeneratedBird(sp, PIGEON_NEW_CONFIG, opts);
+}

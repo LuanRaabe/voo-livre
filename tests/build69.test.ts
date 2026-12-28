@@ -35,8 +35,9 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('cada grupo tem os modelos certos, na ordem certa', () => {
     expect(idsIn('Personagens')).toEqual([
-      'ave-pombo', 'ave-corvo', 'ave-gaivota', 'galinha',
-      'dragao', 'pedestre', 'olhos',
+      // ave-pombo-novo entra na build 72, ao lado do pombo.
+      'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+      'galinha', 'dragao', 'pedestre', 'olhos',
     ]);
     expect(idsIn('História')).toEqual([
       'correio', 'carta', 'dona-cida', 'neto',
@@ -58,7 +59,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
       'palmeira-lod',
     ]);
     // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(43);
+    expect(DEBUG_MODELS.length).toBe(44);
   });
 
   test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
@@ -109,15 +110,15 @@ describe('catálogo do debug por assunto (build 69)', () => {
     expect(viewer).toContain('m.stageScale');
   });
 
-  test('versão build 69 / v1.30.3', () => {
+  test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.30.3'");
-    expect(version).toContain('BUILD_NUMBER = 71');
-    expect(JSON.parse(src('package.json')).version).toBe('1.30.3');
+    expect(version).toContain("VERSION = '1.30.4'");
+    expect(version).toContain('BUILD_NUMBER = 72');
+    expect(JSON.parse(src('package.json')).version).toBe('1.30.4');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.30.3] - 2026-12-28');
+    expect(changelog).toContain('## [1.30.4] - 2026-12-28');
     expect(changelog).toContain('Build 69');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.3...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.4...HEAD');
   });
 });

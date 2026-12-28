@@ -89,13 +89,13 @@ describe('código dos bots (build 61)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.30.3'");
-    expect(version).toContain('BUILD_NUMBER = 71');
-    expect(JSON.parse(src('package.json')).version).toBe('1.30.3');
+    expect(version).toContain("VERSION = '1.30.4'");
+    expect(version).toContain('BUILD_NUMBER = 72');
+    expect(JSON.parse(src('package.json')).version).toBe('1.30.4');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.25.1] - 2026-12-28');
     expect(changelog).toContain('| 61 | patch | v1.25.1 | Bots determinísticos pela seed');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.3...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.4...HEAD');
     expect(changelog).toContain('[1.25.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.1');
   });
 });

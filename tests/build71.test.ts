@@ -78,15 +78,15 @@ describe('correio construído por peças (build 71)', () => {
     expect(m!.origin).toContain('peças retas');
   });
 
-  test('versão build 71 / v1.30.3', () => {
+  test('versão build 71 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.30.3'");
-    expect(version).toContain('BUILD_NUMBER = 71');
-    expect(JSON.parse(src('package.json')).version).toBe('1.30.3');
+    expect(version).toContain("VERSION = '1.30.4'");
+    expect(version).toContain('BUILD_NUMBER = 72');
+    expect(JSON.parse(src('package.json')).version).toBe('1.30.4');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.30.3] - 2026-12-28');
+    expect(changelog).toContain('## [1.30.4] - 2026-12-28');
     expect(changelog).toContain('Build 71');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.3...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.4...HEAD');
   });
 });

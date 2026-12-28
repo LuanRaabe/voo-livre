@@ -12,6 +12,31 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.30.4] - 2026-12-28
+
+**Build 72 — pombo bonitinho construído por peças, só no debug
+(patch).** Depois do correio (build 71), o pombo ganha o mesmo
+tratamento: montado por código em peças de superfície lisa e
+controlada — corpo e cabeça em loft de anéis elípticos com
+normal suave, faixa iridescente do pescoço em anéis chapados
+(verde/teal/roxo), asas em painel sólido com as duas barras
+escuras e primárias em leque, rabo em leque de penas, bico
+rosado com cere branca e pés vermelhos — UV pontual no atlas
+de paleta 256², AO assado em `COLOR_0`, 1 material e 1 draw
+call (2.964 tri, dentro do orçamento de 3.500; 116 KB). Rig
+próprio de 9 ossos com os mesmos nomes/pivôs e o mesmo
+referencial de malha do pombo atual, então as animações de
+sempre (bater asas sem parar com o botão segurado, fechar no
+chão, andar, ciscar, dormir) rodam sem ajuste; a cabeça já
+nasce reta e os olhos são simétricos, sem endireitar
+referência virada. **Só no menu de debug** ("Pombo novo
+(construído)", logo depois do Pombo, com as mesmas animações
+inspecionáveis) pra comparar lado a lado — o jogo segue com o
+pombo do Hunyuan até aprovação. Pipeline em
+`tools/assets-pipeline/pombo.py`; prova atual × novo em
+`referencias/preview-pombo-construido.png.b64`
+(`tools/assets-pipeline/preview_pombo.py`).
+
 ## [1.30.3] - 2026-12-28
 
 **Build 71 — correio dos pombos construído por peças, como os
@@ -598,7 +623,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.3...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.4...HEAD
+[1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3
 [1.30.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.2
 [1.30.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.1

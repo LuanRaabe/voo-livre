@@ -352,7 +352,11 @@ export class ModelViewer {
     switch (m.kind) {
       case 'bird': {
         const sp = speciesById(m.sourceId);
-        this.bird = createBirdModel(sp, { lod: !!m.lod });
+        this.bird = createBirdModel(sp, {
+          lod: !!m.lod,
+          // Build 72: pombo construído, só aqui no debug.
+          pomboNovo: m.assetId === 'pombo-novo',
+        });
         this.obj = this.bird.group;
         this.driver = new BirdAnimationDriver(sp, this.animationId);
         break;
@@ -760,6 +764,9 @@ export class ModelViewer {
     this.applyAnimation(1 / 60);
   }
   private selectVariant(id: string) {
+    // Pombo novo (build 72) não tem variante de espécie: o chip
+    // dele é só o rótulo, clicar não sai da tela de comparação.
+    if (this.model.assetId === 'pombo-novo') return;
     if (this.model.kind === 'bird') {
       // Variante da ave = trocar de espécie sem sair da tela,
       // preservando modelo cheio vs LOD.

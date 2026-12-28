@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–71
+// VERSION é o SemVer derivado da contabilidade das builds 1–72
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -43,7 +43,12 @@
 // azuis, faixa de buraquinhos) no atlas de paleta + AO — sai
 // a superfície ondulada de massinha do GLB Hunyuan, que fica
 // só em referencias/.
-export const VERSION = '1.30.3';
-export const BUILD_NUMBER = 71;
+// A build 72 (v1.30.4, patch) regera o pombo bonitinho do
+// mesmo jeito construído (loft liso por peças, atlas de paleta,
+// rig próprio de 9 ossos nos mesmos pivôs) — SÓ no menu de
+// debug, pra comparar com o pombo atual lado a lado; o jogo
+// segue com o modelo do Hunyuan até aprovação.
+export const VERSION = '1.30.4';
+export const BUILD_NUMBER = 72;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -111,6 +111,33 @@ const birdModels: DebugModel[] = SPECIES
   ];
 });
 
+// Build 72: pombo construído por peças (mesmo jeito limpo do
+// correio/prédios), SÓ no debug pra comparar com o atual lado a
+// lado — o jogo segue com o pombo do Hunyuan até aprovação.
+// Mesmas animações do pombo (rig de 9 ossos nos mesmos pivôs).
+const pigeonNewModel: DebugModel = {
+  id: 'ave-pombo-novo',
+  name: 'Pombo novo (construído)',
+  group: 'Personagens',
+  origin: 'Construído por peças como o correio/prédios: loft ' +
+    'liso + atlas de paleta e AO assado (build 72), rig próprio ' +
+    'de 9 ossos nos mesmos pivôs do pombo atual',
+  kind: 'bird',
+  sourceId: 'pombo',
+  assetId: 'pombo-novo',
+  note: 'Candidato a substituir o pombo atual: corpo fofo de ' +
+    'superfície lisa controlada (sem a ondulação de massinha ' +
+    'do Hunyuan), faixa iridescente verde/roxa, barras escuras ' +
+    'nas asas, cabeça reta e olhos simétricos. Mesmas ' +
+    'animações do pombo — bater asas, fechar no chão, andar, ' +
+    'ciscar, dormir. Só debug por enquanto. ' +
+    metricsNote('pombo-novo'),
+  animations: BIRD_ANIMATION_DEFS
+    .filter(a => !a.gullOnly)
+    .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description })),
+  variants: [{ id: 'pombo', name: 'Construído (novo)', color: 0xaebfd4 }],
+};
+
 // Galinha e dragãozinho — jogáveis desde a build 56 (escolha
 // de personagens), refeitos do começo na build 58 (SDF liso
 // fiel ao base, rig próprio, asa normal), com as animações
@@ -484,7 +511,8 @@ export const DEBUG_GROUPS = [
 ] as const;
 const DEBUG_ORDER: string[] = [
   // Personagens
-  'ave-pombo', 'ave-corvo', 'ave-gaivota', 'galinha', 'dragao',
+  'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+  'galinha', 'dragao',
   'pedestre', 'olhos',
   // História
   'correio', 'carta', 'dona-cida', 'neto',
@@ -505,7 +533,8 @@ const DEBUG_ORDER: string[] = [
   'poste-lod', 'arvore-lod', 'palmeira-lod',
 ];
 const allModels: DebugModel[] = [
-  ...birdModels, ...creatureModels, ...glbModels, ...lodModels,
+  ...birdModels, pigeonNewModel, ...creatureModels, ...glbModels,
+  ...lodModels,
   ...extraGlbModels, ...storyPeopleModels,
   ...foodModels, ...effectModels,
 ];

@@ -715,6 +715,11 @@
   "sha256": "1edd85eb4dce66728e8f01a9a7c442f638228bb32076c57408b25db13a93c47c"
  },
  {
+  "arquivo": "pombo-novo.glb",
+  "bytes": 115708,
+  "sha256": "583498785cdd06c182cac499b74f9f8807caffdf14a2499e3bf854db31a68f9e"
+ },
+ {
   "arquivo": "pombo-referencia-34.png",
   "bytes": 719257,
   "sha256": "3f0ddee48108cd049a670f5d25bfe654dc5c5f7af8992d777bf723345f62aa85"
@@ -923,6 +928,11 @@
   "arquivo": "preview-correio-textura.png",
   "bytes": 509764,
   "sha256": "d6c1d4b18152997a24ee3b56e4329fc4a2c7ba76f41dc9b7c88e939dfd134759"
+ },
+ {
+  "arquivo": "preview-pombo-construido.png",
+  "bytes": 312619,
+  "sha256": "79861f06cb2212ead1a8847105e88fab6a17fcf9d0ed248b13a511109eeb25de"
  },
  {
   "arquivo": "preview-skin-pescoco-34.png",

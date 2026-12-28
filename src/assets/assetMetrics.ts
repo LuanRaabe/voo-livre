@@ -286,25 +286,25 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 2
   },
   "predio": {
-    "tris": 2093,
-    "bytes": 80152,
+    "tris": 2237,
+    "bytes": 85632,
     "drawCalls": 5,
     "budget": 2400,
     "variantBandRows": 2,
     "beforeTris": 0,
     "beforeChars": 0,
-    "uniqueTris": 2093,
+    "uniqueTris": 2237,
     "uniquePrimitives": 5
   },
   "predio-lod": {
-    "tris": 514,
-    "bytes": 25416,
+    "tris": 802,
+    "bytes": 36376,
     "drawCalls": 5,
     "budget": 1100,
     "variantBandRows": 2,
     "beforeTris": 0,
     "beforeChars": 0,
-    "uniqueTris": 514,
+    "uniqueTris": 802,
     "uniquePrimitives": 5
   },
   "pombo": {

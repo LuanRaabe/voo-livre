@@ -53,11 +53,17 @@ export class CloudLayer {
 
 export function createLightingAndSky(scene: any) {
   // Luz do jogo = luz do debug (build 33, paridade de cor): mesmo
-  // hemisférico 1,0 e uma fill fria sem sombra levantando o lado
+  // hemisférico 1,0 e uma fill sem sombra levantando o lado
   // oposto ao sol (debug usa 0,55; aqui 0,45 pra não achatar a
   // cena). Sem a fill, costas de ave/prédio liam azul-marinho
   // dessaturado no jogo e coloridas no palco.
-  const hemi = new THREE.HemisphereLight(0xd8f0ff, 0xa08a68, 1.0); scene.add(hemi);
+  // Build 61: céu do hemisfério e fill eram azulados demais
+  // (0xd8f0ff/0xbfe0f5) — fachada na sombra dos vizinhos só
+  // recebe essa luz e lia cinza-azulada igual em todo prédio,
+  // qualquer que fosse a cor da variante (capturas do Luan).
+  // Céu quase neutro + chão mais quente: a sombra continua fria
+  // em relação ao sol, mas o matiz da fachada sobrevive.
+  const hemi = new THREE.HemisphereLight(0xe8f2f7, 0xb59a72, 1.0); scene.add(hemi);
   const SUN_DIR = new THREE.Vector3(0.46, 0.8, 0.38).normalize();
   const sun = new THREE.DirectionalLight(0xfff3d6, 2.7);
   sun.castShadow = true;
@@ -72,7 +78,7 @@ export function createLightingAndSky(scene: any) {
   sun.shadow.camera.near = 340; sun.shadow.camera.far = 780;
   sun.shadow.bias = -0.00015; sun.shadow.normalBias = 0.55;
   scene.add(sun); scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xbfe0f5, 0.45);
+  const fill = new THREE.DirectionalLight(0xd6e6ee, 0.45);
   fill.position.set(-55, 38, -45);
   scene.add(fill); scene.add(fill.target);
 

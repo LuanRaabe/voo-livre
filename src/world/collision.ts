@@ -9,7 +9,7 @@ import type { ChunkData, CityManifest } from './cityTypes';
 import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
-const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
+const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 export type Box = SolidBox;
 const BUCKET = 32;
 // Telhado casado com o visual: build 19 casou com a laje/para-
@@ -37,7 +37,7 @@ export class Collision {
     this.propBoxes = [];
     this.parapetBoxes = [];
     for (const data of chunks.values()) {
-      const ox = (data.chunk[0] * CH - N / 2) * CS, oz = (data.chunk[1] * CH - N / 2) * CS;
+      const ox = (data.chunk[0] * CH - N() / 2) * CS, oz = (data.chunk[1] * CH - N() / 2) * CS;
       for (const b of data.buildings) {
         // Retângulo de células C com recuo de 1,2 m da borda do lote.
         const cx = ox + (b.x + b.w / 2) * CS, cz = oz + (b.z + b.d / 2) * CS;
@@ -108,9 +108,9 @@ export class Collision {
     return this.index.get(Math.floor(x / BUCKET) + ',' + Math.floor(z / BUCKET)) || [];
   }
   cellAt(x: number, z: number): string {
-    const cx = Math.floor(x / CS + N / 2), cz = Math.floor(z / CS + N / 2);
-    if (cx < 0 || cz < 0 || cx >= N || cz >= N) return this.manifest.pattern === 'orla' && z < 0 ? 'M' : 'P';
-    return this.manifest.cells[cz * N + cx];
+    const cx = Math.floor(x / CS + N() / 2), cz = Math.floor(z / CS + N() / 2);
+    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return (this.manifest.pattern === 'orla' || this.manifest.pattern === 'historia') && z < 0 ? 'M' : 'P';
+    return this.manifest.cells[cz * N() + cx];
   }
   // Altura da superfície embaixo do ponto (telhado, prop ou chão/água).
   // refY é a altura de quem pergunta: copa de árvore/guarda-sol só

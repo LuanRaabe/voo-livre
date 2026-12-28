@@ -40,7 +40,7 @@ export class PedestrianWalker {
   spawnNear(px: number, pz: number, minR = 45, maxR = 155): boolean {
     const candidates: { id: number; w: number }[] = [];
     for (const node of this.net.pedNodesNear(px, pz, maxR)) {
-      if (this.net.pedAdj[node.id].length === 0) continue;
+      if (this.net.pedDegree(node.id) === 0) continue;
       const d = Math.hypot(node.x - px, node.z - pz);
       if (d < minR || d > maxR) continue;
       const w = node.kind === 'sidewalk' || node.kind === 'promenade' ? 3
@@ -53,7 +53,7 @@ export class PedestrianWalker {
     let pick = this.rng() * total;
     let nodeId = candidates[0].id;
     for (const c of candidates) { pick -= c.w; if (pick <= 0) { nodeId = c.id; break; } }
-    const node = this.net.pedNodes[nodeId];
+    const node = this.net.pedNodeAt(nodeId);
     this.x = node.x; this.z = node.z;
     this.nodeId = nodeId;
     this.splatUntil = 0; this.scareUntil = 0;
@@ -64,8 +64,8 @@ export class PedestrianWalker {
   // Ponto alvo deslocado pra mão direita do sentido de marcha:
   // calçada tem mão dupla sem trombar, zebra idem.
   private setTarget(fromId: number, toId: number, edge: PedEdge) {
-    const from = this.net.pedNodes[fromId];
-    const to = this.net.pedNodes[toId];
+    const from = this.net.pedNodeAt(fromId);
+    const to = this.net.pedNodeAt(toId);
     const dx = to.x - from.x, dz = to.z - from.z;
     const len = Math.hypot(dx, dz) || 1;
     const offset = edge.kind === 'crossing' ? 0.55
@@ -81,12 +81,12 @@ export class PedestrianWalker {
   }
 
   private chooseNext(fromNode: number, t: number): boolean {
-    const adj = this.net.pedAdj[this.nodeId];
+    const adj = this.net.pedAdjOf(this.nodeId);
     if (!adj || !adj.length) return false;
     const scared = t < this.scareUntil;
     let total = 0;
     const weights = adj.map(({ edge, to }) => {
-      const e = this.net.pedEdges[edge];
+      const e = this.net.pedEdgeAt(edge);
       let w = e.kind === 'crossing' ? 1.15
         : e.kind === 'sidewalk' ? 3
         : e.kind === 'free' ? 2.2
@@ -95,7 +95,7 @@ export class PedestrianWalker {
       if (scared) {
         // Fugindo: prefere aresta que afasta da ameaça e não entra na zebra.
         if (e.kind === 'crossing') w *= 0.05;
-        const node = this.net.pedNodes[to];
+        const node = this.net.pedNodeAt(to);
         const away = (node.x - this.x) * this.scareDx + (node.z - this.z) * this.scareDz;
         w *= away > 0 ? 2.2 : 0.35;
       }
@@ -108,7 +108,7 @@ export class PedestrianWalker {
       pick -= weights[i];
       if (pick <= 0) { chosen = adj[i]; break; }
     }
-    this.setTarget(this.nodeId, chosen.to, this.net.pedEdges[chosen.edge]);
+    this.setTarget(this.nodeId, chosen.to, this.net.pedEdgeAt(chosen.edge));
     return true;
   }
 
@@ -166,7 +166,7 @@ export class PedestrianWalker {
         // e o pulinho do susto nas esquinas.)
         if (!this.crossing && (!this.net.isWalkable(nx, nz) ||
             this.net.surfaceAt(nx, nz) === 'crosswalk')) {
-          const node = this.net.pedNodes[this.targetId];
+          const node = this.net.pedNodeAt(this.targetId);
           const mx = this.x + (node.x - this.x) * Math.min(1, remaining / Math.max(0.01, Math.hypot(node.x - this.x, node.z - this.z)));
           const mz = this.z + (node.z - this.z) * Math.min(1, remaining / Math.max(0.01, Math.hypot(node.x - this.x, node.z - this.z)));
           if (this.net.isWalkable(mx, mz) && this.net.surfaceAt(mx, mz) !== 'crosswalk') {
@@ -174,7 +174,7 @@ export class PedestrianWalker {
           }
           else {
             // Volta pro nó de origem e escolhe outro caminho.
-            const from = this.net.pedNodes[this.nodeId];
+            const from = this.net.pedNodeAt(this.nodeId);
             this.x = from.x; this.z = from.z;
             if (!this.chooseNext(-1, t)) return 'stuck';
           }

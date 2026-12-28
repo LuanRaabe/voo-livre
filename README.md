@@ -10,6 +10,19 @@ Stack: **TypeScript + Three.js** (Three, `GLTFLoader` e `SkeletonUtils` empacota
 a partir do npm pelo próprio build), menu/HUD em DOM puro e **Bun** para build,
 testes e servidor local. Sem framework de UI e sem engine extra.
 
+## Dois modos (build 60)
+
+- **Modo Livre:** o jogo de sempre — cidades dinâmicas por seed (Orla/Centro,
+  384×384 células, ~1,5 km, 144 chunks), fome e exploração pra relaxar.
+- **Modo História (principal):** mapa **fixo e muito grande**, a **Cidade
+  Grande** (2.304×2.304 células, **9.216 m de lado, 72×72 = 5.184 chunks**,
+  36× a área do Livre), gerada uma vez e servida como JSON em
+  `data/cities/historia/`. Ninho, parceiro e pontos de missão já estão
+  reservados e marcados no mapa (dourados no minimapa/mapa completo, anel +
+  pilar de luz no mundo); as mecânicas chegam nas próximas etapas.
+- **Save separado por modo** (versão 2, com migração do save antigo pro
+  compartimento Livre; exportar leva os dois modos num JSON só).
+
 ## O que já tem (V1 jogável)
 
 - **3 aves jogáveis** com física, dieta e pontos fortes próprios:

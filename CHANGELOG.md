@@ -12,6 +12,16 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.24.0] - 2026-12-28
+
+**Build 59 — fila com espaçamento mais natural (minor: comportamento novo).**
+Pedido do Kanban: cada carro tem uma folga própria de parada atrás do
+carro da frente, entre 1,25 e 1,95 m (média 1,6 m), sorteada de forma
+determinística pelo id do carro, em vez da folga fixa de 1,6 m para
+todos. O freio solta a partir de 0,4 m antes da folga de cada carro, e a
+regra de fila no cruzamento continua igual. O resultado é uma fila com
+distâncias variadas, sem o efeito de trem, e sem carros encostando.
+
 ## [1.23.0] - 2026-12-28
 
 **Galinha e dragãozinho jogáveis (build 58, minor: conteúdo novo).**
@@ -273,6 +283,7 @@ build 50 é a `v1.17.0`.
 | 55 | minor | v1.21.0 | Confirmação ao importar e apagar save, na PR #18 |
 | 56 | minor | v1.22.0 | Resumo de fim de voo no menu |
 | 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
+| 59 | minor | v1.24.0 | Fila com espaçamento mais natural (folga de parada por carro) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -349,7 +360,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.23.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.24.0
 [1.23.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.23.0
 [1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0
 [1.21.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.21.0

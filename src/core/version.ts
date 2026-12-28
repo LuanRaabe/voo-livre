@@ -7,7 +7,8 @@
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
-export const VERSION = '1.23.0';
-export const BUILD_NUMBER = 58;
+// A build 59 (v1.24.0) é a fila com espaçamento mais natural.
+export const VERSION = '1.24.0';
+export const BUILD_NUMBER = 59;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

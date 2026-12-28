@@ -139,7 +139,8 @@ def build_predio_glb(name, lod, budget, metrics, previews):
     nodes, total_tris = [], 0
     y = 0.0
     for node_name, height in [('terreo', 3.6), ('andar', 3.2),
-                              ('andar2', 3.2), ('topo', 0)]:
+                              ('andar2', 3.2), ('topo', 0),
+                              ('caixa-dagua', 0)]:
         mesh = meshes['andar' if node_name.startswith('andar') else node_name]
         positions, normals, uvs, colors, index = mesh.finish()
         mesh_idx, tris = w.add_mesh(node_name, positions, normals, uvs,
@@ -150,21 +151,22 @@ def build_predio_glb(name, lod, budget, metrics, previews):
         y += height
     root = w.add_node(name, children=nodes)
     w.extras = {'build': 32 if lod else 31, 'tris': total_tris,
-                'drawCalls': 4,
+                'drawCalls': 5,
                 'atlas': '256x256 paleta compartilhada',
                 'ao': 'COLOR_0 assado por vértice',
                 'variantBandRows': atlas.band, 'budget': budget,
-                'kit': 'terreo 3,6m + andar 3,2m repetível + topo'
+                'kit': 'terreo 3,6m + andar 3,2m repetível + topo + caixa-dagua'
                        + (' (LOD)' if lod else '')}
     size = w.write(ASSETS / f'{name}.glb', [root])
     metrics[name] = {'tris': total_tris, 'bytes': size,
-                     'drawCalls': 4, 'budget': budget,
+                     'drawCalls': 5, 'budget': budget,
                      'variantBandRows': atlas.band}
-    # preview do kit montado (terreo + 2 andares + topo)
+    # preview do kit montado (terreo + 2 andares + topo + caixa-dagua)
     all_pos, all_tri, all_col = [], [], []
     y = 0.0
     for node_name, height in [('terreo', 3.6), ('andar', 3.2),
-                              ('andar', 3.2), ('topo', 0)]:
+                              ('andar', 3.2), ('topo', 0),
+                              ('caixa-dagua', 0)]:
         p, t, c = mesh_preview_data(meshes[node_name], atlas)
         base = len(all_pos)
         all_pos += [(x, yy + y, z) for x, yy, z in p]

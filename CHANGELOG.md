@@ -12,6 +12,22 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.25.0] - 2026-12-28
+
+**Build 60 — caixa-d'água sempre redonda e acesso ao teto com colisão
+(minor: correção de mundo).** Pedido do Luan: em prédios largos a
+caixa-d'água ficava oval e a casinha de acesso ao teto não tinha
+colisão (o pássaro atravessava). A caixa-d'água saiu do nó `topo` do kit
+de prédio e virou o nó próprio `caixa-dagua` no GLB; o `topo` continua
+esticado em X/Z pra fechar a footprint, mas a caixa-d'água é instanciada
+com escala uniforme, então fica sempre redonda. A casinha de acesso ao
+teto ganhou caixa de colisão sólida e pousável, casada com o desenho do
+`topo` em cada tile — igual ao telhado: barra quem anda na laje e dá pra
+pousar em cima. `props.ts` ganhou `roofTankPlacements` e
+`roofAccessBoxes` (usados pelo `chunkBuilder` e pela `collision`);
+`tools/assets-pipeline/props.py` e `build_assets.py` geram o nó novo, e
+os GLBs `predio`/`predio-lod` foram regerados em `referencias/*.b64`.
+
 ## [1.24.0] - 2026-12-28
 
 **Build 59 — fila com espaçamento mais natural (minor: comportamento novo).**
@@ -284,6 +300,7 @@ build 50 é a `v1.17.0`.
 | 56 | minor | v1.22.0 | Resumo de fim de voo no menu |
 | 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
 | 59 | minor | v1.24.0 | Fila com espaçamento mais natural (folga de parada por carro) |
+| 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 
 ## [0.1.0] - 2026-12-27
 
@@ -360,7 +377,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.24.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.25.0...HEAD
+[1.25.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.25.0
 [1.24.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.24.0
 [1.23.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.23.0
 [1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0

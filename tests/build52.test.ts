@@ -103,10 +103,10 @@ describe('ligação no menu e no main (build 52)', () => {
     expect(loader).toContain('export function ensureGeneratedCity');
   });
 
-  test('build 52 entra no build 59 e versão 1.24.0 no package e no version', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 59');
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.24.0'");
-    expect(JSON.parse(src('package.json')).version).toBe('1.24.0');
+  test('build 52 entra no build 60 e versão 1.25.0 no package e no version', () => {
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 60');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.25.0'");
+    expect(JSON.parse(src('package.json')).version).toBe('1.25.0');
     expect(src('CHANGELOG.md')).toContain('## [1.22.0]');
     expect(src('CHANGELOG.md')).toContain('| 52 | minor | v1.19.0 | Reabrir cidade gerada salva');
   });

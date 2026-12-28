@@ -6,7 +6,7 @@
 // baldes de 32 m pra surfaceAt/resolve não varrerem a cidade toda.
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
-import { propBoxesForChunk, buildingLayout, SolidBox } from './props';
+import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells, N = CONFIG.cityCells;
@@ -17,7 +17,7 @@ const BUCKET = 32;
 // termina em h+0,055 (topo instanciado com base em h-0,145, laje
 // de 0,2) e o parapeito do kit em h+0,665 (0,81 acima da base do
 // topo). O LOD externo desenha o parapeito na mesma altura.
-export const ROOF_SLAB_TOP = 0.055;
+export { ROOF_SLAB_TOP };
 export const PARAPET_TOP = 0.665;
 export class Collision {
   // Normal da última parede que empurrou (bonk, build 15).
@@ -87,6 +87,9 @@ export class Collision {
           strip(lay.balconyProtrude, floorY + 0.35 * lay.andarSy,
             floorY + 0.69 * lay.andarSy, 'varanda');
         }
+        // Build 60: casinha de acesso ao teto é sólida e pousável,
+        // igual ao telhado (antes o pássaro atravessava).
+        this.propBoxes.push(...roofAccessBoxes(b, cx, cz));
       }
       this.propBoxes.push(...propBoxesForChunk(data));
     }

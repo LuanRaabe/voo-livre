@@ -233,6 +233,7 @@ function openMap() {
   mapReturnTo = state.state === 'paused' ? 'paused' : 'flying';
   state.set('paused'); // mapa aberto pausa o voo; painel de pausa fica escondido
   $('pause').style.display = 'none';
+  mapView.setMode(currentSel?.mode === 'historia' ? 'historia' : 'livre');
   mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading },
     food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, FOOD_RADAR_COUNT));
   mapView.setPins(mapPins, activePin);

@@ -7,6 +7,10 @@ import {
   minimapPinPoint, minimapProject, PIN_COLOR,
   addMapPin, pickMapPin, removeMapPin, nextMapPinIndex, MAX_MAP_PINS,
 } from '../src/world/minimap';
+import {
+  filtersForMode, defaultMapFilters, toggleMapFilter, poiFilterId,
+  MAP_FILTER_LABELS, MAP_FILTER_ORDER,
+} from '../src/world/mapFilters';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
@@ -120,6 +124,8 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(mapView).toContain('this.pins.forEach((pin, i) => { if (i !== this.activePin) drawPin(pin, false); });');
     expect(mapView).toContain('const r = removeMapPin(this.pins, this.activePin, hit);');
     expect(mapView).toContain('this.placePinAt(press.x, press.y, true);');
+    expect(mapView).toContain('const PIN_DOUBLE_TAP_MS = 350;');
+    expect(mapView).toContain('now - this.lastPinTap.time <= PIN_DOUBLE_TAP_MS');
 
     const hud = src('src/ui/hud.ts');
     expect(hud).toContain('id="hud-pin"');
@@ -149,7 +155,8 @@ describe('alfinete no mapa completo (build 69)', () => {
     const html = src('src/ui/index.template.html');
     expect(html).toContain('toque ou segure para fixar um alfinete');
     expect(html).toContain('toque num alfinete para escolhê-lo no HUD');
-    expect(html).toContain('segure num alfinete para removê-lo');
+    expect(html).toContain('toque duas vezes para removê-lo');
+    expect(html).toContain('<div id="map-filters" role="group" aria-label="Filtros de marcadores"></div>');
     const css = src('src/ui/styles.css');
     expect(css).toContain('#hud-pin.show { display: flex; }');
     expect(css).toContain('pointer-events: auto; cursor: pointer; min-height: 0;');
@@ -178,6 +185,52 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(radar).not.toContain("'0.55'");
     const css = src('src/ui/styles.css');
     expect(css).toContain('text-shadow: -1px -1px 0 #173042, 1px -1px 0 #173042, -1px 1px 0 #173042, 1px 1px 0 #173042,');
+  });
+
+  test('filtros do mapa: cada modo mostra só os que fazem sentido', () => {
+    expect(MAP_FILTER_ORDER).toEqual(['food', 'pins', 'poi', 'nest', 'goal']);
+    expect(MAP_FILTER_LABELS).toEqual({
+      food: 'Comida', pins: 'Marcadores personalizados', poi: 'Locais de interesse',
+      nest: 'Ninho', goal: 'Objetivo',
+    });
+    expect(filtersForMode('livre')).toEqual(['food', 'pins', 'poi']);
+    expect(filtersForMode('historia')).toEqual(['pins', 'poi', 'nest', 'goal']);
+    expect(filtersForMode('livre')).not.toContain('nest');
+    expect(filtersForMode('livre')).not.toContain('goal');
+    expect(filtersForMode('historia')).not.toContain('food');
+
+    const base = defaultMapFilters();
+    expect(base).toEqual({ food: true, pins: true, poi: true, nest: true, goal: true });
+    const off = toggleMapFilter(base, 'food');
+    expect(off.food).toBe(false);
+    expect(base.food).toBe(true); // não altera o objeto original
+    expect(toggleMapFilter(off, 'food').food).toBe(true);
+
+    expect(poiFilterId('historia-ninho')).toBe('nest');
+    expect(poiFilterId('historia-missao')).toBe('goal');
+    expect(poiFilterId('historia-parceiro')).toBe('goal');
+    expect(poiFilterId('mercado')).toBe('poi');
+    expect(poiFilterId('praca')).toBe('poi');
+
+    const mapView = src('src/ui/mapView.ts');
+    expect(mapView).toContain("import {\n  MAP_FILTER_LABELS, defaultMapFilters, filtersForMode, poiFilterId, toggleMapFilter,\n  type MapFilterId, type MapFilters,\n} from '../world/mapFilters';");
+    expect(mapView).toContain('setMode(mode: GameMode)');
+    expect(mapView).toContain('private renderFilterMenu()');
+    expect(mapView).toContain("el.innerHTML = '';");
+    expect(mapView).toContain('document.createElement(\'button\')');
+    expect(mapView).toContain("b.setAttribute('aria-pressed', this.filters[id] ? 'true' : 'false');");
+    expect(mapView).toContain('if (this.mode === \'livre\' && this.filters.food) for (const f of this.foods) {');
+    expect(mapView).toContain('const fid = poiFilterId(poi.kind);\n      if (!visibleFilters.includes(fid) || !this.filters[fid]) continue;');
+    expect(mapView).toContain('if (this.filters.pins) {\n      this.pins.forEach');
+    expect(mapView).toContain('if (!this.filters.pins) return;');
+    expect(mapView).toContain('this.renderFilterMenu();\n    this.lastPinTap = null;');
+
+    const main = src('src/main.ts');
+    expect(main).toContain("mapView.setMode(currentSel?.mode === 'historia' ? 'historia' : 'livre');");
+    const css = src('src/ui/styles.css');
+    expect(css).toContain('#map-filters { position: absolute; left: 12px;');
+    expect(css).toContain('.map-filter.off {');
+    expect(css).toContain('.dot-pins { background: #b56bff; }');
   });
 
   test('versão e build batem com o CHANGELOG', () => {

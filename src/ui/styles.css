@@ -123,7 +123,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   touch-action: none; cursor: grab; }
 #map-canvas:active { cursor: grabbing; }
-#map-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px;
+#map-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; z-index: 3;
   padding: max(env(safe-area-inset-top, 0px), 10px) 14px 10px;
   background: linear-gradient(180deg, rgba(16,42,60,.78), rgba(16,42,60,0)); pointer-events: none; }
 #map-title { color: #fff; font-weight: 800; font-size: 1rem; text-shadow: 0 1px 4px rgba(10,40,60,.8);
@@ -131,11 +131,30 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #map-buttons { margin-left: auto; display: flex; gap: 8px; pointer-events: auto; }
 #map-buttons button { width: 44px; height: 44px; border: none; border-radius: 12px;
   background: rgba(16,42,60,.72); color: #fff; font-size: 1.15rem; font-weight: 800; }
+/* Build 69: menu flutuante de filtros de marcadores, canto superior esquerdo. */
+#map-filters { position: absolute; left: 12px; top: calc(max(env(safe-area-inset-top, 0px), 10px) + 58px);
+  z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: rgba(16,42,60,.84); border-radius: 12px; box-shadow: 0 6px 16px rgba(10,40,60,.35);
+  pointer-events: auto; }
+.map-filter { display: flex; align-items: center; gap: 7px; border: 1px solid rgba(255,255,255,.22);
+  border-radius: 999px; padding: 5px 10px; min-height: 0; background: rgba(255,255,255,.14);
+  color: #fff; font-size: .76rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.map-filter.off { background: rgba(255,255,255,.04); color: rgba(255,255,255,.55);
+  text-decoration: line-through; }
+.map-filter-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto;
+  box-shadow: 0 0 0 1.5px #173042; }
+.dot-food { background: #e3b34c; }
+.dot-pins { background: #b56bff; }
+.dot-poi { background: #e63946; }
+.dot-nest { background: #7bc950; }
+.dot-goal { background: #ffd23f; }
 #map-hint { position: absolute; left: 50%; transform: translateX(-50%); text-align: center;
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 12px);
   background: rgba(16,42,60,.72); color: #fff; border-radius: 999px; padding: 6px 14px;
   font-size: .78rem; white-space: nowrap; pointer-events: none; }
 @media (max-width: 640px) { #map-hint { font-size: .68rem; padding: 5px 10px; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 640px) { #map-filters { top: calc(max(env(safe-area-inset-top, 0px), 10px) + 54px); left: 8px; gap: 4px; padding: 6px; }
+  .map-filter { font-size: .68rem; padding: 4px 8px; } }
 
 /* ---------- pausa ---------- */
 #pause { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;

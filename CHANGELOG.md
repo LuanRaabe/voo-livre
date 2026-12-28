@@ -23,13 +23,24 @@ ponto novo cria outro, e tocar num alfinete existente escolhe qual
 deles aparece no HUD e no minimapa (o ativo ganha halo branco e é
 maior no mapa; os outros ficam em roxo mais discreto). O chip do HUD
 (`Alfinete 1/3 · 803 m`) também é um botão que troca o alfinete ativo a
-cada toque. Para remover um alfinete só, segure o dedo (ou o botão)
-sobre ele no mapa; se era o ativo, o HUD passa para o vizinho ou some
-quando não sobra nenhum. Segurar num ponto vazio continua criando outro
-alfinete. Começar outra partida ou voltar ao menu limpa todos os
-alfinetes. As contas de lista, escolha e remoção ficam em
-`src/world/minimap.ts` (`addMapPin`, `pickMapPin`, `removeMapPin`,
-`nextMapPinIndex`). O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
+cada toque. Para remover um alfinete só, toque duas vezes seguidas
+nele no mapa (dentro de 350 ms); se era o ativo, o HUD passa para o
+vizinho ou some quando não sobra nenhum. Segurar num ponto vazio
+continua criando outro alfinete. Começar outra partida ou voltar ao
+menu limpa todos os alfinetes. As contas de lista, escolha e remoção
+ficam em `src/world/minimap.ts` (`addMapPin`, `pickMapPin`,
+`removeMapPin`, `nextMapPinIndex`).
+O mapa completo ganhou um menu flutuante de filtros no canto superior
+esquerdo (`#map-filters`): Comida, Marcadores personalizados, Locais de
+interesse, Ninho e Objetivo. Cada modo mostra só os filtros que fazem
+sentido (`filtersForMode` em `src/world/mapFilters.ts`): no Modo Livre
+aparecem comida, personalizados e locais de interesse; no Modo História
+aparecem personalizados, locais de interesse, ninho e objetivo (comida
+fica de fora). Os POIs são separados por `poiFilterId`: `historia-ninho`
+vira Ninho; `historia-missao` e `historia-parceiro` viram Objetivo; os
+demais viram Locais de interesse. Com o filtro desligado o marcador
+some do mapa e não recebe toque. O jogo informa o modo ao mapa com
+`mapView.setMode(...)`. O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
 ponta no ponto exato). No voo, o HUD ganha uma etiqueta com a
 **distância** (`formatMapDistance`: metros até 1 km, depois km com uma
 casa) e uma **seta** que gira com o rumo relativo ao bico do pássaro

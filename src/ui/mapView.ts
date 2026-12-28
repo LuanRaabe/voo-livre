@@ -2,16 +2,22 @@
 // pássaro, com arrastar pra mover, roda/pinça/botões pra zoom e seta
 // indicando o rumo. O jogo pausa enquanto o mapa está aberto.
 import type { CityManifest } from '../world/cityTypes';
-import { isStoryReservedKind } from '../core/modes';
+import { isStoryReservedKind, type GameMode } from '../core/modes';
+import {
+  MAP_FILTER_LABELS, defaultMapFilters, filtersForMode, poiFilterId, toggleMapFilter,
+  type MapFilterId, type MapFilters,
+} from '../world/mapFilters';
 import {
   baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject, mapUnproject,
   MAP_ZOOM_MIN, MAP_ZOOM_MAX, PIN_COLOR, addMapPin, pickMapPin, removeMapPin,
   type MapFood, type MapPlayer, type MapPin,
 } from '../world/minimap';
 
-// Build 69: toque curto ou toque longo sem arrastar fixa um alfinete.
+// Build 69: toque curto ou toque longo sem arrastar fixa um alfinete;
+// dois toques seguidos num alfinete existente removem esse alfinete.
 const PIN_LONG_PRESS_MS = 450;
 const PIN_DRAG_PX = 7;
+const PIN_DOUBLE_TAP_MS = 350;
 import { foodCssColor } from '../gameplay/food';
 
 export class MapView {
@@ -19,6 +25,10 @@ export class MapView {
   private canvas: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
   private titleEl: HTMLElement;
+  private filtersEl: HTMLElement;
+  private mode: GameMode = 'livre';
+  private filters: MapFilters = defaultMapFilters();
+  private lastPinTap: { index: number; time: number } | null = null;
   private manifest: CityManifest | null = null;
   private foods: MapFood[] = [];
   private player: MapPlayer = { x: 0, z: 0, heading: 0 };
@@ -42,6 +52,8 @@ export class MapView {
     this.canvas = document.getElementById('map-canvas') as HTMLCanvasElement;
     this.g = this.canvas.getContext('2d')!;
     this.titleEl = document.getElementById('map-title')!;
+    this.filtersEl = document.getElementById('map-filters')!;
+    this.renderFilterMenu();
     document.getElementById('map-close')!.addEventListener('click', () => this.onClose());
     document.getElementById('map-recenter')!.addEventListener('click', () => this.recenter());
     document.getElementById('map-zoom-in')!.addEventListener('click', () => this.zoomAt(1.25, this.w / 2, this.h / 2));
@@ -118,6 +130,41 @@ export class MapView {
     window.addEventListener('resize', () => { if (this.isOpen) { this.resize(); this.draw(); } });
   }
 
+  // Modo do jogo (Livre × História): decide quais filtros de marcadores
+  // existem no menu flutuante.
+  setMode(mode: GameMode) {
+    this.mode = mode;
+    if (this.isOpen) this.renderFilterMenu();
+  }
+
+  // Menu flutuante de filtros (build 69): um botão por filtro do modo,
+  // ligado/desligado sem fechar o mapa.
+  private renderFilterMenu() {
+    const el = this.filtersEl;
+    el.innerHTML = '';
+    for (const id of filtersForMode(this.mode)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'map-filter';
+      b.dataset.filter = id;
+      b.setAttribute('aria-pressed', this.filters[id] ? 'true' : 'false');
+      b.classList.toggle('off', !this.filters[id]);
+      const dot = document.createElement('span');
+      dot.className = `map-filter-dot dot-${id}`;
+      const label = document.createElement('span');
+      label.textContent = MAP_FILTER_LABELS[id];
+      b.append(dot, label);
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        this.filters = toggleMapFilter(this.filters, id);
+        b.setAttribute('aria-pressed', this.filters[id] ? 'true' : 'false');
+        b.classList.toggle('off', !this.filters[id]);
+        this.draw();
+      });
+      el.appendChild(b);
+    }
+  }
+
   open(manifest: CityManifest, player: MapPlayer, foods: readonly MapFood[] = []) {
     this.manifest = manifest;
     this.player = { ...player };
@@ -125,6 +172,8 @@ export class MapView {
     this.centerX = player.x; this.centerZ = player.z;
     this.zoom = 1;
     this.titleEl.textContent = `${manifest.name} · seed ${manifest.seed}`;
+    this.renderFilterMenu();
+    this.lastPinTap = null;
     this.pointers.clear(); this.lastPinch = 0;
     this.el.style.display = 'block';
     this.el.setAttribute('aria-hidden', 'false');
@@ -137,6 +186,7 @@ export class MapView {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.pointers.clear(); this.lastPinch = 0;
+    this.lastPinTap = null;
     this.cancelPress();
     this.el.style.display = 'none';
     this.el.setAttribute('aria-hidden', 'true');
@@ -163,20 +213,28 @@ export class MapView {
     if (!this.manifest) return;
     const rect = this.canvas.getBoundingClientRect();
     const sx = clientX - rect.left, sy = clientY - rect.top;
+    // Com o filtro de personalizados desligado, alfinetes não aparecem
+    // nem recebem toque (não dá para escolher, remover ou criar às cegas).
+    if (!this.filters.pins) return;
     // Toque num alfinete existente escolhe ele para o HUD (sem criar
-    // outro); toque longo num alfinete existente remove esse alfinete.
+    // outro); dois toques seguidos no mesmo alfinete removem esse alfinete.
     const hit = pickMapPin(this.pins, this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);
     if (hit >= 0) {
-      if (longPress) {
+      const now = Date.now();
+      if (!longPress && this.lastPinTap && this.lastPinTap.index === hit &&
+          now - this.lastPinTap.time <= PIN_DOUBLE_TAP_MS) {
+        this.lastPinTap = null;
         const r = removeMapPin(this.pins, this.activePin, hit);
         this.setPins(r.pins, r.active);
         this.onPins?.(r.pins.map(p => ({ ...p })), r.active);
-      } else {
-        this.setPins(this.pins, hit);
-        this.onPins?.(this.pins.map(p => ({ ...p })), hit);
+        return;
       }
+      this.lastPinTap = longPress ? null : { index: hit, time: now };
+      this.setPins(this.pins, hit);
+      this.onPins?.(this.pins.map(p => ({ ...p })), hit);
       return;
     }
+    this.lastPinTap = null;
     const w = mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);
     const halfWorld = (this.manifest.size * this.manifest.cellSize) / 2;
     const pin = { x: clampMapCenter(w.x, halfWorld), z: clampMapCenter(w.z, halfWorld) };
@@ -200,6 +258,8 @@ export class MapView {
       playerX: this.player.x, playerZ: this.player.z,
       zoom: this.zoom, scale: this.scale(), minZoom: MAP_ZOOM_MIN, maxZoom: MAP_ZOOM_MAX,
       foodCount: this.foods.length,
+      mode: this.mode,
+      filters: { ...this.filters },
       pins: this.pins.map(p => ({ x: p.x, z: p.z })),
       activePin: this.activePin,
       pin: this.activePin >= 0 && this.pins[this.activePin]
@@ -262,7 +322,9 @@ export class MapView {
     g.imageSmoothingEnabled = true;
 
     // Comida próxima (build 63): mesmos pontos do radar, cor por tipo.
-    for (const f of this.foods) {
+    // Build 69: só no Modo Livre e quando o filtro de comida está ligado.
+    const visibleFilters = filtersForMode(this.mode);
+    if (this.mode === 'livre' && this.filters.food) for (const f of this.foods) {
       const p = mapProject(this.centerX, this.centerZ, scale, this.w, this.h, f.x, f.z);
       if (p.x < -20 || p.x > this.w + 20 || p.y < -20 || p.y > this.h + 20) continue;
       // Contorno escuro (build 69): comida clara como pipoca sumia
@@ -282,6 +344,10 @@ export class MapView {
       // Lugares reservados da História (build 59): dourados,
       // maiores e com nome mesmo com a cidade inteira na tela —
       // no mapa de 9,2 km os outros rótulos só aparecem no zoom.
+      // Build 69: cada POI cai num filtro (local, ninho ou objetivo) e
+      // só aparece se o filtro existir no modo e estiver ligado.
+      const fid = poiFilterId(poi.kind);
+      if (!visibleFilters.includes(fid) || !this.filters[fid]) continue;
       const reserved = isStoryReservedKind(poi.kind);
       g.beginPath(); g.arc(x, y, reserved ? 7.5 : 5, 0, Math.PI * 2);
       g.fillStyle = reserved ? '#ffd23f' : '#e63946'; g.fill();
@@ -321,8 +387,10 @@ export class MapView {
       g.fillStyle = '#fff'; g.fill();
       g.restore();
     };
-    this.pins.forEach((pin, i) => { if (i !== this.activePin) drawPin(pin, false); });
-    if (this.activePin >= 0 && this.pins[this.activePin]) drawPin(this.pins[this.activePin], true);
+    if (this.filters.pins) {
+      this.pins.forEach((pin, i) => { if (i !== this.activePin) drawPin(pin, false); });
+      if (this.activePin >= 0 && this.pins[this.activePin]) drawPin(this.pins[this.activePin], true);
+    }
 
     // Pássaro: seta amarela girando com o rumo.
     const px = toX(this.player.x), py = toY(this.player.z);

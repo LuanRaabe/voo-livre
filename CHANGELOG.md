@@ -12,6 +12,9 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 64 — água, mar e nuvens pelo tamanho do mundo (skills) (v1.26.2, patch).** Segunda das PRs temáticas das melhorias do relatório 3D das skills: água, mar e nuvens acompanhando o tamanho do mundo (item 9 do relatório, o maior ganho visual por esforço da lista). O gradiente raso/fundo do shader de água tinha a linha da praia da Orla cravada (`z ~ -576`); agora é o uniform `uShoreZ`, derivado do manifest pela borda sul da última fileira de células de mar — na Orla dá exatamente os mesmos -576, e num mapa grande com praia em outro z o raso turquesa nasce no lugar certo em vez de o mar nascer todo "fundo". O plano de mar aberto existia só pra Orla e o chão base tinha 4.600 m fixos; agora os dois escalam pelo tamanho do mundo (`max(4.600, mundo × 1,7)`) e o mar aberto entra em qualquer cidade com praia. As nuvens espalhavam numa caixa fixa de 2.300 m ao redor da origem — num mapa de vários km só o centro tinha nuvem; agora a camada recicla ao redor do jogador (caixa de 2.400 m, mesma deriva), então o céu acompanha o voo inteiro. Na Orla/Centro atuais o visual não muda: mesmos valores, só derivados em vez de cravados.
+
+
 ## [1.26.0] - 2026-12-28
 
 **Build 62 — combo de acertos (minor: funcionalidade nova).** Pedido do
@@ -329,6 +332,7 @@ build 50 é a `v1.17.0`.
 | 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |
 | 61 | patch | v1.25.1 | Bots determinísticos pela seed (sem Math.random nos bots de chão) |
 | 62 | minor | v1.26.0 | Combo de acertos (multiplicador em acertos seguidos) |
+| 64 | patch | v1.26.2 | Skills 2/3: linha da praia do manifest (uShoreZ), mar aberto e chão base escalados, nuvens reciclando ao redor do jogador |
 
 ## [0.1.0] - 2026-12-27
 

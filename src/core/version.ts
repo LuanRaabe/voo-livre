@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–58
+// VERSION é o SemVer derivado da contabilidade das builds 1–64
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -11,7 +11,8 @@
 // (v1.25.0) é a caixa-d'água sempre redonda e o acesso ao teto com colisão.
 // A build 61 (v1.25.1) são os bots determinísticos pela seed.
 // A build 62 (v1.26.0) é o combo de acertos (multiplicador em acertos seguidos).
-export const VERSION = '1.26.0';
-export const BUILD_NUMBER = 62;
+// A build 64 (v1.26.2, patch) é água, mar e nuvens pelo tamanho do mundo (skills).
+export const VERSION = '1.26.2';
+export const BUILD_NUMBER = 64;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

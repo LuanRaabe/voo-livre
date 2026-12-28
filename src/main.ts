@@ -1125,7 +1125,9 @@ function render(dt: number, alpha = 1) {
   }
   envTime += dt;
   mats.setTime(envTime);
-  clouds.update(envTime);
+  clouds.update(envTime,
+    state.state === 'menu' || state.state === 'loading' ? 0 : flight.x,
+    state.state === 'menu' || state.state === 'loading' ? 0 : flight.z);
   skyDome.position.copy(camera.position);
 
   { // shadow camera acompanha o foco, com snap em texel pra não tremer

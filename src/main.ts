@@ -27,6 +27,10 @@ import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
 import { drawPlayerMinimap } from './world/minimap';
+import {
+  defaultMapFilters, poiFilterId, visibleMarkers,
+  type MapFilters, type MapMarker,
+} from './world/mapFilters';
 import { MapView } from './ui/mapView';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
@@ -50,7 +54,7 @@ import { setupOrbitControls } from './camera/orbitControls';
 
 import { Bots } from './birds/bots';
 import { Hunger } from './gameplay/hunger';
-import { FoodSystem, FOOD_LABEL } from './gameplay/food';
+import { FoodSystem, FOOD_COLOR, FOOD_LABEL } from './gameplay/food';
 import { PoopSystem } from './gameplay/poop';
 import { createComboState, registerPoopHit, comboLabel } from './gameplay/combo';
 import { Radar } from './gameplay/radar';
@@ -264,15 +268,61 @@ let mapReturnTo: 'flying' | 'paused' = 'flying';
 
 const hud = new Hud(document.body, () => pauseGame());
 // Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
+// Build 73: filtros por categoria — o estado vive aqui e alimenta o
+// mapa completo e o minimapa; a missão atual aparece no minimapa
+// mesmo com o filtro de missões desligado.
+let mapFilters: MapFilters = defaultMapFilters();
 const mapView = new MapView(() => closeMap());
 const minimapEl = $('minimap') as HTMLCanvasElement;
 minimapEl.addEventListener('click', () => openMap());
+// Marcadores do mapa/minimapa a partir do estado vivo do jogo:
+// POIs do manifest por categoria, objetivo atual da história,
+// correio, parceiro ao vivo e comida perto (só no Livre —
+// História não tem fome). `foodCount` menor no minimapa pra não
+// poluir o círculo; no mapa completo cabem mais.
+function buildMapMarkers(foodCount: number): MapMarker[] {
+  if (!currentManifest) return [];
+  const markers: MapMarker[] = currentManifest.pois.map(poi => ({
+    x: poi.x, z: poi.z, category: poiFilterId(poi.kind),
+    name: poi.name.replace(/\s*\(reservado\)\s*$/, ''),
+  }));
+  if (isStory()) {
+    const stage = isStoryStage(storyProgress.stage) ? storyProgress.stage : 'acorda';
+    const obj = storyObjective(stage);
+    if (obj) markers.push({
+      x: obj.point.x, z: obj.point.z, category: 'mission',
+      name: obj.point.name, current: true,
+    });
+    markers.push({
+      x: STORY_POINTS.correio.x, z: STORY_POINTS.correio.z,
+      category: 'places', name: STORY_POINTS.correio.name,
+    });
+    if (partner.visible) markers.push({
+      x: partner.x, z: partner.z, category: 'partner', name: 'Parceiro',
+    });
+  } else {
+    for (const f of food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, foodCount)) {
+      markers.push({
+        x: f.x, z: f.z, category: 'food', name: FOOD_LABEL[f.kind] || f.kind,
+        color: '#' + FOOD_COLOR[f.kind].toString(16).padStart(6, '0'),
+      });
+    }
+  }
+  return markers;
+}
 function openMap() {
   if ((state.state !== 'flying' && state.state !== 'paused') || !currentManifest) return;
   mapReturnTo = state.state === 'paused' ? 'paused' : 'flying';
   state.set('paused'); // mapa aberto pausa o voo; painel de pausa fica escondido
   $('pause').style.display = 'none';
-  mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading });
+  mapView.open(currentManifest,
+    { x: flight.x, z: flight.z, heading: flight.heading },
+    {
+      mode: currentSel?.mode ?? 'livre',
+      markers: buildMapMarkers(40),
+      filters: mapFilters,
+      onFilters: f => { mapFilters = f; },
+    });
   input.clearPressed();
 }
 function closeMap() {
@@ -1552,7 +1602,13 @@ function render(dt: number, alpha = 1) {
   // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
   // Pausado ele já está desenhado e nada se move, então não redesenha.
   if (state.state === 'flying' && currentManifest) {
-    drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading });
+    // Build 73: minimapa mostra o essencial do filtro ativo
+    // (comida perto no Livre; ninho/correio, parceiro e POIs na
+    // História) e a missão atual sempre, presa na borda do
+    // círculo quando está fora do raio de visão.
+    drawPlayerMinimap(minimapEl, currentManifest,
+      { x: rx, z: rz, heading: rHeading },
+      visibleMarkers(buildMapMarkers(5), mapFilters, { missionAlways: true }));
   }
   hud.debug(debugOn
     ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`

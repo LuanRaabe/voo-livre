@@ -12,6 +12,24 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.31.0] - 2026-12-28
+
+**Build 73 — filtrar tudo no mapa (minor).** Ao abrir o mapa
+completo pelo minimapa, chips ligam/desligam cada categoria:
+missões, comida (só no Modo Livre — História não tem fome),
+ninho e correio, parceiro e pontos de interesse. O minimapa em
+jogo mostra o essencial do filtro ativo (comida perto, lugares,
+parceiro, POIs) e a missão atual sempre, presa na borda do
+círculo quando está fora do raio de visão; no mapa completo a
+missão atual ganha anel dourado, nome e distância. Base
+aproveitada do Freebuff sem duplicar: o desenho de categorias
+por modo vem da PR #35 (alfinete + contraste, ainda aberta
+sobre a main — o alfinete não entra aqui) e os pontos de comida
+no mapa/minimapa vêm da PR #31 (builds 67–68 da main),
+adaptados pra branch da História com missão atual, correio e
+parceiro ao vivo. Regras puras em `src/world/mapFilters.ts`,
+testes em `tests/build73.test.ts`.
+
 ## [1.30.4] - 2026-12-28
 
 **Build 72 — pombo bonitinho construído por peças, só no debug
@@ -623,7 +641,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.4...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3
 [1.30.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.2

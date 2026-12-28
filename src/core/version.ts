@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–72
+// VERSION é o SemVer derivado da contabilidade das builds 1–73
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -48,7 +48,14 @@
 // rig próprio de 9 ossos nos mesmos pivôs) — SÓ no menu de
 // debug, pra comparar com o pombo atual lado a lado; o jogo
 // segue com o modelo do Hunyuan até aprovação.
-export const VERSION = '1.30.4';
-export const BUILD_NUMBER = 72;
+// A build 73 (v1.31.0, minor) filtra tudo no mapa: ao abrir o
+// mapa completo pelo minimapa dá pra ligar/desligar missões,
+// comida (só Livre), ninho e correio, parceiro e pontos de
+// interesse; o minimapa mostra o essencial do filtro ativo e a
+// missão atual sempre (com nome e distância no mapa completo).
+// Base do Freebuff: categorias da PR #35 e comida no mapa da
+// PR #31, adaptadas pra branch da História.
+export const VERSION = '1.31.0';
+export const BUILD_NUMBER = 73;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -7,6 +7,7 @@
 import { CELL_COLORS } from './materials';
 import type { CityManifest } from './cityTypes';
 import { isStoryReservedKind } from '../core/modes';
+import { MAP_FILTER_COLORS, type MapMarker } from './mapFilters';
 
 // Metros do centro até a borda do minimapa em jogo (~320 m de diâmetro).
 export const MINIMAP_VIEW_RADIUS = 160;
@@ -123,14 +124,37 @@ export function minimapWindow(
   };
 }
 
+// Prende um ponto projetado na borda do círculo do minimapa
+// (build 73): a missão atual fora do raio de visão continua
+// visível na borda, na direção certa, em vez de sumir.
+export function clampToMinimapCircle(
+  x: number, y: number, center: number, radius: number,
+): { x: number; y: number; clamped: boolean } {
+  const dx = x - center, dy = y - center;
+  const d = Math.hypot(dx, dy);
+  if (d <= radius || d === 0) return { x, y, clamped: false };
+  return {
+    x: center + (dx / d) * radius,
+    y: center + (dy / d) * radius,
+    clamped: true,
+  };
+}
+
 const ctxCache = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
 
 // Minimapa em jogo: pedaço do mapa ao redor do pássaro, girando com o
-// rumo dele (o pombo aponta sempre pra cima). POIs entram como pontos.
-// Desenhado a cada frame do render (build 47), com a mesma posição
-// interpolada do pássaro/câmera — custo é um blit recortado de
-// ~278x278 px do mapa pré-renderizado, sem throttle.
-export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, player: MapPlayer) {
+// rumo dele (o pombo aponta sempre pra cima). Build 73: os marcadores
+// vêm de fora já filtrados (world/mapFilters.ts) — missão atual,
+// comida perto, ninho/correio, parceiro e POIs conforme o filtro
+// ativo no mapa completo. Sem marcadores, cai nos POIs do manifest
+// (preview/compatibilidade). Desenhado a cada frame do render
+// (build 47), com a mesma posição interpolada do pássaro/câmera —
+// custo é um blit recortado de ~278x278 px do mapa pré-renderizado,
+// sem throttle.
+export function drawPlayerMinimap(
+  canvas: HTMLCanvasElement, manifest: CityManifest, player: MapPlayer,
+  markers?: readonly MapMarker[],
+) {
   let g = ctxCache.get(canvas);
   if (!g) {
     g = canvas.getContext('2d') ?? undefined;
@@ -154,20 +178,54 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
   g.drawImage(baseMap(manifest), w.sx, w.sy, w.sw, w.sh, w.dx, w.dy, w.dw, w.dh);
   g.restore();
 
-  g.strokeStyle = '#fff';
-  g.lineWidth = 1.5;
   const c = Math.cos(player.heading), s = Math.sin(player.heading);
-  for (const poi of manifest.pois) {
-    const ddx = poi.x - player.x, ddz = poi.z - player.z;
-    const px = half + scale * (-c * ddx + s * ddz);
-    const py = half + scale * (-s * ddx - c * ddz);
-    if (Math.hypot(px - half, py - half) > half - 5) continue;
-    // Lugares reservados da História (build 59): dourados e maiores.
-    const reserved = isStoryReservedKind(poi.kind);
-    g.fillStyle = reserved ? '#ffd23f' : '#e63946';
-    g.beginPath();
-    g.arc(px, py, Math.max(2.2, size * (reserved ? 0.026 : 0.017)), 0, Math.PI * 2);
-    g.fill(); g.stroke();
+  const project = (wx: number, wz: number) => {
+    const ddx = wx - player.x, ddz = wz - player.z;
+    return {
+      x: half + scale * (-c * ddx + s * ddz),
+      y: half + scale * (-s * ddx - c * ddz),
+    };
+  };
+  if (markers) {
+    // Marcadores filtrados (build 73). Contorno escuro pra não
+    // sumir sobre telhado/rua clara (contraste da PR #35 do
+    // Freebuff). A missão atual fora do círculo prende na borda
+    // com anel, apontando a direção; o resto fora do raio some.
+    for (const m of markers) {
+      const p = project(m.x, m.z);
+      const edge = half - Math.max(7, size * 0.045);
+      const pos = m.current
+        ? clampToMinimapCircle(p.x, p.y, half, edge)
+        : { ...p, clamped: false };
+      if (!m.current && Math.hypot(p.x - half, p.y - half) > half - 5) continue;
+      const r = Math.max(2.4, size * (m.current ? 0.034
+        : m.category === 'poi' || m.category === 'food' ? 0.019 : 0.027));
+      if (m.current) {
+        g.beginPath(); g.arc(pos.x, pos.y, r + 3.2, 0, Math.PI * 2);
+        g.lineWidth = 2; g.strokeStyle = '#ffd23f'; g.stroke();
+      }
+      g.beginPath(); g.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      g.fillStyle = m.color || MAP_FILTER_COLORS[m.category];
+      g.fill();
+      g.lineWidth = 1.6; g.strokeStyle = '#173042'; g.stroke();
+      if (m.category === 'partner') {
+        g.beginPath(); g.arc(pos.x, pos.y, r * 0.42, 0, Math.PI * 2);
+        g.fillStyle = '#173042'; g.fill();
+      }
+    }
+  } else {
+    g.strokeStyle = '#fff';
+    g.lineWidth = 1.5;
+    for (const poi of manifest.pois) {
+      const { x: px, y: py } = project(poi.x, poi.z);
+      if (Math.hypot(px - half, py - half) > half - 5) continue;
+      // Lugares reservados da História (build 59): dourados e maiores.
+      const reserved = isStoryReservedKind(poi.kind);
+      g.fillStyle = reserved ? '#ffd23f' : '#e63946';
+      g.beginPath();
+      g.arc(px, py, Math.max(2.2, size * (reserved ? 0.026 : 0.017)), 0, Math.PI * 2);
+      g.fill(); g.stroke();
+    }
   }
 
   // Pássaro no centro, sempre apontando pra cima.

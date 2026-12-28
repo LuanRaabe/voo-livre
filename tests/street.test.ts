@@ -427,7 +427,16 @@ describe('NPCs obedecem à grid', () => {
         for (const food of chunk.food) {
           const gx = chunk.chunk[0] * 32 + Math.floor(food.x);
           const gz = chunk.chunk[1] * 32 + Math.floor(food.z);
-          expect('SPAIE').toContain(cellAt(manifest, gx, gz));
+          const cell = cellAt(manifest, gx, gz);
+          if (cell === 'C') {
+            // Build 64: comida no telhado fica na altura do prédio.
+            expect(food.y).toBeGreaterThan(2);
+            expect(chunk.buildings.some(b =>
+              food.x >= b.x && food.x < b.x + b.w &&
+              food.z >= b.z && food.z < b.z + b.d && food.y >= b.h - 0.5)).toBe(true);
+          } else {
+            expect('SPAIE').toContain(cell);
+          }
         }
       }
       expect(worldToCell(0)).toBe(192);

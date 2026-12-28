@@ -43,7 +43,7 @@ import { Hunger } from './gameplay/hunger';
 import { FoodSystem, FOOD_LABEL } from './gameplay/food';
 import { PoopSystem } from './gameplay/poop';
 import { createComboState, registerPoopHit, comboLabel } from './gameplay/combo';
-import { Radar } from './gameplay/radar';
+import { Radar, FOOD_RADAR_COUNT } from './gameplay/radar';
 import { Pedestrians } from './gameplay/pedestrians';
 import { Cars, CAR_HEIGHT } from './gameplay/cars';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/dynamicCollision';
@@ -211,7 +211,8 @@ function openMap() {
   mapReturnTo = state.state === 'paused' ? 'paused' : 'flying';
   state.set('paused'); // mapa aberto pausa o voo; painel de pausa fica escondido
   $('pause').style.display = 'none';
-  mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading });
+  mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading },
+    food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, FOOD_RADAR_COUNT));
   input.clearPressed();
 }
 function closeMap() {
@@ -1306,14 +1307,15 @@ function render(dt: number, alpha = 1) {
   hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');
   hud.setCombo(comboLabel(combo, simTime));
   hud.tickToast(simTime);
-  radar.update(food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5), camera, flight.x, flight.z);
+  const radarFoods = food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, FOOD_RADAR_COUNT);
+  radar.update(radarFoods, camera, flight.x, flight.z);
   // Minimapa a cada frame (build 47): antes redesenhava a cada 0,18 s
   // com a posição crua da simulação, andando em trancos enquanto o
   // jogo voava liso. Agora usa a mesma posição/rumo interpolados do
   // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
   // Pausado ele já está desenhado e nada se move, então não redesenha.
   if (state.state === 'flying' && currentManifest) {
-    drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading });
+    drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading }, radarFoods);
   }
   hud.debug(debugOn
     ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`

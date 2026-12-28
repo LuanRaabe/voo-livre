@@ -1,10 +1,13 @@
 // Setas de radar nas bordas da tela apontando pra comida, igual ao original.
 import type { FoodItem } from './food';
-import { FOOD_COLOR } from './food';
+import { foodCssColor } from './food';
+// Quantidade de comidas que o radar aponta; o minimapa e o mapa completo
+// usam a mesma lista e o mesmo limite (build 63).
+export const FOOD_RADAR_COUNT = 5;
 export class Radar {
   private arrows: HTMLElement[] = [];
   constructor(private container: HTMLElement) {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < FOOD_RADAR_COUNT; i++) {
       const el = document.createElement('div');
       el.className = 'radar-arrow'; el.innerHTML = '<span class="ra-tri">▲</span><span class="ra-dist"></span>';
       el.style.display = 'none';
@@ -27,7 +30,7 @@ export class Radar {
       el.style.transform = `translate(${cx - 22}px, ${cy - 22}px)`;
       const tri = el.querySelector('.ra-tri') as HTMLElement;
       tri.style.transform = `rotate(${onScreen ? Math.PI : angle}rad)`;
-      tri.style.color = '#' + FOOD_COLOR[f.kind].toString(16).padStart(6, '0');
+      tri.style.color = foodCssColor(f.kind);
       (el.querySelector('.ra-dist') as HTMLElement).textContent = Math.round(Math.hypot(f.x - px, f.z - pz)) + 'm';
       el.style.opacity = onScreen ? '0.55' : '1';
     });

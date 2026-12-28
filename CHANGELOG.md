@@ -12,6 +12,37 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.30.0] - 2026-12-28
+
+**Build 68 — comida por área do mapa (minor: funcionalidade nova).**
+Pedido do Luan: a comida agora segue a área do mapa. Em cima de
+telhados, comida processada é mais comum: cada prédio tem 12% de chance
+de ganhar uma comida no centro da laje, na altura do telhado, e 75%
+delas são processadas (pizza, fritas ou pipoca, conforme o cardápio da
+cidade). Em volta das barracas a comida fica mais densa: cada célula
+andável vizinha de uma barraca tem 30% de chance de ganhar comida, bem
+acima das calçadas comuns. Na praia, a chance sobe para 1,5% por célula
+de areia e o sorteio pesa fruta (6), peixe (2) e resto de praia (1),
+sem fritura. As regras puras ficam em `src/world/generator.ts`
+(`PROCESSED_FOODS`, `BEACH_FOOD_WEIGHTS`, `roofFoodKind`,
+`beachFoodKind`), o validador aceita comida no telhado quando ela está
+sobre um prédio, cada comida nova usa RNG próprio derivado da seed (sem deslocar os props existentes) e as cidades oficiais foram regeradas.
+
+
+
+## [1.29.0] - 2026-12-28
+
+**Build 67 — comida próxima no minimapa e no mapa completo (minor:
+funcionalidade nova).** Pedido do Kanban: a comida que o radar aponta
+agora aparece também no minimapa em jogo e no mapa completo. As duas
+telas usam a mesma lista do radar (`food.nearest` com
+`FOOD_RADAR_COUNT = 5`, raio `foodRadarRange`), com a mesma cor por
+tipo (`foodCssColor` em `src/gameplay/food.ts`). No minimapa girado os
+pontos acompanham o rumo do pássaro e somem fora do círculo visível;
+no mapa completo ficam na projeção norte pra cima, junto dos POIs.
+
+
+
 ## [1.28.0] - 2026-12-28
 
 **Build 66 — vento nas copas, environment leve e progresso de boot (skills) (minor).** Terceira das PRs temáticas das melhorias do relatório 3D das skills: vida, luz e boot. **Vento nas copas** (skills de shaders/game-feel): árvore e palmeira instanciadas balançam por shader no material de variante — fase pela posição da instância, amplitude crescendo com a altura do vértice (tronco fica, copa mexe ±14 cm), um uniform de tempo compartilhado atualizado 1× por frame; a sombra segue estática, diferença imperceptível nessa amplitude. **Environment leve pros heróis** (skills de iluminação/materiais): PMREM gerado de uma ceninha própria (céu, chão quente, sol) sem addon novo no bundle, `scene.environmentIntensity = 0,3` pra pintura do carro e pena das aves lerem de perto sem lavar a paleta; quando os props virarem Lambert (PR skills 1/3), o custo fica só nos heróis. **Progresso real de boot** (skill de loaders): o preload conta cada GLB que assenta e o menu mostra "Carregando modelos… n/37" no primeiro acesso, sumindo ao terminar — antes o menu aparecia sem sinal de que os modelos ainda estavam chegando. Fora de propósito: upgrade do three (r170→r188) e BatchedMesh/carroceria instanciada, que o relatório manda só depois de medir draw calls no aparelho.
@@ -410,6 +441,8 @@ build 50 é a `v1.17.0`.
 | 64 | patch | v1.27.1 | Skills 1/3: FrontSide nos sólidos, Lambert nos props, sombra só onde lê, chão externo 256², textura do pedestre menor na GPU |
 | 65 | patch | v1.27.2 | Skills 2/3: linha da praia do manifest (uShoreZ), mar aberto e chão base escalados, nuvens reciclando ao redor do jogador |
 | 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
+| 67 | minor | v1.29.0 | Comida próxima no minimapa e no mapa completo (branch comida-no-mapa, builds 63/66 renumeradas) |
+| 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia; mesma branch, builds 64/67 renumeradas) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -486,7 +519,9 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.0...HEAD
+[1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
+[1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
 [1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0
 [1.27.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.2
 [1.27.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.1

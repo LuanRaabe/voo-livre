@@ -9,6 +9,10 @@ export const FOOD_LABEL: Record<string, string> = {
 export const FOOD_COLOR: Record<string, number> = {
   pizza: 0xe3b34c, fritas: 0xf0c75e, fruta: 0xc94f42, peixe: 0x8ecae6, resto: 0xe08a4c, pipoca: 0xfff3d6,
 };
+// Cor da comida em CSS: a mesma do radar, do minimapa e do mapa completo.
+export function foodCssColor(kind: string): string {
+  return '#' + (FOOD_COLOR[kind] ?? 0xffffff).toString(16).padStart(6, '0');
+}
 // Build 34: toda comida é GLB do pipeline (pizza, comida-praia,
 // peixe, fruta, pipoca, resto) — apagadas as primitivas fundidas
 // pintadas por código. Mesmo modelo no jogo e no debug; o anel de

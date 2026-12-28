@@ -10,7 +10,8 @@
 // A build 59 (v1.24.0) é a fila com espaçamento mais natural. A build 60
 // (v1.25.0) é a caixa-d'água sempre redonda e o acesso ao teto com colisão.
 // A build 61 (v1.25.1) são os bots determinísticos pela seed.
-export const VERSION = '1.25.1';
-export const BUILD_NUMBER = 61;
+// A build 62 (v1.26.0) é o combo de acertos (multiplicador em acertos seguidos).
+export const VERSION = '1.26.0';
+export const BUILD_NUMBER = 62;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

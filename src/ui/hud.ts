@@ -5,6 +5,7 @@ export class Hud {
   el: HTMLElement;
   private energyFill: HTMLElement; private hungerFill: HTMLElement;
   private scoreEl: HTMLElement; private speedEl: HTMLElement; private toastEl: HTMLElement;
+  private comboEl: HTMLElement;
   private debugEl: HTMLElement; private toastUntil = 0;
   private hintEl: HTMLElement; private landedLabel = 'pousado';
   constructor(parent: HTMLElement, onPause: () => void, onMute: () => boolean) {
@@ -26,6 +27,7 @@ export class Hud {
         <div id="hud-speed">0 km/h · 0 m</div>
         <div id="hud-hint"></div>
       </div>
+      <div id="hud-combo"></div>
       <div id="toast"></div>
       <div id="debug" style="display:none"></div>`;
     parent.appendChild(this.el);
@@ -34,6 +36,7 @@ export class Hud {
     this.scoreEl = this.el.querySelector('#hud-score')!;
     this.speedEl = this.el.querySelector('#hud-speed')!;
     this.toastEl = this.el.querySelector('#toast')!;
+    this.comboEl = this.el.querySelector('#hud-combo')!;
     this.debugEl = this.el.querySelector('#debug')!;
     this.hintEl = this.el.querySelector('#hud-hint')!;
     (this.el.querySelector('#btn-pause') as HTMLElement).addEventListener('click', onPause);
@@ -53,6 +56,11 @@ export class Hud {
     this.scoreEl.textContent = score + ' pts';
     this.speedEl.textContent = landed ? this.landedLabel
       : `${Math.round(speed * 3.6)} km/h · ${Math.max(0, Math.round(alt))} m`;
+  }
+  // Build 62: aviso do combo de acertos (some quando o label é null).
+  setCombo(text: string | null) {
+    this.comboEl.textContent = text ?? '';
+    this.comboEl.classList.toggle('show', !!text);
   }
   toast(msg: string, t: number) { this.toastEl.textContent = msg; this.toastEl.classList.add('show'); this.toastUntil = t + 2.6; }
   tickToast(t: number) { if (t > this.toastUntil) this.toastEl.classList.remove('show'); }

@@ -82,6 +82,10 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #hud-hint { color: rgba(255,255,255,.92); text-shadow: 0 1px 4px rgba(10,40,60,.7);
   font-size: .8rem; align-self: center; text-align: right; }
 @media (max-width: 860px) { #hud-hint { display: none; } }
+#hud-combo { position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+  display: none; background: #ffd23f; color: #173042; font-weight: 800; font-size: .95rem;
+  padding: 5px 14px; border-radius: 999px; box-shadow: 0 4px 12px rgba(10,40,60,.3); white-space: nowrap; }
+#hud-combo.show { display: block; }
 #toast { position: absolute; top: 18%; left: 50%; transform: translate(-50%, -8px); opacity: 0;
   background: rgba(16,42,60,.78); color: #fff; font-weight: 800; font-size: 1.1rem;
   padding: 10px 20px; border-radius: 999px; transition: opacity .18s, transform .18s; white-space: nowrap; }

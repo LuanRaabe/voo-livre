@@ -1,0 +1,118 @@
+// Build 69: alfinete no mapa completo — toque/toque longo cria o
+// marcador, com distância e rumo no HUD e no minimapa.
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'fs';
+import {
+  mapProject, mapUnproject, pinDistance, pinRelativeBearing, formatMapDistance,
+  minimapPinPoint, minimapProject, PIN_COLOR,
+} from '../src/world/minimap';
+
+const src = (f: string) => readFileSync(f, 'utf8');
+
+describe('alfinete no mapa completo (build 69)', () => {
+  test('o pixel do mapa vira ponto do mundo e volta pro mesmo pixel', () => {
+    for (const [cx, cz, scale, sx, sy] of [
+      [0, 0, 1, 400, 300],
+      [10, -20, 0.5, 650, 180],
+      [-300, 420, 2.4, 120, 610],
+    ]) {
+      const w = mapUnproject(cx, cz, scale, 800, 600, sx, sy);
+      const p = mapProject(cx, cz, scale, 800, 600, w.x, w.z);
+      expect(p.x).toBeCloseTo(sx, 6);
+      expect(p.y).toBeCloseTo(sy, 6);
+    }
+    // O centro da tela é o centro do mapa; +x do mundo é a direita.
+    expect(mapUnproject(10, 20, 1, 800, 600, 400, 300)).toEqual({ x: 10, z: 20 });
+    const east = mapUnproject(0, 0, 2, 800, 600, 500, 300);
+    expect(east.x).toBeCloseTo(50, 6);
+    expect(east.z).toBeCloseTo(0, 6);
+  });
+
+  test('distância em metros e formato curto do HUD', () => {
+    expect(pinDistance({ x: 0, z: 0 }, { x: 30, z: 40 })).toBeCloseTo(50, 6);
+    expect(formatMapDistance(0)).toBe('0 m');
+    expect(formatMapDistance(37.4)).toBe('37 m');
+    expect(formatMapDistance(999.4)).toBe('999 m');
+    expect(formatMapDistance(1000)).toBe('1,0 km');
+    expect(formatMapDistance(2340)).toBe('2,3 km');
+  });
+
+  test('rumo relativo: frente 0, direita +π/2, esquerda -π/2, atrás ±π', () => {
+    for (const h of [0, 0.7, Math.PI / 2, 2.3, -1.4]) {
+      const player = { x: 15, z: -8, heading: h };
+      const fwd = (d: number) => ({ x: 15 + Math.sin(h) * d, z: -8 + Math.cos(h) * d });
+      // direita da câmera = (-cos h, sin h)
+      const right = (d: number) => ({ x: 15 - Math.cos(h) * d, z: -8 + Math.sin(h) * d });
+      expect(pinRelativeBearing(player, fwd(100))).toBeCloseTo(0, 6);
+      expect(pinRelativeBearing(player, right(100))).toBeCloseTo(Math.PI / 2, 6);
+      expect(pinRelativeBearing(player, right(-100))).toBeCloseTo(-Math.PI / 2, 6);
+      expect(Math.abs(pinRelativeBearing(player, fwd(-100)))).toBeCloseTo(Math.PI, 6);
+    }
+  });
+
+  test('no minimapa o alfinete acompanha o rumo e fica preso na borda se sair do círculo', () => {
+    const player = { x: 0, z: 0, heading: 0 };
+    const ahead = { x: 0, z: 60 };
+    const p = minimapPinPoint(player, ahead, 1, 100, 8);
+    expect(p.outside).toBe(false);
+    expect(p.x).toBeCloseTo(100, 6);
+    expect(p.y).toBeCloseTo(40, 6);
+    // A mesma projeção do minimapa girado.
+    expect(minimapPinPoint(player, { x: -30, z: 20 }, 1, 100)).toMatchObject(
+      minimapProject(0, 0, 0, -30, 20, 1, 100));
+
+    // Fora do círculo (300 m > raio visível 92 px): fica na borda, mesmo rumo.
+    const far = minimapPinPoint(player, { x: 0, z: 300 }, 1, 100, 8);
+    expect(far.outside).toBe(true);
+    expect(far.x).toBeCloseTo(100, 6);
+    expect(far.y).toBeCloseTo(8, 6);
+    expect(Math.hypot(far.x - 100, far.y - 100)).toBeCloseTo(92, 6);
+  });
+
+  test('mapa, HUD, minimapa e dica usam o alfinete', () => {
+    const mapView = src('src/ui/mapView.ts');
+    expect(mapView).toContain('mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h,');
+    expect(mapView).toContain('const PIN_LONG_PRESS_MS = 450;');
+    expect(mapView).toContain('const PIN_DRAG_PX = 7;');
+    expect(mapView).toContain('setPin(pin: MapPin | null)');
+    expect(mapView).toContain('g.fillStyle = PIN_COLOR; g.fill();');
+    expect(mapView).toContain('this.onPin?.(pin);');
+
+    const hud = src('src/ui/hud.ts');
+    expect(hud).toContain('id="hud-pin"');
+    expect(hud).toContain('setPin(text: string | null, arrowDeg = 0)');
+    expect(hud).toContain("this.pinArrowEl.style.transform = `rotate(${arrowDeg}deg)`;");
+
+    const minimap = src('src/world/minimap.ts');
+    expect(minimap).toContain(`export const PIN_COLOR = '${PIN_COLOR}';`);
+    expect(minimap).toContain('export function drawMinimapPin(canvas: HTMLCanvasElement, player: MapPlayer, pin: MapPin)');
+    expect(minimap).toContain('minimapPinPoint(player, pin, scale, half, Math.max(7, size * 0.055))');
+
+    const main = src('src/main.ts');
+    expect(main).toContain("const mapView = new MapView(() => closeMap(), pin => { mapPin = { ...pin }; });");
+    expect(main).toContain('mapView.setPin(mapPin);');
+    expect(main).toContain('if (mapPin) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, mapPin);');
+    expect(main).toContain("hud.setPin(`Alfinete · ${formatMapDistance(pinDistance({ x: rx, z: rz }, mapPin))}`,");
+    expect(main).toContain('pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, mapPin) * 180 / Math.PI);');
+    expect(main).toContain('mapPin = null; mapView.setPin(null); hud.setPin(null);');
+    // A linha antiga do minimapa (build 67) continua igual.
+    expect(main).toContain('drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading }, radarFoods);');
+
+    const html = src('src/ui/index.template.html');
+    expect(html).toContain('toque ou segure para fixar o alfinete');
+    const css = src('src/ui/styles.css');
+    expect(css).toContain('#hud-pin.show { display: flex; }');
+  });
+
+  test('versão e build batem com o CHANGELOG', () => {
+    const version = src('src/core/version.ts');
+    expect(version).toContain("VERSION = '1.31.0'");
+    expect(version).toContain('BUILD_NUMBER = 69');
+    expect(JSON.parse(src('package.json')).version).toBe('1.31.0');
+    const changelog = src('CHANGELOG.md');
+    expect(changelog).toContain('## [1.31.0] - 2026-12-28');
+    expect(changelog).toContain('| 69 | minor | v1.31.0 | Alfinete no mapa completo (marcador com distância e rumo no HUD e no minimapa) |');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.31.0...HEAD');
+    expect(changelog).toContain('[1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0');
+  });
+});

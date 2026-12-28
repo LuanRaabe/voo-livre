@@ -12,6 +12,24 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.31.0] - 2026-12-28
+
+**Build 69 — alfinete no mapa completo (minor: funcionalidade nova).**
+Pedido do Kanban: clicar (toque curto) ou segurar (toque longo, 450 ms)
+num ponto do mapa completo sem arrastar cria um alfinete ali. Arrastar
+o mapa continua igual; pinça e roda seguem no zoom. Um alfinete por
+vez: um novo toque troca o ponto, e começar outra partida limpa o
+marcador. O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
+ponta no ponto exato). No voo, o HUD ganha uma etiqueta com a
+**distância** (`formatMapDistance`: metros até 1 km, depois km com uma
+casa) e uma **seta** que gira com o rumo relativo ao bico do pássaro
+(`pinRelativeBearing`). O minimapa desenha o mesmo alfinete na projeção
+girada; se ele fica fora do círculo visível, fica preso na borda,
+mantendo o rumo (`minimapPinPoint`). As contas puras ficam em
+`src/world/minimap.ts` (`mapUnproject`, `pinDistance`,
+`pinRelativeBearing`, `minimapPinPoint`), a interação em
+`src/ui/mapView.ts` e o chip em `src/ui/hud.ts`.
+
 ## [1.30.0] - 2026-12-28
 
 **Build 68 — comida por área do mapa (minor: funcionalidade nova).**
@@ -443,6 +461,7 @@ build 50 é a `v1.17.0`.
 | 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
 | 67 | minor | v1.29.0 | Comida próxima no minimapa e no mapa completo (branch comida-no-mapa, builds 63/66 renumeradas) |
 | 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia; mesma branch, builds 64/67 renumeradas) |
+| 69 | minor | v1.31.0 | Alfinete no mapa completo (marcador com distância e rumo no HUD e no minimapa) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -519,7 +538,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.30.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
 [1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0

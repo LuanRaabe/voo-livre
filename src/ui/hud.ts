@@ -6,6 +6,7 @@ export class Hud {
   private energyFill: HTMLElement; private hungerFill: HTMLElement;
   private scoreEl: HTMLElement; private speedEl: HTMLElement; private toastEl: HTMLElement;
   private comboEl: HTMLElement;
+  private pinEl: HTMLElement; private pinArrowEl: HTMLElement; private pinTextEl: HTMLElement;
   private debugEl: HTMLElement; private toastUntil = 0;
   private hintEl: HTMLElement; private landedLabel = 'pousado';
   constructor(parent: HTMLElement, onPause: () => void, onMute: () => boolean) {
@@ -28,6 +29,7 @@ export class Hud {
         <div id="hud-hint"></div>
       </div>
       <div id="hud-combo"></div>
+      <div id="hud-pin"><span id="hud-pin-arrow">▲</span><span id="hud-pin-text"></span></div>
       <div id="toast"></div>
       <div id="debug" style="display:none"></div>`;
     parent.appendChild(this.el);
@@ -37,6 +39,9 @@ export class Hud {
     this.speedEl = this.el.querySelector('#hud-speed')!;
     this.toastEl = this.el.querySelector('#toast')!;
     this.comboEl = this.el.querySelector('#hud-combo')!;
+    this.pinEl = this.el.querySelector('#hud-pin')!;
+    this.pinArrowEl = this.el.querySelector('#hud-pin-arrow')!;
+    this.pinTextEl = this.el.querySelector('#hud-pin-text')!;
     this.debugEl = this.el.querySelector('#debug')!;
     this.hintEl = this.el.querySelector('#hud-hint')!;
     (this.el.querySelector('#btn-pause') as HTMLElement).addEventListener('click', onPause);
@@ -61,6 +66,12 @@ export class Hud {
   setCombo(text: string | null) {
     this.comboEl.textContent = text ?? '';
     this.comboEl.classList.toggle('show', !!text);
+  }
+  // Build 69: distância e seta do alfinete do mapa (some quando null).
+  setPin(text: string | null, arrowDeg = 0) {
+    this.pinEl.classList.toggle('show', !!text);
+    if (text) this.pinTextEl.textContent = text;
+    this.pinArrowEl.style.transform = `rotate(${arrowDeg}deg)`;
   }
   toast(msg: string, t: number) { this.toastEl.textContent = msg; this.toastEl.classList.add('show'); this.toastUntil = t + 2.6; }
   tickToast(t: number) { if (t > this.toastUntil) this.toastEl.classList.remove('show'); }

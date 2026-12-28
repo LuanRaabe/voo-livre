@@ -70,6 +70,10 @@ export function baseMap(manifest: CityManifest): HTMLCanvasElement {
 
 export interface MapPlayer { x: number; z: number; heading: number; }
 export interface MapFood { kind: string; x: number; z: number; }
+// Alfinete do mapa completo (build 69): um ponto do mundo marcado pelo
+// jogador, com distância e rumo mostrados no HUD e no minimapa.
+export interface MapPin { x: number; z: number; }
+export const PIN_COLOR = '#b56bff';
 
 // Comida próxima no minimapa girado: projeta pelo mesmo referencial do
 // pássaro e descarta o que fica fora do círculo visível.
@@ -92,6 +96,48 @@ export function mapProject(
   wx: number, wz: number,
 ): { x: number; y: number } {
   return { x: screenW / 2 + (wx - centerX) * scale, y: screenH / 2 + (wz - centerZ) * scale };
+}
+
+// Inverso do mapa completo: pixel da tela -> ponto do mundo (build 69).
+export function mapUnproject(
+  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
+  sx: number, sy: number,
+): MapPin {
+  return { x: centerX + (sx - screenW / 2) / scale, z: centerZ + (sy - screenH / 2) / scale };
+}
+
+// Distância em metros do pássaro até o alfinete.
+export function pinDistance(player: { x: number; z: number }, pin: MapPin): number {
+  return Math.hypot(pin.x - player.x, pin.z - player.z);
+}
+
+// Rumo relativo do alfinete: 0 = na frente do bico, +π/2 = à direita,
+// -π/2 = à esquerda, π = atrás (radianos, sentido horário na tela).
+export function pinRelativeBearing(player: MapPlayer, pin: MapPin): number {
+  const dx = pin.x - player.x, dz = pin.z - player.z;
+  const forward = dx * Math.sin(player.heading) + dz * Math.cos(player.heading);
+  const right = -dx * Math.cos(player.heading) + dz * Math.sin(player.heading);
+  return Math.atan2(right, forward);
+}
+
+// Distância curta pro HUD: metros inteiros até 1 km, senão km com 1 casa.
+export function formatMapDistance(meters: number): string {
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+  return `${Math.round(meters)} m`;
+}
+
+// Alfinete no minimapa girado: projeta com o pássaro e, se ficar fora
+// do círculo, prende na borda (mantendo o rumo) pra continuar visível.
+export function minimapPinPoint(
+  player: MapPlayer, pin: MapPin, pxPerMeter: number, centerPx: number, margin = 8,
+): { x: number; y: number; outside: boolean } {
+  const p = minimapProject(player.x, player.z, player.heading, pin.x, pin.z, pxPerMeter, centerPx);
+  const dx = p.x - centerPx, dy = p.y - centerPx;
+  const maxR = Math.max(0, centerPx - margin);
+  const dist = Math.hypot(dx, dy);
+  if (dist <= maxR) return { x: p.x, y: p.y, outside: false };
+  const k = maxR / dist;
+  return { x: centerPx + dx * k, y: centerPx + dy * k, outside: true };
 }
 
 // Coordenadas do minimapa girado: centro no pássaro e a frente dele
@@ -213,6 +259,29 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
   g.lineTo(0, size * 0.028);
   g.lineTo(-size * 0.038, size * 0.048);
   g.closePath(); g.fill(); g.stroke();
+  g.restore();
+}
+
+// Alfinete desenhado por cima do minimapa já pintado (build 69), sem
+// limpar o canvas: chamado logo depois de drawPlayerMinimap.
+export function drawMinimapPin(canvas: HTMLCanvasElement, player: MapPlayer, pin: MapPin) {
+  let g = ctxCache.get(canvas);
+  if (!g) {
+    g = canvas.getContext('2d') ?? undefined;
+    if (!g) return;
+    ctxCache.set(canvas, g);
+  }
+  const size = canvas.width, half = size / 2;
+  const scale = half / MINIMAP_VIEW_RADIUS;
+  const p = minimapPinPoint(player, pin, scale, half, Math.max(7, size * 0.055));
+  const r = Math.max(3.2, size * 0.026);
+  g.save();
+  g.translate(p.x, p.y);
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fillStyle = PIN_COLOR; g.fill();
+  g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke();
+  g.beginPath(); g.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+  g.fillStyle = '#fff'; g.fill();
   g.restore();
 }
 

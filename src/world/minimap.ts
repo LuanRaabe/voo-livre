@@ -74,6 +74,35 @@ export interface MapFood { kind: string; x: number; z: number; }
 // jogador, com distância e rumo mostrados no HUD e no minimapa.
 export interface MapPin { x: number; z: number; }
 export const PIN_COLOR = '#b56bff';
+// Build 69: vários alfinetes por sessão; um deles é o ativo (HUD e minimapa).
+export const MAX_MAP_PINS = 8;
+export const PIN_PICK_RADIUS_PX = 18;
+
+// Adiciona um alfinete novo no fim da lista; devolve null se a lista estiver cheia.
+export function addMapPin(pins: readonly MapPin[], pin: MapPin, max = MAX_MAP_PINS): MapPin[] | null {
+  if (pins.length >= max) return null;
+  return [...pins.map(p => ({ x: p.x, z: p.z })), { x: pin.x, z: pin.z }];
+}
+
+// Qual alfinete está sob o toque no mapa completo (índice mais próximo dentro do raio), ou -1.
+export function pickMapPin(
+  pins: readonly MapPin[], centerX: number, centerZ: number, scale: number,
+  screenW: number, screenH: number, sx: number, sy: number, radius = PIN_PICK_RADIUS_PX,
+): number {
+  let best = -1, bestD = radius;
+  for (let i = 0; i < pins.length; i++) {
+    const p = mapProject(centerX, centerZ, scale, screenW, screenH, pins[i].x, pins[i].z);
+    const d = Math.hypot(p.x - sx, p.y - sy);
+    if (d <= bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+// Próximo alfinete ativo ao tocar no chip do HUD: volta ao começo no fim.
+export function nextMapPinIndex(active: number, count: number): number {
+  if (count <= 0) return -1;
+  return (active < 0 ? 0 : (active + 1) % count);
+}
 
 // Comida próxima no minimapa girado: projeta pelo mesmo referencial do
 // pássaro e descarta o que fica fora do círculo visível.

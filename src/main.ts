@@ -18,7 +18,7 @@ import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
 import {
   drawPlayerMinimap, drawMinimapPin, formatMapDistance, pinDistance, pinRelativeBearing,
-  type MapPin,
+  nextMapPinIndex, type MapPin,
 } from './world/minimap';
 import { MapView } from './ui/mapView';
 import { speciesById, Species } from './birds/species';
@@ -203,12 +203,29 @@ const intro = { active: false, t: 0, dur: 3.4 };
 let peckT = -1; // >=0: ciscando (segundos decorridos)
 let peckCooldown = 0;
 let mapReturnTo: 'flying' | 'paused' = 'flying';
-// Build 69: alfinete fixado no mapa completo (um por vez, da sessão).
-let mapPin: MapPin | null = null;
+// Build 69: vários alfinetes no mapa completo (da sessão); activePin é
+// o escolhido para o HUD e o minimapa.
+let mapPins: MapPin[] = [];
+let activePin = -1;
+function clearMapPins() {
+  mapPins = []; activePin = -1;
+  mapView.setPins(mapPins, activePin); hud.setPin(null);
+}
+function selectMapPin(index: number) {
+  if (index < 0 || index >= mapPins.length) return;
+  activePin = index;
+  mapView.setPins(mapPins, activePin);
+}
+function cycleMapPin() {
+  if (mapPins.length < 2) return;
+  selectMapPin(nextMapPinIndex(activePin, mapPins.length));
+}
 
-const hud = new Hud(document.body, () => pauseGame(), () => { sound.muted = !sound.muted; return sound.muted; });
+const hud = new Hud(document.body, () => pauseGame(), () => { sound.muted = !sound.muted; return sound.muted; }, cycleMapPin);
 // Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
-const mapView = new MapView(() => closeMap(), pin => { mapPin = { ...pin }; });
+const mapView = new MapView(() => closeMap(), (pins, active) => {
+  mapPins = pins.map(p => ({ ...p })); activePin = active;
+});
 const minimapEl = $('minimap') as HTMLCanvasElement;
 minimapEl.addEventListener('click', () => openMap());
 function openMap() {
@@ -218,7 +235,7 @@ function openMap() {
   $('pause').style.display = 'none';
   mapView.open(currentManifest, { x: flight.x, z: flight.z, heading: flight.heading },
     food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, FOOD_RADAR_COUNT));
-  mapView.setPin(mapPin);
+  mapView.setPins(mapPins, activePin);
   input.clearPressed();
 }
 function closeMap() {
@@ -384,7 +401,10 @@ setupOrbitControls({
     open: () => { openMap(); return mapView.state(); },
     close: () => { closeMap(); return mapView.state(); },
     state: () => mapView.state(),
-    pin: () => mapPin ? { ...mapPin } : null,
+    pin: () => activePin >= 0 && mapPins[activePin] ? { ...mapPins[activePin] } : null,
+    pins: () => mapPins.map(p => ({ ...p })),
+    activePin: () => activePin,
+    selectPin: (index: number) => { selectMapPin(index); return activePin; },
   },
   setQualityTier: (tier: number) => {
     quality.tier = Math.max(0, Math.min(5, tier));
@@ -513,7 +533,7 @@ $('btn-menu').addEventListener('click', () => {
   state.set('menu'); menu.showHome(); menu.setVisible(true);
   hud.setVisible(false); touch.setVisible(false); radar.hide();
   minimapEl.style.display = 'none';
-  mapPin = null; mapView.setPin(null); hud.setPin(null);
+  clearMapPins();
 });
 
 async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {}) {
@@ -572,7 +592,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   flight.speed = species.cruise;
   mode = 'flying'; hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
   combo = createComboState(); hud.setCombo(null);
-  mapPin = null; mapView.setPin(null); hud.setPin(null);
+  clearMapPins();
   flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
   bonk.active = 0; bonk.cooldown = 0; bonk.recoilX = 0; bonk.recoilZ = 0;
@@ -1323,13 +1343,15 @@ function render(dt: number, alpha = 1) {
   // jogo voava liso. Agora usa a mesma posição/rumo interpolados do
   // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
   // Pausado ele já está desenhado e nada se move, então não redesenha.
+  const activePinPoint = activePin >= 0 ? mapPins[activePin] : null;
   if (state.state === 'flying' && currentManifest) {
     drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading }, radarFoods);
-    if (mapPin) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, mapPin);
+    if (activePinPoint) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, activePinPoint);
   }
-  if (mapPin) {
-    hud.setPin(`Alfinete · ${formatMapDistance(pinDistance({ x: rx, z: rz }, mapPin))}`,
-      pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, mapPin) * 180 / Math.PI);
+  if (activePinPoint) {
+    const label = mapPins.length > 1 ? `Alfinete ${activePin + 1}/${mapPins.length}` : 'Alfinete';
+    hud.setPin(`${label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, activePinPoint))}`,
+      pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, activePinPoint) * 180 / Math.PI);
   } else {
     hud.setPin(null);
   }

@@ -5,7 +5,8 @@ import type { CityManifest } from '../world/cityTypes';
 import { isStoryReservedKind } from '../core/modes';
 import {
   baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject, mapUnproject,
-  MAP_ZOOM_MIN, MAP_ZOOM_MAX, PIN_COLOR, type MapFood, type MapPlayer, type MapPin,
+  MAP_ZOOM_MIN, MAP_ZOOM_MAX, PIN_COLOR, addMapPin, pickMapPin,
+  type MapFood, type MapPlayer, type MapPin,
 } from '../world/minimap';
 
 // Build 69: toque curto ou toque longo sem arrastar fixa um alfinete.
@@ -30,12 +31,13 @@ export class MapView {
   private dpr = 1;
   private pointers = new Map<number, { x: number; y: number }>();
   private lastPinch = 0;
-  private pin: MapPin | null = null;
+  private pins: MapPin[] = [];
+  private activePin = -1;
   private press: { id: number; x: number; y: number; time: number; dragging: boolean; fired: boolean } | null = null;
   private pressTimer: ReturnType<typeof setTimeout> | null = null;
   isOpen = false;
 
-  constructor(private onClose: () => void, private onPin?: (pin: MapPin) => void) {
+  constructor(private onClose: () => void, private onPins?: (pins: MapPin[], active: number) => void) {
     this.el = document.getElementById('map-view')!;
     this.canvas = document.getElementById('map-canvas') as HTMLCanvasElement;
     this.g = this.canvas.getContext('2d')!;
@@ -139,10 +141,11 @@ export class MapView {
     this.el.setAttribute('aria-hidden', 'true');
   }
 
-  // Alfinete da sessão (build 69): o main guarda o ponto e o desenha
-  // também no minimapa e no HUD.
-  setPin(pin: MapPin | null) {
-    this.pin = pin ? { ...pin } : null;
+  // Alfinetes da sessão (build 69): o main guarda a lista e o ativo, e
+  // o mapa mostra todos; o minimapa e o HUD mostram só o ativo.
+  setPins(pins: readonly MapPin[], active = -1) {
+    this.pins = pins.map(p => ({ x: p.x, z: p.z }));
+    this.activePin = active >= 0 && active < this.pins.length ? active : -1;
     if (this.isOpen) this.draw();
   }
 
@@ -158,12 +161,22 @@ export class MapView {
   private placePinAt(clientX: number, clientY: number) {
     if (!this.manifest) return;
     const rect = this.canvas.getBoundingClientRect();
-    const w = mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h,
-      clientX - rect.left, clientY - rect.top);
+    const sx = clientX - rect.left, sy = clientY - rect.top;
+    // Toque num alfinete existente escolhe ele para o HUD (sem criar outro).
+    const hit = pickMapPin(this.pins, this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);
+    if (hit >= 0) {
+      this.setPins(this.pins, hit);
+      this.onPins?.(this.pins.map(p => ({ ...p })), hit);
+      return;
+    }
+    const w = mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);
     const halfWorld = (this.manifest.size * this.manifest.cellSize) / 2;
     const pin = { x: clampMapCenter(w.x, halfWorld), z: clampMapCenter(w.z, halfWorld) };
-    this.setPin(pin);
-    this.onPin?.(pin);
+    const next = addMapPin(this.pins, pin);
+    if (!next) return; // lista cheia (MAX_MAP_PINS)
+    const active = next.length - 1;
+    this.setPins(next, active);
+    this.onPins?.(next.map(p => ({ ...p })), active);
   }
 
   recenter() {
@@ -179,7 +192,10 @@ export class MapView {
       playerX: this.player.x, playerZ: this.player.z,
       zoom: this.zoom, scale: this.scale(), minZoom: MAP_ZOOM_MIN, maxZoom: MAP_ZOOM_MAX,
       foodCount: this.foods.length,
-      pin: this.pin ? { x: this.pin.x, z: this.pin.z } : null,
+      pins: this.pins.map(p => ({ x: p.x, z: p.z })),
+      activePin: this.activePin,
+      pin: this.activePin >= 0 && this.pins[this.activePin]
+        ? { x: this.pins[this.activePin].x, z: this.pins[this.activePin].z } : null,
     };
   }
 
@@ -274,21 +290,31 @@ export class MapView {
       }
     }
 
-    // Alfinete do jogador (build 69): gota roxa com a ponta no ponto.
-    if (this.pin) {
-      const p = mapProject(this.centerX, this.centerZ, scale, this.w, this.h, this.pin.x, this.pin.z);
+    // Alfinetes do jogador (build 69): todos em roxo; o ativo (o que
+    // aparece no HUD e no minimapa) ganha halo branco e é maior.
+    const drawPin = (pin: MapPin, active: boolean) => {
+      const p = mapProject(this.centerX, this.centerZ, scale, this.w, this.h, pin.x, pin.z);
+      const k = active ? 1 : 0.78;
       g.save();
       g.translate(p.x, p.y);
+      if (active) {
+        g.beginPath(); g.arc(0, -19, 15, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(255,255,255,.95)'; g.fill();
+        g.lineWidth = 2.2; g.strokeStyle = '#173042'; g.stroke();
+      }
+      g.globalAlpha = active ? 1 : 0.82;
       g.beginPath();
-      g.moveTo(0, 0); g.lineTo(-6.5, -14); g.lineTo(6.5, -14); g.closePath();
+      g.moveTo(0, 0); g.lineTo(-6.5 * k, -14 * k); g.lineTo(6.5 * k, -14 * k); g.closePath();
       g.fillStyle = PIN_COLOR; g.fill();
       g.lineWidth = 2.4; g.strokeStyle = '#173042'; g.stroke();
-      g.beginPath(); g.arc(0, -19, 9, 0, Math.PI * 2);
+      g.beginPath(); g.arc(0, -19 * k, 9 * k, 0, Math.PI * 2);
       g.fillStyle = PIN_COLOR; g.fill(); g.stroke();
-      g.beginPath(); g.arc(0, -19, 3.2, 0, Math.PI * 2);
+      g.beginPath(); g.arc(0, -19 * k, 3.2 * k, 0, Math.PI * 2);
       g.fillStyle = '#fff'; g.fill();
       g.restore();
-    }
+    };
+    this.pins.forEach((pin, i) => { if (i !== this.activePin) drawPin(pin, false); });
+    if (this.activePin >= 0 && this.pins[this.activePin]) drawPin(this.pins[this.activePin], true);
 
     // Pássaro: seta amarela girando com o rumo.
     const px = toX(this.player.x), py = toY(this.player.z);

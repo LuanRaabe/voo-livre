@@ -9,7 +9,7 @@ export class Hud {
   private pinEl: HTMLElement; private pinArrowEl: HTMLElement; private pinTextEl: HTMLElement;
   private debugEl: HTMLElement; private toastUntil = 0;
   private hintEl: HTMLElement; private landedLabel = 'pousado';
-  constructor(parent: HTMLElement, onPause: () => void, onMute: () => boolean) {
+  constructor(parent: HTMLElement, onPause: () => void, onMute: () => boolean, onPinCycle?: () => void) {
     this.el = document.createElement('div');
     this.el.id = 'hud';
     this.el.innerHTML = `
@@ -29,7 +29,7 @@ export class Hud {
         <div id="hud-hint"></div>
       </div>
       <div id="hud-combo"></div>
-      <div id="hud-pin"><span id="hud-pin-arrow">▲</span><span id="hud-pin-text"></span></div>
+      <button id="hud-pin" type="button" aria-label="Trocar o alfinete do HUD"><span id="hud-pin-arrow">▲</span><span id="hud-pin-text"></span></button>
       <div id="toast"></div>
       <div id="debug" style="display:none"></div>`;
     parent.appendChild(this.el);
@@ -47,6 +47,7 @@ export class Hud {
     (this.el.querySelector('#btn-pause') as HTMLElement).addEventListener('click', onPause);
     const muteBtn = this.el.querySelector('#btn-mute') as HTMLElement;
     muteBtn.addEventListener('click', () => { muteBtn.textContent = onMute() ? '♪̶' : '♪'; });
+    if (onPinCycle) this.pinEl.addEventListener('click', onPinCycle);
   }
   setVisible(v: boolean) { this.el.style.display = v ? 'block' : 'none'; }
   setHint(text: string, landedLabel: string) {

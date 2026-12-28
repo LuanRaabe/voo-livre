@@ -5,6 +5,7 @@ import { readFileSync } from 'fs';
 import {
   mapProject, mapUnproject, pinDistance, pinRelativeBearing, formatMapDistance,
   minimapPinPoint, minimapProject, PIN_COLOR,
+  addMapPin, pickMapPin, nextMapPinIndex, MAX_MAP_PINS,
 } from '../src/world/minimap';
 
 const src = (f: string) => readFileSync(f, 'utf8');
@@ -69,18 +70,50 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(Math.hypot(far.x - 100, far.y - 100)).toBeCloseTo(92, 6);
   });
 
-  test('mapa, HUD, minimapa e dica usam o alfinete', () => {
+  test('vários alfinetes: adiciona até o limite, escolhe pelo toque e cicla no HUD', () => {
+    expect(MAX_MAP_PINS).toBe(8);
+    let pins: { x: number; z: number }[] = [];
+    for (let i = 0; i < MAX_MAP_PINS; i++) {
+      const next = addMapPin(pins, { x: i * 100, z: 0 });
+      expect(next).not.toBeNull();
+      pins = next!;
+    }
+    expect(pins.length).toBe(MAX_MAP_PINS);
+    expect(addMapPin(pins, { x: 999, z: 999 })).toBeNull();
+    // Não altera a lista original.
+    expect(addMapPin([{ x: 1, z: 2 }], { x: 3, z: 4 })).toEqual([{ x: 1, z: 2 }, { x: 3, z: 4 }]);
+
+    // Escolha por toque: projeta e pega o alfinete mais próximo dentro do raio.
+    const three = [{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: 0, z: -100 }];
+    const scale = 1, w = 800, h = 600, cx = 0, cz = 0;
+    const p0 = mapProject(cx, cz, scale, w, h, 0, 0);
+    const p1 = mapProject(cx, cz, scale, w, h, 100, 0);
+    expect(pickMapPin(three, cx, cz, scale, w, h, p0.x, p0.y)).toBe(0);
+    expect(pickMapPin(three, cx, cz, scale, w, h, p1.x + 10, p1.y)).toBe(1);
+    expect(pickMapPin(three, cx, cz, scale, w, h, p0.x + 200, p0.y + 200)).toBe(-1);
+
+    // Ciclo do chip do HUD: 0 -> 1 -> 2 -> 0 e -1 (nenhum) -> 0.
+    expect(nextMapPinIndex(-1, 3)).toBe(0);
+    expect(nextMapPinIndex(0, 3)).toBe(1);
+    expect(nextMapPinIndex(2, 3)).toBe(0);
+    expect(nextMapPinIndex(0, 0)).toBe(-1);
+  });
+
+  test('mapa, HUD, minimapa e dica usam os alfinetes', () => {
     const mapView = src('src/ui/mapView.ts');
     expect(mapView).toContain('mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h,');
     expect(mapView).toContain('const PIN_LONG_PRESS_MS = 450;');
     expect(mapView).toContain('const PIN_DRAG_PX = 7;');
-    expect(mapView).toContain('setPin(pin: MapPin | null)');
+    expect(mapView).toContain('setPins(pins: readonly MapPin[], active = -1)');
     expect(mapView).toContain('g.fillStyle = PIN_COLOR; g.fill();');
-    expect(mapView).toContain('this.onPin?.(pin);');
+    expect(mapView).toContain('this.onPins?.(next.map(p => ({ ...p })), active);');
+    expect(mapView).toContain('const hit = pickMapPin(this.pins, this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);');
+    expect(mapView).toContain('this.pins.forEach((pin, i) => { if (i !== this.activePin) drawPin(pin, false); });');
 
     const hud = src('src/ui/hud.ts');
     expect(hud).toContain('id="hud-pin"');
     expect(hud).toContain('setPin(text: string | null, arrowDeg = 0)');
+    expect(hud).toContain('if (onPinCycle) this.pinEl.addEventListener(\'click\', onPinCycle);');
     expect(hud).toContain("this.pinArrowEl.style.transform = `rotate(${arrowDeg}deg)`;");
 
     const minimap = src('src/world/minimap.ts');
@@ -89,19 +122,25 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(minimap).toContain('minimapPinPoint(player, pin, scale, half, Math.max(7, size * 0.055))');
 
     const main = src('src/main.ts');
-    expect(main).toContain("const mapView = new MapView(() => closeMap(), pin => { mapPin = { ...pin }; });");
-    expect(main).toContain('mapView.setPin(mapPin);');
-    expect(main).toContain('if (mapPin) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, mapPin);');
-    expect(main).toContain("hud.setPin(`Alfinete · ${formatMapDistance(pinDistance({ x: rx, z: rz }, mapPin))}`,");
-    expect(main).toContain('pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, mapPin) * 180 / Math.PI);');
-    expect(main).toContain('mapPin = null; mapView.setPin(null); hud.setPin(null);');
+    expect(main).toContain('let mapPins: MapPin[] = [];');
+    expect(main).toContain('mapView.setPins(mapPins, activePin);');
+    expect(main).toContain('if (activePinPoint) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, activePinPoint);');
+    expect(main).toContain("const label = mapPins.length > 1 ? `Alfinete ${activePin + 1}/${mapPins.length}` : 'Alfinete';");
+    expect(main).toContain('hud.setPin(`${label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, activePinPoint))}`,');
+    expect(main).toContain('pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, activePinPoint) * 180 / Math.PI);');
+    expect(main).toContain('function clearMapPins()');
+    expect(main).toContain('clearMapPins();');
+    expect(main).toContain('function cycleMapPin()');
+    expect(main).toContain('selectPin: (index: number) => { selectMapPin(index); return activePin; },');
     // A linha antiga do minimapa (build 67) continua igual.
     expect(main).toContain('drawPlayerMinimap(minimapEl, currentManifest, { x: rx, z: rz, heading: rHeading }, radarFoods);');
 
     const html = src('src/ui/index.template.html');
-    expect(html).toContain('toque ou segure para fixar o alfinete');
+    expect(html).toContain('toque ou segure para fixar um alfinete');
+    expect(html).toContain('toque num alfinete para escolhê-lo no HUD');
     const css = src('src/ui/styles.css');
     expect(css).toContain('#hud-pin.show { display: flex; }');
+    expect(css).toContain('pointer-events: auto; cursor: pointer; min-height: 0;');
   });
 
   test('marcadores do mapa usam contorno escuro para não sumir no fundo claro', () => {

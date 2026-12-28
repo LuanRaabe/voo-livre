@@ -17,9 +17,15 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 **Build 69 — alfinete no mapa completo (minor: funcionalidade nova).**
 Pedido do Kanban: clicar (toque curto) ou segurar (toque longo, 450 ms)
 num ponto do mapa completo sem arrastar cria um alfinete ali. Arrastar
-o mapa continua igual; pinça e roda seguem no zoom. Um alfinete por
-vez: um novo toque troca o ponto, e começar outra partida limpa o
-marcador. O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
+o mapa continua igual; pinça e roda seguem no zoom. Agora dá para ter
+vários alfinetes ao mesmo tempo (até 8, `MAX_MAP_PINS`): um toque num
+ponto novo cria outro, e tocar num alfinete existente escolhe qual
+deles aparece no HUD e no minimapa (o ativo ganha halo branco e é
+maior no mapa; os outros ficam em roxo mais discreto). O chip do HUD
+(`Alfinete 1/3 · 803 m`) também é um botão que troca o alfinete ativo a
+cada toque. Começar outra partida ou voltar ao menu limpa todos os
+alfinetes. As contas de lista e escolha ficam em `src/world/minimap.ts`
+(`addMapPin`, `pickMapPin`, `nextMapPinIndex`). O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
 ponta no ponto exato). No voo, o HUD ganha uma etiqueta com a
 **distância** (`formatMapDistance`: metros até 1 km, depois km com uma
 casa) e uma **seta** que gira com o rumo relativo ao bico do pássaro

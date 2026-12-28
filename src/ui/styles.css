@@ -86,6 +86,14 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   display: none; background: #ffd23f; color: #173042; font-weight: 800; font-size: .95rem;
   padding: 5px 14px; border-radius: 999px; box-shadow: 0 4px 12px rgba(10,40,60,.3); white-space: nowrap; }
 #hud-combo.show { display: block; }
+/* Build 69: alfinete do mapa completo (distância + seta do rumo). */
+#hud-pin { position: absolute; top: 98px; left: 50%; transform: translateX(-50%);
+  display: none; align-items: center; gap: 7px; background: rgba(16,42,60,.72); color: #fff;
+  font-weight: 800; font-size: .86rem; padding: 5px 14px 5px 10px; border-radius: 999px;
+  border: 1px solid rgba(217,179,255,.75); box-shadow: 0 4px 12px rgba(10,40,60,.3); white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+#hud-pin.show { display: flex; }
+#hud-pin-arrow { display: inline-block; color: #d9b3ff; font-size: .95rem; line-height: 1; }
 #toast { position: absolute; top: 18%; left: 50%; transform: translate(-50%, -8px); opacity: 0;
   background: rgba(16,42,60,.78); color: #fff; font-weight: 800; font-size: 1.1rem;
   padding: 10px 20px; border-radius: 999px; transition: opacity .18s, transform .18s; white-space: nowrap; }

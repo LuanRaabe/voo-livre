@@ -4,9 +4,13 @@
 import type { CityManifest } from '../world/cityTypes';
 import { isStoryReservedKind } from '../core/modes';
 import {
-  baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject,
-  MAP_ZOOM_MIN, MAP_ZOOM_MAX, type MapFood, type MapPlayer,
+  baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject, mapUnproject,
+  MAP_ZOOM_MIN, MAP_ZOOM_MAX, PIN_COLOR, type MapFood, type MapPlayer, type MapPin,
 } from '../world/minimap';
+
+// Build 69: toque curto ou toque longo sem arrastar fixa um alfinete.
+const PIN_LONG_PRESS_MS = 450;
+const PIN_DRAG_PX = 7;
 import { foodCssColor } from '../gameplay/food';
 
 export class MapView {
@@ -26,9 +30,12 @@ export class MapView {
   private dpr = 1;
   private pointers = new Map<number, { x: number; y: number }>();
   private lastPinch = 0;
+  private pin: MapPin | null = null;
+  private press: { id: number; x: number; y: number; time: number; dragging: boolean; fired: boolean } | null = null;
+  private pressTimer: ReturnType<typeof setTimeout> | null = null;
   isOpen = false;
 
-  constructor(private onClose: () => void) {
+  constructor(private onClose: () => void, private onPin?: (pin: MapPin) => void) {
     this.el = document.getElementById('map-view')!;
     this.canvas = document.getElementById('map-canvas') as HTMLCanvasElement;
     this.g = this.canvas.getContext('2d')!;
@@ -42,7 +49,17 @@ export class MapView {
       e.preventDefault();
       this.canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.pointers.size === 2) {
+      if (this.pointers.size === 1) {
+        this.cancelPress();
+        const press = { id: e.pointerId, x: e.clientX, y: e.clientY, time: Date.now(), dragging: false, fired: false };
+        this.press = press;
+        this.pressTimer = setTimeout(() => {
+          if (this.press !== press || press.dragging || this.pointers.size !== 1) return;
+          press.fired = true;
+          this.placePinAt(press.x, press.y);
+        }, PIN_LONG_PRESS_MS);
+      } else if (this.pointers.size === 2) {
+        this.cancelPress();
         const [a, b] = [...this.pointers.values()];
         this.lastPinch = Math.hypot(a.x - b.x, a.y - b.y);
       }
@@ -51,6 +68,13 @@ export class MapView {
       const prev = this.pointers.get(e.pointerId);
       if (!prev) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.press && this.press.id === e.pointerId && !this.press.fired) {
+        if (!this.press.dragging && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > PIN_DRAG_PX) {
+          this.press.dragging = true;
+          this.clearPressTimer();
+        }
+        if (!this.press.dragging) return; // ainda é toque, não arrasto
+      }
       if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -59,6 +83,7 @@ export class MapView {
         if (this.lastPinch > 0 && dist > 0) this.zoomAt(dist / this.lastPinch, mx, my);
         this.lastPinch = dist;
       } else if (this.pointers.size === 1) {
+        if (this.press?.fired) return; // segurou: não vira arrasto ao mexer
         const scale = this.scale();
         this.centerX -= (e.clientX - prev.x) / scale;
         this.centerZ -= (e.clientY - prev.y) / scale;
@@ -70,6 +95,15 @@ export class MapView {
       if (!this.pointers.has(e.pointerId)) return;
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) this.lastPinch = 0;
+      if (this.press && this.press.id === e.pointerId) {
+        const press = this.press;
+        this.cancelPress();
+        // Toque curto sem arrastar (e antes do toque longo) fixa o alfinete.
+        if (e.type === 'pointerup' && !press.dragging && !press.fired &&
+            Date.now() - press.time < PIN_LONG_PRESS_MS) {
+          this.placePinAt(e.clientX, e.clientY);
+        }
+      }
     };
     this.canvas.addEventListener('pointerup', endPointer);
     this.canvas.addEventListener('pointercancel', endPointer);
@@ -100,8 +134,36 @@ export class MapView {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.pointers.clear(); this.lastPinch = 0;
+    this.cancelPress();
     this.el.style.display = 'none';
     this.el.setAttribute('aria-hidden', 'true');
+  }
+
+  // Alfinete da sessão (build 69): o main guarda o ponto e o desenha
+  // também no minimapa e no HUD.
+  setPin(pin: MapPin | null) {
+    this.pin = pin ? { ...pin } : null;
+    if (this.isOpen) this.draw();
+  }
+
+  private clearPressTimer() {
+    if (this.pressTimer !== null) { clearTimeout(this.pressTimer); this.pressTimer = null; }
+  }
+
+  private cancelPress() {
+    this.clearPressTimer();
+    this.press = null;
+  }
+
+  private placePinAt(clientX: number, clientY: number) {
+    if (!this.manifest) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const w = mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h,
+      clientX - rect.left, clientY - rect.top);
+    const halfWorld = (this.manifest.size * this.manifest.cellSize) / 2;
+    const pin = { x: clampMapCenter(w.x, halfWorld), z: clampMapCenter(w.z, halfWorld) };
+    this.setPin(pin);
+    this.onPin?.(pin);
   }
 
   recenter() {
@@ -117,6 +179,7 @@ export class MapView {
       playerX: this.player.x, playerZ: this.player.z,
       zoom: this.zoom, scale: this.scale(), minZoom: MAP_ZOOM_MIN, maxZoom: MAP_ZOOM_MAX,
       foodCount: this.foods.length,
+      pin: this.pin ? { x: this.pin.x, z: this.pin.z } : null,
     };
   }
 
@@ -205,6 +268,22 @@ export class MapView {
         g.strokeText(poi.name, x + 10, ly);
         g.fillStyle = '#173042'; g.fillText(poi.name, x + 10, ly);
       }
+    }
+
+    // Alfinete do jogador (build 69): gota roxa com a ponta no ponto.
+    if (this.pin) {
+      const p = mapProject(this.centerX, this.centerZ, scale, this.w, this.h, this.pin.x, this.pin.z);
+      g.save();
+      g.translate(p.x, p.y);
+      g.beginPath();
+      g.moveTo(0, 0); g.lineTo(-6.5, -14); g.lineTo(6.5, -14); g.closePath();
+      g.fillStyle = PIN_COLOR; g.fill();
+      g.lineWidth = 2.4; g.strokeStyle = '#173042'; g.stroke();
+      g.beginPath(); g.arc(0, -19, 9, 0, Math.PI * 2);
+      g.fillStyle = PIN_COLOR; g.fill(); g.stroke();
+      g.beginPath(); g.arc(0, -19, 3.2, 0, Math.PI * 2);
+      g.fillStyle = '#fff'; g.fill();
+      g.restore();
     }
 
     // Pássaro: seta amarela girando com o rumo.

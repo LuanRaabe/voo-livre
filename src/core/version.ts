@@ -22,7 +22,9 @@
 // (branch comida-no-mapa, builds 63/66 renumeradas no merge).
 // A build 68 (v1.30.0, minor) é a comida por área do mapa (telhado, barraca, praia)
 // (mesma branch, builds 64/67 renumeradas no merge).
-export const VERSION = '1.30.0';
-export const BUILD_NUMBER = 68;
+// A build 69 (v1.31.0, minor) é o alfinete no mapa completo: toque ou toque longo
+// fixa um marcador com distância e rumo no HUD e no minimapa.
+export const VERSION = '1.31.0';
+export const BUILD_NUMBER = 69;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

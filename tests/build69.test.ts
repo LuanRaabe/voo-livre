@@ -5,7 +5,7 @@ import { readFileSync } from 'fs';
 import {
   mapProject, mapUnproject, pinDistance, pinRelativeBearing, formatMapDistance,
   minimapPinPoint, minimapProject, PIN_COLOR,
-  addMapPin, pickMapPin, nextMapPinIndex, MAX_MAP_PINS,
+  addMapPin, pickMapPin, removeMapPin, nextMapPinIndex, MAX_MAP_PINS,
 } from '../src/world/minimap';
 
 const src = (f: string) => readFileSync(f, 'utf8');
@@ -97,6 +97,15 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(nextMapPinIndex(0, 3)).toBe(1);
     expect(nextMapPinIndex(2, 3)).toBe(0);
     expect(nextMapPinIndex(0, 0)).toBe(-1);
+
+    // Remoção: tira só o índice pedido e ajusta o ativo.
+    const base = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 20, z: 0 }];
+    expect(removeMapPin(base, 1, 1)).toEqual({ pins: [{ x: 0, z: 0 }, { x: 20, z: 0 }], active: 1 });
+    expect(removeMapPin(base, 2, 0)).toEqual({ pins: [{ x: 10, z: 0 }, { x: 20, z: 0 }], active: 1 });
+    expect(removeMapPin(base, 0, 2)).toEqual({ pins: [{ x: 0, z: 0 }, { x: 10, z: 0 }], active: 0 });
+    expect(removeMapPin(base, -1, 0)).toEqual({ pins: [{ x: 10, z: 0 }, { x: 20, z: 0 }], active: -1 });
+    expect(removeMapPin([{ x: 5, z: 5 }], 0, 0)).toEqual({ pins: [], active: -1 });
+    expect(removeMapPin(base, 1, 9).pins.length).toBe(3);
   });
 
   test('mapa, HUD, minimapa e dica usam os alfinetes', () => {
@@ -109,6 +118,8 @@ describe('alfinete no mapa completo (build 69)', () => {
     expect(mapView).toContain('this.onPins?.(next.map(p => ({ ...p })), active);');
     expect(mapView).toContain('const hit = pickMapPin(this.pins, this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);');
     expect(mapView).toContain('this.pins.forEach((pin, i) => { if (i !== this.activePin) drawPin(pin, false); });');
+    expect(mapView).toContain('const r = removeMapPin(this.pins, this.activePin, hit);');
+    expect(mapView).toContain('this.placePinAt(press.x, press.y, true);');
 
     const hud = src('src/ui/hud.ts');
     expect(hud).toContain('id="hud-pin"');
@@ -138,6 +149,7 @@ describe('alfinete no mapa completo (build 69)', () => {
     const html = src('src/ui/index.template.html');
     expect(html).toContain('toque ou segure para fixar um alfinete');
     expect(html).toContain('toque num alfinete para escolhê-lo no HUD');
+    expect(html).toContain('segure num alfinete para removê-lo');
     const css = src('src/ui/styles.css');
     expect(css).toContain('#hud-pin.show { display: flex; }');
     expect(css).toContain('pointer-events: auto; cursor: pointer; min-height: 0;');

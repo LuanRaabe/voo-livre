@@ -5,7 +5,7 @@ import type { CityManifest } from '../world/cityTypes';
 import { isStoryReservedKind } from '../core/modes';
 import {
   baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject, mapUnproject,
-  MAP_ZOOM_MIN, MAP_ZOOM_MAX, PIN_COLOR, addMapPin, pickMapPin,
+  MAP_ZOOM_MIN, MAP_ZOOM_MAX, PIN_COLOR, addMapPin, pickMapPin, removeMapPin,
   type MapFood, type MapPlayer, type MapPin,
 } from '../world/minimap';
 
@@ -58,7 +58,8 @@ export class MapView {
         this.pressTimer = setTimeout(() => {
           if (this.press !== press || press.dragging || this.pointers.size !== 1) return;
           press.fired = true;
-          this.placePinAt(press.x, press.y);
+          // Toque longo: cria no ponto vazio ou remove o alfinete sob o dedo.
+          this.placePinAt(press.x, press.y, true);
         }, PIN_LONG_PRESS_MS);
       } else if (this.pointers.size === 2) {
         this.cancelPress();
@@ -158,15 +159,22 @@ export class MapView {
     this.press = null;
   }
 
-  private placePinAt(clientX: number, clientY: number) {
+  private placePinAt(clientX: number, clientY: number, longPress = false) {
     if (!this.manifest) return;
     const rect = this.canvas.getBoundingClientRect();
     const sx = clientX - rect.left, sy = clientY - rect.top;
-    // Toque num alfinete existente escolhe ele para o HUD (sem criar outro).
+    // Toque num alfinete existente escolhe ele para o HUD (sem criar
+    // outro); toque longo num alfinete existente remove esse alfinete.
     const hit = pickMapPin(this.pins, this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);
     if (hit >= 0) {
-      this.setPins(this.pins, hit);
-      this.onPins?.(this.pins.map(p => ({ ...p })), hit);
+      if (longPress) {
+        const r = removeMapPin(this.pins, this.activePin, hit);
+        this.setPins(r.pins, r.active);
+        this.onPins?.(r.pins.map(p => ({ ...p })), r.active);
+      } else {
+        this.setPins(this.pins, hit);
+        this.onPins?.(this.pins.map(p => ({ ...p })), hit);
+      }
       return;
     }
     const w = mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);

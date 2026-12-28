@@ -23,9 +23,13 @@ ponto novo cria outro, e tocar num alfinete existente escolhe qual
 deles aparece no HUD e no minimapa (o ativo ganha halo branco e é
 maior no mapa; os outros ficam em roxo mais discreto). O chip do HUD
 (`Alfinete 1/3 · 803 m`) também é um botão que troca o alfinete ativo a
-cada toque. Começar outra partida ou voltar ao menu limpa todos os
-alfinetes. As contas de lista e escolha ficam em `src/world/minimap.ts`
-(`addMapPin`, `pickMapPin`, `nextMapPinIndex`). O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
+cada toque. Para remover um alfinete só, segure o dedo (ou o botão)
+sobre ele no mapa; se era o ativo, o HUD passa para o vizinho ou some
+quando não sobra nenhum. Segurar num ponto vazio continua criando outro
+alfinete. Começar outra partida ou voltar ao menu limpa todos os
+alfinetes. As contas de lista, escolha e remoção ficam em
+`src/world/minimap.ts` (`addMapPin`, `pickMapPin`, `removeMapPin`,
+`nextMapPinIndex`). O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
 ponta no ponto exato). No voo, o HUD ganha uma etiqueta com a
 **distância** (`formatMapDistance`: metros até 1 km, depois km com uma
 casa) e uma **seta** que gira com o rumo relativo ao bico do pássaro

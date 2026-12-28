@@ -98,6 +98,23 @@ export function pickMapPin(
   return best;
 }
 
+// Remove o alfinete do índice (toque longo nele no mapa). Se era o ativo,
+// passa o ativo para o vizinho ou para nenhum (-1) se a lista esvaziar.
+export function removeMapPin(
+  pins: readonly MapPin[], active: number, index: number,
+): { pins: MapPin[]; active: number } {
+  if (index < 0 || index >= pins.length) {
+    return { pins: pins.map(p => ({ x: p.x, z: p.z })), active };
+  }
+  const next = pins.filter((_, i) => i !== index).map(p => ({ x: p.x, z: p.z }));
+  if (next.length === 0) return { pins: next, active: -1 };
+  let nextActive = active;
+  if (active === index) nextActive = Math.min(index, next.length - 1);
+  else if (active > index) nextActive = active - 1;
+  else if (active < 0) nextActive = -1;
+  return { pins: next, active: nextActive };
+}
+
 // Próximo alfinete ativo ao tocar no chip do HUD: volta ao começo no fim.
 export function nextMapPinIndex(active: number, count: number): number {
   if (count <= 0) return -1;

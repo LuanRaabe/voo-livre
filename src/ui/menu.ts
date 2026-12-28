@@ -5,10 +5,12 @@
 // dragãozinho — nos mesmos cartões.
 import { SPECIES } from '../birds/species';
 import { PATTERNS } from '../world/generator';
+import { parseCityKey } from '../world/cityLoader';
 import { drawMinimap } from '../world/minimap';
 import type { CityManifest } from '../world/cityTypes';
 import { BUILD_LABEL } from '../core/version';
-import type { SaveData } from '../core/save';
+import { defaultSaveData, cityProgressSummary, citiesWithProgress, importSaveJson, type SaveData } from '../core/save';
+import { formatFlightSummaryLines, type FlightSummary } from '../core/flightSummary';
 import { InputContext, menuControlsSummary } from './controlHints';
 
 export interface MenuSelection { birdId: string; patternId: string; seed: string; generated: boolean; }
@@ -26,13 +28,21 @@ export class Menu {
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
               private onNewCity: (patternId: string) => CityManifest,
               private onDebug: () => void = () => {},
-              initial?: { birdId?: string; patternId?: string },
+              initial?: { birdId?: string; patternId?: string; seed?: string },
               private onExportSave: () => void = () => {},
-              private onImportSave: (raw: string) => SaveData | null = () => null) {
+              private onImportSave: (raw: string) => SaveData | null = () => null,
+              private onRestoreCity: (patternId: string, seed: string) => Promise<CityManifest | null> | CityManifest | null = () => null,
+              private getSaveData: () => SaveData = () => defaultSaveData(),
+              private onDeleteSave: () => void = () => {},
+              private confirmFn: (message: string) => boolean = m =>
+                typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(m) : false) {
     if (initial?.birdId && SPECIES.some(sp => sp.id === initial.birdId)) this.selection.birdId = initial.birdId;
     if (initial?.patternId && PATTERNS[initial.patternId]) {
       this.selection.patternId = initial.patternId;
-      this.selection.seed = PATTERNS[initial.patternId].officialSeed;
+      // Build 52: a seed gerada salva volta junto (senão cai na oficial).
+      const seed = initial.seed || PATTERNS[initial.patternId].officialSeed;
+      this.selection.seed = seed;
+      this.selection.generated = seed !== PATTERNS[initial.patternId].officialSeed;
     }
     this.el = document.createElement('div');
     this.el.id = 'menu';
@@ -49,10 +59,18 @@ export class Menu {
           <div id="save-actions">
             <button id="btn-export-save" title="Baixa um JSON com todo o save deste navegador">Exportar save (JSON)</button>
             <button id="btn-import-save" title="Lê um JSON exportado e substitui o save deste navegador">Importar save (JSON)</button>
+            <button id="btn-delete-save" title="Apaga o save deste navegador depois de confirmar">Apagar save</button>
             <input id="import-save-file" type="file" accept=".json,application/json" hidden>
           </div>
           <p class="menu-save">Recorde, refeições e acertos ficam salvos neste navegador.</p>
           <p id="save-status" class="menu-save" role="status"></p>
+          <section id="flight-summary" style="display:none" aria-label="Resumo do último voo">
+            <h2>Fim de voo</h2>
+            <p id="flight-summary-title"></p>
+            <ul id="flight-summary-lines"></ul>
+          </section>
+          <h2>Seu progresso</h2>
+          <div id="home-progress"></div>
           <p class="menu-controls" id="home-controls"></p>
           <p class="build-tag">${BUILD_LABEL}</p>
         </section>
@@ -74,14 +92,17 @@ export class Menu {
         </section>
       </div>`;
     parent.appendChild(this.el);
-    this.renderBirds(); this.renderCities(); this.renderControls();
+    this.renderBirds(); this.renderCities(); this.renderControls(); this.renderHomeProgress();
     (this.el.querySelector('#btn-play') as HTMLElement)
       .addEventListener('click', () => this.showSelect());
     (this.el.querySelector('#btn-models') as HTMLElement)
       .addEventListener('click', () => this.onDebug());
     (this.el.querySelector('#btn-back-home') as HTMLElement)
       .addEventListener('click', () => this.showHome());
-    (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => this.onFly({ ...this.selection }));
+    (this.el.querySelector('#btn-fly') as HTMLElement).addEventListener('click', () => {
+      this.hideFlightSummary();
+      this.onFly({ ...this.selection });
+    });
     (this.el.querySelector('#btn-export-save') as HTMLElement).addEventListener('click', () => this.onExportSave());
     const importBtn = this.el.querySelector('#btn-import-save') as HTMLElement;
     const importInput = this.el.querySelector('#import-save-file') as HTMLInputElement;
@@ -95,23 +116,51 @@ export class Menu {
         this.showSaveStatus('Não consegui ler o arquivo. O save atual não mudou.');
         return;
       }
+      // Build 55: só confirma depois de saber que o arquivo é um save
+      // válido; cancelar deixa o save atual intacto.
+      if (!importSaveJson(raw)) {
+        this.showSaveStatus('Arquivo de save inválido. O save atual não mudou.');
+        return;
+      }
+      const ok = this.confirmFn('Importar este save? Isso substitui o save atual deste navegador.');
+      if (!ok) {
+        this.showSaveStatus('Importação cancelada. O save atual não mudou.');
+        return;
+      }
       const data = this.onImportSave(raw);
       if (!data) {
         this.showSaveStatus('Arquivo de save inválido. O save atual não mudou.');
         return;
       }
       if (SPECIES.some(sp => sp.id === data.birdId)) this.selection.birdId = data.birdId;
-      // O menu só restaura o padrão; a seed gerada do import fica no
-      // save, mas não é recriada aqui (mesma regra do save ao abrir).
-      const [patternId] = data.cityKey.split(':');
-      if (PATTERNS[patternId]) {
-        this.selection.patternId = patternId;
-        this.selection.seed = PATTERNS[patternId].officialSeed;
-        this.selection.generated = false;
+      // Build 52: restaura o padrão e a seed que estão no save; se a
+      // seed for gerada, regenera a cidade a partir dela.
+      const city = parseCityKey(data.cityKey);
+      if (city) {
+        this.selection.patternId = city.patternId;
+        this.selection.seed = city.seed;
+        this.selection.generated = city.generated;
+        const manifest = await this.onRestoreCity(city.patternId, city.seed);
+        if (manifest) this.manifests[city.patternId] = manifest;
       }
-      this.renderBirds(); this.renderCities();
+      this.renderBirds(); this.renderCities(); this.renderHomeProgress();
       const cities = Object.keys(data.progress).length;
       this.showSaveStatus(`Save importado: ${cities} ${cities === 1 ? 'cidade' : 'cidades'} de progresso.`);
+    });
+    // Build 55: apagar o save pede confirmação e volta tudo ao começo.
+    (this.el.querySelector('#btn-delete-save') as HTMLElement).addEventListener('click', () => {
+      const ok = this.confirmFn('Apagar o save deste navegador? Recorde, refeições e acertos por cidade serão perdidos.');
+      if (!ok) {
+        this.showSaveStatus('Nada foi apagado.');
+        return;
+      }
+      this.onDeleteSave();
+      this.selection.birdId = 'pombo';
+      this.selection.patternId = 'orla';
+      this.selection.seed = PATTERNS.orla.officialSeed;
+      this.selection.generated = false;
+      this.renderBirds(); this.renderCities();
+      this.showSaveStatus('Save apagado. O jogo voltou ao começo.');
     });
     (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
       const manifest = this.onNewCity(this.selection.patternId);
@@ -124,11 +173,60 @@ export class Menu {
     const el = this.el.querySelector('#save-status');
     if (el) el.textContent = text;
   }
+  // Build 56: resumo do último voo na tela inicial. Texto puro
+  // (textContent), sem HTML vindo de dados do save.
+  showFlightSummary(summary: FlightSummary) {
+    const box = this.el.querySelector('#flight-summary') as HTMLElement | null;
+    const title = this.el.querySelector('#flight-summary-title') as HTMLElement | null;
+    const list = this.el.querySelector('#flight-summary-lines') as HTMLElement | null;
+    if (!box || !title || !list) return;
+    const lines = formatFlightSummaryLines(summary);
+    title.textContent = `${summary.newRecord ? 'Novo recorde! ' : ''}Placar ${summary.score} · Recorde ${summary.bestScore}`;
+    list.innerHTML = '';
+    for (const line of lines) {
+      const li = document.createElement('li');
+      li.textContent = line;
+      list.appendChild(li);
+    }
+    box.style.display = 'block';
+  }
+  hideFlightSummary() {
+    const box = this.el.querySelector('#flight-summary') as HTMLElement | null;
+    if (box) box.style.display = 'none';
+  }
   showHome() {
     this.screen = 'home';
     (this.el.querySelector('#menu-home') as HTMLElement).style.display = 'block';
     (this.el.querySelector('#menu-select') as HTMLElement).style.display = 'none';
     this.el.scrollTop = 0;
+    this.renderHomeProgress();
+  }
+  // Build 54: lista das cidades com progresso salvo na tela inicial.
+  private renderHomeProgress() {
+    const wrap = this.el.querySelector('#home-progress');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const rows = citiesWithProgress(this.getSaveData());
+    if (!rows.length) {
+      const empty = document.createElement('p');
+      empty.className = 'menu-save';
+      empty.textContent = 'Nenhum voo salvo ainda. Escolha uma cidade e vá voar.';
+      wrap.appendChild(empty);
+      return;
+    }
+    for (const { cityKey, progress } of rows) {
+      const [patternId, ...rest] = cityKey.split(':');
+      const seed = rest.join(':');
+      const name = PATTERNS[patternId]?.name ?? patternId;
+      const row = document.createElement('div');
+      row.className = 'progress-row';
+      const title = document.createElement('strong');
+      title.textContent = seed ? `${name} · ${seed}` : name;
+      const detail = document.createElement('span');
+      detail.textContent = cityProgressSummary(progress);
+      row.append(title, detail);
+      wrap.appendChild(row);
+    }
   }
   showSelect() {
     this.screen = 'select';
@@ -151,6 +249,10 @@ export class Menu {
     }
   }
   setManifest(patternId: string, manifest: CityManifest) {
+    // Build 52: o JSON oficial não sobrescreve a cidade gerada que já
+    // está selecionada (restaurada do save ou criada agora).
+    if (this.selection.patternId === patternId && this.selection.generated &&
+        manifest.seed === PATTERNS[patternId].officialSeed) return;
     this.manifests[patternId] = manifest;
     if (this.selection.patternId === patternId && !this.selection.generated) this.selection.seed = manifest.seed;
     this.renderCities();
@@ -214,7 +316,8 @@ export class Menu {
         <canvas width="144" height="144"></canvas>
         <span class="city-info"><strong>${pat.name}</strong>
         <span class="tagline">${pat.description}</span>
-        <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada agora)' : ''}</span></span>`;
+        <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada)' : ''}</span>
+        <span class="city-progress">${cityProgressSummary(this.getSaveData().progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])}</span></span>`;
       if (manifest) drawMinimap(card.querySelector('canvas')!, manifest);
       card.addEventListener('click', () => {
         this.selection.patternId = pat.id;

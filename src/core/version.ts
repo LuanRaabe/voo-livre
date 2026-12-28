@@ -4,8 +4,10 @@
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
 // VERSION é o SemVer derivado da contabilidade das builds 1–58
-// (tabela no CHANGELOG.md); manter igual ao package.json.
-export const VERSION = '1.19.0';
+// (tabela no CHANGELOG.md); manter igual ao package.json. As builds
+// 52–58 da galinha/dragão correram em branch paralela às builds
+// 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
+export const VERSION = '1.23.0';
 export const BUILD_NUMBER = 58;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

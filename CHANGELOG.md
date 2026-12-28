@@ -12,8 +12,24 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
-**Build 58 — galinha e dragão refeitos do começo (mesma
-candidata a v1.19.0).** Pedido do Luan: "recomeça os modelos
+## [1.23.0] - 2026-12-28
+
+**Galinha e dragãozinho jogáveis (build 58, minor: conteúdo novo).**
+As builds 52–58 desta entrega correram na branch
+`thes/galinha-dragao` (PR #14) em paralelo às builds 52–56 da main
+(v1.19.0–v1.22.0, PRs #15–#20) — a numeração de build colide entre
+as duas linhas; vale a etiqueta da preview aprovada pelo Luan
+(build 58) e a versão é o minor seguinte ao da main. A build 57
+(asas do dragão com o dobro de envergadura) foi preview e foi
+revertida pela 58. Resumo do que entra: dois personagens novos na
+escolha (cinco cartões 3D animados), modelos refeitos do começo
+pelo método das aves (superfície SDF lisa, textura GLB pintada,
+asa do dragão em tamanho normal, rig original de 11 ossos),
+galinha de voo curto que cisca e dragão quadrúpede de planeio
+longo, bots das duas espécies. O diário build a build da branch
+segue abaixo.
+
+**Build 58 — galinha e dragão refeitos do começo (v1.23.0).** Pedido do Luan: "recomeça os modelos
 do dragão e galinha do começo, faz como os pássaros, segue o
 modelo base a risca, alinha todos os vértices de cada
 triângulo para se tornar uma superficie sem pontas" — e, em
@@ -43,7 +59,7 @@ escala), close de superfície, poses e variantes em
 `referencias/preview-galinha-dragao.png.b64`.
 
 **Build 57 — asas do dragãozinho com o dobro de envergadura
-(mesma candidata a v1.19.0).** Pedido do Luan ("escalar as
+(v1.23.0, preview revertida pela build 58).** Pedido do Luan ("escalar as
 asas do dragão e deixar o dobro do tamanho"): bake na malha
 antes da decimação — envergadura 2x ao longo do eixo
 ombro->ponta e corda 1,45x, fator suave pelo peso de asa,
@@ -59,8 +75,7 @@ proporcionais, UV da asa remapeado), cartão do menu com
 câmera mais longe pro dragão. Prova antes/depois em
 `referencias/prova-asa-dragao-build57.png.b64`.
 
-**Build 56 — galinha e dragãozinho jogáveis (mesma candidata a
-v1.19.0).** Os dois entram na escolha de personagens (cinco
+**Build 56 — galinha e dragãozinho jogáveis (v1.23.0).** Os dois entram na escolha de personagens (cinco
 cartões 3D animados: pombo, corvo, gaivota, galinha,
 dragãozinho), jogáveis de verdade no mesmo trilho de
 física/save/tutorial das aves. Galinha: voo curto e esforçado
@@ -82,7 +97,7 @@ envergadura). Provas em
 `referencias/prova-batida-dragao-build56.png.b64`.
 
 **Build 55 — textura contínua e rig AFK do dragão (correção da
-build 54, mesma candidata a v1.19.0).** Pedido do Luan ao ver a
+build 54, v1.23.0).** Pedido do Luan ao ver a
 build 54 no debug: galinha e dragão saem do atlas-paleta de cores
 chapadas por face ("triângulos pintados") e ganham textura
 contínua embutida no GLB — UV por charts de parte do corpo
@@ -102,8 +117,7 @@ pra aprovação. Rig original em
 `referencias/afk/dragao-afk.glb.gz.b64`; folha antes/depois e
 poses em `referencias/preview-galinha-dragao.png.b64`.
 
-**Build 54 — galinha e dragão pelo Hunyuan3D (candidata a v1.19.0,
-mesmo minor da build 52).** Com o login do Luan no Hugging Face, os
+**Build 54 — galinha e dragão pelo Hunyuan3D (v1.23.0).** Com o login do Luan no Hugging Face, os
 dois GLBs saíram do Hunyuan3D-2.1 (Gen Shape, 10.000 tri, sem
 textura) e substituem os procedurais da build 52 pelo mesmo
 pipeline das aves (`tools/assets-pipeline/criaturas.py`): limpeza
@@ -132,8 +146,7 @@ procedurais da build 52 ficam como estão até a cota liberar (ou
 gerar logado na conta gratuita); aí entram pelo mesmo pipeline
 (limpeza, ~2.850 tri, atlas-paleta, skin 9/11 ossos, LOD, debug).
 
-**Build 52 — criaturas novas no debug (candidata a v1.19.0, minor:
-conteúdo novo).** Galinha bem rechonchuda de asinhas curtas (corpo
+**Build 52 — criaturas novas no debug (minor: conteúdo novo).** Galinha bem rechonchuda de asinhas curtas (corpo
 ovo, crista/barbela vermelhas, rabo empinado; skin de 9 ossos como
 as aves) e dragãozinho quadrúpede de asas bem largas de membrana
 (chifrinhos, barriga clara, rabo com ponta de seta; skin própria
@@ -145,6 +158,42 @@ andar quadrúpede, bater asas, planar). Entram **só no menu de
 debug** pra aprovação visual — ainda não são jogáveis. Folha de
 comparação com pombo/corvo/gaivota na mesma escala em
 `referencias/preview-galinha-dragao.png.b64`.
+
+## [1.22.0] - 2026-12-27
+
+**Build 56 — resumo de fim de voo.** Ao sair do voo pelo botão
+"Menu inicial", o jogo grava o recorde da cidade e mostra no menu o
+resumo do último voo: ave e cidade, placar, refeições, acertos, recorde
+da cidade e o aviso "Novo recorde!" quando o placar supera o recorde
+anterior. O resumo some ao começar outro voo.
+
+Esta versão junta também as builds 52 a 55 (PRs #15 a #18):
+
+- **Build 52 — reabrir cidade gerada salva:** o jogo restaura a seed
+  guardada no save e regenera a cidade ao abrir e ao importar um save.
+- **Build 53 — recorde salvo ao pousar, pausar e fechar a aba:** o
+  recorde da cidade passa a ir para o save nesses três momentos, não só
+  ao comer, ciscar ou acertar cocô.
+- **Build 54 — progresso por cidade no menu:** seção "Seu progresso" na
+  tela inicial e resumo de recorde, refeições, acertos e voos em cada
+  cartão de cidade.
+- **Build 55 — confirmação ao importar e apagar save:** botão "Apagar
+  save"; importar e apagar só acontecem depois de confirmar, e importar
+  valida o JSON antes de perguntar.
+
+### Contabilidade SemVer das builds 1–56
+
+A versão foi recalculada build a build a partir da build 1 = `v0.1.0`,
+com o critério do [RELEASE.md](RELEASE.md): **minor** = funcionalidade ou
+conteúdo novo compatível; **patch** = correção, ajuste, refino ou
+infraestrutura sem funcionalidade nova; **major** = quebra de schema, save
+ou escopo. Só houve um major: a build 7 trocou o formato da cidade para o
+schema v2. Conta: base `v0.1.0` + 3 minor + 1 major (`v1.0.0` na build 7)
++ 22 minor + 29 patch intercalados (patch zera a cada minor) =
+**`v1.22.0`** na build 56. As builds 52 (`v1.19.0`), 53 (`v1.19.1`),
+54 (`v1.20.0`) e 55 (`v1.21.0`) vêm das PRs #15 a #18. A tag `v0.1.0`
+publicada na build 50 fica como registro histórico da primeira release
+pública; pela contabilidade, a build 50 é a `v1.17.0`.
 
 ## [1.18.0] - 2026-12-27
 
@@ -218,6 +267,12 @@ build 50 é a `v1.17.0`.
 | 49 | minor | v1.16.0 | Menu inicial, cena de entrada, tutorial e ciscar |
 | 50 | minor | v1.17.0 | Tela cheia com trava em paisagem e PWA instalável |
 | 51 | minor | v1.18.0 | Save permanente no navegador com exportar/importar JSON |
+| 52 | minor | v1.19.0 | Reabrir cidade gerada salva (seed do save regenerada), na PR #15 |
+| 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba, na PR #16 |
+| 54 | minor | v1.20.0 | Progresso por cidade no menu, na PR #17 |
+| 55 | minor | v1.21.0 | Confirmação ao importar e apagar save, na PR #18 |
+| 56 | minor | v1.22.0 | Resumo de fim de voo no menu |
+| 58 | minor | v1.23.0 | Galinha e dragãozinho jogáveis (branch paralela builds 52–58; 57 foi preview revertida) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -294,6 +349,12 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.18.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.23.0
+[1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0
+[1.21.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.21.0
+[1.20.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.20.0
+[1.19.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.1
+[1.19.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.19.0
 [1.18.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.18.0
 [0.1.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v0.1.0

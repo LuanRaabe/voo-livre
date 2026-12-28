@@ -1,60 +1,62 @@
-// Build 64: skills 2/3 — água/mar/nuvens pelo tamanho do mundo.
-// Linha da praia derivada do manifest (uShoreZ), mar aberto e
-// chão base escalados, nuvens reciclando ao redor do jogador.
+// Build 64: skills 1/3 — performance/materiais do relatório 3D.
+// FrontSide nos sólidos, Lambert nos props instanciados, sombra
+// só onde lê, chão do anel externo 256², textura do pedestre
+// menor na GPU.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
-import { shorelineZ, wrapCloudCoord, CLOUD_BOX } from '../src/world/environment';
-import { generateCity } from '../src/world/generator';
+import { FRONTSIDE_ASSETS, LAMBERT_ASSETS } from '../src/assets/glbAssets';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
-describe('água, mar e nuvens pelo tamanho do mundo (build 64)', () => {
-  test('linha da praia da Orla deriva exatamente os -576 cravados', () => {
-    const { manifest } = generateCity('orla', 'fortaleza-01');
-    expect(shorelineZ(manifest)).toBe(-576);
+describe('performance e materiais das skills (build 64)', () => {
+  test('sólidos fechados FrontSide; asa/copa/lona seguem doubleSided', () => {
+    for (const n of ['predio', 'predio-lod', 'carro', 'banco', 'poste',
+                     'lixeira', 'pier', 'pizza', 'nuvem'])
+      expect(FRONTSIDE_ASSETS.has(n)).toBe(true);
+    for (const n of ['pombo', 'corvo', 'gaivota', 'galinha', 'dragao',
+                     'arvore', 'palmeira', 'barraca', 'guarda-sol',
+                     'pedestre'])
+      expect(FRONTSIDE_ASSETS.has(n)).toBe(false);
+    expect(src('src/assets/glbAssets.ts'))
+      .toContain('if (FRONTSIDE_ASSETS.has(name)) mat.side = THREE.FrontSide;');
   });
 
-  test('cidade sem mar não tem linha da praia', () => {
-    const { manifest } = generateCity('centro', 'centro-01');
-    expect(shorelineZ(manifest)).toBeNull();
+  test('props instanciados Lambert; heróis seguem Standard', () => {
+    for (const n of ['predio', 'predio-lod', 'arvore', 'palmeira',
+                     'barraca', 'banco', 'poste', 'lixeira', 'arbusto',
+                     'pier', 'nuvem'])
+      expect(LAMBERT_ASSETS.has(n)).toBe(true);
+    for (const n of ['carro', 'pedestre', 'pombo', 'pizza'])
+      expect(LAMBERT_ASSETS.has(n)).toBe(false);
+    const glb = src('src/assets/glbAssets.ts');
+    expect(glb).toContain('new THREE.MeshLambertMaterial({');
+    expect(glb).toContain('vertexColors: !!base.vertexColors');
+    expect(glb).toContain("'voo-variant-' + (LAMBERT_ASSETS.has(name) ? 'lambert-' : '')");
   });
 
-  test('praia em outro z (mapa grande) deriva do manifest', () => {
-    const size = 2304;
-    const cells = new Array(size * size).fill('C');
-    for (let gz = 0; gz < 100; gz++)
-      for (let gx = 0; gx < size; gx++) cells[gz * size + gx] = 'M';
-    const manifest: any = { cells: cells.join(''), size, cellSize: 4 };
-    expect(shorelineZ(manifest)).toBe((100 - size / 2) * 4);
+  test('sombra só onde lê: banco/lixeira/arbusto/comida não projetam', () => {
+    const cb = src('src/world/chunkBuilder.ts');
+    expect(cb).toContain("addAsset('arbusto', bushes, false);");
+    expect(cb).not.toContain("addAsset('lixeira', byKind('lixeira').map(p => ({\n        x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,\n      })), propShadow);");
+    expect(src('src/gameplay/food.ts'))
+      .toContain('mesh.traverse((o: any) => { if (o.isMesh) o.castShadow = false; });');
   });
 
-  test('shader usa uShoreZ e o ambiente escala pelo mundo', () => {
-    const mats = src('src/world/materials.ts');
-    expect(mats).toContain('uShoreZ: { value: -576 }');
-    expect(mats).toContain('float depth = clamp((uShoreZ - vWorld.z) / 420.0');
-    expect(mats).not.toContain('(-576.0 - vWorld.z)');
-    const env = src('src/world/environment.ts');
-    expect(env).toContain('const span = Math.max(4600, worldSize * 1.7);');
-    expect(env).toContain('mats.setShoreZ(shoreZ);');
-    expect(env).not.toContain("manifest.pattern === 'orla'");
-  });
-
-  test('nuvem recicla ao redor do jogador', () => {
-    expect(wrapCloudCoord(0, 0)).toBe(0);
-    expect(wrapCloudCoord(5000, 5000)).toBe(5000);
-    // Longe do centro, enrola pra dentro da caixa do jogador.
-    const wrapped = wrapCloudCoord(0, 5000);
-    expect(Math.abs(wrapped - 5000)).toBeLessThanOrEqual(CLOUD_BOX / 2);
-    expect(src('src/main.ts')).toContain('clouds.update(envTime,');
+  test('chão do anel externo em 256² e textura do pedestre pela metade', () => {
+    expect(src('src/world/chunkBuilder.ts'))
+      .toContain('const S = level === 0 ? 8 : 16;');
+    const glb = src('src/assets/glbAssets.ts');
+    expect(glb).toContain("name === 'pedestre' && mat.map.image");
+    expect(glb).toContain('c.width = Math.max(1, img.width >> 1);');
   });
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.26.2'");
-    expect(version).toContain('BUILD_NUMBER = 64');
-    expect(JSON.parse(src('package.json')).version).toBe('1.26.2');
+    expect(version).toContain("VERSION = '1.27.2'");
+    expect(version).toContain('BUILD_NUMBER = 65');
+    expect(JSON.parse(src('package.json')).version).toBe('1.27.2');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('Build 64 — água, mar e nuvens pelo tamanho do mundo');
-    expect(changelog).toContain('| 64 | patch | v1.26.2 |');
+    expect(changelog).toContain('Build 64 — performance e materiais das skills');
+    expect(changelog).toContain('| 64 | patch | v1.27.1 |');
   });
 });

@@ -1,13 +1,30 @@
-// Save versionado, por cidade. Persiste no localStorage do navegador
-// (recorde, refeições, acertos, último pássaro/cidade); se o
-// armazenamento não existir ou falhar (modo privado, cota), o jogo
-// segue só na sessão sem quebrar.
+// Save versionado, separado por modo (build 59). Persiste no
+// localStorage do navegador; se o armazenamento não existir ou
+// falhar (modo privado, cota), o jogo segue só na sessão.
+//
+// Versão 2: um compartimento por modo —
+//   { version: 2, mode: 'livre'|'historia', livre: {...}, historia: {...} }
+// onde cada compartimento é o save de sempre (último pássaro,
+// última cidade, progresso por cidade). Recorde/refeições/acertos
+// de um modo nunca vazam pro outro.
+//
+// Versão 1 (builds 51–58, um save só) migra na leitura: vira o
+// compartimento do Modo Livre e a História nasce zerada. Importar
+// um JSON v1 antigo substitui só o Modo Livre e preserva a
+// História atual; importar um v2 substitui os dois modos.
+import { isGameMode, STORY_CITY_KEY, type GameMode } from './modes';
+
 export interface CityProgress { bestScore: number; meals: number; poopHits: number; flights: number; }
-export interface SaveData {
-  version: 1;
+export interface ModeSave {
   birdId: string;
   cityKey: string; // "pattern:seed"
   progress: Record<string, CityProgress>;
+}
+export interface SaveData {
+  version: 2;
+  mode: GameMode; // último modo jogado (menu abre nele)
+  livre: ModeSave;
+  historia: ModeSave;
 }
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -16,26 +33,33 @@ export interface StorageLike {
 }
 export const SAVE_STORAGE_KEY = 'voo-livre:save';
 
+export function defaultModeSave(mode: GameMode): ModeSave {
+  return mode === 'historia'
+    ? { birdId: 'pombo', cityKey: STORY_CITY_KEY, progress: {} }
+    : { birdId: 'pombo', cityKey: 'orla:fortaleza-01', progress: {} };
+}
+
 export function defaultSaveData(): SaveData {
-  return { version: 1, birdId: 'pombo', cityKey: 'orla:fortaleza-01', progress: {} };
+  return {
+    version: 2, mode: 'livre',
+    livre: defaultModeSave('livre'),
+    historia: defaultModeSave('historia'),
+  };
 }
 
 function count(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
 
-// Leitura tolerante: JSON corrompido, versão desconhecida ou campos
-// inválidos caem nos valores padrão; progresso antigo é preservado.
-export function parseSaveData(raw: string | null): SaveData {
-  const data = defaultSaveData();
-  if (!raw) return data;
-  let parsed: any;
-  try { parsed = JSON.parse(raw); } catch { return data; }
-  if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) return data;
-  if (typeof parsed.birdId === 'string' && parsed.birdId) data.birdId = parsed.birdId;
-  if (typeof parsed.cityKey === 'string' && parsed.cityKey.includes(':')) data.cityKey = parsed.cityKey;
-  if (parsed.progress && typeof parsed.progress === 'object' && !Array.isArray(parsed.progress)) {
-    for (const [key, p] of Object.entries(parsed.progress)) {
+// Leitura tolerante de um compartimento: campos inválidos caem no
+// padrão daquele modo, progresso válido é preservado.
+function parseModeSave(raw: any, mode: GameMode): ModeSave {
+  const data = defaultModeSave(mode);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return data;
+  if (typeof raw.birdId === 'string' && raw.birdId) data.birdId = raw.birdId;
+  if (typeof raw.cityKey === 'string' && raw.cityKey.includes(':')) data.cityKey = raw.cityKey;
+  if (raw.progress && typeof raw.progress === 'object' && !Array.isArray(raw.progress)) {
+    for (const [key, p] of Object.entries(raw.progress)) {
       if (!key || !p || typeof p !== 'object') continue;
       const q = p as any;
       data.progress[key] = {
@@ -47,22 +71,54 @@ export function parseSaveData(raw: string | null): SaveData {
   return data;
 }
 
-// Exportação em JSON legível: leva o SaveData inteiro (versão, último
-// pássaro/cidade e progresso por cidade), sem criptografia.
+// Leitura tolerante do save inteiro: JSON corrompido ou versão
+// desconhecida cai no padrão; v1 migra pro compartimento Livre.
+export function parseSaveData(raw: string | null): SaveData {
+  const data = defaultSaveData();
+  if (!raw) return data;
+  let parsed: any;
+  try { parsed = JSON.parse(raw); } catch { return data; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return data;
+  if (parsed.version === 1) {
+    data.livre = parseModeSave(parsed, 'livre');
+    return data;
+  }
+  if (parsed.version !== 2) return data;
+  if (isGameMode(parsed.mode)) data.mode = parsed.mode;
+  data.livre = parseModeSave(parsed.livre, 'livre');
+  data.historia = parseModeSave(parsed.historia, 'historia');
+  return data;
+}
+
+// Exportação em JSON legível: leva os dois modos de uma vez, sem
+// criptografia. Quem importa num navegador com save v1 antigo
+// recebe a História junto (applyImport trata os dois formatos).
 export function exportSaveJson(data: SaveData): string {
   return JSON.stringify(data, null, 2);
 }
 
-// Leitura de um save importado: exige JSON de objeto com a versão
-// conhecida; os campos passam pela mesma leitura tolerante do save do
-// navegador. Devolve null se o texto não for um save válido.
+// Leitura de um save importado: aceita v2 (dois modos) e v1
+// (só Livre, formato das builds 51–58). Devolve null se o texto
+// não for um save válido. No v1, o compartimento História vem
+// zerado aqui — quem aplica decide preservar o atual
+// (Save.applyImport preserva).
 export function importSaveJson(raw: string): SaveData | null {
   if (!raw) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return null; }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  if ((parsed as any).version !== 1) return null;
+  const version = (parsed as any).version;
+  if (version !== 1 && version !== 2) return null;
   return parseSaveData(raw);
+}
+
+export function importedSaveVersion(raw: string): 1 | 2 | null {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+        (parsed.version === 1 || parsed.version === 2)) return parsed.version;
+  } catch { /* inválido */ }
+  return null;
 }
 
 function defaultStorage(): StorageLike | null {
@@ -79,16 +135,30 @@ export class Save {
     try { raw = this.storage ? this.storage.getItem(SAVE_STORAGE_KEY) : null; } catch { raw = null; }
     this.data = parseSaveData(raw);
   }
-  progressFor(cityKey: string): CityProgress {
-    if (!this.data.progress[cityKey]) this.data.progress[cityKey] = { bestScore: 0, meals: 0, poopHits: 0, flights: 0 };
-    return this.data.progress[cityKey];
+  // Compartimento do modo (padrão: o modo atual).
+  modeData(mode: GameMode = this.data.mode): ModeSave {
+    return this.data[mode];
+  }
+  setMode(mode: GameMode): void {
+    this.data.mode = mode;
+  }
+  progressFor(cityKey: string, mode: GameMode = this.data.mode): CityProgress {
+    const data = this.data[mode];
+    if (!data.progress[cityKey]) data.progress[cityKey] = { bestScore: 0, meals: 0, poopHits: 0, flights: 0 };
+    return data.progress[cityKey];
   }
   // Aplica um save importado; se o texto for inválido, o save atual
-  // fica intacto. Devolve false nesse caso.
+  // fica intacto. JSON v1 antigo substitui só o Modo Livre (a
+  // História atual fica); v2 substitui os dois modos.
   applyImport(raw: string): boolean {
     const data = importSaveJson(raw);
     if (!data) return false;
-    this.data = data;
+    if (importedSaveVersion(raw) === 1) {
+      this.data.livre = data.livre;
+      this.data.mode = 'livre';
+    } else {
+      this.data = data;
+    }
     this.persist();
     return true;
   }
@@ -99,9 +169,9 @@ export class Save {
     try { this.storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.data)); return true; }
     catch { return false; }
   }
-  // Build 55: apaga o save e volta ao padrão. Remove a chave do
-  // armazenamento quando dá; sem removeItem (ou sem armazenamento),
-  // tenta gravar o padrão e devolve false se não houver onde gravar.
+  // Build 55: apaga o save e volta ao padrão (os dois modos).
+  // Remove a chave do armazenamento quando dá; sem removeItem (ou
+  // sem armazenamento), tenta gravar o padrão.
   clear(): boolean {
     this.data = defaultSaveData();
     if (!this.storage) return false;
@@ -111,25 +181,26 @@ export class Save {
       return true;
     } catch { return false; }
   }
-  // Build 55: true quando há qualquer progresso salvo por cidade.
-  hasProgress(): boolean {
-    return Object.values(this.data.progress).some(p => p && (p.bestScore > 0 || p.meals > 0 || p.poopHits > 0 || p.flights > 0));
+  // True quando há qualquer progresso salvo (num modo, ou nos dois).
+  hasProgress(mode?: GameMode): boolean {
+    const modes: GameMode[] = mode ? [mode] : ['livre', 'historia'];
+    return modes.some(m => Object.values(this.data[m].progress)
+      .some(p => p && (p.bestScore > 0 || p.meals > 0 || p.poopHits > 0 || p.flights > 0)));
   }
 }
 
-// Build 53: grava o recorde da cidade atual no save. Antes o recorde só
-// era gravado ao comer, ciscar ou acertar cocô; agora também vai ao
-// pousar, pausar e fechar a aba. Só sobe o recorde (nunca desce) e
-// preserva os outros contadores. Devolve false se a gravação falhar.
+// Grava o recorde da cidade atual do modo atual no save. Só sobe o
+// recorde (nunca desce) e preserva os outros contadores. Devolve
+// false se a gravação falhar.
 export function saveBestScore(save: Save, score: number): boolean {
   if (!Number.isFinite(score) || score < 0) return false;
-  const prog = save.progressFor(save.data.cityKey);
+  const prog = save.progressFor(save.modeData().cityKey);
   const points = Math.floor(score);
   if (points > prog.bestScore) prog.bestScore = points;
   return save.persist();
 }
 
-// Build 54: texto curto do progresso de uma cidade para o menu.
+// Texto curto do progresso de uma cidade para o menu.
 // Aceita progresso ausente ou zerado e devolve a frase de "sem voos".
 export function cityProgressSummary(p: CityProgress | null | undefined): string {
   const bestScore = p ? count(p.bestScore) : 0;
@@ -146,9 +217,10 @@ export function cityProgressSummary(p: CityProgress | null | undefined): string 
   return parts.join(' · ');
 }
 
-// Build 54: cidades com algum progresso salvo, da maior pontuação
-// para a menor (empate pelo nome da chave). Chaves zeradas ficam de fora.
-export function citiesWithProgress(data: SaveData): { cityKey: string; progress: CityProgress }[] {
+// Cidades com algum progresso salvo num compartimento, da maior
+// pontuação para a menor (empate pelo nome da chave). Chaves
+// zeradas ficam de fora.
+export function citiesWithProgress(data: ModeSave): { cityKey: string; progress: CityProgress }[] {
   const out: { cityKey: string; progress: CityProgress }[] = [];
   for (const [cityKey, p] of Object.entries(data.progress)) {
     if (!p) continue;

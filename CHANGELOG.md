@@ -12,6 +12,30 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.32.0] - 2026-12-28
+
+**Build 74 — a Cidade Grande vira ilha (minor).** O mapa do
+Modo História é redesenhado no contorno aprovado pelo Luan
+(proposta v5): ilha gigante gordinha de costa irregular
+assimétrica — lado pesado a oeste/sudoeste, ombro industrial a
+nordeste, baía funda a leste — com praia e calçadão em volta e
+o mar como fronteira natural, nada de formato quadrado. Três
+ilhas adjacentes maiores a leste/sul (Descanso, Ninho final e
+Farol) são parque puro com praia em volta: chega voando sobre
+o mar. Distritos com fronteira ondulada mandam em altura,
+densidade e verde: Parque do Ninho + Correio no sudoeste (sem
+pista, só trilhas), bairro residencial a noroeste,
+comercial/feira no centro-leste, industrial de galpões baixos
+e cinzas a nordeste (o gato mora lá, na ilha principal — ilha
+isolada deixaria ele sem caçar e voltar) e orla/píer ao sul.
+Lugares reservados (ninho final, farol, descanso, galpões do
+gato, missões) e a fatia jogável (ninho, correio, Dona Cida,
+neto) reposicionados coerentes com os distritos, em voo curto.
+O gerador continua fora do runtime (ruído determinístico +
+grid JSON por chunks, silhueta e streaming como hoje), no
+mesmo tamanho de 9,2 km de lado; Modo Livre intacto. Testes
+em `tests/build74.test.ts`.
+
 ## [1.31.0] - 2026-12-28
 
 **Build 73 — filtrar tudo no mapa (minor).** Ao abrir o mapa
@@ -641,7 +665,7 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.31.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.32.0...HEAD
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3

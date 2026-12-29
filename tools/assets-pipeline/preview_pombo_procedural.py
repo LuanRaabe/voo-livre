@@ -1,4 +1,4 @@
-"""Folha de prova do pombo procedural + parceiro caramelo (build 87):
+"""Folha de prova do pombo procedural + parceiro caramelo (build 90):
 as poses da folha de referência (referencias/pombo-referencia-poses)
 — pousado frente/lado, voo batendo, planeio por cima, asa dobrada,
 ciscando, dormindo — com as rotações de osso do generatedModel.ts
@@ -245,7 +245,7 @@ def main():
         f_small = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 19)
     except Exception:
         f_title = f_small = ImageFont.load_default()
-    draw.text((24, 14), 'Pombo (build 87) — poses da folha de referência',
+    draw.text((24, 14), 'Pombo (build 90) — poses da folha de referência',
               fill=INK, font=f_title)
     cells = []
     for r in range(2):

@@ -12,6 +12,27 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.45.0] - 2026-12-29
+
+**Build 90 — contorno de corpo e cabeça do pombo/parceiro
+(minor).** Feedback do Luan na build 89: *"o contorno não está
+correto, ainda falha o corpo e cabeça"*. Correção guiada pela
+folha de poses de referência e provada em **silhueta chapada
+lado/frente/cima antes/depois**
+(`tools/assets-pipeline/preview_silhueta_pombo.py`): a linha
+central do corpo desce de ~43° pra ~28° — **dorso em rampa
+rasa** até a cauda, **peito vertical**, **barriga plana e
+baixa** com perna curta (antes o pombo pousado parecia
+decolando); a cabeça vira **redonda e baixa, fundida no
+pescoço grosso** (sai o cone comprido no fim de um tubo
+diagonal), com **bico curto apontando pra baixo** e **olhos
+dentro da silhueta** (saltavam como caroços de frente); o
+colar iridescente encurta pro alto do peito, a **cauda fica
+longa em cunha** integrada ao dorso e a **dobra da asa** deita
+mais rente ao flanco. Mesmo gerador pros dois (pombo cinza e
+parceiro caramelo), mesmo rig de 9 ossos/pivôs e as animações
+da build 89 intactas; corvo/gaivota sem mudança.
+
 ## [1.44.0] - 2026-12-29
 
 **Build 89 — animações do pombo/parceiro pela skill
@@ -884,6 +905,7 @@ build 50 é a `v1.17.0`.
 | 87 | minor | v1.42.0 | Poses de referência; corpo em gota, asa-remo, cauda em leque, dobra rente ao flanco |
 | 88 | minor | v1.43.0 | Animações do pombo/parceiro: leque e torção na batida, planeio em V, flare, cabeça segurar-impulsionar, ciscar, dormir, idle |
 | 89 | minor | v1.44.0 | Skill threejs-animation: clips/mixer/crossfade/blend/timeScale nas animações do pombo/parceiro + setAnimationLoop |
+| 90 | minor | v1.45.0 | Contorno de corpo/cabeça do pombo/parceiro: dorso em rampa rasa, peito vertical, cabeça redonda baixa no pescoço grosso, cauda em cunha (silhueta chapada antes/depois) |
 
 ## [0.1.0] - 2026-12-27
 

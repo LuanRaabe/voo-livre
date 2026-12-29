@@ -19,9 +19,9 @@ function parseGlb(name: string) {
 
 describe('poses de referência, corpo e asas (build 87)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(89);
-    expect(VERSION).toBe('1.44.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
+    expect(BUILD_NUMBER).toBe(90);
+    expect(VERSION).toBe('1.45.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.42.0] - 2026-12-29');
     expect(changelog).toContain('Build 87 — poses de referência');
@@ -46,7 +46,7 @@ describe('poses de referência, corpo e asas (build 87)', () => {
       expect(pos.min[2], name).toBeLessThan(-0.85);
       expect(pos.max[0], name).toBeLessThan(0.95);
       expect(pos.max[0], name).toBeGreaterThan(0.80);
-      expect(gltf.extras.build, name).toBe(87);
+      expect(gltf.extras.build, name).toBe(90); // build 90 regerou
       const m = ASSET_METRICS[name];
       expect(m.tris, name).toBeGreaterThan(9000);
       expect(m.tris, name).toBeLessThanOrEqual(11000);
@@ -60,7 +60,7 @@ describe('poses de referência, corpo e asas (build 87)', () => {
   test('gerador: proporções das poses e cauda sem cruzar', () => {
     const gen = src('tools/assets-pipeline/pombo_procedural.py');
     // Corpo em gota: peito fundo, dorso em rampa.
-    expect(gen).toContain('ventral=1.14, dorsal=0.90');
+    expect(gen).toContain('ventral=1.26, dorsal=0.90'); // build 90: barriga baixa
     // Asa-remo: corda larga mantida até perto da ponta.
     expect(gen).toContain('(0.0, 0.82, 0.055)');
     expect(gen).toContain('(0.65, 0.57, 0.034)');
@@ -72,7 +72,7 @@ describe('poses de referência, corpo e asas (build 87)', () => {
     const model = src('src/birds/generatedModel.ts');
     expect(model).toContain('cfg.foldInnerU ?? [0.12, -0.50, -0.85]');
     const pigeon = src('src/birds/pigeonModel.ts');
-    expect(pigeon).toContain('foldInnerU: [0.10, -0.75, -0.65]');
-    expect(pigeon).toContain('foldOuterN: [0.85, 0.0, -0.5]');
+    expect(pigeon).toContain('foldInnerU: [0.06, -0.62, -0.78]'); // build 90
+    expect(pigeon).toContain('foldOuterN: [0.92, 0.0, -0.39]'); // build 90
   });
 });

@@ -16,9 +16,9 @@ function parseGlb(name: string) {
 
 describe('silhueta da asa (build 86)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(89);
-    expect(VERSION).toBe('1.44.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
+    expect(BUILD_NUMBER).toBe(90);
+    expect(VERSION).toBe('1.45.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain('Build 86 — silhueta da asa primeiro');
@@ -34,7 +34,7 @@ describe('silhueta da asa (build 86)', () => {
       // referência): repouso em V com ponta ~0,86.
       expect(pos.max[0], name).toBeGreaterThan(0.80);
       expect(pos.min[0], name).toBeLessThan(-0.80);
-      expect(gltf.extras.build, name).toBe(87);
+      expect(gltf.extras.build, name).toBe(90); // build 90 regerou
       const m = ASSET_METRICS[name];
       expect(m.tris, name).toBeGreaterThan(9000);
       expect(m.tris, name).toBeLessThanOrEqual(11000);

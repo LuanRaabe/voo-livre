@@ -95,8 +95,8 @@ def euler_yxz(yaw, pitch, roll):
 
 # Dobra do pombo procedural (build 87, pigeonModel.ts):
 # asa-remo rente ao flanco. Sem fold, vale a genérica.
-PIGEON_FOLD = ([0.10, -0.75, -0.65], [0.75, -0.10, -0.65],
-               [0.02, -0.55, -0.83], [0.85, 0.0, -0.5])
+PIGEON_FOLD = ([0.06, -0.62, -0.78], [0.85, -0.05, -0.52],
+               [0.0, -0.42, -0.91], [0.92, 0.0, -0.39])
 
 
 def wing_pose(side, kind, flap_deg=0.0, flex_deg=0.0, fold=None):

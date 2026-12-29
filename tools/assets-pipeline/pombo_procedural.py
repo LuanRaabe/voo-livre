@@ -9,7 +9,14 @@ guiado pela folha de poses de referência
 (referencias/pombo-referencia-poses.png.b64: pousado frente/lado,
 voo batendo, planeio por cima, asa dobrada, ciscando, dormindo)
 — corpo longo em gota, cabeça pequena, asa-remo de corda larga
-e envergadura ~1,4x o comprimento, cauda em leque de verdade).
+e envergadura ~1,4x o comprimento, cauda em leque de verdade;
+build 90 refaz o CONTORNO de corpo/cabeça (feedback do Luan na
+build 89: "o contorno não está correto, ainda falha o corpo e
+cabeça") — linha central do corpo de ~43° pra ~28° (dorso em
+rampa rasa, peito vertical, barriga plana), cabeça redonda e
+baixa fundida no pescoço grosso (antes era um cone comprido no
+fim de um tubo), bico curto apontando pra baixo, olhos dentro
+da silhueta e cauda longa integrada ao dorso.
 
 Base declarada: gerador do Freebuff (PR freebuff/pombo-procedural).
 Build 84: paleta azul-acinzentada clara da referência, faixa
@@ -536,24 +543,27 @@ def _subdivide(profile, lerp):
 
 def build_body(p, lod=False):
     seg = 10 if lod else 32
-    # (centro y,z), raio lateral, raio dorso-ventre. Build 87
-    # (poses de referência): corpo LONGO em gota — coluna
-    # esticada pra trás, largura ~20% menor que a build 86,
-    # peito fundo na frente e barriga recolhendo pra cauda.
-    # Antes era quase uma esfera (largura ~= comprimento).
+    # (centro y,z), raio lateral, raio dorso-ventre. Build 90
+    # (contorno corpo/cabeça): linha central rasa (~28°, antes
+    # ~43° — o pombo pousado parecia decolando), dorso em rampa
+    # longa até a cauda, peito VERTICAL na frente (z ~0,72 do
+    # alto da barriga até a garganta) e barriga plana em
+    # y ~-0,55 sobre as pernas, como no pousado de lado da
+    # referência. Comprimento bico->cauda ~1,9, altura ~1,5.
     profile = [
-        ((-0.58, -0.46), 0.08, 0.10),
-        ((-0.54, -0.36), 0.20, 0.24),
-        ((-0.46, -0.20), 0.30, 0.33),
-        ((-0.34, -0.02), 0.355, 0.385),
-        ((-0.20, 0.14), 0.37, 0.40),
-        ((-0.04, 0.28), 0.355, 0.385),
-        ((0.10, 0.38), 0.30, 0.33),
-        ((0.20, 0.44), 0.24, 0.27),
-        ((0.28, 0.48), 0.185, 0.21),
+        ((-0.38, -0.54), 0.07, 0.10),
+        ((-0.37, -0.42), 0.18, 0.23),
+        ((-0.33, -0.26), 0.27, 0.33),
+        ((-0.28, -0.08), 0.325, 0.39),
+        ((-0.21, 0.10), 0.34, 0.415),
+        ((-0.12, 0.26), 0.325, 0.40),
+        ((-0.02, 0.39), 0.29, 0.355),
+        ((0.07, 0.48), 0.24, 0.29),
+        ((0.15, 0.54), 0.185, 0.22),
+        ((0.21, 0.57), 0.155, 0.175),
     ]
     if lod:
-        profile = [profile[i] for i in (0, 1, 3, 4, 5, 7, 8)]
+        profile = [profile[i] for i in (0, 1, 3, 4, 5, 7, 9)]
     else:
         profile = _subdivide(profile, lambda a, b: (
             ((a[0][0] + b[0][0]) / 2, (a[0][1] + b[0][1]) / 2),
@@ -569,7 +579,7 @@ def build_body(p, lod=False):
             (0, y, z), LATERAL, rx, DORSAL, rp, weights, seg,
             ao_fn=_body_ao, color_fn=_body_color,
             jitter=0.0 if lod else 0.016, seed=100 + i,
-            ventral=1.14, dorsal=0.90))
+            ventral=1.26, dorsal=0.90))
 
     def color(seg_i, j):
         # Cor por faceta (não interpolada): mosaico da ilustração.
@@ -580,16 +590,17 @@ def build_body(p, lod=False):
 def build_neck_band(p, lod=False):
     seg = 10 if lod else 32
     profile = [
-        # Build 87 (poses de referência): iridescência é um
-        # COLAR no pescoço/alto do peito, não um babador até a
-        # barriga — a faixa começa no anel do peito e sobe.
+        # Build 90: colar curto e grosso acompanhando o novo
+        # peito vertical — começa no alto do peito e funde na
+        # cabeça baixa, sem o tubo diagonal comprido que
+        # separava cabeça e corpo na build 89.
         # +0,012 de folga pro jitter não furar o corpo.
-        ((0.06, 0.355), 0.345, 0.375, {'body': 1.0}),
-        ((0.12, 0.40), 0.315, 0.345, {'body': 0.9, 'head': 0.1}),
-        ((0.17, 0.43), 0.28, 0.31, {'body': 0.7, 'head': 0.3}),
-        ((0.22, 0.455), 0.245, 0.275, {'body': 0.4, 'head': 0.6}),
-        ((0.27, 0.475), 0.215, 0.24, {'body': 0.15, 'head': 0.85}),
-        ((0.32, 0.495), 0.19, 0.21, {'head': 1.0}),
+        ((-0.01, 0.395), 0.295, 0.35, {'body': 1.0}),
+        ((0.05, 0.465), 0.26, 0.315, {'body': 0.9, 'head': 0.1}),
+        ((0.12, 0.52), 0.225, 0.27, {'body': 0.7, 'head': 0.3}),
+        ((0.18, 0.565), 0.19, 0.23, {'body': 0.4, 'head': 0.6}),
+        ((0.23, 0.59), 0.17, 0.195, {'body': 0.15, 'head': 0.85}),
+        ((0.28, 0.61), 0.15, 0.17, {'head': 1.0}),
     ]
     if lod:
         profile = [profile[i] for i in (0, 2, 4, 5)]
@@ -604,7 +615,7 @@ def build_neck_band(p, lod=False):
     rings = [_ellipse_ring((0, y, z), LATERAL, rx, DORSAL, rp, w, seg,
                            ao_fn=_body_ao,
                            jitter=0.0 if lod else 0.008, seed=300 + i,
-                           ventral=1.14, dorsal=0.90)
+                           ventral=1.26, dorsal=0.90)
              for i, ((y, z), rx, rp, w) in enumerate(profile)]
     nseg = len(rings) - 1
 
@@ -685,18 +696,21 @@ def _sphere(p, center, radius, color, weights, seg=8, rings=4,
 
 def build_head(p, lod=False):
     seg = 10 if lod else 26
-    axis = _n([0, 0.88, 0.47])
-    face = _n([0, -0.47, 0.88])
-    center = np.array([0, 0.42, 0.52])
-    # Build 87 (poses de referência): cabeça PEQUENA e
-    # alongada (~55% da largura do corpo de frente, não uma
-    # bola do tamanho do peito), testa suave pro bico curto.
+    axis = _n([0, 0.86, 0.51])
+    face = _n([0, -0.51, 0.86])
+    center = np.array([0, 0.38, 0.58])
+    # Build 90 (contorno): cabeça REDONDA e baixa, fundida no
+    # pescoço grosso — crânio quase esférico (comprimento
+    # ~0,49 x largura 0,35; antes era um cone de 0,53 com a
+    # ponta no bico), testa caindo íngreme pro bico curto e
+    # nuca cheia descendo pro dorso sem degrau. Coroa só um
+    # pouco acima da linha do dorso, como na referência.
     profile = [
-        (-0.22, 0.09, 0.085), (-0.14, 0.145, 0.135),
-        (-0.05, 0.175, 0.165), (0.03, 0.185, 0.175),
-        (0.11, 0.175, 0.165), (0.18, 0.15, 0.145),
-        (0.24, 0.11, 0.105), (0.285, 0.055, 0.055),
-        (0.305, 0.006, 0.006),
+        (-0.24, 0.10, 0.095), (-0.16, 0.145, 0.135),
+        (-0.07, 0.168, 0.155), (0.02, 0.175, 0.162),
+        (0.10, 0.168, 0.155), (0.16, 0.148, 0.138),
+        (0.205, 0.112, 0.105), (0.235, 0.062, 0.06),
+        (0.25, 0.008, 0.008),
     ]
     if lod:
         profile = [profile[i] for i in (0, 2, 3, 5, 6, 8)]
@@ -729,7 +743,9 @@ def build_head(p, lod=False):
         return _mix('head', 'back', 0.25)
     p.loft(rings, color_fn=color, cap_start='head', cap_end='head')
 
-    # Bico curto rosado, ponta levemente pra baixo.
+    # Bico curto rosado, ponta pra baixo (build 90: base mais
+    # baixa e grossa, ponta abaixo da linha do olho — antes
+    # saía reto da ponta do cone da cabeça).
     def beak(base, tip, r0, name, seg_f, segs=(0.0, 0.45, 0.8, 1.0)):
         direction = _n(np.array(tip) - np.array(base))
         side = LATERAL
@@ -752,15 +768,15 @@ def build_head(p, lod=False):
         p.loft(rings_b, cap_start=name)
     if lod:
         profile_segs = (0.0, 0.55, 1.0)
-        beak((0, 0.415, 0.68), (0, 0.36, 0.84), 0.058, 'beak', 8,
+        beak((0, 0.36, 0.71), (0, 0.285, 0.865), 0.058, 'beak', 8,
              profile_segs)
-        beak((0, 0.365, 0.68), (0, 0.345, 0.805), 0.040, 'beakLow', 6,
+        beak((0, 0.315, 0.71), (0, 0.275, 0.845), 0.042, 'beakLow', 6,
              (0.0, 0.6, 1.0))
     else:
-        beak((0, 0.415, 0.68), (0, 0.36, 0.84), 0.058, 'beak', 16)
-        beak((0, 0.365, 0.68), (0, 0.345, 0.805), 0.040, 'beakLow', 12)
+        beak((0, 0.36, 0.71), (0, 0.285, 0.865), 0.058, 'beak', 16)
+        beak((0, 0.315, 0.71), (0, 0.275, 0.845), 0.042, 'beakLow', 12)
     # Cere branca na base do bico de cima.
-    cere_center = np.array([0, 0.455, 0.70])
+    cere_center = np.array([0, 0.40, 0.725])
     c_axis = np.array([0, 0.35, 0.94])
     c_side = np.array([0, 0.94, -0.35])
     cere_prof = [(-0.045, 0.015), (-0.02, 0.047), (0.015, 0.053),
@@ -773,12 +789,14 @@ def build_head(p, lod=False):
                for h, r in cere_prof]
     p.loft(rings_c, cap_start='cere')
 
-    # Olhos escuros e expressivos, geometria própria embutida na cabeça.
+    # Olhos escuros embutidos na cabeça (build 90: centros
+    # recuados pra dentro da silhueta — antes saltavam como
+    # caroços nas laterais da cabeça na vista de frente).
     for side in (-1, 1):
-        eye_center = np.array([side * 0.16, 0.485, 0.60])
+        eye_center = np.array([side * 0.145, 0.46, 0.635])
         glint = _n([
             side * 0.62 + side * 0.5, 0.45, 0.95 - side * 0.25])
-        _sphere(p, eye_center, 0.048, 'eye', {'head': 1.0},
+        _sphere(p, eye_center, 0.044, 'eye', {'head': 1.0},
                 seg=6 if lod else 12, rings=3 if lod else 7,
                 glint_dir=glint, ao=1.0)
 
@@ -1062,7 +1080,10 @@ def build_wing(p, side, lod=False):
 
 
 def build_tail(p, lod=False):
-    base = np.array([0, -0.56, -0.40])
+    # Build 90: cauda longa saindo do fim do dorso em rampa,
+    # ponta perto do chão pousado — antes era um palito curto
+    # espetado embaixo da asa dobrada.
+    base = np.array([0, -0.34, -0.46])
     tail_dir = _n([0, -0.42, -0.91])
     # Build 85: 11 penas em leque largo, faixa escura perto da
     # ponta e pontinha clara depois dela (ilustração por cima).
@@ -1077,15 +1098,15 @@ def build_tail(p, lod=False):
         step = 12 if lod else 6.0
         direction = _rot(DORSAL, -i * step)(tail_dir)
         width_axis = _n(np.cross(direction, DORSAL))
-        length = (0.52 if lod else 0.57) - abs(i) * (0.03 if lod else 0.016)
+        length = (0.56 if lod else 0.62) + abs(i) * (0.0 if lod else 0.004)
         start = (base + LATERAL * (i * (0.060 if lod else 0.050))
-                 + DORSAL * (-0.008 * abs(i)))
+                 + DORSAL * (-0.003 * abs(i)))
         stops = (['tail', 'tail', 'tailBand'] if lod else
                  ['tail', 'tail', 'tail', 'tail', 'tail',
                   'tailBand', 'tailBand', tip_light])
         _feather(
             p, start, direction, width_axis, length,
-            0.17 if lod else 0.18, 0.034,
+            0.17 if lod else 0.18, 0.05,
             stops, stops,
             lambda f: {'body': 0.35 * (1 - f),
                        'tail': 0.65 + 0.35 * f},
@@ -1159,10 +1180,10 @@ def export_glb(name, lod, out_path, refs_path, palette=None):
     positions, normals, colors, index, joints, weights = build_mesh(
         lod, palette or PALETTE_HEX)
     writer = ColorGlbWriter(
-        generator='voo-livre pombo procedural (build 87)',
+        generator='voo-livre pombo procedural (build 90)',
         material_name='pombo-procedural')
     extras = {
-        'build': 87,
+        'build': 90,
         'budget': 1200 if lod else 11000,
         'origem': 'procedural estilizado (loft de anéis, penas '
                   'individuais, cauda em leque) com cores por vértice, '

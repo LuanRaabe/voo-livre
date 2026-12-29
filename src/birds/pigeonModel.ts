@@ -36,8 +36,8 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
   // dobra rente ao flanco — envergadura pra baixo/trás e
   // normal virada pra trás, pra concha oval deitar sobre o
   // corpo em vez de virar escudo ao lado da cabeça.
-  foldInnerU: [0.10, -0.75, -0.65], foldInnerN: [0.75, -0.10, -0.65],
-  foldOuterU: [0.02, -0.55, -0.83], foldOuterN: [0.85, 0.0, -0.5],
+  foldInnerU: [0.06, -0.62, -0.78], foldInnerN: [0.85, -0.05, -0.52],
+  foldOuterU: [0.0, -0.42, -0.91], foldOuterN: [0.92, 0.0, -0.39],
   eyes: PIGEON_EYES.map(e => ({
     center: [...e.center] as [number, number, number],
     dir: [...e.dir] as [number, number, number],

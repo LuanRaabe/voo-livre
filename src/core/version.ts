@@ -142,7 +142,19 @@
 // clips compartilhados; o loop principal adotou
 // renderer.setAnimationLoop. Pose nos frames-chave igual à da
 // build 88 — muda quem toca, não o desenho. Só pombo/parceiro.
-export const VERSION = '1.44.0';
-export const BUILD_NUMBER = 89;
+// A build 90 (v1.45.0, minor) refaz o CONTORNO de corpo e
+// cabeça do pombo/parceiro (feedback do Luan na build 89: "o
+// contorno não está correto, ainda falha o corpo e cabeça"),
+// guiada pela folha de poses e provada em silhueta chapada
+// lado/frente/cima antes/depois: linha central do corpo de
+// ~43° pra ~28° (dorso em rampa rasa, peito vertical, barriga
+// plana e baixa, perna curta), cabeça redonda e baixa fundida
+// no pescoço grosso (sai o cone comprido no fim do tubo),
+// bico curto apontando pra baixo, olhos dentro da silhueta,
+// colar iridescente curto no alto do peito, cauda longa em
+// cunha integrada ao dorso e dobra da asa mais rente ao
+// flanco. Mesmo rig/pivôs/animações; corvo/gaivota intactos.
+export const VERSION = '1.45.0';
+export const BUILD_NUMBER = 90;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

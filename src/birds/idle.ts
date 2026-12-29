@@ -79,22 +79,28 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
   const rub = Math.sin(p * Math.PI * 7) * env; // vai-e-vem do bico
   switch (state.gesture) {
     case 'look': {
-      // Vira rápido pra um lado, segura, vira pro outro e volta.
-      const yaw = p < 0.32 ? side * smoothstep(p / 0.14) * (p > 0.2 ? 1 : 1)
-        : p < 0.68 ? side * (1 - 2 * smoothstep((p - 0.32) / 0.16))
-        : -side * (1 - smoothstep((p - 0.78) / 0.18));
-      return { pose: { headYaw: clamp(yaw, -1, 1) * 1.05, headTilt: 0.28 * env * Math.sign(yaw || side) }, turnRate: 0 };
+      // Build 88: olhar de pombo é sacádico — gira de uma vez,
+      // SEGURA parado, gira pro outro lado, segura, volta. Nada
+      // de varredura contínua de câmera de segurança.
+      const yaw = p < 0.10 ? side * smoothstep(p / 0.10)
+        : p < 0.42 ? side
+        : p < 0.54 ? side * (1 - 2 * smoothstep((p - 0.42) / 0.12))
+        : p < 0.86 ? -side
+        : -side * (1 - smoothstep((p - 0.86) / 0.14));
+      const tilt = 0.34 * env * Math.sign(yaw || side)
+        * (Math.abs(yaw) > 0.85 ? 1 : 0.3);
+      return { pose: { headYaw: clamp(yaw, -1, 1) * 1.12, headTilt: tilt }, turnRate: 0 };
     }
     case 'belly':
       return { pose: {
-        headDrop: 0.34 * env, headReach: -0.16 * env,
+        headDrop: 0.42 * env, headReach: -0.20 * env,
         headLook: 0.95 * env, headYaw: rub * 0.22, headTilt: rub * 0.3,
         bodyPitch: 0.18 * env,
       }, turnRate: 0 };
     case 'back':
       return { pose: {
-        headYaw: side * 2.15 * env, headDrop: 0.1 * env,
-        headReach: -0.2 * env, headLook: 0.55 * env + rub * 0.18,
+        headYaw: side * 1.95 * env, headDrop: 0.16 * env,
+        headReach: -0.26 * env, headLook: 0.62 * env + rub * 0.2,
         headTilt: side * 0.5 * env, bodyRoll: side * 0.1 * env,
       }, turnRate: 0 };
     case 'underwing': {
@@ -103,8 +109,8 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       const shake = p > 0.82 ? Math.sin(p * Math.PI * 22) * (1 - p) * 2.2 : 0;
       return { pose: {
         wingLiftL: side < 0 ? lift : 0, wingLiftR: side > 0 ? lift : 0,
-        headYaw: side * 1.15 * env, headDrop: 0.22 * env,
-        headReach: -0.1 * env, headLook: 0.5 * env + rub * 0.15,
+        headYaw: side * 1.35 * env, headDrop: 0.30 * env,
+        headReach: -0.16 * env, headLook: 0.58 * env + rub * 0.18,
         headTilt: side * 0.65 * env, bodyRoll: -side * 0.14 * env,
         shake: clamp(shake, -1, 1) * 0.7,
       }, turnRate: 0 };
@@ -113,11 +119,16 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       // 2-4 bicadas: picos de peck + passinho de ajuste entre elas.
       const pecks = 3;
       const cycle = (p * pecks) % 1;
-      const hit = Math.pow(Math.sin(Math.PI * clamp(cycle, 0, 1)), 1.6);
+      // Build 88: golpe rápido, segurada no chão, volta lenta
+      // (pose "ciscando": bico no chão, cauda levantada).
+      const hit = cycle < 0.32 ? smoothstep(cycle / 0.32)
+        : cycle < 0.48 ? 1
+        : 1 - smoothstep((cycle - 0.48) / 0.52);
       return { pose: {
-        peck: hit * envelope(p, 0.12), headLook: hit * 0.9,
+        peck: hit * envelope(p, 0.12), headLook: hit * 0.95,
         legStep: Math.sin(p * Math.PI * pecks) * 0.35 * env,
-        bodyPitch: -0.12 * hit,
+        bodyPitch: -0.24 * hit, tailPitch: 0.42 * hit,
+        headReach: 0.10 * hit,
       }, turnRate: 0 };
     }
     case 'hop': {
@@ -191,9 +202,15 @@ export function stepIdle(state: IdleState, dt: number, ctx: IdleContext): IdleSt
   }
   if (state.sleepBlend > 0.001) {
     const s = state.sleepBlend;
-    pose = { ...pose, sleep: s, eyeClose: s, fluff: Math.max(pose.fluff ?? 0, s * 0.85),
-      headDrop: (pose.headDrop ?? 0) + s * 0.17, headReach: (pose.headReach ?? 0) - s * 0.2,
-      headYaw: (pose.headYaw ?? 0) + s * 0.9 * state.side, headLook: Math.max(pose.headLook ?? 0, s * 0.55) };
+    // Build 88 (pose "dormindo"): cabeça recolhida pra trás e pro
+    // lado, enterrada no ombro/asa, corpo afofado e baixo.
+    pose = { ...pose, sleep: s, eyeClose: s, fluff: Math.max(pose.fluff ?? 0, s * 0.95),
+      headDrop: (pose.headDrop ?? 0) + s * 0.22, headReach: (pose.headReach ?? 0) - s * 0.24,
+      headYaw: (pose.headYaw ?? 0) + s * 1.25 * state.side,
+      headTilt: (pose.headTilt ?? 0) + s * 0.45 * state.side,
+      bodyPitch: (pose.bodyPitch ?? 0) + s * 0.14,
+      tailPitch: (pose.tailPitch ?? 0) - s * 0.18,
+      headLook: Math.max(pose.headLook ?? 0, s * 0.8) };
   }
   if (state.wakeHop > 0) {
     const air = Math.sin(Math.PI * (1 - state.wakeHop));

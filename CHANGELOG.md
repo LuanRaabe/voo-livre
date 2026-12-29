@@ -12,6 +12,33 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.43.0] - 2026-12-29
+
+**Build 88 — animações do pombo refeitas guiadas pelas poses de
+referência (minor).** O Luan aprovou o rumo do modelo (build 87)
+e apontou que as **animações ainda estavam muito distantes**.
+Refazer só a cinemática, sem tocar na malha: **batida** com os
+tempos de um pombo de verdade — descida mais rápida e funda com
+o **leque das primárias abrindo**, asa **pronando** e varrendo
+pra trás; subida de recuperação com cotovelo flexionado, leque
+**fechando**, supinação e varredura pra frente (antes era um
+seno simétrico de painel rígido); **planeio em V suave** com
+leque aberto, washout na ponta e cauda em leque; **flare de
+pouso** com primárias e cauda em leque total de freio e batida
+sem frenesi (1,45× em vez de 2,15×; rajada/susto/bonk idem);
+**andar** com o balanço de cabeça do pombo (segura no espaço,
+impulsiona rápido, segura — nada de seno); **ciscar** com golpe
+rápido, segurada no chão, volta lenta e cauda levantada;
+**dormir** com a cabeça recolhida pra trás e pro lado, enterrada
+no ombro, corpo afofado e baixo; **idle** com olhar sacádico
+(gira, segura, gira) e coçar barriga/costas/sob a asa mais
+fundos. Vale pro **pombo e pro parceiro** (flag `pigeonAnim` na
+config; corvo/gaivota intactos) e pro debug, que usa as mesmas
+máquinas. Folha de frames-chave de cada animação ao lado das
+poses de referência em
+`referencias/preview-animacoes-pombo.png.b64`
+(`tools/assets-pipeline/preview_animacoes_pombo.py`).
+
 ## [1.42.0] - 2026-12-29
 
 **Build 87 — poses de referência, corpo e asas corrigidos
@@ -825,6 +852,7 @@ build 50 é a `v1.17.0`.
 | 85 | minor | v1.40.0 | Definição dos polígonos no nível da ilustração (pombo + parceiro) |
 | 86 | minor | v1.41.0 | Silhueta da asa: envergadura maior, leque de primárias aberto (pombo + parceiro) |
 | 87 | minor | v1.42.0 | Poses de referência; corpo em gota, asa-remo, cauda em leque, dobra rente ao flanco |
+| 88 | minor | v1.43.0 | Animações do pombo/parceiro: leque e torção na batida, planeio em V, flare, cabeça segurar-impulsionar, ciscar, dormir, idle |
 
 ## [0.1.0] - 2026-12-27
 

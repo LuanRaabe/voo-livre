@@ -43,7 +43,7 @@ describe('flare de pouso', () => {
   });
   test('pose do flare: asas rápidas/amplas, empinado, pernas prontas, rabo aberto', () => {
     const pose = playerPose({ ...poseBase, mode: 'landing', flare: 1 });
-    expect(pose.flapRate).toBeCloseTo(2.15, 5);
+    expect(pose.flapRate).toBeCloseTo(1.45, 5); // build 88: flare sem frenesi
     expect(pose.flapAmount).toBeGreaterThan(1.1);
     expect(pose.bodyPitch).toBeGreaterThan(0.5);
     expect(pose.legs).toBe(1);
@@ -96,7 +96,7 @@ describe('decolagem com pulo', () => {
   });
   test('pose da rajada: batida rápida, empinado, pernas recolhendo', () => {
     const pose = playerPose({ ...poseBase, burst: 1, burstProgress: 0.5 });
-    expect(pose.flapRate).toBeGreaterThan(1.9);
+    expect(pose.flapRate).toBeGreaterThan(1.4); // build 88
     expect(pose.bodyPitch).toBeGreaterThan(0.45);
     expect(pose.legs).toBeLessThan(0.3);
   });
@@ -172,7 +172,7 @@ describe('susto antes do prédio', () => {
   });
   test('pose do susto: rajada, empinado, cabeça recuando', () => {
     const pose = playerPose({ ...poseBase, startle: 1 });
-    expect(pose.flapRate).toBeGreaterThan(2.1);
+    expect(pose.flapRate).toBeGreaterThan(1.6); // build 88
     expect(pose.bodyPitch).toBeGreaterThan(0.6);
     expect(pose.headRecoil).toBe(1);
     expect(pose.tailSpread).toBe(1);

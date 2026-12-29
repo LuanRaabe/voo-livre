@@ -13,7 +13,7 @@ const smoothstep = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 
 // flapRate multiplica a frequência sem mudar a batida normal (rate 1).
 export interface BirdPose {
   flapAmount: number;  // amplitude da batida (0 parado, 1 normal, ~1.2 rajada)
-  flapRate: number;    // frequência relativa (1 normal, ~2.15 no flare)
+  flapRate: number;    // frequência relativa (1 normal, ~1,45 no flare — build 88)
   bank: number;        // inclinação lateral do corpo
   fold: number;        // 0 asas abertas, 1 asas dobradas (pousado)
   bodyPitch: number;   // pitch visual extra do corpo (+ empina o bico)
@@ -44,6 +44,8 @@ export interface BirdPose {
   eyeClose: number;    // olhos fechando (0 aberto, 1 fechado)
   swim: number;        // nadando (0 seco, 1 flutuando)
   sweep: number;       // varredura das asas pra trás no planeio rápido
+  wingFan: number;     // leque das primárias forçado (build 88: flare/planeio 1, pousado 0)
+  tailPitch: number;   // cauda abaixada (-) ou levantada (+) além da base (build 88)
 }
 
 export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
@@ -54,7 +56,8 @@ export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
     headYaw: 0, headTilt: 0, headDrop: 0, headReach: 0,
     wingLiftL: 0, wingLiftR: 0, walkAmount: 0, walkPhase: 0,
     bodyRoll: 0, bodyBob: 0, tailWag: 0, fluff: 0, shake: 0,
-    hop: 0, sleep: 0, eyeClose: 0, swim: 0, sweep: 0, ...partial,
+    hop: 0, sleep: 0, eyeClose: 0, swim: 0, sweep: 0,
+    wingFan: 0.55, tailPitch: 0, ...partial,
   };
 }
 
@@ -101,7 +104,7 @@ export function landedPose(bank = 0, swimming = false): BirdPose {
   });
   return makePose({
     flapAmount: 0, bank, fold: 1, bodyPitch: 0.6,
-    legs: 1, tailSpread: 0.42,
+    legs: 1, tailSpread: 0.42, wingFan: 0, tailPitch: 0.1,
   });
 }
 
@@ -377,8 +380,12 @@ export function blinkAmount(t: number, seed: number): number {
 export function peckAmount(t: number): number {
   const cycle = t % 5.1;
   if (cycle > 0.62) return 0;
-  const x = Math.sin(Math.PI * cycle / 0.62);
-  return x * x;
+  // Build 88: golpe rápido pra baixo (~35% do tempo), segurada
+  // breve no chão e volta lenta — ciscada de pombo, não pêndulo.
+  const u = cycle / 0.62;
+  if (u < 0.35) return smoothstep(u / 0.35);
+  if (u < 0.5) return 1;
+  return 1 - smoothstep((u - 0.5) / 0.5);
 }
 
 // Compõe a pose do jogador a partir dos estados da simulação.
@@ -475,25 +482,32 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
   // asa a varredura some. Corpo acompanha o pitch via grupo no main.
   const spd = p.speed ?? 16;
   pose.sweep = clamp((spd - 17) / 22, 0, 1) * lerp(1, 0.25, clamp(envelope, 0, 1)) * 0.42;
+  // Build 88: planeio abre o leque das primárias e a cauda;
+  // batendo, o ciclo abre/fecha (wingCycleAngles) e isto é o piso.
+  pose.wingFan = lerp(1, 0.35, clamp(envelope, 0, 1));
+  pose.tailPitch = lerp(-0.12, 0, clamp(envelope, 0, 1));
   if (p.flare > 0) { // flare: asas rápidas e amplas, empinado, pernas prontas
     pose.flapAmount = lerp(pose.flapAmount, 1.18, p.flare);
-    pose.flapRate = lerp(1, 2.15, p.flare);
+    pose.flapRate = lerp(1, 1.45, p.flare);
     pose.bodyPitch = 0.58 * p.flare;
     pose.legs = lerp(pose.legs, 1, p.flare);
     pose.tailSpread = lerp(pose.tailSpread, 1, p.flare);
     pose.headLook = 0.5 * p.flare;
+    pose.wingFan = 1;            // freio: primárias e cauda em leque total
+    pose.tailPitch = -0.38 * p.flare; // cauda abaixada de freio
   }
   if (p.burst > 0) { // rajada da decolagem: pulo + batidas rápidas, pernas recolhendo
     pose.flapAmount = lerp(pose.flapAmount, 1.2, p.burst);
-    pose.flapRate = lerp(pose.flapRate, 2.05, p.burst);
+    pose.flapRate = lerp(pose.flapRate, 1.55, p.burst);
     pose.bodyPitch = Math.max(pose.bodyPitch, 0.52 * p.burst);
     pose.legs = lerp(1, 0.06, clamp(p.burstProgress * 1.6, 0, 1));
     pose.tailSpread = Math.max(pose.tailSpread, 0.85 * p.burst);
+    pose.wingFan = Math.max(pose.wingFan, 0.9 * p.burst);
     pose.crouch = p.crouch;
   }
   if (p.startle > 0) { // susto: rajada, empinado, cabeça recuando, pernas pra frente
     pose.flapAmount = lerp(pose.flapAmount, 1.3, p.startle);
-    pose.flapRate = lerp(pose.flapRate, 2.4, p.startle);
+    pose.flapRate = lerp(pose.flapRate, 1.8, p.startle);
     pose.bodyPitch = Math.max(pose.bodyPitch, 0.72 * p.startle);
     pose.headRecoil = p.startle;
     pose.legs = Math.max(pose.legs, 0.9 * p.startle);
@@ -503,7 +517,7 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
   const bonk = p.bonk ?? 0;
   if (bonk > 0) { // impacto: cabeça recua, corpo amassa, asa bate pra recuperar
     pose.flapAmount = lerp(pose.flapAmount, 1.25, bonk);
-    pose.flapRate = lerp(pose.flapRate, 2.3, bonk);
+    pose.flapRate = lerp(pose.flapRate, 1.75, bonk);
     pose.bodyPitch = Math.max(pose.bodyPitch, 0.55 * bonk);
     pose.headRecoil = Math.max(pose.headRecoil, bonk);
     pose.squash = Math.max(pose.squash, 0.55 * bonk);
@@ -626,17 +640,65 @@ export function stepFlapGlide(
 // espécie; quem liga/desliga é a amplitude via envelope com
 // smoothstep — no planeio a asa assenta no V leve sem tremida e
 // sem depender de onde a fase parou (build 15, anti-flicker).
-export function wingFlapAngles(phase: number, envelope: number, glideV = 0.16):
-  { inner: number; outer: number } {
+//
+// Build 88 (animações refeitas guiadas pelas poses de referência):
+// a batida deixou de ser um seno simétrico de painel rígido. O
+// ciclo agora tem os tempos de um pombo de verdade:
+// - descida (downstroke) mais rápida e funda que a subida, com o
+//   leque das primárias ABRINDO e a asa pronando (borda de ataque
+//   pra baixo) e varrendo pra trás — é o tempo de força;
+// - subida (upstroke) de recuperação: cotovelo flexiona (a ponta
+//   atrasa e encolhe), o leque FECHA, a asa supina e varre pra
+//   frente, quase sem empurrar o ar;
+// - planeio: V suave com leque aberto, torção de washout na
+//   ponta e varredura leve pra trás (pose "planeio por cima").
+export interface WingCycle {
+  inner: number;  // ombro (rad, + ponta pra cima)
+  outer: number;  // ponta (rad, idem; outer-inner = flexão do cotovelo)
+  fan: number;    // leque das primárias 0 fechado .. 1 aberto
+  twist: number;  // torção da asa (rad; + pronação, borda de ataque pra baixo)
+  sweep: number;  // varredura frente/trás do ciclo (rad; + pra trás)
+}
+export function wingCycleAngles(phase: number, envelope: number, glideV = 0.16): WingCycle {
   const env = clamp(envelope, 0, 1.3);
   const blend = smoothstep(clamp(env, 0, 1));
-  const wave = Math.sin(phase) + 0.10 * Math.sin(phase * 2 - 0.6);
-  const waveLag = Math.sin(phase - 0.8) + 0.08 * Math.sin(phase * 2 - 1.3);
+  const sin = Math.sin(phase), cos = Math.cos(phase);
+  // Harmônico assimétrico: descida (cos<0) acelera e aprofunda,
+  // subida desacelera — sem mudar a frequência média da espécie.
+  const wave = sin + 0.10 * Math.sin(2 * phase + 0.5);
   const amp = 0.78 * env;
-  return {
-    inner: lerp(glideV, wave * amp, blend),
-    outer: lerp(glideV + 0.07, wave * amp + waveLag * 0.34 * env, blend),
-  };
+  const inner = lerp(glideV, wave * amp, blend);
+  // Ponta atrasa ~0,55 rad e flexiona mais na subida (recuperação):
+  // no topo ela ainda está subindo quando o ombro já desce.
+  const lagWave = Math.sin(phase - 0.55) + 0.13 * Math.sin(2 * phase - 0.6);
+  const outer = lerp(glideV + 0.10, wave * amp * 0.72 + lagWave * 0.46 * env, blend);
+  // Leque: abre no meio/fim da descida, fecha na subida; planeio
+  // mantém aberto. Pico em phase=π (meio da descida).
+  const fanCycle = Math.pow(0.5 - 0.5 * cos, 1.35);
+  const fan = lerp(0.85, 0.18 + 0.82 * fanCycle, blend);
+  // Torção: pronação na descida (cos<0), supinação na subida;
+  // planeio fica com washout leve (ponta torcida pra cima).
+  const twist = lerp(0.10, -0.46 * cos * Math.min(env, 1.15), blend);
+  // Varredura do ciclo: pra trás empurrando, pra frente recuperando.
+  const sweep = lerp(0.05, -0.17 * cos * Math.min(env, 1.15), blend);
+  return { inner, outer, fan, twist, sweep };
+}
+export function wingFlapAngles(phase: number, envelope: number, glideV = 0.16):
+  { inner: number; outer: number } {
+  const c = wingCycleAngles(phase, envelope, glideV);
+  return { inner: c.inner, outer: c.outer };
+}
+
+// Balanço de cabeça do pombo andando (build 88): a cabeça NÃO
+// acompanha o corpo em seno — ela SEGURA no espaço enquanto o
+// corpo avança (o pescoço encolhe, reach cai) e depois IMPULSIONA
+// rápido pra frente e segura de novo. Um ciclo por passo
+// (walkPhase avança 2π a cada dois passos). Retorna -1..1.
+export function pigeonHeadBob(walkPhase: number): number {
+  const u = ((walkPhase / Math.PI) % 1 + 1) % 1; // 0..1 por passo
+  if (u < 0.58) return lerp(1, -0.72, smoothstep(u / 0.58)); // segurada
+  if (u < 0.8) return lerp(-0.72, 1, smoothstep((u - 0.58) / 0.22)); // impulso
+  return 1; // segura no novo ponto
 }
 
 // ------------------------------------------------------------------

@@ -16,9 +16,9 @@ function parseGlb(name: string) {
 
 describe('silhueta da asa (build 86)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(87);
-    expect(VERSION).toBe('1.42.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.42.0');
+    expect(BUILD_NUMBER).toBe(88);
+    expect(VERSION).toBe('1.43.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.43.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain('Build 86 — silhueta da asa primeiro');

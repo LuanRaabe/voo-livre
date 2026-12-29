@@ -122,7 +122,17 @@
 // largas em leque, cauda em leque de verdade (o giro das penas
 // era invertido e elas se cruzavam) e dobra rente ao flanco
 // própria do pombo/parceiro — silhueta primeiro, como pedido.
-export const VERSION = '1.42.0';
-export const BUILD_NUMBER = 87;
+// A build 88 (v1.43.0, minor) refaz as ANIMAÇÕES do pombo e do
+// parceiro guiada pelas poses de referência (o Luan: modelo
+// ficando próximo, animações ainda muito distantes): batida com
+// leque das primárias abrindo na descida e fechando na subida,
+// torção (pronação/supinação) e varredura do ciclo, planeio em
+// V suave com leque aberto, flare com leque/cauda de freio sem
+// frenesi, andar com balanço de cabeça segurar-impulsionar,
+// ciscada com golpe rápido e cauda levantada, dormir com cabeça
+// recolhida no ombro e idle sacádico/coçar mais fundos. Só
+// pombo/parceiro (flag pigeonAnim); corvo/gaivota intactos.
+export const VERSION = '1.43.0';
+export const BUILD_NUMBER = 88;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -44,6 +44,7 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
   })),
   // Olhos escuros já são geometria da própria malha (sem olhos.glb).
   bakedEyes: true,
+  pigeonAnim: true, // build 88: animações refeitas (parceiro herda)
   eyeR: 0.086, eyeColor: 0x14161c, eyeVariant: 0,
   roughness: 0.72, metalness: 0.02,
   openSpan: 3.26, // medido no planeio (build 87): ~1,5x o comprimento

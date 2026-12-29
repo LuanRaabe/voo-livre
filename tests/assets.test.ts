@@ -62,12 +62,34 @@ describe('GLBs das builds 30-31', () => {
       expect(existsSync(`assets/${name}.glb`), name).toBe(true);
       const { buf, gltf } = parseGlb(name);
       expect(gltf.materials.length, name).toBe(1);
-      expect(gltf.images.length, name).toBe(1);
-      expect(gltf.images[0].mimeType, name).toBe('image/png');
+      // Build 81: pombo procedural usa só cores por vértice (sem atlas,
+      // textura, imagem, sampler ou UV).
+      const vertexColorOnly = name === 'pombo' || name === 'pombo-lod';
+      if (vertexColorOnly) {
+        expect(gltf.images, name).toBeUndefined();
+        expect(gltf.textures, name).toBeUndefined();
+        expect(gltf.samplers, name).toBeUndefined();
+        expect(gltf.materials[0].pbrMetallicRoughness.baseColorTexture,
+          name).toBeUndefined();
+        expect(gltf.materials[0].pbrMetallicRoughness.baseColorFactor,
+          name).toEqual([1, 1, 1, 1]);
+      } else {
+        expect(gltf.images.length, name).toBe(1);
+        expect(gltf.images[0].mimeType, name).toBe('image/png');
+      }
       for (const mesh of gltf.meshes)
         for (const prim of mesh.primitives) {
-          expect(prim.attributes.TEXCOORD_0, name).toBeDefined();
-          expect(prim.attributes.COLOR_0, name).toBeDefined();
+          if (vertexColorOnly) {
+            expect(prim.attributes.TEXCOORD_0, name).toBeUndefined();
+            expect(prim.attributes.COLOR_0, name).toBeDefined();
+            expect(gltf.accessors[prim.attributes.COLOR_0].type,
+              name).toBe('VEC3');
+            expect(gltf.accessors[prim.attributes.COLOR_0].componentType,
+              name).toBe(5121);
+          } else {
+            expect(prim.attributes.TEXCOORD_0, name).toBeDefined();
+            expect(prim.attributes.COLOR_0, name).toBeDefined();
+          }
           expect(prim.material, name).toBe(0);
         }
       const m = ASSET_METRICS[name];
@@ -98,6 +120,11 @@ describe('GLBs das builds 30-31', () => {
     // LinearMipmapLinear (9987).
     for (const name of ASSET_NAMES) {
       const { gltf } = parseGlb(name);
+      // Build 81: pombo procedural não tem textura nem sampler.
+      if (name === 'pombo' || name === 'pombo-lod') {
+        expect(gltf.samplers, name).toBeUndefined();
+        continue;
+      }
       expect(gltf.samplers?.length, name).toBeGreaterThan(0);
       for (const s of gltf.samplers)
         // Textura pintada contínua (pedestre builds 39-40;
@@ -329,8 +356,8 @@ describe('GLBs das builds 30-31', () => {
     // Build 31: cada face orgânica usa uma célula só.
     // Pedestre saiu daqui na build 38: UV contínuo com
     // gradiente (teste próprio acima), não ponto por face.
-    for (const name of ['pombo', 'corvo', 'gaivota',
-                        'pombo-lod', 'corvo-lod', 'gaivota-lod']) {
+    for (const name of ['corvo', 'gaivota',
+                        'corvo-lod', 'gaivota-lod']) {
       const { buf, gltf } = parseGlb(name);
       const prim = gltf.meshes[0].primitives[0];
       const uv = readAccessor(buf, gltf, prim.attributes.TEXCOORD_0);

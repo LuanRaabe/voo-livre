@@ -12,6 +12,31 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.38.0] - 2026-12-29
+
+**Build 81 — pombo procedural estilizado (minor).** O pombo do jogo
+agora é um modelo 3D gerado por código (`tools/assets-pipeline/
+pombo_procedural.py`), no lugar do GLB decimado do Hunyuan: corpo
+robusto com peito cheio e barriga arredondada em loft de anéis
+elípticos, cabeça pequena com bochechas e olhos escuros embutidos,
+bico curto rosado com cere branca, pescoço com faixa iridescente
+(verde, teal e roxo em faixas geométricas), asas com painel curvado,
+duas barras escuras, primárias, secundárias e coberteiras
+individuais, cauda em leque de penas com faixa escura na ponta e
+pernas/pés vermelhos com três dedos pra frente, um pra trás e
+garras. **Sem textura, imagem, atlas, sampler ou UV**: toda a cor
+vai em `COLOR_0` por vértice (RGB linear com AO assado), material
+PBR único branco (`baseColorFactor` 1) e 3.322 triângulos no modelo
+cheio (limite 5.000; LOD dos bots com 1.160, mesmo builder). Rig de
+9 ossos com os mesmos nomes e pivôs do pombo anterior, pesos suaves
+nas juntas; as animações existentes (bater asas, planeio, pouso,
+caminhada, ciscar, dormir) rodam sem mudança. O mesmo asset `pombo`
+(e `pombo-lod`) é usado pelo jogador, bots, parceiro e menu de debug,
+e os olhos já são geometria da malha (sem `olhos.glb` no pombo).
+Métricas de `pombo`/`pombo-lod` atualizadas em `assetMetrics.ts`;
+`pombo_procedural.py` também é chamado pelo `build_assets.py`.
+Testes em `tests/build81.test.ts`.
+
 ## [1.37.0] - 2026-12-29
 
 **Build 80 — alfinete no mapa completo + contraste (minor).**
@@ -710,6 +735,7 @@ build 50 é a `v1.17.0`.
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
+| 81 | minor | v1.38.0 | Pombo procedural estilizado com cores por vértice, sem textura/UV, mesmo rig de 9 ossos |
 
 ## [0.1.0] - 2026-12-27
 
@@ -786,7 +812,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD
+[1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3

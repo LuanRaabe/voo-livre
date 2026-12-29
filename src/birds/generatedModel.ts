@@ -56,6 +56,7 @@ export interface GeneratedBirdConfig {
   legTuck: number; // recolhimento extra das pernas em voo (pés grandes)
   wingRestU: [number, number, number]; // envergadura na pose da referência (V)
   eyes: { center: [number, number, number]; dir: [number, number, number] }[];
+  bakedEyes?: boolean; // build 81: olhos já são geometria da malha (sem olhos.glb)
   eyeR: number; eyeColor: number; eyeVariant: number; // coluna do atlas de olhos.glb
   eyeDepth?: number; // profundidade do centro do olho sob a superfície (×r)
   roughness: number; metalness: number;
@@ -194,6 +195,7 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     if (skinMesh.material) {
       skinMesh.material.roughness = cfg.roughness;
       skinMesh.material.metalness = cfg.metalness;
+      if (cfg.bakedEyes) skinMesh.material.vertexColors = true;
     }
     meshScale.add(scene);
   }
@@ -224,9 +226,12 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   // variante = cor da íris), escalado pelo eyeR — apagadas as
   // esferas fundidas com vertexColors. Mesmo asset no jogador,
   // nos bots (LOD) e no debug.
+  // Build 81: o pombo procedural já traz olhos escuros e brilho por
+  // vértice na própria malha; quando bakedEyes é true não monta o
+  // olhos.glb (modelo fica sem nenhuma textura).
   const eyeGroups: any[] = [];
   const placements = cfg.eyePlacements;
-  cfg.eyes.forEach((e, ei) => {
+  if (!cfg.bakedEyes) cfg.eyes.forEach((e, ei) => {
     const eye = new THREE.Group();
     const d = new THREE.Vector3(e.dir[0], e.dir[1], e.dir[2]).normalize();
     eye.position.set(placements[ei][0], placements[ei][1], placements[ei][2]);

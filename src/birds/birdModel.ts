@@ -13,7 +13,7 @@ import { createCreatureBird } from './creatureModel';
 export interface BirdModel {
   group: any; wingL: any; wingR: any; head: any; body: any;
   animate: (t: number, pose: BirdPose, dt?: number) => void;
-  kind: string; // 'pombo-hunyuan' | 'corvo-hunyuan' | 'gaivota-hunyuan'
+  kind: string; // 'pombo-procedural' | 'corvo-hunyuan' | 'gaivota-hunyuan'
   // | 'galinha-hunyuan' | 'dragao-hunyuan' (builds 56/58)
 }
 export interface BirdModelOptions {
@@ -26,7 +26,7 @@ export interface BirdModelOptions {
 
 // Rota espécie -> modelo, testável sem navegador.
 export function birdModelKindForSpecies(id: string): string {
-  if (id === 'pombo') return 'pombo-hunyuan';
+  if (id === 'pombo') return 'pombo-procedural';
   if (id === 'galinha') return 'galinha-hunyuan';
   if (id === 'dragao') return 'dragao-hunyuan';
   return GENERATED_CONFIGS[id]?.kind ?? 'pombo-hunyuan';

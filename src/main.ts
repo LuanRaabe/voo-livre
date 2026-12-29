@@ -709,7 +709,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   streamer.onChange = () => { if (streamer && collision) {
     collision.rebuild(streamer.dataMap);
     // Sem comida no História (build 67): nada de sincronizar food.
-    if (sel.mode === 'livre') food.sync(streamer.dataMap);
+    if (sel.mode === 'livre')
+      food.sync(streamer.dataMap, (x, z) => collision!.terrainAt(x, z));
   } };
   // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
   // massa monta incremental conforme a pré-leitura (direcional, fundo
@@ -1082,7 +1083,21 @@ function update(dt: number) {
         }
       }
       flight.speed = Math.max(0, flight.speed - 20 * dt);
-      flight.pitch *= 0.9; flight.bank *= 0.9;
+      // Build 85: pousado/andando na ladeira o corpo inclina
+      // com o chão (pitch pela inclinação do terreno no rumo),
+      // em vez de ficar horizontal com a cauda/peito enterrados
+      // morro acima. Em telhado/prop (superfície acima do
+      // terreno) volta pro plano. Caindo, decai como antes.
+      if (mode === 'landed' &&
+          Math.abs(surfaceWithCars(flight.x, flight.z, flight.y) -
+            collision.terrainAt(flight.x, flight.z)) < 0.05) {
+        const fx = Math.sin(flight.heading), fz = Math.cos(flight.heading);
+        const slope = (collision.terrainAt(flight.x + fx * 0.55, flight.z + fz * 0.55) -
+          collision.terrainAt(flight.x - fx * 0.55, flight.z - fz * 0.55)) / 1.1;
+        const targetPitch = Math.max(-0.62, Math.min(0.62, Math.atan(slope)));
+        flight.pitch += (targetPitch - flight.pitch) * Math.min(1, dt * 10);
+      } else flight.pitch *= 0.9;
+      flight.bank *= 0.9;
       flappingNow = false;
       flapEnvelope += (0 - flapEnvelope) * (1 - Math.exp(-6 * dt));
       flapPhysics = 0;

@@ -10,7 +10,8 @@
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { paintCellGrid } from './minimap';
-import { farGroundHeightAt, terrainHeightAt } from './terrain';
+import { farGroundHeightAt } from './terrain';
+import { seatFloor, BUILDING_BASE_MARGIN, BUILDING_BASE_LIP } from './props';
 
 // Cores do chão distante (sem textura de célula, só a mancha do
 // tipo de quadra). Build 44 era cinza neutro pra ler como massa
@@ -71,15 +72,23 @@ export function farBoxes(chunk: ChunkData, manifest?: CityManifest): FarBox[] {
   for (const b of chunk.buildings) {
     const bx = ox + (b.x + b.w / 2) * CS;
     const bz = oz + (b.z + b.d / 2) * CS;
+    const w = Math.max(1, b.w * CS - 2.4);
+    const d = Math.max(1, b.d * CS - 2.4);
+    // Base (build 85): a silhueta assenta igual ao prédio 3D —
+    // topo no piso da base + h, caixa descendo até abaixo do
+    // chão mais baixo da pegada. Sem isto o bairro em ladeira
+    // flutuava morro abaixo e enterrava morro acima de longe.
+    const seat = seatFloor(manifest, bx, bz,
+      w / 2 + BUILDING_BASE_MARGIN, d / 2 + BUILDING_BASE_MARGIN,
+      BUILDING_BASE_LIP);
+    const y = seat.hasBase ? seat.bottomY : 0;
     out.push({
       x: bx,
-      // Relevo (build 82): silhueta assenta no terreno, igual ao
-      // prédio 3D — sem isto o bairro alto flutua/enterra de longe.
-      y: manifest ? terrainHeightAt(manifest, bx, bz) : 0,
+      y,
       z: bz,
-      w: Math.max(1, b.w * CS - 2.4),
-      d: Math.max(1, b.d * CS - 2.4),
-      h: Math.max(1, b.h),
+      w,
+      d,
+      h: Math.max(1, seat.floorY + b.h - y),
       color: farBoxColor(b.type, b.palette),
     });
   }

@@ -51,15 +51,15 @@ function roadStats(city: ReturnType<typeof generateCity>) {
 
 describe('relevo angular (build 84)', () => {
   test('versão e junção das PRs #41 + #42', () => {
-    expect(BUILD_NUMBER).toBe(84);
-    expect(VERSION).toBe('1.39.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
+    expect(BUILD_NUMBER).toBe(85);
+    expect(VERSION).toBe('1.39.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.0] - 2026-12-29');
     expect(changelog).toContain('Build 84 — relevo angular');
     expect(changelog).toContain('## [1.37.1] - 2026-12-29'); // PR #41 incorporada
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD');
   });
 
   test('paleta fechada de ângulos e rampa reta sem easing', () => {
@@ -173,7 +173,7 @@ describe('relevo angular (build 84)', () => {
     }
     const builder = src('src/world/chunkBuilder.ts');
     expect(builder).toContain('flatShading: hasRelief');
-    expect(builder).toContain("'muro-arrimo'");
+    expect(builder).toContain("'base-' + material");
     expect(builder).toContain('tiles.rock');
     expect(builder).toContain('tiles.snow');
   });

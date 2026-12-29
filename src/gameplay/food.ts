@@ -48,7 +48,8 @@ export class FoodSystem {
   items: FoodItem[] = [];
   group = new THREE.Group();
   private builtFor = new Set<string>();
-  sync(chunks: Map<string, ChunkData>) {
+  sync(chunks: Map<string, ChunkData>,
+       groundAt?: (x: number, z: number) => number) {
     for (const [key, data] of chunks) {
       if (this.builtFor.has(key)) continue;
       this.builtFor.add(key);
@@ -56,9 +57,13 @@ export class FoodSystem {
       for (const f of data.food) {
         const mesh = createFoodModel(f.kind);
         const x = ox + f.x * CS, z = oz + f.z * CS;
-        mesh.position.set(x, f.y + 0.5, z);
+        // Build 85: assenta na superfície exata do terreno no
+        // ponto (o y do JSON é a altura da célula; na ladeira
+        // a comida enterrava/flutuava em relação ao chão).
+        const y = (groundAt ? groundAt(x, z) : f.y) + 0.5;
+        mesh.position.set(x, y, z);
         this.group.add(mesh);
-        this.items.push({ kind: f.kind, x, y: f.y + 0.5, z, mesh, eaten: false, respawnAt: 0 });
+        this.items.push({ kind: f.kind, x, y, z, mesh, eaten: false, respawnAt: 0 });
       }
     }
     // Remove comida de chunk que saiu do streaming

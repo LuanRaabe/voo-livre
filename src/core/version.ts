@@ -111,7 +111,7 @@
 // distritos da História em morro e a Ilha do Ninho como
 // montanha de terraços até ~58 m. O relevo faz parte do JSON
 // do mapa (heights no manifest), gerado com a cidade.
-export const VERSION = '1.39.0';
-export const BUILD_NUMBER = 84;
+export const VERSION = '1.39.1';
+export const BUILD_NUMBER = 85;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

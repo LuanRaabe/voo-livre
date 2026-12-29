@@ -101,8 +101,15 @@ export function stepGround(
   if (mode === 'landed') {
     if (below < feet - STEP_UP) { s.vy = 0; return 'falling'; } // saiu da borda: cai
     const target = below + STAND_HEIGHT;
-    s.y += (target - s.y) * Math.min(1, dt * 12); // degrau pequeno, suave
-    if (Math.abs(target - s.y) < 0.01) s.y = target;
+    // Build 85: subindo ladeira ele acompanha a superfície na
+    // hora — o lerp antigo (dt*12) atrasava ~0,1–0,16 m na
+    // subida a 20°/30° e o pássaro entrava no chão. Descendo,
+    // desce suave mas rápido, sem flutuar acima da rampa.
+    if (target >= s.y) s.y = target;
+    else {
+      s.y += (target - s.y) * Math.min(1, dt * 18);
+      if (Math.abs(target - s.y) < 0.01) s.y = target;
+    }
     s.vy = 0;
     return 'landed';
   }

@@ -74,7 +74,7 @@ export function mesaHeightAt(mesa: Mesa, x: number, z: number): number {
 
 // Lote de prédio que vira patamar (terraço de 90° contra a
 // rua): o gerador passa os prédios colocados e cada footprint
-// achata na altura média do campo.
+// achata na altura do ponto mais alto do lote (build 85).
 export interface ReliefLot { x: number; z: number; w: number; d: number }
 
 // Platô autoral redondo (ninho, correio, farol): dentro do
@@ -176,18 +176,21 @@ export function computeReliefHeights(
       const h = options.pinnedAt(cells[z * n + x], x, z);
       if (h !== null) { field[z * n + x] = h; pinned[z * n + x] = 1; }
     }
-  // Patamar de lote: footprint plano na altura média. O degrau
-  // contra a rua em ladeira é o terraço de 90° (muro de arrimo
-  // desenhado no chunk); prédio inteiro assenta num Y só.
+  // Patamar de lote: footprint plano na altura do ponto MAIS
+  // ALTO do lote (build 85; antes era a média e a ladeira do
+  // lado de cima entrava metros pelo térreo). O degrau contra
+  // a rua em ladeira é o terraço de 90°: a base do prédio
+  // (fundação/muro de arrimo desenhada no chunk) fecha o lado
+  // de baixo, e o piso assenta acima do chão em volta.
   for (const lot of options.lots ?? []) {
-    let sum = 0, count = 0;
+    let peak = -Infinity, count = 0;
     for (let z = lot.z; z < lot.z + lot.d; z++)
       for (let x = lot.x; x < lot.x + lot.w; x++) {
         if (x < 0 || z < 0 || x >= n || z >= n) continue;
-        sum += field[z * n + x]; count++;
+        peak = Math.max(peak, field[z * n + x]); count++;
       }
     if (!count) continue;
-    const plateau = Math.round((sum / count) / 0.25) * 0.25;
+    const plateau = Math.ceil(peak / 0.25) * 0.25;
     for (let z = lot.z; z < lot.z + lot.d; z++)
       for (let x = lot.x; x < lot.x + lot.w; x++) {
         if (x < 0 || z < 0 || x >= n || z >= n) continue;

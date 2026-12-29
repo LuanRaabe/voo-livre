@@ -12,6 +12,36 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.39.1] - 2026-12-29
+
+**Build 85 — base em toda estrutura e chão sem afundar (patch).**
+O Luan testou a build 84 no aparelho e apontou com prints:
+"Toda estrutura precisa ter uma base agora para poder ficar
+acima do relevo, outro ponto, estou entrando no chão". Eram
+três causas: o patamar do lote achatava na altura **média**
+(a ladeira do lado de cima entrava até ~3 m pelo térreo), cada
+caixa/peça assentava pela altura do **centro dela** (prédio,
+varanda e prop em Ys diferentes) e a colisão lia a altura
+**bilinear** entre centros de célula enquanto a malha do chão
+desenhada ficava até **2,4 m acima** dela na borda do patamar
+— andando na ladeira, o pássaro entrava no chão desenhado.
+
+Agora: patamar do lote no **ponto mais alto** do lote; **toda
+estrutura ganha uma base** — prédio, construção, árvore,
+palmeira, poste, barraca, banco, guarda-sol, lixeira e
+arbusto assentam numa fundação (concreto, terra do canteiro
+ou deck de madeira) com o topo acima do chão mais alto da
+pegada e descendo até abaixo do mais baixo, muro de arrimo
+dos dois lados da ladeira, pousável/andável na margem; a
+silhueta distante assenta igual. Desenho e colisão leem a
+mesma conta (`seatFloor`), então piso visual e pousável são o
+mesmo Y. E `terrainHeightAt` virou a **superfície exata da
+malha do chão** (triângulo a triângulo): pouso, andar, carro,
+pedestre, comida e desenho leem o mesmo chão. Andando, o
+pássaro acompanha a subida na hora (sem o atraso do lerp que
+afundava ~0,1–0,16 m) e inclina o corpo com a ladeira.
+Manifestos/chunks das três cidades regerados (patamar novo).
+
 ## [1.39.0] - 2026-12-29
 
 **Build 84 — relevo angular nos dois modos (minor).** O Luan
@@ -879,7 +909,7 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD
 [1.39.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.0
 [1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
 [1.37.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.37.1

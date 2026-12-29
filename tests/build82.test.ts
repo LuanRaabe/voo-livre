@@ -18,14 +18,14 @@ const centro = generateCity('centro', 'centro-01');
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(84);
-    expect(VERSION).toBe('1.39.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
+    expect(BUILD_NUMBER).toBe(85);
+    expect(VERSION).toBe('1.39.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.38.0] - 2026-12-29');
     expect(changelog).toContain('Build 82 — relevo no Modo Livre');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD');
     expect(src('docs/RELEVO-LIVRE.md')).toContain('Morro no parque');
   });
 
@@ -165,10 +165,14 @@ describe('relevo no Modo Livre (build 82)', () => {
         (c.chunk[1] * 32 + b.z + b.d / 2 - 192) * 4) > 0.5))!;
     const boxes = farBoxes(chunk, centro.manifest);
     expect(boxes.length).toBe(chunk.buildings.length);
-    for (const b of boxes)
-      expect(b.y).toBeCloseTo(
-        terrainHeightAt(centro.manifest, b.x, b.z), 5);
-    expect(boxes.some(b => b.y > 0.5)).toBe(true);
+    // Build 85: a silhueta assenta na base igual ao prédio 3D —
+    // caixa descendo abaixo do chão do centro e topo acima dele.
+    for (const b of boxes) {
+      const ground = terrainHeightAt(centro.manifest, b.x, b.z);
+      expect(b.y).toBeLessThanOrEqual(ground);
+      expect(b.y + b.h).toBeGreaterThan(ground);
+    }
+    expect(boxes.some(b => b.y + b.h > 10)).toBe(true);
   });
 
   test('História no mesmo motor: mesas autorais no manifest', () => {

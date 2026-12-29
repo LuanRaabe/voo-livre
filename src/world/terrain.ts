@@ -23,24 +23,72 @@ export function levelToHeight(level: number): number {
   return HEIGHT_MIN + level * HEIGHT_STEP;
 }
 
-// Altura do terreno num ponto do mundo (metros), interpolação
-// bilinear entre centros de célula — pouso, andar e desenho do
-// chão leem a mesma conta, sem degrau de 4 m.
+// Altura do terreno num ponto do mundo (metros): EXATAMENTE a
+// superfície da malha do chão (build 85). A malha do chunk tem
+// vértice a cada 4 m nas fronteiras de célula, com a altura
+// bilinear entre centros de célula naquele ponto, e triângulo
+// linear entre vértices (diagonal do PlaneGeometry). Antes a
+// colisão lia a bilinear pura e a malha desenhada ficava até
+// 2,4 m ACIMA dela na borda do patamar do lote — o pássaro
+// andando na ladeira entrava no chão desenhado. Agora pouso,
+// andar, carro, pedestre e desenho leem a mesma superfície:
+// canto do quad = média dos 4 centros vizinhos (a bilinear na
+// fronteira), interior = interpolação do triângulo.
 export function terrainHeightAt(
   manifest: CityManifest, x: number, z: number,
 ): number {
   const heights = manifest.heights;
   if (!heights) return 0;
   const N = manifest.size, CS = manifest.cellSize;
-  const gx = Math.max(0, Math.min(N - 1.001, x / CS + N / 2 - 0.5));
-  const gz = Math.max(0, Math.min(N - 1.001, z / CS + N / 2 - 0.5));
-  const x0 = Math.floor(gx), z0 = Math.floor(gz);
-  const fx = gx - x0, fz = gz - z0;
-  const h = (cx: number, cz: number) =>
-    levelToHeight(heights[Math.min(N - 1, cz) * N + Math.min(N - 1, cx)]);
-  const top = h(x0, z0) + (h(x0 + 1, z0) - h(x0, z0)) * fx;
-  const bot = h(x0, z0 + 1) + (h(x0 + 1, z0 + 1) - h(x0, z0 + 1)) * fx;
-  return top + (bot - top) * fz;
+  const qx = Math.max(0, Math.min(N - 0.001, x / CS + N / 2));
+  const qz = Math.max(0, Math.min(N - 0.001, z / CS + N / 2));
+  const ix = Math.floor(qx), iz = Math.floor(qz);
+  const fx = qx - ix, fz = qz - iz;
+  // Altura do vértice da malha no canto (cx, cz) da grade de
+  // fronteiras: média dos centros das 4 células em volta.
+  const corner = (cx: number, cz: number) => {
+    const x0 = Math.max(0, Math.min(N - 1, cx - 1));
+    const x1 = Math.max(0, Math.min(N - 1, cx));
+    const z0 = Math.max(0, Math.min(N - 1, cz - 1));
+    const z1 = Math.max(0, Math.min(N - 1, cz));
+    return (levelToHeight(heights[z0 * N + x0]) +
+      levelToHeight(heights[z0 * N + x1]) +
+      levelToHeight(heights[z1 * N + x0]) +
+      levelToHeight(heights[z1 * N + x1])) / 4;
+  };
+  const hb = corner(ix, iz), hc = corner(ix + 1, iz);
+  const ha = corner(ix, iz + 1), hd = corner(ix + 1, iz + 1);
+  // Diagonal b-d do PlaneGeometry (chunkBuilder): triângulo de
+  // baixo (fz <= fx) e o de cima, interpolação baricêntrica.
+  return fx >= fz
+    ? hb + (hc - hb) * fx + (hd - hc) * fz
+    : hb + (hd - ha) * fx + (ha - hb) * fz;
+}
+
+// Assentamento de estrutura no relevo (build 85): toda
+// estrutura ganha uma BASE — caixa de fundação/muro de arrimo
+// cuja face de cima (o piso da estrutura) fica acima do ponto
+// mais alto do chão na pegada dela, e a caixa desce até abaixo
+// do ponto mais baixo. Nada enterrado do lado de cima da
+// ladeira, nada flutuando do lado de baixo. Desenho
+// (chunkBuilder) e colisão (collision/props) leem esta mesma
+// conta, então o piso visual e o pousável são o mesmo Y.
+export interface SeatRect { top: number; bottom: number }
+export function seatRectHeight(
+  manifest: CityManifest,
+  minX: number, maxX: number, minZ: number, maxZ: number,
+): SeatRect {
+  if (!manifest.heights) return { top: 0, bottom: 0 };
+  const nx = Math.max(1, Math.min(24, Math.ceil((maxX - minX) / 2)));
+  const nz = Math.max(1, Math.min(24, Math.ceil((maxZ - minZ) / 2)));
+  let top = -Infinity, bottom = Infinity;
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const h = terrainHeightAt(manifest,
+      minX + (maxX - minX) * i / nx, minZ + (maxZ - minZ) * j / nz);
+    if (h > top) top = h;
+    if (h < bottom) bottom = h;
+  }
+  return { top, bottom };
 }
 
 // Alguma célula do retângulo fora do nível plano? Chunk costeiro

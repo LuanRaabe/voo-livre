@@ -6,7 +6,7 @@
 // baldes de 32 m pra surfaceAt/resolve não varrerem a cidade toda.
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
-import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes } from './props';
+import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes, seatFloor, BUILDING_BASE_MARGIN, BUILDING_BASE_LIP } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
 import { terrainHeightAt } from './terrain';
@@ -45,6 +45,33 @@ export class Collision {
       for (const b of data.buildings) {
         // Retângulo de células C com recuo de 1,2 m da borda do lote.
         const cx = ox + (b.x + b.w / 2) * CS, cz = oz + (b.z + b.d / 2) * CS;
+        const hw = (b.w * CS) / 2 - 1.2, hd = (b.d * CS) / 2 - 1.2;
+        // Base da estrutura (build 85): o prédio inteiro —
+        // corpo, parapeito, varandas, toldo, acesso ao teto —
+        // assenta num piso só, acima do chão mais alto da
+        // pegada (+ margem da fundação), com a caixa da base
+        // descendo até abaixo do chão mais baixo (muro de
+        // arrimo pousável/andável na margem). Mesma conta do
+        // desenho (chunkBuilder). Antes cada caixa subia pela
+        // altura do centro dela e o térreo enterrava morro
+        // acima / flutuava morro abaixo.
+        const seat = seatFloor(this.manifest, cx, cz,
+          hw + BUILDING_BASE_MARGIN, hd + BUILDING_BASE_MARGIN,
+          BUILDING_BASE_LIP);
+        const dy = seat.floorY;
+        const shift = (boxes: Box[]) => {
+          if (dy !== 0) for (const bx of boxes) {
+            bx.baseY += dy; bx.h += dy; bx.surfaceY += dy;
+          }
+          return boxes;
+        };
+        if (seat.hasBase) this.propBoxes.push({
+          minX: cx - hw - BUILDING_BASE_MARGIN,
+          maxX: cx + hw + BUILDING_BASE_MARGIN,
+          minZ: cz - hd - BUILDING_BASE_MARGIN,
+          maxZ: cz + hd + BUILDING_BASE_MARGIN,
+          baseY: seat.bottomY, h: dy, surfaceY: dy, kind: 'base-predio',
+        });
         // Construção de distrito (build 75): corpo até o beiral +
         // degraus do telhado + varanda/toldo pousáveis, mesma
         // conta do desenho. O corpo entra em buildingBoxes (susto
@@ -52,28 +79,27 @@ export class Collision {
         if (isConstruction(b.type)) {
           const gx = data.chunk[0] * CH + b.x;
           const gz = data.chunk[1] * CH + b.z;
-          const boxes = constructionBoxes(b, cx, cz, gx, gz,
+          const boxes = shift(constructionBoxes(b, cx, cz, gx, gz,
             (x, z) => x < 0 || z < 0 || x >= N() || z >= N()
-              ? '' : this.manifest.cells[z * N() + x]);
+              ? '' : this.manifest.cells[z * N() + x]));
           this.buildingBoxes.push(boxes[0]);
           this.propBoxes.push(...boxes.slice(1));
           continue;
         }
-        const hw = (b.w * CS) / 2 - 1.2, hd = (b.d * CS) / 2 - 1.2;
-        this.buildingBoxes.push({
+        this.buildingBoxes.push(...shift([{
           minX: cx - hw, maxX: cx + hw,
           minZ: cz - hd, maxZ: cz + hd,
           baseY: 0, h: b.h, surfaceY: b.h + ROOF_SLAB_TOP, kind: 'predio',
-        });
+        }]));
         // Parapeito: 4 caixas finas nas bordas, mesma geometria do
         // desenho (chunkBuilder (kit GLB)). Pousa em cima
         // dele vindo do voo; andando na laje, ele barra (blockedAt).
         const par = (minX: number, maxX: number, minZ: number, maxZ: number) =>
-          this.parapetBoxes.push({
+          this.parapetBoxes.push(...shift([{
             minX, maxX, minZ, maxZ,
             baseY: b.h + ROOF_SLAB_TOP, h: b.h + PARAPET_TOP,
             surfaceY: b.h + PARAPET_TOP, kind: 'parapeito',
-          });
+          }]));
         par(cx - hw - 0.15, cx + hw + 0.15, cz - hd - 0.16, cz - hd + 0.16);
         par(cx - hw - 0.15, cx + hw + 0.15, cz + hd - 0.16, cz + hd + 0.16);
         par(cx - hw - 0.16, cx - hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
@@ -90,13 +116,13 @@ export class Collision {
           const scx = cx + lay.fx * (lay.depth / 2 + protrude / 2 - 0.1);
           const scz = cz + lay.fz * (lay.depth / 2 + protrude / 2 - 0.1);
           const alongX = lay.fz !== 0;
-          this.propBoxes.push({
+          this.propBoxes.push(...shift([{
             minX: scx - (alongX ? lay.width : dep) / 2,
             maxX: scx + (alongX ? lay.width : dep) / 2,
             minZ: scz - (alongX ? dep : lay.width) / 2,
             maxZ: scz + (alongX ? dep : lay.width) / 2,
             baseY, h: surfaceY, surfaceY, kind,
-          });
+          }]));
         };
         strip(lay.awningProtrude, 2.5 * lay.terreoSy,
           3.18 * lay.terreoSy, 'toldo-loja');
@@ -107,20 +133,11 @@ export class Collision {
         }
         // Build 60: casinha de acesso ao teto é sólida e pousável,
         // igual ao telhado (antes o pássaro atravessava).
-        this.propBoxes.push(...roofAccessBoxes(b, cx, cz));
+        this.propBoxes.push(...shift(roofAccessBoxes(b, cx, cz)));
       }
-      this.propBoxes.push(...propBoxesForChunk(data));
-    }
-    // Relevo (build 79): caixa assenta na altura do terreno do
-    // centro dela, igual ao desenho (chunkBuilder). Guarda-corpo
-    // do píer é deck sobre a água: altura absoluta.
-    if (this.manifest.heights) {
-      for (const b of [...this.buildingBoxes, ...this.propBoxes,
-                       ...this.parapetBoxes]) {
-        if (b.kind === 'guarda-corpo') continue;
-        const dy = this.terrainAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
-        if (dy !== 0) { b.baseY += dy; b.h += dy; b.surfaceY += dy; }
-      }
+      // Props assentam na base deles dentro de propBoxesForChunk
+      // (build 85), com o manifest.
+      this.propBoxes.push(...propBoxesForChunk(data, this.manifest));
     }
     this.reindex();
   }

@@ -1168,8 +1168,14 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
           const street = 'VX'.includes(manifest.cells[i]) &&
             'VX'.includes(manifest.cells[j]);
           // Níveis de 0,25 m por célula de 4 m: 20° = 5,8
-          // níveis, 60° = 27,7 (folga pra quantização).
-          const slopeCap = street ? 7 : 30;
+          // níveis, 60° = 27,7 (folga pra quantização). Lote
+          // (C) é o terraço de 90° da paleta: o degrau contra a
+          // rua em ladeira é a base/muro de arrimo do prédio
+          // (build 85, patamar no ponto alto do lote), então o
+          // teto é bem maior — só barra absurdo de geração.
+          const lot = manifest.cells[i] === 'C' ||
+            manifest.cells[j] === 'C';
+          const slopeCap = street ? 7 : lot ? 80 : 30;
           if (Math.abs(level - manifest.heights[j]) > slopeCap &&
               slopeErrors++ < 8)
             errors.push(

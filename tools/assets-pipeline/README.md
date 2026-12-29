@@ -63,10 +63,13 @@ O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
   mesmos pivôs do pombo atual (animações intactas).
   `preview_pombo.py` gera a folha atual × novo nas poses do
   jogo (pousado, frente, voo, planeio, ciscar, dormir).
-- `pombo_procedural.py` — pombo urbano procedural estilizado
-  (build 81, `assets/pombo.glb` e `assets/pombo-lod.glb`): corpo,
-  cabeça, bico/cere, olhos, asas com penas individuais e barras,
-  cauda em leque e pés, tudo gerado por código com cores por vértice
+- `pombo_procedural.py` — pombo urbano procedural low-poly fofo
+  (build 81, `assets/pombo.glb` e `assets/pombo-lod.glb`): corpo
+  redondo facetado, cabeça grande com blush e olhos fechados
+  sorrindo, bico/cere rosados, peito/pescoço iridescente pastel
+  (rosa, lilás, azul, teal e menta), barriga creme, asas cheias com
+  coberteiras, duas barras escuras e penas em camadas, cauda em leque
+  e pés rosados, tudo gerado por código com cores por vértice
   (`COLOR_0`), sem imagem, textura, sampler ou UV — 1 material PBR
   branco e rig de 9 ossos nos mesmos pivôs. `preview_pombo_procedural.py`
   gera a folha de prova (poses do `generatedModel.ts`).

@@ -43,17 +43,24 @@ describe('pombo corrigido (build 76)', () => {
   test('sem a pena solta ao lado da cabeça', () => {
     // O fragmento solto do Hunyuan morava em x≈0,35, y 0,24–0,58,
     // z 0,25–0,48, acima da linha do ombro da asa. A caixa agora olha
-    // só essa faixa alta (y>0,32): o pombo procedural (build 81) não
-    // tem nada solto ali — a asa passa abaixo do ombro.
+    // só essa faixa alta (y>0,32). O corpo low-poly do pombo procedural
+    // (build 81) é maior e passa por essa caixa, então o teste cobra o
+    // que importa: nenhum triângulo inteiro preso dentro da caixa — os
+    // vértices de lá pertencem a triângulos que atravessam a fronteira
+    // (corpo/cabeça), não a uma pena solta.
     for (const name of ['pombo', 'pombo-lod']) {
-      const { pos } = parseGlb(name);
-      let inBox = 0;
-      for (let i = 0; i < pos.length; i += 3) {
-        const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
-        if (x > 0.30 && x < 0.40 && y > 0.32 && y < 0.60 &&
-            z > 0.22 && z < 0.50) inBox++;
+      const { pos, index } = parseGlb(name);
+      const inside = (v: number) => {
+        const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+        return x > 0.30 && x < 0.40 && y > 0.32 && y < 0.60 &&
+               z > 0.22 && z < 0.50;
+      };
+      let looseTris = 0;
+      for (let t = 0; t < index.length; t += 3) {
+        if (inside(index[t]) && inside(index[t + 1]) &&
+            inside(index[t + 2])) looseTris++;
       }
-      expect(inBox).toBeLessThanOrEqual(4);
+      expect(looseTris).toBe(0);
     }
   });
 

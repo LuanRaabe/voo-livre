@@ -1,9 +1,11 @@
-// Pombo procedural estilizado (build 81, tools/assets-pipeline/
-// pombo_procedural.py) — geometria gerada por código, cores por
-// vértice (COLOR_0), sem textura/UV, um material PBR e rig de 9
-// ossos nos mesmos pivôs. Usa o MESMO código de animação do
-// corvo/gaivota (generatedModel.ts); aqui mora só a configuração.
-// O pombo antigo do Hunyuan virou histórico (referencias/).
+// Pombo procedural low-poly fofo (build 81, tools/assets-pipeline/
+// pombo_procedural.py) — geometria facetada gerada por código,
+// corpo redondo, cabeça grande com olhos fechados sorrindo e peito
+// iridescente pastel, cores por vértice (COLOR_0), sem textura/UV,
+// um material PBR e rig de 9 ossos nos mesmos pivôs. Usa o MESMO
+// código de animação do corvo/gaivota (generatedModel.ts); aqui
+// mora só a configuração. O pombo antigo do Hunyuan virou histórico
+// (referencias/).
 import type { Species } from './species';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { createGeneratedBird, GeneratedBirdConfig } from './generatedModel';
@@ -16,8 +18,9 @@ import { createGeneratedBird, GeneratedBirdConfig } from './generatedModel';
 export const HEAD_STRAIGHTEN = 0.63; // medido: bico a -36,3° do eixo
 export const HEAD_BASE_X = 0.065; // bico centrado no eixo do corpo
 
-// Olhos simétricos do pombo procedural (geometria própria embutida
-// na malha; a config mantém os campos pra testes/compatibilidade).
+// Olhos fechados e simétricos do pombo procedural low-poly (arcos
+// escuros embutidos na malha; a config mantém os campos pra
+// testes/compatibilidade).
 export const PIGEON_EYES = [
   { center: [0.15, 0.24, 0.28], dir: [0.52, 0.22, 0.83] },
   { center: [-0.15, 0.24, 0.28], dir: [-0.52, 0.22, 0.83] },
@@ -36,7 +39,7 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
     center: [...e.center] as [number, number, number],
     dir: [...e.dir] as [number, number, number],
   })),
-  // Olhos escuros já são geometria da própria malha (sem olhos.glb).
+  // Olhos fechados já são geometria da própria malha (sem olhos.glb).
   bakedEyes: true,
   eyeR: 0.086, eyeColor: 0x14161c, eyeVariant: 0,
   roughness: 0.72, metalness: 0.02,

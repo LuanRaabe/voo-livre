@@ -14,25 +14,28 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [1.38.0] - 2026-12-29
 
-**Build 81 — pombo procedural estilizado (minor).** O pombo do jogo
-agora é um modelo 3D gerado por código (`tools/assets-pipeline/
-pombo_procedural.py`), no lugar do GLB decimado do Hunyuan: corpo
-robusto com peito cheio e barriga arredondada em loft de anéis
-elípticos, cabeça pequena com bochechas e olhos escuros embutidos,
-bico curto rosado com cere branca, pescoço com faixa iridescente
-(verde, teal e roxo em faixas geométricas), asas com painel curvado,
-duas barras escuras, primárias, secundárias e coberteiras
-individuais, cauda em leque de penas com faixa escura na ponta e
-pernas/pés vermelhos com três dedos pra frente, um pra trás e
-garras. **Sem textura, imagem, atlas, sampler ou UV**: toda a cor
+**Build 81 — pombo procedural low-poly fofo (minor).** O pombo do
+jogo agora é um modelo 3D gerado por código (`tools/assets-pipeline/
+pombo_procedural.py`), no lugar do GLB decimado do Hunyuan, com
+visual low-poly de origami próximo da referência de pombinhos
+rechonchudos: corpo redondo e peito cheio em loft de anéis elípticos
+com twist alternado e facetas triangulares (normais quase planas e
+leve variação de cor por triângulo), cabeça grande com bochechas
+claras e blush, **olhos fechados sorrindo** (arcos escuros embutidos
+na malha, sem `olhos.glb`), bico curto rosado com cere pequena,
+peito e pescoço iridescentes em tons pastel (rosa, lilás, azul, teal
+e toques de menta), barriga creme-clara, asas cheias com
+coberteiras claras, duas barras escuras, primárias, secundárias e
+coberteiras em camadas, cauda em leque azul-acinzentada com faixa
+escura e pernas/pés rosados com três dedos pra frente, um pra trás
+e garras. **Sem textura, imagem, atlas, sampler ou UV**: toda a cor
 vai em `COLOR_0` por vértice (RGB linear com AO assado), material
-PBR único branco (`baseColorFactor` 1) e 3.322 triângulos no modelo
-cheio (limite 5.000; LOD dos bots com 1.160, mesmo builder). Rig de
+PBR único branco (`baseColorFactor` 1) e 3.166 triângulos no modelo
+cheio (limite 5.000; LOD dos bots com 1.050, mesmo builder). Rig de
 9 ossos com os mesmos nomes e pivôs do pombo anterior, pesos suaves
 nas juntas; as animações existentes (bater asas, planeio, pouso,
 caminhada, ciscar, dormir) rodam sem mudança. O mesmo asset `pombo`
-(e `pombo-lod`) é usado pelo jogador, bots, parceiro e menu de debug,
-e os olhos já são geometria da malha (sem `olhos.glb` no pombo).
+(e `pombo-lod`) é usado pelo jogador, bots, parceiro e menu de debug.
 Métricas de `pombo`/`pombo-lod` atualizadas em `assetMetrics.ts`;
 `pombo_procedural.py` também é chamado pelo `build_assets.py`.
 Testes em `tests/build81.test.ts`.
@@ -735,7 +738,7 @@ build 50 é a `v1.17.0`.
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
-| 81 | minor | v1.38.0 | Pombo procedural estilizado com cores por vértice, sem textura/UV, mesmo rig de 9 ossos |
+| 81 | minor | v1.38.0 | Pombo procedural low-poly fofo: cores por vértice, olhos fechados sorrindo, sem textura/UV, mesmo rig de 9 ossos |
 
 ## [0.1.0] - 2026-12-27
 

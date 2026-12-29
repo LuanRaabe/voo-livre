@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Pombo urbano procedural estilizado (build 81).
+"""Pombo procedural low-poly fofo (build 81, alternativa).
 
-Modelo 3D gerado por código para o Voo Livre:
-- corpo robusto e peito cheio em loft de anéis elípticos;
-- cabeça pequena com bochechas, olhos escuros e bico rosado com cere;
-- pescoço com faixa iridescente (verde, teal e roxo) em faixas
-  geométricas de cor por vértice;
-- asas em V no repouso (referencial do rig atual) com painel curvado,
-  duas barras escuras, primárias, secundárias e coberteiras individuais;
-- cauda em leque de penas individuais com faixa escura na ponta;
-- pernas e pés vermelhos, três dedos pra frente e um pra trás, garras.
+Modelo 3D gerado por código para o Voo Livre, próximo da referência
+low-poly de pombinhos rechonchudos:
+- corpo redondo e peito cheio em loft de anéis elípticos, com twist
+  alternado entre anéis e facetas triangulares (normais quase planas
+  e leve variação de cor por triângulo, o look de origami);
+- cabeça grande e fofa, bochechas claras com blush, olhos FECHADOS
+  sorrindo (arcos escuros embutidos na malha), bico curto rosado e
+  cere pequena;
+- peito/pescoço iridescente pastel: rosa, lilás, azul, teal e toques
+  de menta em faixas geométricas sobre o azul-acinzentado;
+- barriga creme-clara, asas cheias com coberteiras claras, duas
+  barras escuras, primárias, secundárias e penas em camadas;
+- cauda em leque azul-acinzentada com faixa escura;
+- pernas e pés rosados, três dedos pra frente e um pra trás, garras.
 
 Sem textura, sem imagem, sem UV e sem atlas: toda a cor vai em
 COLOR_0 por vértice (RGB linear, com AO assado junto), um único
@@ -57,18 +62,28 @@ DORSAL = np.array([0, 0.69, -0.72])
 DORSAL = DORSAL / np.linalg.norm(DORSAL)
 LATERAL = np.array([1.0, 0, 0])
 
-# Paleta sRGB (direção de arte) -> convertida pra linear no COLOR_0.
+# Paleta sRGB pastel da referência low-poly -> linear no COLOR_0.
 PALETTE_HEX = {
-    'body': 0x8fa2b8, 'back': 0x7d90a8, 'side': 0x9aacbf,
-    'belly': 0xd6dfe8, 'head': 0x8da2ba, 'cheek': 0xb8c6d4,
-    'neckGreen': 0x21a87a, 'neckTeal': 0x179b95, 'neckPurple': 0x6a4bb8,
-    'wing': 0x90a3b9, 'wingUnder': 0xc6d2dd,
-    'bar': 0x2f3f5c, 'primary': 0x526178, 'primaryTip': 0x303b4d,
-    'primaryUnder': 0x748398, 'covert': 0x7c90a9,
-    'tail': 0x8295ad, 'tailBand': 0x2f3b50,
-    'beak': 0xc9838f, 'beakLow': 0xb26f7c, 'cere': 0xf2ede4,
-    'eye': 0x14161c, 'glint': 0xe8f4ff,
-    'leg': 0xc93a3f, 'claw': 0x7c4a50,
+    'body': 0xb2cbec, 'back': 0x95b0d5, 'side': 0xc2d7f0,
+    'belly': 0xfbf5f0, 'bellyWarm': 0xf1e8e8,
+    'head': 0xd3e1f4, 'face': 0xf6f7fc, 'cheek': 0xfaeef6,
+    'blush': 0xeeaecb,
+    # Peito/pescoço iridescente pastel (rosa, lilás, azul, teal, menta).
+    'breastPink': 0xff9ecb, 'breastRose': 0xf47fb2,
+    'breastLilac': 0xc79cf5, 'breastViolet': 0xac86ee,
+    'breastBlue': 0x8fb6f2, 'breastTeal': 0x7fdedf,
+    'breastMint': 0x8eeac4,
+    # Asas.
+    'wing': 0xaec7e5, 'wingLight': 0xd5e1f1, 'wingUnder': 0xe8eef6,
+    'bar': 0x536c8f, 'secondary': 0x8aa5c9,
+    'primary': 0x7994b9, 'primaryTip': 0x516688,
+    'primaryUnder': 0x9bb2d0, 'covert': 0xc1d3e7,
+    # Cauda.
+    'tail': 0x9db8d7, 'tailLight': 0xc0d2e7, 'tailBand': 0x506686,
+    # Bico, olhos e pés.
+    'beak': 0xf0b3ba, 'beakLow': 0xd9949e, 'cere': 0xfaf0ec,
+    'eye': 0x343a4a,
+    'leg': 0xee9ba0, 'legDark': 0xcb7c87, 'claw': 0x9a6a76,
 }
 
 
@@ -91,6 +106,10 @@ def _n(v):
     return v / np.linalg.norm(v)
 
 
+def _clamp(x, a=0.0, b=1.0):
+    return max(a, min(b, x))
+
+
 def _rot(axis, deg):
     a = _n(axis)
     t = math.radians(deg)
@@ -103,7 +122,7 @@ def _rot(axis, deg):
 
 
 def _mix(a, b, t):
-    t = max(0.0, min(1.0, t))
+    t = _clamp(t)
     ca = PAL[a] if isinstance(a, str) else np.array(a, dtype=float)
     cb = PAL[b] if isinstance(b, str) else np.array(b, dtype=float)
     return ca * (1 - t) + cb * t
@@ -176,7 +195,9 @@ class ColorPieces:
                     self.tri(c, idx[ring_i][j], idx[ring_i][j1], cap)
         return idx
 
-    def finish(self, crease_deg=55):
+    def finish(self, crease_deg=20, facet=0.06):
+        """Normais quase planas (low-poly) e leve variação de cor por
+        triângulo, para o relevo facetado de origami."""
         verts = np.array(self.verts)
         tris = np.array([[a, b, c] for a, b, c, _ in self.tris])
         fn = np.cross(verts[tris[:, 1]] - verts[tris[:, 0]],
@@ -198,6 +219,12 @@ class ColorPieces:
         joint_list, weight_list, index = [], [], []
         seen = {}
         for fi, (a, b, c, color_override) in enumerate(self.tris):
+            ca = (verts[a] + verts[b] + verts[c]) / 3.0
+            seed = math.sin(fi * 12.9898 + ca[0] * 43.11 +
+                            ca[1] * 57.37 + ca[2] * 29.71) * 43758.5453
+            h = (seed - math.floor(seed)) * 2.0 - 1.0
+            factor = 1.0 + facet * h
+            warm = 0.035 * math.sin(fi * 7.31 + ca[1] * 5.3)
             for vi in (a, b, c):
                 acc = np.zeros(3)
                 for fj in touching[vi]:
@@ -207,7 +234,9 @@ class ColorPieces:
                 normal = acc / ln if ln > 1e-12 else fn_unit[fi]
                 base = (self.colors[vi] if color_override is None
                         else color_override)
-                rgb = np.clip(base * self.aos[vi], 0.0, 1.0)
+                rgb = np.clip(base * self.aos[vi] * factor, 0.0, 1.0)
+                rgb = np.clip(rgb * np.array([1.0 + warm, 1.0, 1.0 - warm]),
+                              0.0, 1.0)
                 key = (vi, tuple(np.round(rgb, 4)),
                        tuple(np.round(normal, 3)))
                 ci = seen.get(key)
@@ -227,7 +256,7 @@ class ColorPieces:
 class ColorGlbWriter:
     """GLB de 1 material PBR com cores por vértice e sem textura/UV."""
 
-    def __init__(self, generator='voo-livre pombo procedural (build 81)',
+    def __init__(self, generator='voo-livre pombo procedural low-poly (build 81)',
                  material_name='pombo-procedural'):
         self.generator = generator
         self.material_name = material_name
@@ -366,7 +395,7 @@ class ColorGlbWriter:
                 'name': self.material_name,
                 'pbrMetallicRoughness': {
                     'baseColorFactor': [1.0, 1.0, 1.0, 1.0],
-                    'metallicFactor': 0.0, 'roughnessFactor': 0.7},
+                    'metallicFactor': 0.0, 'roughnessFactor': 0.78},
                 'doubleSided': True,
             }],
             'skins': self.skins,
@@ -393,10 +422,10 @@ class ColorGlbWriter:
 
 
 def _ellipse_ring(center, axis_u, ru, axis_v, rv, weights, seg,
-                  ao_fn=None, color_fn=None):
+                  ao_fn=None, color_fn=None, phase=0.0):
     ring = []
     for j in range(seg):
-        t = j / seg * 2 * math.pi
+        t = j / seg * 2 * math.pi + phase
         p = (np.array(center, dtype=float)
              + axis_u * (ru * math.cos(t))
              + axis_v * (rv * math.sin(t)))
@@ -406,215 +435,267 @@ def _ellipse_ring(center, axis_u, ru, axis_v, rv, weights, seg,
     return ring
 
 
-def _body_color(t):
+# ---------------------------------------------------------------------
+# Corpo, pescoço e cabeça
+# ---------------------------------------------------------------------
+def _body_color(t, k=0.0):
     s = math.sin(t)
-    if s < -0.35:
-        return _mix('side', 'belly', (-s - 0.35) / 0.65)
-    if s < 0.30:
-        return _mix('side', 'back', (s + 0.35) / 0.65)
-    return _mix('back', 'body', (s - 0.30) / 0.70)
+    if s >= -0.15:
+        base = _mix('side', 'back', (s + 0.15) / 1.15)
+    else:
+        base = _mix('side', 'belly', (-s - 0.15) / 0.62)
+    # Peito iridescente pastel no terço da frente, do lado ventral.
+    if k > 0.50:
+        kk = _clamp((k - 0.50) / 0.42)
+        front = _clamp((0.46 - s) / 0.88)
+        w = kk * front
+        if s < -0.80:
+            w *= _clamp((s + 1.0) / 0.20)
+        if w > 0.0:
+            shard = 0.5 + 0.5 * math.sin(t * 2.3 + k * 5.4)
+            if kk < 0.42:
+                ir = _mix('breastBlue', 'breastTeal', shard * 0.65)
+            elif kk < 0.78:
+                ir = _mix('breastLilac', 'breastPink',
+                          (kk - 0.42) / 0.36 * (0.55 + 0.45 * shard))
+            else:
+                ir = _mix('breastPink', 'breastRose', shard * 0.65)
+            center_front = _clamp((-s - 0.05) / 0.55)
+            ir = _mix(ir, 'breastPink' if kk > 0.55 else 'breastLilac',
+                      center_front * 0.35)
+            if shard > 0.84 and kk < 0.72:
+                ir = _mix(ir, 'breastMint', (shard - 0.84) * 2.4)
+            base = _mix(base, ir, _clamp(w * 1.12))
+    return base
 
 
 def _body_ao(t):
-    return 0.86 + 0.14 * (0.5 + 0.5 * math.sin(t))
+    return 0.88 + 0.12 * (0.5 + 0.5 * math.sin(t))
 
 
 def build_body(p, lod=False):
-    seg = 10 if lod else 20
-    # (centro y,z), raio lateral, raio dorso-ventre: barriga
-    # rechonchuda, peito cheio, pescoço curto.
+    seg = 8 if lod else 14
+    # (centro y,z), raio lateral, raio dorso-ventre: pombo gordinho,
+    # barriga redonda, peito cheio e traseiro curto.
     profile = [
-        ((-0.46, -0.34), 0.10, 0.12),
-        ((-0.44, -0.26), 0.26, 0.28),
-        ((-0.38, -0.12), 0.38, 0.40),
-        ((-0.28, 0.04), 0.44, 0.47),
-        ((-0.14, 0.20), 0.44, 0.47),
-        ((0.02, 0.34), 0.41, 0.43),
-        ((0.14, 0.42), 0.34, 0.36),
-        ((0.24, 0.47), 0.27, 0.29),
-        ((0.32, 0.50), 0.20, 0.22),
+        ((-0.43, -0.36), 0.08, 0.09),
+        ((-0.45, -0.27), 0.23, 0.25),
+        ((-0.41, -0.13), 0.36, 0.39),
+        ((-0.32, 0.03), 0.45, 0.48),
+        ((-0.19, 0.18), 0.49, 0.52),
+        ((-0.04, 0.31), 0.48, 0.50),
+        ((0.09, 0.40), 0.43, 0.45),
+        ((0.20, 0.46), 0.36, 0.38),
+        ((0.29, 0.49), 0.29, 0.31),
+        ((0.35, 0.50), 0.23, 0.24),
     ]
     if lod:
-        profile = [profile[i] for i in (0, 1, 3, 4, 5, 7, 8)]
+        profile = [profile[i] for i in (0, 2, 4, 5, 7, 9)]
     rings = []
     for i, ((y, z), rx, rp) in enumerate(profile):
+        k = i / max(1, len(profile) - 1)
         weights = {'body': 1.0}
         if i == len(profile) - 1:
-            weights = {'body': 0.6, 'head': 0.4}
+            weights = {'body': 0.65, 'head': 0.35}
+        phase = 0.0 if lod else (math.pi / seg * 0.55 * (i % 2))
         rings.append(_ellipse_ring(
             (0, y, z), LATERAL, rx, DORSAL, rp, weights, seg,
-            ao_fn=_body_ao, color_fn=_body_color))
+            ao_fn=_body_ao,
+            color_fn=lambda t, k=k: _body_color(t, k),
+            phase=phase))
     p.loft(rings, cap_start='back', cap_end='body')
 
 
+def _neck_color(t, k):
+    s = math.sin(t)
+    base = _mix('head', 'body', (1 - k) * 0.55)
+    ventral = _clamp((0.34 - s) / 0.95)
+    if ventral > 0.12:
+        shard = 0.5 + 0.5 * math.sin(t * 2.6 + k * 7.0)
+        if k < 0.30:
+            ir = _mix('breastMint', 'breastTeal', shard * 0.7)
+        elif k < 0.55:
+            ir = _mix('breastTeal', 'breastLilac', (k - 0.30) / 0.25)
+        elif k < 0.82:
+            ir = _mix('breastLilac', 'breastPink', (k - 0.55) / 0.27)
+        else:
+            ir = _mix('breastPink', 'breastRose', shard * 0.55)
+        if shard > 0.85 and k < 0.72:
+            ir = _mix(ir, 'breastMint', (shard - 0.85) * 2.8)
+        base = _mix(base, ir, _clamp(ventral * 1.12))
+    return base
+
+
 def build_neck_band(p, lod=False):
-    seg = 10 if lod else 20
+    seg = 8 if lod else 14
+    # Pescoço curto e gordinho, quase engolido pela cabeça grande.
     profile = [
-        ((0.09, 0.385), 0.375, 0.395, {'body': 1.0}),
-        ((0.155, 0.43), 0.335, 0.355, {'body': 0.75, 'head': 0.25}),
-        ((0.215, 0.465), 0.30, 0.32, {'body': 0.45, 'head': 0.55}),
-        ((0.275, 0.49), 0.272, 0.292, {'body': 0.15, 'head': 0.85}),
-        ((0.335, 0.505), 0.248, 0.268, {'head': 1.0}),
+        ((0.12, 0.395), 0.385, 0.405, {'body': 0.9, 'head': 0.1}),
+        ((0.18, 0.435), 0.345, 0.365, {'body': 0.65, 'head': 0.35}),
+        ((0.24, 0.465), 0.315, 0.330, {'body': 0.3, 'head': 0.7}),
+        ((0.29, 0.485), 0.290, 0.300, {'body': 0.1, 'head': 0.9}),
+        ((0.33, 0.495), 0.270, 0.275, {'head': 1.0}),
     ]
     if lod:
-        profile = [profile[i] for i in (0, 2, 3, 4)]
-    rings = [_ellipse_ring((0, y, z), LATERAL, rx, DORSAL, rp, w, seg,
-                           ao_fn=_body_ao)
-             for (y, z), rx, rp, w in profile]
-    nseg = len(rings) - 1
-
-    def color(seg_i, j):
-        t = (j + 0.5) / seg * 2 * math.pi
-        # faixa iridescente: roxo embaixo, teal no meio, verde em cima,
-        # variando com o ângulo pra dar brilho geométrico.
-        k = seg_i / max(1, nseg - 1)
-        if k < 0.34:
-            c = _mix('neckPurple', 'neckTeal', k / 0.34)
-        else:
-            c = _mix('neckTeal', 'neckGreen', (k - 0.34) / 0.66)
-        sheen = 0.5 + 0.5 * math.sin(t * 2 + seg_i * 1.7)
-        if sheen > 0.55:
-            c = _mix(c, 'neckGreen' if k > 0.5 else 'neckPurple',
-                     (sheen - 0.55) * 1.2)
-        return c
-    p.loft(rings, color_fn=color)
+        profile = [profile[i] for i in (0, 2, 4)]
+    rings = []
+    for i, ((y, z), rx, rp, w) in enumerate(profile):
+        k = i / max(1, len(profile) - 1)
+        phase = 0.0 if lod else (math.pi / seg * 0.55 * (i % 2))
+        rings.append(_ellipse_ring(
+            (0, y, z), LATERAL, rx, DORSAL, rp, w, seg,
+            ao_fn=_body_ao,
+            color_fn=lambda t, k=k: _neck_color(t, k),
+            phase=phase))
+    p.loft(rings)
 
 
-def _sphere(p, center, radius, color, weights, seg=8, rings=4,
-            glint_dir=None, ao=1.0):
-    cx, cy, cz = center
+HEAD_AXIS = _n([0, 0.88, 0.47])
+HEAD_FACE = _n([0, -0.47, 0.88])
+HEAD_CENTER = np.array([0, 0.41, 0.48])
 
-    def pt(theta, phi):
-        return (cx + radius * math.sin(phi) * math.cos(theta),
-                cy + radius * math.cos(phi),
-                cz + radius * math.sin(phi) * math.sin(theta))
-    grid = []
-    for j in range(rings + 1):
-        phi = j / rings * math.pi
-        row = []
-        for i in range(seg):
-            theta = i / seg * 2 * math.pi
-            row.append(p.vert(pt(theta, phi), weights, color, ao))
-        grid.append(row)
-    for j in range(rings):
-        for i in range(seg):
-            i1 = (i + 1) % seg
-            pts = [pt(i / seg * 2 * math.pi, j / rings * math.pi),
-                   pt(i1 / seg * 2 * math.pi, j / rings * math.pi),
-                   pt(i1 / seg * 2 * math.pi, (j + 1) / rings * math.pi),
-                   pt(i / seg * 2 * math.pi, (j + 1) / rings * math.pi)]
-            mid = np.mean(pts, axis=0)
-            out = _n(mid - np.array([cx, cy, cz]))
-            c = color
-            if glint_dir is not None and np.dot(out, glint_dir) > 0.90:
-                c = 'glint'
-            if np.dot(out, np.array([0, -0.2, 1.0])) < -0.2:
-                c = _mix(color, 'body', 0.35)
-            p.quad(grid[j][i], grid[j][i1],
-                   grid[j + 1][i1], grid[j + 1][i],
-                   c)
-    # tampas dos polos
-    top = p.vert((cx, cy + radius, cz), weights, color, ao)
-    bot = p.vert((cx, cy - radius, cz), weights, color, ao)
-    for i in range(seg):
-        i1 = (i + 1) % seg
-        p.tri(top, grid[0][i], grid[0][i1], color)
-        p.tri(bot, grid[rings][i1], grid[rings][i], color)
+
+def _head_color(t, k):
+    s = math.sin(t)
+    c = math.cos(t)
+    base = _mix('head', 'back', _clamp((-s + 0.10) / 1.0) * 0.45)
+    front = _clamp((s - 0.05) / 0.85)
+    base = _mix(base, 'face', front * 0.78)
+    # Bochecha clara e blush rosinha nas laterais da frente.
+    if 0.08 < k < 0.62:
+        side_w = (abs(c) ** 1.4) * _clamp((s - 0.18) / 0.55)
+        base = _mix(base, 'cheek', side_w * 0.65)
+        blush = side_w * _clamp(1 - abs(k - 0.30) / 0.30)
+        base = _mix(base, 'blush', blush * 0.42)
+    return base
 
 
 def build_head(p, lod=False):
-    seg = 10 if lod else 20
-    axis = _n([0, 0.88, 0.47])
-    face = _n([0, -0.47, 0.88])
-    center = np.array([0, 0.40, 0.50])
+    seg = 10 if lod else 16
     profile = [
-        (-0.20, 0.13, 0.12), (-0.12, 0.21, 0.19),
-        (-0.04, 0.26, 0.235), (0.04, 0.275, 0.25),
-        (0.12, 0.26, 0.24), (0.20, 0.225, 0.21),
-        (0.27, 0.16, 0.155), (0.32, 0.07, 0.07),
-        (0.345, 0.006, 0.006),
+        (-0.24, 0.10, 0.10), (-0.18, 0.21, 0.20),
+        (-0.10, 0.285, 0.265), (-0.01, 0.315, 0.295),
+        (0.08, 0.315, 0.290), (0.16, 0.290, 0.265),
+        (0.23, 0.245, 0.220), (0.29, 0.180, 0.160),
+        (0.335, 0.100, 0.090), (0.36, 0.040, 0.035),
+        (0.37, 0.004, 0.004),
     ]
     if lod:
-        profile = [profile[i] for i in (0, 2, 3, 5, 6, 8)]
+        profile = [profile[i] for i in (0, 2, 4, 6, 8, 10)]
     rings = []
     for i, (h, rx, rf) in enumerate(profile):
+        k = i / max(1, len(profile) - 1)
         weights = {'head': 1.0}
         if i == 0:
-            weights = {'head': 0.7, 'body': 0.3}
-
-        def col(t):
-            s = math.sin(t)
-            if s > 0.30 and i < 5:
-                return _mix('head', 'cheek', (s - 0.30) / 0.70)
-            return _mix('head', 'back', max(0.0, 0.20 - s) * 0.6)
+            weights = {'head': 0.75, 'body': 0.25}
+        phase = 0.0 if lod else (math.pi / seg * 0.55 * (i % 2))
         rings.append(_ellipse_ring(
-            center + axis * h, LATERAL, rx, face, rf, weights, seg,
+            HEAD_CENTER + HEAD_AXIS * h, LATERAL, rx, HEAD_FACE, rf,
+            weights, seg,
             ao_fn=lambda t: 0.94 + 0.06 * (0.5 + 0.5 * math.sin(t)),
-            color_fn=col))
+            color_fn=lambda t, k=k: _head_color(t, k),
+            phase=phase))
+    p.loft(rings, cap_start='head', cap_end='head')
 
-    def color(seg_i, j):
-        t = (j + 0.5) / seg * 2 * math.pi
-        if math.sin(t) > 0.25 and seg_i < (len(rings) - 2):
-            return _mix('head', 'cheek', 0.75)
-        if seg_i >= len(rings) - 2:
-            return 'head'
-        return _mix('head', 'back', 0.25)
-    p.loft(rings, color_fn=color, cap_start='head', cap_end='head')
-
-    # Bico curto rosado, ponta levemente pra baixo.
-    def beak(base, tip, r0, name, seg_f, segs=(0.0, 0.45, 0.8, 1.0)):
+    # Bico curto e arredondado, rosado, com ponta suavemente pra baixo.
+    def beak(base, tip, r0, name, seg_f, segs):
         direction = _n(np.array(tip) - np.array(base))
-        side = LATERAL
-        up = _n(np.cross(direction, side))
+        up = _n(np.cross(direction, LATERAL))
         rings_b = []
         for f in segs:
-            r = r0 * (1.0 - 0.94 * f)
             if f == 0.0:
                 r = r0
-            elif f == 0.45:
-                r = r0 * 0.78
-            elif f == 0.8:
-                r = r0 * 0.45
-            elif f == 1.0:
-                r = 0.008
+            elif f < 0.6:
+                r = r0 * 0.92
+            elif f < 0.9:
+                r = r0 * 0.60
+            else:
+                r = 0.006
             c = np.array(base) + (np.array(tip) - np.array(base)) * f
             rings_b.append(_ellipse_ring(
-                c, side, r, up, r * 0.82, {'head': 1.0}, seg_f,
+                c, LATERAL, r, up, r * 0.85, {'head': 1.0}, seg_f,
                 color_fn=lambda t: name))
         p.loft(rings_b, cap_start=name)
+
     if lod:
-        profile_segs = (0.0, 0.55, 1.0)
-        beak((0, 0.395, 0.70), (0, 0.335, 0.90), 0.078, 'beak', 8,
-             profile_segs)
-        beak((0, 0.335, 0.70), (0, 0.315, 0.855), 0.052, 'beakLow', 6,
+        beak((0, 0.402, 0.755), (0, 0.378, 0.875), 0.060, 'beak', 6,
+             (0.0, 0.55, 0.85, 1.0))
+        beak((0, 0.356, 0.745), (0, 0.346, 0.825), 0.038, 'beakLow', 4,
              (0.0, 0.6, 1.0))
     else:
-        beak((0, 0.395, 0.70), (0, 0.335, 0.90), 0.078, 'beak', 12)
-        beak((0, 0.335, 0.70), (0, 0.315, 0.855), 0.052, 'beakLow', 10)
-    # Cere branca na base do bico de cima.
-    cere_center = np.array([0, 0.44, 0.725])
-    c_axis = np.array([0, 0.35, 0.94])
-    c_side = np.array([0, 0.94, -0.35])
-    cere_prof = [(-0.045, 0.02), (-0.02, 0.062), (0.015, 0.07),
-                 (0.045, 0.045), (0.065, 0.008)]
+        beak((0, 0.402, 0.755), (0, 0.378, 0.878), 0.062, 'beak', 10,
+             (0.0, 0.32, 0.62, 0.85, 1.0))
+        beak((0, 0.356, 0.745), (0, 0.346, 0.828), 0.040, 'beakLow', 8,
+             (0.0, 0.5, 0.85, 1.0))
+
+    # Cere pequena, clara, na base do bico superior.
+    cere_center = np.array([0, 0.437, 0.772])
+    c_axis = _n([0, 0.30, 0.95])
+    c_side = _n([0, 0.95, -0.30])
+    cere_prof = [(-0.040, 0.015), (-0.015, 0.048), (0.015, 0.052),
+                 (0.040, 0.032), (0.055, 0.006)]
     if lod:
         cere_prof = [cere_prof[i] for i in (0, 2, 4)]
-    rings_c = [_ellipse_ring(cere_center + c_axis * h, LATERAL, r * 1.15,
-                             c_side, r * 0.72, {'head': 1.0},
-                             8 if lod else 14, color_fn=lambda t: 'cere')
+    rings_c = [_ellipse_ring(cere_center + c_axis * h, LATERAL,
+                             r * 1.15, c_side, r * 0.70, {'head': 1.0},
+                             6 if lod else 10,
+                             color_fn=lambda t: 'cere')
                for h, r in cere_prof]
     p.loft(rings_c, cap_start='cere')
 
-    # Olhos escuros e expressivos, geometria própria embutida na cabeça.
+    # Olhos FECHADOS e sorridentes: arcos escuros embutidos na malha,
+    # sem esfera de olho aberto (visual fofo da referência).
     for side in (-1, 1):
-        eye_center = np.array([side * 0.235, 0.468, 0.612])
-        glint = _n([
-            side * 0.62 + side * 0.5, 0.45, 0.95 - side * 0.25])
-        _sphere(p, eye_center, 0.058, 'eye', {'head': 1.0},
-                seg=6 if lod else 8, rings=3 if lod else 5,
-                glint_dir=glint, ao=1.0)
+        build_closed_eye(p, side, lod)
 
 
+def build_closed_eye(p, side, lod=False):
+    n = _n([side * 0.78, 0.28, 0.56])
+    center = np.array([side * 0.279, 0.446, 0.638]) + n * 0.016
+    up = np.array([0.0, 1.0, 0.0])
+    u = _n(np.cross(n, up))
+    v = _n(np.cross(u, n))
+    if v[1] < 0:
+        v = -v
+        u = -u
+    nseg = 2 if lod else 4
+    length = 0.088 if lod else 0.080
+    arc_h = 0.038 if lod else 0.034
+    drop = 0.022
+    half_w = 0.014 if lod else 0.012
+    front, back = [], []
+    for i in range(nseg + 1):
+        s = -1.0 + 2.0 * i / nseg
+        cp = (center + u * (s * length)
+              + v * (arc_h * (1.0 - s * s) - drop))
+        front.append([p.vert(cp + v * half_w + n * 0.006, {'head': 1.0},
+                             'eye', 1.0),
+                      p.vert(cp - v * half_w + n * 0.006, {'head': 1.0},
+                             'eye', 1.0)])
+        back.append([p.vert(cp + v * half_w - n * 0.010, {'head': 1.0},
+                            'eye', 0.9),
+                     p.vert(cp - v * half_w - n * 0.010, {'head': 1.0},
+                            'eye', 0.9)])
+    for i in range(nseg):
+        # face de fora e de trás do arco
+        p.quad(front[i][0], front[i][1], front[i + 1][1], front[i + 1][0],
+               'eye')
+        p.quad(back[i][1], back[i][0], back[i + 1][0], back[i + 1][1],
+               'eye')
+        # bordas superior/inferior (dão volume ao traço)
+        p.quad(front[i][0], back[i][0], back[i + 1][0], front[i + 1][0],
+               'eye')
+        p.quad(back[i][1], front[i][1], front[i + 1][1], back[i + 1][1],
+               'eye')
+    # tampas das pontas
+    p.quad(front[0][0], front[0][1], back[0][1], back[0][0], 'eye')
+    p.quad(front[nseg][1], front[nseg][0], back[nseg][0],
+           back[nseg][1], 'eye')
+
+
+# ---------------------------------------------------------------------
+# Penas, asas, cauda e pernas
+# ---------------------------------------------------------------------
 def _feather(p, base, direction, width_axis, length, width, thickness,
              colors_top, colors_bottom, weights_fn, ao=1.0, lod=False,
              curve=0.0, tip_color=None):
@@ -622,9 +703,9 @@ def _feather(p, base, direction, width_axis, length, width, thickness,
     width_axis = _n(width_axis)
     normal = _n(np.cross(direction, width_axis))
     if lod:
-        profile = [(0.0, 0.65), (0.55, 0.95), (1.0, 0.22)]
+        profile = [(0.0, 0.70), (0.55, 0.95), (1.0, 0.22)]
     else:
-        profile = [(0.0, 0.52), (0.32, 1.0), (0.70, 0.90), (1.0, 0.25)]
+        profile = [(0.0, 0.55), (0.32, 1.0), (0.70, 0.92), (1.0, 0.22)]
     top, bottom = [], []
     for f, wf in profile:
         c = (np.array(base, dtype=float) + direction * (length * f)
@@ -661,7 +742,6 @@ def build_wing(p, side, lod=False):
     inner = 'wingRInner' if side > 0 else 'wingLInner'
     outer = 'wingROuter' if side > 0 else 'wingLOuter'
     span_dir = _n([side * 0.62, 0.78, 0.02])
-    # ombro um pouco mais atrás: ponta da asa (|x|>0,8) fica com z<0,36
     shoulder = np.array([side * 0.26, -0.02, 0.26])
     chord_dir = -SPINE
     normal = _n(np.cross(span_dir, chord_dir))
@@ -669,21 +749,21 @@ def build_wing(p, side, lod=False):
         normal = -normal
     if lod:
         stations = [
-            (0.0, 0.62, 0.055), (0.25, 0.56, 0.048),
-            (0.55, 0.48, 0.040), (0.80, 0.40, 0.030),
-            (1.0, 0.28, 0.020), (1.13, 0.14, 0.014),
+            (0.0, 0.68, 0.060), (0.28, 0.64, 0.052),
+            (0.53, 0.55, 0.044), (0.80, 0.43, 0.034),
+            (1.0, 0.30, 0.024), (1.14, 0.14, 0.015),
         ]
         fracs = [0.0, 0.5, 1.0]
     else:
         stations = [
-            (0.0, 0.62, 0.055), (0.16, 0.60, 0.052),
-            (0.32, 0.56, 0.048), (0.48, 0.52, 0.044),
-            (0.60, 0.48, 0.040), (0.68, 0.44, 0.034),
-            (0.80, 0.40, 0.030), (0.88, 0.34, 0.025),
-            (0.96, 0.26, 0.020), (1.06, 0.18, 0.016),
-            (1.14, 0.12, 0.012),
+            (0.0, 0.68, 0.060), (0.14, 0.67, 0.058),
+            (0.28, 0.64, 0.055), (0.42, 0.60, 0.052),
+            (0.53, 0.56, 0.048), (0.64, 0.52, 0.044),
+            (0.74, 0.47, 0.040), (0.85, 0.41, 0.035),
+            (0.94, 0.34, 0.030), (1.02, 0.27, 0.024),
+            (1.09, 0.20, 0.019), (1.15, 0.12, 0.014),
         ]
-        fracs = [0.0, 0.25, 0.5, 0.75, 1.0]
+        fracs = [0.0, 0.22, 0.46, 0.72, 1.0]
 
     def weights_at(length):
         if length < 0.14:
@@ -697,7 +777,7 @@ def build_wing(p, side, lod=False):
         return {outer: 1.0}
 
     def center_at(length):
-        sweep = 0.09 * (length / 1.14) ** 2
+        sweep = 0.09 * (length / 1.15) ** 2
         return shoulder + span_dir * length + np.array([0, 0, -sweep])
 
     top, bottom = [], []
@@ -709,24 +789,33 @@ def build_wing(p, side, lod=False):
         for f in fracs:
             point = (leading + chord_dir * (chord * f)
                      + normal * 0.035)
-            camber = math.sin(math.pi * f) * 0.022
+            camber = math.sin(math.pi * f) * 0.024
+            col_top = ('wingLight' if f < 0.20 else
+                       'secondary' if f > 0.78 else 'wing')
             t_row.append(p.vert(
-                point + normal * (thick / 2 + camber), w, 'wing', 1.0))
+                point + normal * (thick / 2 + camber), w, col_top, 1.0))
             b_row.append(p.vert(
                 point - normal * (thick / 2 * (1 - 0.5 * f)), w,
                 'wingUnder', 0.80))
         top.append(t_row)
         bottom.append(b_row)
 
-    def top_color(seg_i):
-        mid = (stations[seg_i][0] + stations[seg_i + 1][0]) / 2
-        if (0.60 <= mid <= 0.68) or (0.88 <= mid <= 0.96):
-            return 'bar'
+    def panel_color(l0, l1, f_mid):
+        lm = (l0 + l1) / 2.0
+        if (0.42 <= lm <= 0.53) or (0.74 <= lm <= 0.85):
+            if 0.04 < f_mid < 0.94:
+                return 'bar'
+        if f_mid < 0.18:
+            return 'wingLight'
+        if f_mid > 0.78:
+            return 'primary' if side > 0 else 'secondary'
         return 'wing'
 
     for seg_i in range(len(stations) - 1):
-        ctop = top_color(seg_i)
+        l0, l1 = stations[seg_i][0], stations[seg_i + 1][0]
         for j in range(len(fracs) - 1):
+            f_mid = (fracs[j] + fracs[j + 1]) / 2.0
+            ctop = panel_color(l0, l1, f_mid)
             if side > 0:
                 p.quad(top[seg_i][j + 1], top[seg_i][j],
                        top[seg_i + 1][j], top[seg_i + 1][j + 1], ctop)
@@ -744,7 +833,7 @@ def build_wing(p, side, lod=False):
                     bottom[seg_i + 1][j], top[seg_i + 1][j]]
             if (side > 0) != flip:
                 quad = quad[::-1]
-            p.quad(*quad, ctop if j == 0 else 'wing')
+            p.quad(*quad, 'wingLight' if j == 0 else 'secondary')
     tip = [top[-1][0], top[-1][-1], bottom[-1][-1], bottom[-1][0]]
     if side < 0:
         tip = tip[::-1]
@@ -754,12 +843,12 @@ def build_wing(p, side, lod=False):
     n_prim = 3 if lod else 8
     for i in range(n_prim):
         t_i = i / max(1, n_prim - 1)
-        length = 0.60 + t_i * 0.42
-        chord = 0.46 - t_i * 0.20
+        length = 0.58 + t_i * 0.56
+        chord = 0.62 - t_i * 0.30
         center = center_at(length)
-        base = (center + SPINE * (chord * 0.38)
+        base = (center + SPINE * (chord * 0.36)
                 + chord_dir * (chord * 0.80) + normal * 0.035)
-        angle = 58 - t_i * 44
+        angle = 62 - t_i * 50
         direction = _rot(normal, side * angle)(chord_dir)
         width_axis = _n(np.cross(normal, direction))
         wf = (({inner: 0.35, outer: 0.65} if i == 0
@@ -767,68 +856,68 @@ def build_wing(p, side, lod=False):
               else {inner: 0.35, outer: 0.65})
         _feather(
             p, base, direction, width_axis,
-            0.38 - t_i * 0.03, 0.105, 0.016,
+            0.40 - t_i * 0.05, 0.115, 0.016,
             ['primary', 'primary', 'primaryTip'],
             ['primaryUnder', 'primaryUnder', 'primaryTip'],
             lambda f, wf=wf: {outer: wf.get(outer, 0.0),
                               inner: wf.get(inner, 0.0)}
             if wf else {outer: 1.0},
-            ao=0.98, lod=lod, curve=0.018,
+            ao=0.98, lod=lod, curve=0.020,
             tip_color='primaryTip')
 
-    # Secundárias no segmento interno.
-    n_sec = 2 if lod else 5
+    # Secundárias arredondadas no segmento interno.
+    n_sec = 2 if lod else 6
     for i in range(n_sec):
         t_i = i / max(1, n_sec - 1)
-        length = 0.18 + t_i * 0.36
-        chord = 0.58 - t_i * 0.04
+        length = 0.14 + t_i * 0.42
+        chord = 0.64 - t_i * 0.06
         center = center_at(length)
-        base = (center + SPINE * (chord * 0.38)
-                + chord_dir * (chord * 0.86) + normal * 0.035)
-        direction = _rot(normal, side * 40)(chord_dir)
+        base = (center + SPINE * (chord * 0.36)
+                + chord_dir * (chord * 0.84) + normal * 0.035)
+        direction = _rot(normal, side * 46)(chord_dir)
         width_axis = _n(np.cross(normal, direction))
-        _feather(p, base, direction, width_axis, 0.25, 0.115, 0.016,
-                 ['covert', 'covert', 'primary'],
+        _feather(p, base, direction, width_axis, 0.27, 0.13, 0.016,
+                 ['covert', 'secondary', 'primary'],
                  ['primaryUnder', 'primaryUnder', 'primaryUnder'],
-                 lambda f: {inner: 1.0}, ao=0.98, lod=lod, curve=0.012,
+                 lambda f: {inner: 1.0}, ao=0.98, lod=lod, curve=0.014,
                  tip_color='primary')
 
-    # Coberteiras pequenas sobre o dorso da asa.
-    n_cov = 1 if lod else 5
+    # Coberteiras claras em camadas sobre o dorso da asa.
+    n_cov = 2 if lod else 6
     for i in range(n_cov):
         t_i = i / max(1, n_cov - 1)
-        length = 0.14 + t_i * 0.42
-        chord = 0.50 - t_i * 0.06
+        length = 0.10 + t_i * 0.54
+        chord = 0.56 - t_i * 0.08
         center = center_at(length)
-        base = (center + SPINE * (chord * 0.42)
-                + chord_dir * (chord * 0.25) + normal * 0.055)
-        direction = _rot(normal, side * 28)(chord_dir)
+        base = (center + SPINE * (chord * 0.40)
+                + chord_dir * (chord * 0.22) + normal * 0.060)
+        direction = _rot(normal, side * 30)(chord_dir)
         width_axis = _n(np.cross(normal, direction))
-        _feather(p, base, direction, width_axis, 0.20, 0.095, 0.010,
-                 ['covert', 'covert', 'wing'],
+        _feather(p, base, direction, width_axis, 0.23, 0.115, 0.012,
+                 ['wingLight', 'covert', 'wing'],
                  ['covert', 'covert', 'wingUnder'],
-                 lambda f: {inner: 1.0}, ao=1.0, lod=lod, curve=0.010,
+                 lambda f: {inner: 1.0}, ao=1.0, lod=lod, curve=0.012,
                  tip_color='wing')
 
 
 def build_tail(p, lod=False):
-    base = np.array([0, -0.48, -0.28])
+    base = np.array([0, -0.47, -0.29])
     tail_dir = _n([0, -0.70, -0.71])
     n_feathers = 5 if lod else 7
     half = n_feathers // 2
     for i in range(-half, half + 1):
         direction = _rot(DORSAL, i * (13 if n_feathers > 5 else 16))(tail_dir)
         width_axis = _n(np.cross(direction, DORSAL))
-        length = 0.60 - abs(i) * 0.035
-        start = (base + LATERAL * (i * 0.060)
+        length = 0.58 - abs(i) * 0.035
+        start = (base + LATERAL * (i * 0.062)
                  + DORSAL * (-0.012 * abs(i)))
         _feather(
-            p, start, direction, width_axis, length, 0.12, 0.02,
-            ['tail', 'tail', 'tailBand'],
+            p, start, direction, width_axis, length, 0.135, 0.021,
+            ['tail', 'tailLight', 'tailBand'],
             ['tail', 'tail', 'tailBand'],
             lambda f: {'body': 0.35 * (1 - f),
                        'tail': 0.65 + 0.35 * f},
-            ao=0.95, lod=lod, curve=0.014, tip_color='tailBand')
+            ao=0.95, lod=lod, curve=0.016, tip_color='tailBand')
 
 
 def build_leg(p, side, lod=False):
@@ -843,26 +932,26 @@ def build_leg(p, side, lod=False):
     rings = [_ellipse_ring((x, y, z), LATERAL, r,
                            np.array([0, 0, 1.0]), r * 1.15, w, seg_t,
                            ao_fn=lambda t: 0.9,
-                           color_fn=lambda t: _body_color(t))
+                           color_fn=lambda t: _body_color(t, 0.35))
              for (y, z), r, w in thigh_profile]
     p.loft(rings, cap_end='belly')
     rings = [_ellipse_ring((x, y, z), LATERAL, r,
                            np.array([0, 0, 1.0]), r, {leg: 1.0},
                            6 if lod else 8,
                            color_fn=lambda t: 'leg')
-             for (y, z), r in [((-0.66, 0.16), 0.034),
-                               ((-0.76, 0.17), 0.030)]]
+             for (y, z), r in [((-0.66, 0.16), 0.032),
+                               ((-0.76, 0.17), 0.028)]]
     p.loft(rings, color_fn=lambda seg_i, j: 'leg')
     foot = np.array([x, -0.762, 0.17])
-    toes = ((-38, 0.125), (0, 0.14), (38, 0.125), (180, 0.072))
+    toes = ((-38, 0.120), (0, 0.135), (38, 0.120), (180, 0.070))
     for angle, length in toes:
         direction = _rot([0, 1, 0], angle)(np.array([0, -0.10, 1.0]))
         width_axis = _n(np.cross(direction, [0, 1, 0]))
         _feather(p, foot, direction, width_axis, length,
                  0.060 if not lod else 0.070, 0.032,
-                 ['leg', 'leg', 'leg'], ['leg', 'leg', 'claw'],
+                 ['leg', 'leg', 'leg'], ['leg', 'leg', 'legDark'],
                  lambda f: {leg: 1.0}, ao=0.96, lod=lod,
-                 tip_color='claw' if angle != 180 else 'leg')
+                 tip_color='claw' if angle != 180 else 'legDark')
         if angle != 180 and not lod:
             tip = foot + _n(direction) * length
             claw_dir = _rot([0, 1, 0], angle)(
@@ -884,20 +973,20 @@ def build_mesh(lod=False):
     build_tail(p, lod)
     build_leg(p, -1, lod)
     build_leg(p, 1, lod)
-    return p.finish()
+    return p.finish(crease_deg=18 if not lod else 22, facet=0.045)
 
 
 def export_glb(name, lod, out_path, refs_path):
     positions, normals, colors, index, joints, weights = build_mesh(lod)
     writer = ColorGlbWriter(
-        generator='voo-livre pombo procedural (build 81)',
+        generator='voo-livre pombo procedural low-poly (build 81)',
         material_name='pombo-procedural')
     extras = {
-        'build': 82 if lod else 81,
-        'budget': 1200 if lod else 3500,
-        'origem': 'procedural estilizado (loft de anéis, penas '
-                  'individuais, cauda em leque) com cores por vértice, '
-                  'sem textura/UV; rig de 9 ossos do pombo',
+        'build': 81,
+        'budget': 1300 if lod else 4200,
+        'origem': 'procedural low-poly fofo (loft facetado, olhos '
+                  'fechados, peito iridescente pastel, penas em camadas) '
+                  'com cores por vértice, sem textura/UV; rig de 9 ossos',
         'lod': lod,
     }
     size, tris = writer.write(
@@ -909,7 +998,7 @@ def export_glb(name, lod, out_path, refs_path):
     return {
         'tris': tris, 'verts': len(positions), 'drawCalls': 1,
         'variantBandRows': 0, 'bytes': size,
-        'budget': 1200 if lod else 3500,
+        'budget': 1300 if lod else 4200,
         'beforeTris': 10539,
         'beforeChars': 190044,
         'uniqueTris': tris, 'uniquePrimitives': 1,

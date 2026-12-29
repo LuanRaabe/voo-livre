@@ -1,8 +1,8 @@
-// Build 81: pombo procedural estilizado — geometria por código
-// (loft de anéis, penas individuais, cauda em leque), cores por
-// vértice COLOR_0, sem textura/imagem/atlas/UV/sampler, 1 material
-// PBR branco, até 5.000 triângulos, rig de 9 ossos nos mesmos
-// pivôs e o MESMO asset no jogo, bots e debug.
+// Build 81: pombo procedural low-poly fofo — geometria por código
+// (loft facetado, olhos fechados sorrindo, penas em camadas, cauda
+// em leque), cores por vértice COLOR_0, sem textura/imagem/atlas/UV/
+// sampler, 1 material PBR branco, até 5.000 triângulos, rig de 9
+// ossos nos mesmos pivôs e o MESMO asset no jogo, bots e debug.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
@@ -36,7 +36,7 @@ function parseGlb(name: string) {
   return { buf, gltf, acc };
 }
 
-describe('pombo procedural estilizado (build 81)', () => {
+describe('pombo procedural low-poly fofo (build 81)', () => {
   test('GLB sem textura, imagem, atlas, sampler ou UV; 1 material PBR branco', () => {
     for (const name of ['pombo', 'pombo-lod']) {
       const { gltf } = parseGlb(name);
@@ -77,7 +77,7 @@ describe('pombo procedural estilizado (build 81)', () => {
       .toBeLessThan(ASSET_METRICS.pombo.tris / 2);
   });
 
-  test('cores por vértice: muitas cores, olhos escuros, cere clara e pernas vermelhas', () => {
+  test('cores por vértice: muitas cores, olhos fechados escuros, peito rosa/lilás/teal e pernas rosadas', () => {
     const { gltf, acc } = parseGlb('pombo');
     const prim = gltf.meshes[0].primitives[0];
     const colors = acc(prim.attributes.COLOR_0);
@@ -85,21 +85,26 @@ describe('pombo procedural estilizado (build 81)', () => {
     const unique = new Set<string>();
     for (let i = 0; i < colors.length; i += 3)
       unique.add(`${colors[i]},${colors[i + 1]},${colors[i + 2]}`);
-    expect(unique.size).toBeGreaterThan(40);
-    // vermelho das pernas (R dominante), claro do cere e escuro do olho.
-    let red = 0, white = 0, darkEye = 0, neckGreen = 0;
+    expect(unique.size).toBeGreaterThan(80);
+    // rosa/lilás do peito, teal/menta iridescente, claro do cere/barriga,
+    // pernas rosadas (R dominante) e arcos escuros dos olhos na cabeça.
+    let pink = 0, lilac = 0, teal = 0, leggy = 0, white = 0, darkEye = 0;
     for (let i = 0, v = 0; i < colors.length; i += 3, v++) {
       const [r, g, b] = [colors[i] / 255, colors[i + 1] / 255, colors[i + 2] / 255];
-      if (r > 0.35 && r > g * 2 && r > b * 1.8) red++;
+      if (r > 0.3 && b > 0.18 && r > g * 1.25) pink++;
+      if (b > 0.4 && r > 0.2 && b > g * 1.25) lilac++;
+      if (g > 0.3 && b > 0.3 && g > r * 1.4) teal++;
+      if (r > 0.35 && r > g * 2 && r > b * 1.8) leggy++;
       if (r > 0.8 && g > 0.75 && b > 0.65) white++;
-      if (r < 0.03 && g < 0.03 && b < 0.04 &&
+      if (r < 0.08 && g < 0.09 && b < 0.12 &&
           pos[v * 3 + 1] > 0.35 && pos[v * 3 + 2] > 0.45) darkEye++;
-      if (g > 0.25 && g > r * 2 && g > b * 1.1) neckGreen++;
     }
-    expect(red).toBeGreaterThan(20);
+    expect(pink).toBeGreaterThan(30);
+    expect(lilac).toBeGreaterThan(20);
+    expect(teal).toBeGreaterThan(10);
+    expect(leggy).toBeGreaterThan(20);
     expect(white).toBeGreaterThan(10);
     expect(darkEye).toBeGreaterThan(4);
-    expect(neckGreen).toBeGreaterThan(20);
   });
 
   test('rig de 9 ossos nos mesmos pivôs e simetria das asas', () => {
@@ -149,6 +154,7 @@ describe('pombo procedural estilizado (build 81)', () => {
     expect(pipe).toContain('class ColorPieces');
     expect(pipe).toContain("'COLOR_0': self.add_accessor");
     expect(pipe).toContain('def build_wing(');
+    expect(pipe).toContain('def build_closed_eye(');
     expect(pipe).toContain('def build_tail(');
     expect(pipe).toContain('def build_head(');
     expect(pipe).toContain('def build_leg(');

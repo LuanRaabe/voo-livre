@@ -308,27 +308,27 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 5
   },
   "pombo": {
-    "tris": 3322,
-    "verts": 3896,
+    "tris": 3166,
+    "verts": 9498,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 159572,
-    "budget": 3500,
+    "bytes": 354740,
+    "budget": 4200,
     "beforeTris": 10539,
     "beforeChars": 190044,
-    "uniqueTris": 3322,
+    "uniqueTris": 3166,
     "uniquePrimitives": 1
   },
   "pombo-lod": {
-    "tris": 1160,
-    "verts": 1479,
+    "tris": 1050,
+    "verts": 3150,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 62012,
-    "budget": 1200,
+    "bytes": 119864,
+    "budget": 1300,
     "beforeTris": 10539,
     "beforeChars": 190044,
-    "uniqueTris": 1160,
+    "uniqueTris": 1050,
     "uniquePrimitives": 1
   },
   "corvo": {

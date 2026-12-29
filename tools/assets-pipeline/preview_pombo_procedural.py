@@ -1,7 +1,8 @@
-"""Folha de prova do pombo procedural (build 81): pousado de asa
-fechada, frente, voando com batida, planeio, ciscando e dormindo,
-com as rotações de osso do generatedModel.ts replicadas. Lê o GLB
-sem textura, usando COLOR_0 direto (linear -> sRGB pra exibir).
+"""Folha de prova do pombo procedural low-poly fofo (build 81):
+pousado de asa fechada, frente, voando com batida, planeio,
+ciscando e dormindo, com as rotações de osso do generatedModel.ts
+replicadas. Lê o GLB sem textura, usando COLOR_0 direto
+(linear -> sRGB pra exibir).
 Uso: python3 tools/assets-pipeline/preview_pombo_procedural.py
 Saída: /tmp/preview-pombo-procedural.png
 """
@@ -181,7 +182,8 @@ def render(img, draw, box, model, rotations, yaw=-34, pitch=16,
         if ln < 1e-12:
             continue
         n = n / ln
-        k = 0.55 + 0.45 * max(0.0, float(n @ light))
+        k = 0.74 + 0.28 * max(0.0, float(n @ light))
+        k += 0.06 * max(0.0, float(-n[2]))
         base = (srgb[a] + srgb[b] + srgb[c]) / 3 * k
         cc = tuple(int(max(0, min(255, v))) for v in base)
         draw.polygon(pts, fill=cc)
@@ -198,7 +200,7 @@ def main():
         f_small = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 18)
     except Exception:
         f_title = f_small = ImageFont.load_default()
-    draw.text((24, 16), 'Pombo procedural estilizado (build 81) — '
+    draw.text((24, 16), 'Pombo procedural low-poly (build 81) — '
               'cores por vértice, sem textura/UV', fill=INK, font=f_title)
     cells = []
     for r in range(2):

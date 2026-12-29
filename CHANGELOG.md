@@ -12,6 +12,64 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.40.0] - 2026-12-29
+
+**Build 86 — relevo muda de bairro pra bairro, base de árvore
+redonda, pausa só ícones, sem prédio cinza, floresta
+densa, performance (minor).** O Luan aprovou a base de prédio e corrigiu
+a leitura do relevo: "na vida real, ele muda de bairro pra
+bairro, não tem uma montanha em uma praça no meio da cidade.
+As mudanças no meio da cidade foram atenuadas pela
+urbanização. E no campo, onde houver casa existe tbm
+planificação". E a base de árvore deveria ser redonda.
+
+Agora o mesmo motor (`world/relief.ts`, resultado no JSON do
+mapa, ângulos predefinidos mantidos) tem uma etapa de
+**urbanização**: a cidade é dividida em bairros e cada bairro
+urbanizado vira um **patamar plano** na altura que a terra
+pedia ali, quantizada em degraus de ~5,6 m. Dentro do bairro
+a rua é plana; a mudança de altura acontece só na
+**transição reta entre bairros vizinhos, a 10°**. Morro forte
+— bairro alto com transição a **20°** — só na **periferia**
+(fundo da Orla longe da praia, borda do Centro, industrial
+da História). Quando a terra pede mais que um degrau de
+diferença no miolo, a urbanização corta o excesso em vez de
+levantar o bairro de baixo. **Praça não tem montanha**: o
+parque acompanha o bairro, com o miolo no máximo 1,5 m acima
+a 10°. No **campo, casa planifica o lote inteiro**: casa e
+sobrado achatam footprint + quintal no mesmo patamar, sem
+encostar em rua, calçada ou no vizinho. Ilha adjacente e
+montanha não são bairro: Descanso, Farol e a Ilha do Ninho
+(58 m, terraços a 45°/60°) seguem autorais. E a **base da
+árvore (e da palmeira) vira redonda** — canteiro circular de
+terra com o mesmo topo/fundo da fundação; a de prédio,
+aprovada, segue quadrada. Manifestos/chunks das três cidades
+regerados.
+
+Na mesma build, os pedidos dos prints das 15:52. **Pausa só
+com ícones, sem texto**: botão grande de continuar no topo e
+grade 3×2 (som, tela cheia, mapa, resetar, menu, modelos),
+nome só no `aria-label`/`title`; em paisagem o cartão vira
+linha. **Prédios cinza**: a silhueta distante usava paleta
+pastel dessaturada e a névoa começava a 200 m — agora a
+silhueta usa as cores vivas do kit de fachadas, o chão
+distante saturou junto e a névoa começa a 240 m (quem
+dessatura com a distância é a névoa, não a cor base).
+**Floresta sem cara de maquete**: árvore a cada 3 células
+com jitter maior, campo de bosquete (grove denso e clareira,
+não grade uniforme), árvore companheira nos bosquetes
+fechados, copa de 0,72× a 1,38× com altura variando
+independente e mais arbusto no parque — 831 árvores só na
+janela do Parque do Ninho. **Performance medida**: o rebuild
+de colisão a cada chunk do streaming recalculava as ~8,7 mil
+caixas da janela (55,5 ms medidos em floresta = engasgo);
+com cache incremental por chunk cai pra **4,1 ms** com um
+chunk novo (13,5×). O `food.nearest` do radar, que rodava a
+cada frame alocando objeto por comida, virou passada única
+top-k: **0,26 → 0,037 ms** por frame (7×). E a silhueta
+distante não realoca cor nem reenvia o buffer de cores a
+cada liga/desliga de chunk.
+
 ## [1.39.1] - 2026-12-29
 
 **Build 85 — base em toda estrutura e chão sem afundar (patch).**
@@ -909,7 +967,9 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
+[1.39.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.1
 [1.39.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.0
 [1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
 [1.37.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.37.1

@@ -1,9 +1,23 @@
-// Motor de relevo angular (build 84): UM motor pros dois modos,
-// e o resultado faz parte do JSON do mapa (altura por célula no
-// manifest, nível de 0,25 m — terrain.ts/cityTypes.ts), gerado
-// junto com a cidade em world/generator.ts. Nada de
-// pós-processamento de build nem de campo suave: o jogo tem
-// estética de ângulos retos, então o relevo também.
+// Motor de relevo angular (build 84; urbanização na build 86):
+// UM motor pros dois modos, e o resultado faz parte do JSON do
+// mapa (altura por célula no manifest, nível de 0,25 m —
+// terrain.ts/cityTypes.ts), gerado junto com a cidade em
+// world/generator.ts. Nada de pós-processamento de build nem
+// de campo suave: o jogo tem estética de ângulos retos, então
+// o relevo também.
+//
+// Build 86 (prints do Luan): na vida real o relevo muda de
+// BAIRRO pra bairro — não tem montanha numa praça no meio da
+// cidade. A urbanização atenua: dentro da cidade cada bairro
+// vira um patamar plano (planificado) e a mudança de altura
+// acontece na transição reta entre bairros vizinhos, a 10°;
+// morro forte (transição a 20°, patamar alto) só na periferia,
+// fora do miolo urbanizado. Parque/praça acompanha o bairro
+// (miolo no máximo 1,5 m acima, a 10° — praça, não montanha)
+// e no campo, onde há casa, o lote inteiro (casa + quintal)
+// é planificado. As mesas continuam sendo a matéria-prima
+// (onde a terra quer subir); a etapa de urbanização decide
+// quanto disso sobrevive dentro da cidade.
 //
 // A peça básica é a MESA: um patamar retangular plano no topo e
 // rampas retas descendo nos quatro lados num ângulo PREDEFINIDO
@@ -15,26 +29,28 @@
 // rampas criaria ângulo fora da paleta).
 //
 // Onde cada ângulo mora:
-// - 10° rua em morro comum; 20° ladeira forte (carro sobe e
-//   desce inclinado, ver gameplay/cars.ts);
-// - 30° encosta de parque (o miolo do parque sobe a 30° a
-//   partir da borda, sem encostar na rua);
+// - 10° transição entre bairros da cidade (a ladeira mora na
+//   divisa, rua dentro do bairro é plana) e miolo de praça;
+// - 20° transição encostando na periferia (morro forte só fora
+//   do miolo; carro sobe e desce inclinado, gameplay/cars.ts);
+// - 30° terraço alto da Ilha do Farol (campo, sem urbanização);
 // - 45°/60° face de montanha (terraços da Ilha do Ninho);
-// - 90° degrau de terraço: patamar de lote de prédio contra a
-//   rua em ladeira, com muro de arrimo desenhado
-//   (world/chunkBuilder.ts) — rua nunca é 90°.
+// - 90° degrau de terraço: patamar de lote contra a rua, com
+//   muro de arrimo desenhado (world/chunkBuilder.ts) — rua
+//   nunca é 90°.
 //
 // Longe da praia é mais montanhoso: na Orla um teto reto de
 // 10° a partir da avenida beira-mar limita a altura perto da
-// areia; na História o teto sobe a 20° conforme a célula se
-// afasta da costa (distância ao mar do gerador). Teto é outro
-// plano reto cortando as mesas (mínimo de planos), então a
-// quina continua viva e nenhum ângulo novo aparece.
+// areia; na História o teto sobe a 10° conforme a célula se
+// afasta da costa (distância ao mar do gerador; 60° só na
+// caixa da montanha). Teto é outro plano reto cortando os
+// patamares (mínimo de planos), então a quina continua viva
+// e nenhum ângulo novo aparece.
 //
 // Modo Livre: a seed sorteia o tipo e as mesas (retângulos,
 // alturas e ângulos da paleta). História: mesas autorais
-// (HISTORIA_MESAS abaixo) — distritos do interior em morro com
-// rua em ladeira, orla baixa, Parque do Ninho em patamares,
+// (HISTORIA_MESAS abaixo) — distritos em degraus de bairro,
+// orla baixa, Parque do Ninho como praça da cidade,
 // Ilha do Farol em terraços e a Ilha do Ninho como montanha
 // de terraços até ~58 m. Mesmo computeReliefHeights pros dois.
 import { Rng } from '../core/rng';
@@ -75,7 +91,40 @@ export function mesaHeightAt(mesa: Mesa, x: number, z: number): number {
 // Lote de prédio que vira patamar (terraço de 90° contra a
 // rua): o gerador passa os prédios colocados e cada footprint
 // achata na altura do ponto mais alto do lote (build 85).
-export interface ReliefLot { x: number; z: number; w: number; d: number }
+// Build 86: casa/sobrado ganha `yard` — no campo, onde há
+// casa, o lote inteiro é planificado: o quintal (células de
+// grama/especial em volta da footprint) achata junto, sem
+// encostar em rua, calçada nem no lote do vizinho.
+export interface ReliefLot {
+  x: number; z: number; w: number; d: number; yard?: number;
+}
+
+// Urbanização (build 86): a cidade é dividida em bairros
+// (blocos de `blockCells` células) e cada bairro urbanizado
+// vira um patamar plano na altura que a terra pedia ali
+// (mediana das mesas nas células urbanizadas), quantizada em
+// degraus de um nível: um degrau = a subida de uma transição
+// de `transitionCells` células no ângulo da cidade (10°) —
+// então bairro vizinho difere no máximo um degrau e a rampa
+// da divisa é reta a 10° exatos, sem ângulo dinâmico. Bairro
+// de periferia pode ficar dois degraus acima do vizinho
+// (transição a 20°): morro forte só fora do miolo. Quando a
+// terra pede mais que isso, a urbanização corta o excesso
+// (atenua) em vez de levantar o bairro de baixo. Bloco sem
+// urbanização (campo, ilha, mata) não é planificado: mantém
+// o campo das mesas, e só a faixa de transição encostando
+// num bairro acompanha a rampa da divisa.
+export interface UrbanPlanification {
+  blockCells: number;
+  transitionCells: number;
+  angle: ReliefAngle;
+  peripheryAngle: ReliefAngle;
+  isUrban: (cell: string, x: number, z: number) => boolean;
+  isPeriphery?: (blockCx: number, blockCz: number) => boolean;
+  // Portão de bairro: bloco fora da cidade (ilha adjacente,
+  // montanha) nunca é planificado, mesmo tendo calçada.
+  urbanBlockAt?: (blockCx: number, blockCz: number) => boolean;
+}
 
 // Platô autoral redondo (ninho, correio, farol): dentro do
 // raio a altura é a do centro, com borda seca — sem blend.
@@ -88,18 +137,157 @@ export interface ReliefEngineOptions {
   capAt?: (x: number, z: number) => number;
   // Altura fixa por célula (mar, areia, píer); null = campo.
   pinnedAt?: (cell: string, x: number, z: number) => number | null;
+  // Urbanização por bairro (build 86): patamar por bairro,
+  // transição reta na divisa. Sem ela, o campo das mesas vai
+  // direto (campo/montanha não são planificados).
+  urban?: UrbanPlanification;
   // Miolo de parque sobe neste ângulo a partir da borda do
-  // parque (0 = desligado). Rua não participa: a borda do
-  // parque casa com a calçada e o morro nasce pra dentro.
+  // parque (0 = desligado). Build 86: bônus pequeno (praça
+  // levemente elevada sobre o bairro, nunca montanha).
   parkAngle?: ReliefAngle | 0;
   parkBonusCap?: number;
   pins?: ReliefPin[];
 }
 
-// O motor: mesas -> teto -> morro de parque -> células fixas
-// -> patamar de lote -> platôs autorais -> quantização de
-// 0,25 m do manifest. Nenhuma etapa suaviza: cada uma é máximo,
-// mínimo ou corte seco entre planos retos.
+// Etapa de urbanização (build 86): bairro em patamar plano,
+// mudança de altura só na transição reta da divisa. Devolve
+// os alvos por bairro (em degraus) pra teste conferir a
+// regra sem depender do mapa inteiro.
+export function urbanBlockTargets(
+  field: Float32Array, cells: string[], n: number,
+  urban: UrbanPlanification,
+): { targets: (number | null)[]; blocks: number; step: number } {
+  const B = urban.blockCells, T = urban.transitionCells;
+  const blocks = Math.ceil(n / B);
+  const step = T * risePerCell(urban.angle); // um degrau de bairro
+  // Alvo de cada bairro: mediana do campo nas células
+  // urbanizadas, quantizada em degraus. Bloco com pouca
+  // urbanização (campo, ilha, mata) fica sem alvo: não é
+  // planificado.
+  const samples: number[][] = Array.from(
+    { length: blocks * blocks }, () => []);
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    if (!urban.isUrban(cells[z * n + x], x, z)) continue;
+    const b = Math.floor(z / B) * blocks + Math.floor(x / B);
+    samples[b].push(field[z * n + x]);
+  }
+  const targets: (number | null)[] = samples.map((list, i) => {
+    const bx = i % blocks, bz = Math.floor(i / blocks);
+    if (urban.urbanBlockAt &&
+        !urban.urbanBlockAt((bx + 0.5) * B, (bz + 0.5) * B))
+      return null;
+    if (list.length < 60) return null;
+    list.sort((a, b) => a - b);
+    // Miolo lê a mediana (a urbanização atenua); periferia lê
+    // o alto do bairro (morro forte mora lá).
+    const q = urban.isPeriphery?.((bx + 0.5) * B, (bz + 0.5) * B)
+      ? 0.85 : 0.5;
+    const value = list[Math.floor(list.length * q)];
+    return Math.max(0, Math.round(value / step));
+  });
+  // Atenuação: vizinho de cidade difere no máximo um degrau
+  // (transição a 10°); encostando na periferia, dois (20°).
+  // O excesso é cortado do bairro alto — a urbanização
+  // achatou o morro, não levantou o bairro de baixo.
+  const periphery = (bx: number, bz: number) =>
+    urban.isPeriphery?.((bx + 0.5) * B, (bz + 0.5) * B) ?? false;
+  for (let pass = 0; pass < blocks * 2; pass++) {
+    let changed = false;
+    for (let bz = 0; bz < blocks; bz++)
+      for (let bx = 0; bx < blocks; bx++) {
+        const i = bz * blocks + bx;
+        if (targets[i] === null) continue;
+        for (const [dx, dz] of [[1, 0], [0, 1]] as const) {
+          const nx = bx + dx, nz = bz + dz;
+          if (nx >= blocks || nz >= blocks) continue;
+          const j = nz * blocks + nx;
+          if (targets[j] === null) continue;
+          const strong = periphery(bx, bz) || periphery(nx, nz);
+          const maxDiff = strong &&
+            urban.peripheryAngle > urban.angle ? 2 : 1;
+          const diff = targets[i]! - targets[j]!;
+          if (diff > maxDiff) { targets[i] = targets[j]! + maxDiff; changed = true; }
+          else if (diff < -maxDiff) { targets[j] = targets[i]! + maxDiff; changed = true; }
+        }
+      }
+    if (!changed) break;
+  }
+  return { targets, blocks, step };
+}
+
+function applyUrbanPlanification(
+  field: Float32Array, cells: string[], n: number,
+  urban: UrbanPlanification,
+): void {
+  const B = urban.blockCells, T = urban.transitionCells;
+  const { targets, blocks, step } = urbanBlockTargets(field, cells, n, urban);
+  const targetAt = (bx: number, bz: number): number | null => {
+    const cx = Math.max(0, Math.min(blocks - 1, bx));
+    const cz = Math.max(0, Math.min(blocks - 1, bz));
+    return targets[cz * blocks + cx];
+  };
+  // Coordenada de bairro com patamar: dentro do bairro (fora
+  // da faixa de transição) a coordenada trava no centro dele
+  // (altura constante); na faixa, anda em reta até o centro
+  // do vizinho — rampa reta, quina viva nas duas pontas.
+  const halfBand = T / (2 * B);
+  const plateauCoord = (pos: number) => {
+    const s = (pos + 0.5) / B - 0.5; // centros de bairro em inteiros
+    const k = Math.round(s);
+    const d = s - k;
+    const flat = 0.5 - halfBand;
+    if (Math.abs(d) <= flat) return k;
+    // Na faixa de transição (T células centradas na divisa) a
+    // coordenada anda em reta do centro de um bairro ao do
+    // vizinho: na divisa vale meio caminho (k ± 0,5).
+    return k + Math.sign(d) * (Math.abs(d) - flat) / (2 * halfBand);
+  };
+  const axis = (pos: number) => {
+    const s = plateauCoord(pos);
+    const i0 = Math.floor(s);
+    return { i0, f: s - i0 };
+  };
+  for (let z = 0; z < n; z++) {
+    const az = axis(z);
+    const bz = Math.floor(z / B);
+    for (let x = 0; x < n; x++) {
+      const bx = Math.floor(x / B);
+      const own = targetAt(bx, bz);
+      // Campo sem urbanização mantém o campo das mesas; só a
+      // faixa encostando num bairro acompanha a divisa.
+      if (own === null) {
+        let nearUrban = false;
+        for (let dz = -1; dz <= 1 && !nearUrban; dz++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nb = targetAt(bx + dx, bz + dz);
+            if (nb === null) continue;
+            const rx0 = (bx + dx) * B, rz0 = (bz + dz) * B;
+            const ddx = Math.max(rx0 - x, 0, x - (rx0 + B - 1));
+            const ddz = Math.max(rz0 - z, 0, z - (rz0 + B - 1));
+            if (Math.max(ddx, ddz) <= T / 2) nearUrban = true;
+          }
+        if (!nearUrban) continue;
+      }
+      const ax = axis(x);
+      // Bilinear entre alvos de bairro vizinhos; vizinho sem
+      // alvo (campo) vale o alvo do próprio bairro (a rampa
+      // não nasce pra dentro do campo).
+      const pick = (ix: number, iz: number) =>
+        targetAt(ix, iz) ?? own ?? 0;
+      const t00 = pick(ax.i0, az.i0), t10 = pick(ax.i0 + 1, az.i0);
+      const t01 = pick(ax.i0, az.i0 + 1), t11 = pick(ax.i0 + 1, az.i0 + 1);
+      const top = t00 + (t10 - t00) * ax.f;
+      const bottom = t01 + (t11 - t01) * ax.f;
+      field[z * n + x] = (top + (bottom - top) * az.f) * step;
+    }
+  }
+}
+
+// O motor: mesas -> urbanização por bairro -> teto da costa
+// -> miolo de praça -> células fixas -> patamar de lote
+// (casa + quintal) -> platôs autorais -> quantização de
+// 0,25 m do manifest. Nenhuma etapa suaviza: cada uma é
+// patamar, rampa reta, máximo, mínimo ou corte seco.
 export function computeReliefHeights(
   cells: string[], n: number, mesas: Mesa[],
   options: ReliefEngineOptions = {},
@@ -122,19 +310,26 @@ export function computeReliefHeights(
       const h = mesaHeightAt(m, x, z);
       if (h > field[i]) field[i] = h;
     }
+  // Urbanização (build 86) antes do teto: o bairro vira
+  // patamar e o teto da costa continua cortando por cima
+  // (praia baixa mesmo se o bairro de trás é alto).
+  if (options.urban)
+    applyUrbanPlanification(field, cells, n, options.urban);
   if (options.capAt)
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
       const i = z * n + x;
       const cap = options.capAt(x, z);
       if (field[i] > cap) field[i] = cap;
     }
-  // Morro de parque: distância (BFS) de cada célula P até a
+  // Miolo de praça: distância (BFS) de cada célula P até a
   // borda do parque; o miolo sobe em rampa reta do ângulo
-  // dado. Canteiro de avenida (P entre pistas) não é parque:
-  // fica fora, senão nasce lombada no meio da avenida.
+  // dado, com teto pequeno (build 86: praça levemente
+  // elevada sobre o bairro — montanha em praça, nunca mais).
+  // Canteiro de avenida (P entre pistas) não é parque: fica
+  // fora, senão nasce lombada no meio da avenida.
   if (options.parkAngle) {
     const rise = risePerCell(options.parkAngle);
-    const cap = options.parkBonusCap ?? 14;
+    const cap = options.parkBonusCap ?? 1.5;
     const dist = new Int32Array(n * n).fill(-1);
     const queue: number[] = [];
     const isPark = (x: number, z: number) => {
@@ -182,18 +377,32 @@ export function computeReliefHeights(
   // a rua em ladeira é o terraço de 90°: a base do prédio
   // (fundação/muro de arrimo desenhada no chunk) fecha o lado
   // de baixo, e o piso assenta acima do chão em volta.
+  // Build 86: casa/sobrado planifica o lote inteiro — o
+  // quintal (`yard`, células P/E em volta) achata no mesmo
+  // patamar, como no campo de verdade. Rua, calçada e a
+  // footprint do vizinho (C) ficam fora do quintal.
   for (const lot of options.lots ?? []) {
+    const yard = lot.yard ?? 0;
+    const inLot = (x: number, z: number) => {
+      if (x >= lot.x && x < lot.x + lot.w &&
+          z >= lot.z && z < lot.z + lot.d) return true;
+      if (!yard) return false;
+      if (x < lot.x - yard || x >= lot.x + lot.w + yard ||
+          z < lot.z - yard || z >= lot.z + lot.d + yard) return false;
+      const cell = cells[z * n + x];
+      return cell === 'P' || cell === 'E';
+    };
     let peak = -Infinity, count = 0;
-    for (let z = lot.z; z < lot.z + lot.d; z++)
-      for (let x = lot.x; x < lot.x + lot.w; x++) {
-        if (x < 0 || z < 0 || x >= n || z >= n) continue;
+    for (let z = lot.z - yard; z < lot.z + lot.d + yard; z++)
+      for (let x = lot.x - yard; x < lot.x + lot.w + yard; x++) {
+        if (x < 0 || z < 0 || x >= n || z >= n || !inLot(x, z)) continue;
         peak = Math.max(peak, field[z * n + x]); count++;
       }
     if (!count) continue;
     const plateau = Math.ceil(peak / 0.25) * 0.25;
-    for (let z = lot.z; z < lot.z + lot.d; z++)
-      for (let x = lot.x; x < lot.x + lot.w; x++) {
-        if (x < 0 || z < 0 || x >= n || z >= n) continue;
+    for (let z = lot.z - yard; z < lot.z + lot.d + yard; z++)
+      for (let x = lot.x - yard; x < lot.x + lot.w + yard; x++) {
+        if (x < 0 || z < 0 || x >= n || z >= n || !inLot(x, z)) continue;
         if (!pinned[z * n + x]) field[z * n + x] = plateau;
       }
   }
@@ -230,31 +439,36 @@ export interface ReliefType {
   streetAngles: ReliefAngle[];
 }
 
+// Build 86: as mesas são a matéria-prima; quem manda na
+// altura final dentro da cidade é a urbanização por bairro
+// (patamar por bairro, transição a 10°, 20° só na periferia).
+// Mesa do miolo nasce baixa e a 10°; mesa alta a 20° só na
+// periferia (longe da praia e do centro).
 export const RELIEF_TYPES: Record<ReliefTypeId, ReliefType> = {
   'plano-costeiro': {
     id: 'plano-costeiro', label: 'Plano costeiro',
-    description: 'Cidade baixa de patamares rasos a 10°, subindo devagar pra dentro; o relevo mora na praia.',
+    description: 'Cidade baixa de bairros em patamar raso, subindo um degrau de cada vez pra dentro; o relevo mora na praia.',
     maxHeight: 8, streetAngles: [10],
   },
   'colinas-suaves': {
     id: 'colinas-suaves', label: 'Colinas',
-    description: 'Mesas de bairro a 10° e 20°: rua sobe reta pro patamar, atravessa o topo e desce do outro lado.',
-    maxHeight: 36, streetAngles: [10, 20],
+    description: 'Cada bairro num patamar plano; a rua sobe reta a 10° na divisa entre bairros e a 20° só na periferia, onde o morro é forte.',
+    maxHeight: 24, streetAngles: [10, 20],
   },
   'morro-parque': {
     id: 'morro-parque', label: 'Morro no parque',
-    description: 'O bairro sobe em rampa reta de 20° pro parque no patamar, e o miolo do parque ainda sobe a 30°.',
-    maxHeight: 34, streetAngles: [20, 10],
+    description: 'O bairro do parque fica um degrau acima dos vizinhos e a praça acompanha o bairro, levemente elevada — sem montanha no meio da cidade.',
+    maxHeight: 24, streetAngles: [10, 20],
   },
   'encosta': {
     id: 'encosta', label: 'Encosta',
-    description: 'Metade da cidade num patamar alto, metade embaixo: uma ladeira reta de 20° atravessando os bairros.',
-    maxHeight: 38, streetAngles: [20, 10],
+    description: 'Metade da cidade em bairros altos, metade embaixo: a subida acontece degrau a degrau nas divisas entre bairros.',
+    maxHeight: 20, streetAngles: [10],
   },
   'vale': {
     id: 'vale', label: 'Vale fundo',
-    description: 'Um vale plano corta a cidade e os bairros sobem em rampas retas dos dois lados dele.',
-    maxHeight: 34, streetAngles: [20, 10],
+    description: 'Um vale plano corta a cidade e os bairros sobem em degraus dos dois lados dele.',
+    maxHeight: 18, streetAngles: [10],
   },
 };
 
@@ -366,22 +580,24 @@ export function buildFreeMesas(
   const dir = ((Math.round(plan.angle / (Math.PI / 2)) % 4) + 4) % 4;
   switch (plan.type.id) {
     case 'plano-costeiro':
-      scatter(3, 4, 8, [10]);
+      scatter(3, 3, 6, [10]);
       break;
     case 'colinas-suaves':
-      scatter(6, 18, 36, [10, 20, 10, 20, 10, 20]);
+      // Miolo atenuado (build 86): mesa baixa a 10°; o morro
+      // forte mora na mesa de periferia, abaixo.
+      scatter(6, 8, 16, [10]);
       break;
     case 'morro-parque': {
       const park = largestPark(cells, n);
       if (park)
         mesa(park.cx, park.cz,
-          (park.x1 - park.x0) + 36, (park.z1 - park.z0) + 36, 34, 20);
-      scatter(3, 16, 28, [10, 20, 10]);
+          (park.x1 - park.x0) + 36, (park.z1 - park.z0) + 36, 13, 10);
+      scatter(3, 8, 14, [10]);
       break;
     }
     case 'encosta': {
-      // Patamar alto cobrindo metade da cidade; a rampa de 20°
-      // desce pelo meio e a outra metade fica no plano baixo.
+      // Metade da cidade em bairros altos, metade embaixo; a
+      // urbanização transforma a mesa em degraus de bairro.
       // Na Orla o alto é sempre pra dentro (longe da praia).
       const high = patternId === 'orla' ? 0 : dir;
       const half = n / 2;
@@ -392,47 +608,71 @@ export function buildFreeMesas(
         [0, 0, half, n],       // alto a oeste
       ];
       const [x0, z0, x1, z1] = rects[high];
-      mesas.push({ x0, z0, x1, z1, height: 34, angle: 20 });
-      scatter(2, 36, 38, [10, 10]);
+      mesas.push({ x0, z0, x1, z1, height: 16, angle: 10 });
+      scatter(2, 16, 18, [10, 10]);
       break;
     }
     case 'vale': {
-      // Dois patamares altos com o vale plano no meio; o eixo
+      // Dois lados altos com o vale plano no meio; o eixo
       // (vertical/horizontal) e o deslocamento vêm da seed.
       const vertical = dir % 2 === 0;
       const mid = n / 2 + Math.round(plan.offset / 2);
       const gap = 38; // meia-largura do fundo do vale (células)
       if (vertical) {
-        mesas.push({ x0: 0, z0: 0, x1: mid - gap, z1: n, height: 32, angle: 20 });
-        mesas.push({ x0: mid + gap, z0: 0, x1: n, z1: n, height: 28, angle: 10 });
+        mesas.push({ x0: 0, z0: 0, x1: mid - gap, z1: n, height: 15, angle: 10 });
+        mesas.push({ x0: mid + gap, z0: 0, x1: n, z1: n, height: 12, angle: 10 });
       } else {
-        mesas.push({ x0: 0, z0: 0, x1: n, z1: mid - gap, height: 32, angle: 20 });
-        mesas.push({ x0: 0, z0: mid + gap, x1: n, z1: n, height: 28, angle: 10 });
+        mesas.push({ x0: 0, z0: 0, x1: n, z1: mid - gap, height: 15, angle: 10 });
+        mesas.push({ x0: 0, z0: mid + gap, x1: n, z1: n, height: 12, angle: 10 });
       }
-      scatter(2, 30, 34, [10, 20]);
+      scatter(2, 12, 15, [10, 10]);
       break;
     }
   }
-  // Orla: uma mesa alta garantida bem pra dentro, longe da
-  // praia — o fundo da cidade é o trecho montanhoso, com rua
-  // em ladeira de 20° subindo pro patamar.
-  if (patternId === 'orla' &&
-      (plan.type.id === 'colinas-suaves' || plan.type.id === 'morro-parque'))
-    mesa(rng.range(80, n - 80), rng.range(290, 330), 60, 46, 36, 20);
+  // Periferia (build 86): uma mesa alta a 20° bem fora do
+  // miolo — na Orla, fundo da cidade longe da praia; no
+  // Centro, encostada numa borda. É o trecho de morro forte,
+  // com transição de bairro a 20° e carro subindo inclinado.
+  if (plan.type.id === 'colinas-suaves' ||
+      plan.type.id === 'morro-parque') {
+    if (patternId === 'orla')
+      mesa(rng.range(80, n - 80), rng.range(305, 330), 84, 64, 34, 20);
+    else {
+      const edge = dir; // 0 sul, 1 leste, 2 norte, 3 oeste
+      const along = rng.range(90, n - 90);
+      const cx = edge === 1 ? n - 42 : edge === 3 ? 42 : along;
+      const cz = edge === 0 ? n - 42 : edge === 2 ? 42 : along;
+      mesa(cx, cz, 84, 64, 34, 20);
+    }
+  }
   return mesas;
 }
 
 // Altura por célula do Modo Livre, pelo motor único: mesas da
-// seed + teto reto da costa/borda + morro de parque a 30° +
-// costa/píer fixos + patamar de lote.
+// seed + urbanização por bairro (build 86: patamar por bairro
+// de 48 células, transição a 10°, 20° só na periferia) + teto
+// reto da costa/borda + praça levemente elevada + costa/píer
+// fixos + patamar de lote.
 export function computeFreeHeights(
   cells: string[], n: number, patternId: string, plan: ReliefPlan,
   lots: ReliefLot[] = [],
 ): { heights: Uint8Array; maxHeight: number } {
   return computeReliefHeights(cells, n, buildFreeMesas(cells, n, patternId, plan), {
     lots,
-    parkAngle: 30,
-    parkBonusCap: 14,
+    urban: {
+      blockCells: 48,
+      transitionCells: 8,
+      angle: 10,
+      peripheryAngle: 20,
+      isUrban: cell => 'CVXSE'.includes(cell),
+      // Periferia: anel de fora da cidade; na Orla, o fundo
+      // (longe da praia) também é periferia.
+      isPeriphery: (cx, cz) =>
+        Math.hypot(cx - n / 2, cz - n / 2) > n * 0.36 ||
+        (patternId === 'orla' && cz > n * 0.70),
+    },
+    parkAngle: 10,
+    parkBonusCap: 1.5,
     capAt: (x, z) => {
       // Borda do mapa desce em rampa reta de 20° (sem penhasco
       // no limite do mundo, onde o chão de fora é plano).
@@ -468,20 +708,22 @@ export function computeFreeHeights(
 // Descanso baixa, Farol em terraços e o Ninho final como
 // montanha de terraços (patamar largo, riser a 45°/60°).
 export const HISTORIA_MESAS: Mesa[] = [
-  // Residencial noroeste: patamar de bairro a 20 m, rampa de
-  // 10° — a casa da Dona Cida (750,1091) fica no plano ao sul.
-  { x0: 250, z0: 620, x1: 760, z1: 980, height: 20, angle: 10 },
-  // Comercial centro-leste: patamar a 18 m, rampa de 10°.
-  { x0: 1050, z0: 980, x1: 1420, z1: 1320, height: 18, angle: 10 },
-  // Industrial nordeste: patamar a 28 m com ladeira forte de
-  // 20° — galpões do gato no topo, carro subindo pra entregar.
-  { x0: 1180, z0: 360, x1: 1520, z1: 720, height: 28, angle: 20 },
-  // Orla sul: patamar raso a 6 m (perto da praia é baixo).
-  { x0: 1050, z0: 1720, x1: 1500, z1: 1950, height: 6, angle: 10 },
-  // Parque do Ninho: dois patamares aninhados (8 m a 10°,
-  // 16 m a 20° no miolo sul); ninho/correio no norte plano.
-  { x0: 180, z0: 1480, x1: 920, z1: 2050, height: 8, angle: 10 },
-  { x0: 300, z0: 1560, x1: 820, z1: 1960, height: 16, angle: 20 },
+  // Build 86: mesa de distrito é matéria-prima atenuada pela
+  // urbanização por bairro (patamar por bairro, transição a
+  // 10°; industrial é periferia e mantém transição a 20°).
+  // Residencial noroeste: mesa a 12 m — bairros em degraus de
+  // ~5,6 m; a casa da Dona Cida (750,1091) fica no plano ao sul.
+  { x0: 250, z0: 620, x1: 760, z1: 980, height: 12, angle: 10 },
+  // Comercial centro-leste: mesa a 10 m.
+  { x0: 1050, z0: 980, x1: 1420, z1: 1320, height: 10, angle: 10 },
+  // Industrial nordeste (periferia): mesa a 20 m — galpões do
+  // gato no bairro alto, transição a 20° pra entregar.
+  { x0: 1180, z0: 360, x1: 1520, z1: 720, height: 20, angle: 20 },
+  // Orla sul: mesa rasa a 5 m (perto da praia é baixo).
+  { x0: 1050, z0: 1720, x1: 1500, z1: 1950, height: 5, angle: 10 },
+  // Parque do Ninho: mesa única e baixa (7 m a 10°) — praça
+  // da cidade, sem montanha; ninho/correio no norte plano.
+  { x0: 180, z0: 1480, x1: 920, z1: 2050, height: 7, angle: 10 },
   // Ilha do Descanso: morro baixo de descanso, 12 m a 20°.
   { x0: 1930, z0: 880, x1: 2090, z1: 1020, height: 6, angle: 10 },
   { x0: 1970, z0: 910, x1: 2050, z1: 990, height: 12, angle: 20 },

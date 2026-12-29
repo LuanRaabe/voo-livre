@@ -21,23 +21,30 @@ import { seatFloor, BUILDING_BASE_MARGIN, BUILDING_BASE_LIP } from './props';
 // dessaturada — grama esverdeada, areia, asfalto — e a névoa
 // continua fechando a distância.
 export const FAR_GROUND_COLORS: Record<string, string> = {
-  C: '#a3967f', V: '#6d7278', S: '#b8ab94', X: '#767c83',
-  P: '#7fa07c', A: '#d6c096', I: '#a67c58', M: '#6f97a8', E: '#c79d73',
+  // Build 86: cor do solo com saturação de verdade (a versão
+  // dessaturada lia placa cinza a 200-400 m; a névoa dessatura).
+  C: '#b3a284', V: '#565d63', S: '#cbbc9e', X: '#5f666d',
+  P: '#5da75f', A: '#eed9a4', I: '#9c6b47', M: '#3596bd', E: '#dfae7c',
 };
 
-// Cor da caixa distante por tipo de construção (build 81): a
-// massa além do raio 3D ganha a cor aproximada do prédio real
-// (variante pela palette), dessaturada pra névoa — perto do 3D
-// não lê mais como bloco cinza sem janela nem cor.
+// Cor da caixa distante por tipo de construção (build 81;
+// saturação na 86): a massa além do raio 3D ganha a cor REAL
+// da fachada (mesma paleta do kit GLB e das construções,
+// variante pela palette). A versão dessaturada da build 81
+// ainda lia cinza no aparelho (print do Luan): pastel +
+// MeshBasic + ACES + névoa apagava o matiz a 200-400 m, que é
+// onde a silhueta aparece. Quem dessatura com a distância é
+// a névoa, não a cor base.
 const FAR_BOX_PALETTES: Record<string, string[]> = {
-  casa: ['#dfb48c', '#a9c2a4', '#d9c08a', '#9fb8cc', '#d3a08e', '#c9b8d9'],
-  sobrado: ['#d29a72', '#93b096', '#cdb279', '#8fa9c4', '#c48d7d', '#b7a3cc'],
-  loja: ['#e3c878', '#9fc6c0', '#d99a7c', '#a9b8d9', '#d9b3a7', '#b5c99a'],
-  mercado: ['#d9a05f', '#8fb8a8', '#c98a6b', '#93a8c4', '#cbbaa6', '#a8b89a'],
-  galpao: ['#9aa7b1', '#a8a29a', '#93a3ad', '#b0a89c', '#8d9aa8', '#a39a8d'],
-  fabrica: ['#b98a72', '#a89a8d', '#c09a7d', '#9a8d84', '#b3907a', '#a39890'],
+  casa: ['#f6e3c0', '#dff0e8', '#fdeec9', '#e8f0fa', '#fbe3e8', '#eaf3d8'],
+  sobrado: ['#5b9bd5', '#f2c14e', '#f0a6b8', '#7fc9b4', '#f6e3c0', '#b8a6dd'],
+  loja: ['#f2c14e', '#f6e3c0', '#dff0e8', '#fbe3e8', '#eaf3d8', '#fdeec9'],
+  mercado: ['#e8a33d', '#3f8f83', '#d95f4b', '#2a7ab8', '#f2c14e', '#4e9e57'],
+  galpao: ['#7fa8b8', '#c48a4e', '#5b9bd5', '#e87434', '#128291', '#d9a441'],
+  fabrica: ['#c96f4a', '#a86a4e', '#d98a5f', '#8a5a3b', '#c4532e', '#b87a52'],
 };
-const FAR_PREDIO_PALETTE = ['#cbbaa6', '#b3c0cc', '#c9bfa8', '#aebfae', '#d0b8a8', '#b8b3cc'];
+// Mesmas fachadas do kit de prédio (tools/assets-pipeline/props.py).
+const FAR_PREDIO_PALETTE = ['#eda06f', '#7fc9b4', '#e8c355', '#84aede', '#e97f92', '#ab8fdd'];
 export function farBoxColor(type: string, palette: number): string {
   const pal = FAR_BOX_PALETTES[type] || FAR_PREDIO_PALETTE;
   return pal[Math.abs(palette | 0) % pal.length];
@@ -96,6 +103,7 @@ export function farBoxes(chunk: ChunkData, manifest?: CityManifest): FarBox[] {
 }
 
 export class FarCity {
+  private static scratchColor: any = null;
   private group: any = null;
   private mesh: any = null;
   private boxes = new Map<string, FarBox[]>();
@@ -262,11 +270,11 @@ export class FarCity {
   // Upload parcial: só o trecho de matrizes do chunk que mudou
   // (16 floats por caixa), em vez do buffer inteiro (~100 KB) a cada
   // fronteira de chunk cruzada.
-  private markRange(start: number, length: number): void {
+  private markRange(start: number, length: number, withColor = true): void {
     const attr = this.mesh.instanceMatrix;
     if (attr.addUpdateRange) attr.addUpdateRange(start * 16, length * 16);
     attr.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    if (withColor && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
   // O 3D do chunk entrou na cena (true) ou saiu do raio (false):
@@ -276,13 +284,17 @@ export class FarCity {
     if (built === this.built.has(key)) return;
     if (built) this.built.add(key); else this.built.delete(key);
     if (!this.mesh || !this.range.has(key)) return;
-    this.writeChunk(this.mesh, key, built, new THREE.Object3D());
-    this.markRange(this.range.get(key)!, this.boxes.get(key)!.length);
+    // Build 86 (performance): liga/desliga só reescreve matriz —
+    // a cor da caixa não muda e não precisa realocar Color nem
+    // reenviar o buffer de cores a cada fronteira de chunk.
+    this.writeChunk(this.mesh, key, built, new THREE.Object3D(), false);
+    this.markRange(this.range.get(key)!, this.boxes.get(key)!.length, false);
   }
 
-  private writeChunk(mesh: any, key: string, built: boolean, d: any): void {
+  private writeChunk(mesh: any, key: string, built: boolean, d: any, withColor = true): void {
     const list = this.boxes.get(key); const start = this.range.get(key);
     if (!list || start === undefined) return;
+    if (withColor && !FarCity.scratchColor) FarCity.scratchColor = new THREE.Color();
     let i = start;
     for (const b of list) {
       if (built) {
@@ -293,7 +305,15 @@ export class FarCity {
       d.rotation.set(0, 0, 0);
       d.updateMatrix();
       mesh.setMatrixAt(i, d.matrix);
-      mesh.setColorAt(i, new THREE.Color(b.color));
+      if (withColor) {
+        const c = FarCity.scratchColor;
+        if (c.set) c.set(b.color);
+        else {
+          const n = parseInt(b.color.slice(1), 16);
+          c.r = ((n >> 16) & 255) / 255; c.g = ((n >> 8) & 255) / 255; c.b = (n & 255) / 255;
+        }
+        mesh.setColorAt(i, c);
+      }
       i++;
     }
   }

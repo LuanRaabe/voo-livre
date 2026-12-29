@@ -40,14 +40,14 @@ function groundRange(manifest: any, minX: number, maxX: number,
 
 describe('base em toda estrutura (build 85)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(85);
-    expect(VERSION).toBe('1.39.1');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.1');
+    expect(BUILD_NUMBER).toBe(86);
+    expect(VERSION).toBe('1.40.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.1] - 2026-12-29');
     expect(changelog).toContain('Build 85 — base em toda estrutura');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
     expect(validateCity(orla.manifest, orla.chunks)).toEqual([]);
     expect(validateCity(centro.manifest, centro.chunks)).toEqual([]);
   });

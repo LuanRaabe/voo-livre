@@ -109,13 +109,13 @@ describe('pombo construído por peças (build 72)', () => {
 
   test('versão build 72 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.39.1'");
-    expect(version).toContain('BUILD_NUMBER = 85');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.1');
+    expect(version).toContain("VERSION = '1.40.0'");
+    expect(version).toContain('BUILD_NUMBER = 86');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.4] - 2026-12-28');
     expect(changelog).toContain('Build 74');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
   });
 });

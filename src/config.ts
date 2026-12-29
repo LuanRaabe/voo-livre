@@ -14,8 +14,11 @@ export const CONFIG = {
   buildBudgetMs: 4,      // orçamento de montagem de chunk por frame
   maxPixelRatio: 1.5,
   fixedStep: 1 / 60,
-  fogNear: 200,
-  fogFar: 740, // névoa fecha antes da borda do mundo livre (768 m do centro): sem chão vazio visível
+  // Build 86: névoa começa mais longe (240) pra cor da fachada/
+  // silhueta sobreviver na faixa onde ela aparece (300-500 m);
+  // fecha antes da borda do mundo livre (768 m do centro).
+  fogNear: 240,
+  fogFar: 760,
   npcRadius: 190,
   foodRadarRange: 420,
   prefetchConcurrency: 8, // pré-leitura em paralelo; o fundo do mapa só lê em idle

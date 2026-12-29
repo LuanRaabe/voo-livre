@@ -617,9 +617,8 @@ function pauseGame() {
   if (state.state !== 'flying') return;
   state.set('paused');
   saveCurrentBest(); // pausou: recorde já vai pro save
-  $('pause-stats').textContent = isStory()
-    ? `${MODE_INFO.historia.name} · ${species.name} · ${currentManifest?.name} · ${storyProgress.delivered.length} carta entregue · ${score} pts · ${BUILD_LABEL}`
-    : `${currentSel ? MODE_INFO[currentSel.mode].name + ' · ' : ''}${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
+  // Build 86: pausa só com ícones, sem texto (o resumo do voo
+  // mora na tela inicial ao sair; a etiqueta de build, no menu).
   syncMuteButton();
   pauseEl.style.display = 'flex';
 }
@@ -628,7 +627,8 @@ $('btn-resume').addEventListener('click', resumeGame);
 // Build 67: mudo mora na pausa (saiu do HUD), nos dois modos.
 function syncMuteButton() {
   const b = $('btn-mute-pause');
-  b.textContent = sound.muted ? 'Som: desligado' : 'Som: ligado';
+  // Ícone troca pelo aria-pressed (CSS); nome só no aria-label.
+  b.setAttribute('aria-label', sound.muted ? 'Som: desligado' : 'Som: ligado');
   b.setAttribute('aria-pressed', String(sound.muted));
 }
 $('btn-mute-pause').addEventListener('click', () => {

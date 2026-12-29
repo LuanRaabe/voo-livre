@@ -111,7 +111,16 @@
 // distritos da História em morro e a Ilha do Ninho como
 // montanha de terraços até ~58 m. O relevo faz parte do JSON
 // do mapa (heights no manifest), gerado com a cidade.
-export const VERSION = '1.39.1';
-export const BUILD_NUMBER = 85;
+// A build 85 (v1.39.1, patch) põe base em toda estrutura e
+// faz a colisão ler a superfície exata da malha do chão.
+// A build 86 (v1.40.0, minor) corrige a leitura do relevo:
+// ele muda de bairro pra bairro — urbanização atenua (bairro
+// em patamar plano, transição reta a 10° na divisa, morro
+// forte a 20° só na periferia), praça sem montanha (miolo no
+// máximo 1,5 m acima do bairro), casa no campo planifica o
+// lote inteiro (quintal junto) e a base da árvore/palmeira
+// vira redonda (a de prédio, aprovada, segue quadrada).
+export const VERSION = '1.40.0';
+export const BUILD_NUMBER = 86;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -18,14 +18,14 @@ const centro = generateCity('centro', 'centro-01');
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(85);
-    expect(VERSION).toBe('1.39.1');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.1');
+    expect(BUILD_NUMBER).toBe(86);
+    expect(VERSION).toBe('1.40.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.38.0] - 2026-12-29');
     expect(changelog).toContain('Build 82 — relevo no Modo Livre');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
     expect(src('docs/RELEVO-LIVRE.md')).toContain('Morro no parque');
   });
 
@@ -79,12 +79,14 @@ describe('relevo no Modo Livre (build 82)', () => {
         if (cells[i] === 'V') roadHigh = Math.max(roadHigh, h);
         if (cells[i] === 'C') lotHigh = Math.max(lotHigh, h);
         // Declive da paleta angular (build 84): rua até 20°
-        // (7 níveis), terra até 60° (30 níveis, terraço/montanha).
+        // (7 níveis), terra até 60° (30 níveis); degrau de lote
+        // (C) é o terraço de 90° com muro de arrimo (build 85).
         const x = i % 384, z = Math.floor(i / 384);
         for (const j of [x + 1 < 384 ? i + 1 : -1, z + 1 < 384 ? i + 384 : -1]) {
           if (j < 0 || 'MAI'.includes(cells[i]) || 'MAI'.includes(cells[j]))
             continue;
-          const cap = 'VX'.includes(cells[i]) && 'VX'.includes(cells[j]) ? 7 : 30;
+          const cap = 'VX'.includes(cells[i]) && 'VX'.includes(cells[j]) ? 7
+            : cells[i] === 'C' || cells[j] === 'C' ? 80 : 30;
           expect(Math.abs(heights![i] - heights![j]))
             .toBeLessThanOrEqual(cap);
         }

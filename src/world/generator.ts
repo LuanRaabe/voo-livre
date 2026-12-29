@@ -776,14 +776,33 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         const along = verticalMedian ? cz : cx;
         if (along % 4 === 0 && !nearX) prop('palmeira', gx, gz);
       } else {
-        // Árvore do parque longe da calçada: a árvore de rua já ocupa
-        // a gola da calçada vizinha e as copas se sobreporiam. Na
-        // ilha o verde é enorme (Parque do Ninho + ilhas), então a
-        // grade espaça pra não explodir prop/chunk.
-        const treeStep = patternId === 'historia' ? 4 : 3;
+        // Floresta (build 86): grade regular de 16 m com jitter
+        // mínimo lia maquete (fileiras de árvore espaçada, print
+        // do Luan). Agora a candidata nasce a cada 3 células com
+        // jitter de quase meia célula, e um campo de bosques
+        // (fbm determinístico) decide onde adensa e onde abre
+        // clareira: trecho denso ganha árvore companheira
+        // deslocada, clareira fica rala. Árvore longe da calçada
+        // (a de rua já ocupa a gola vizinha).
+        const treeStep = 3;
         if (cx % treeStep === 0 && cz % treeStep === 0 &&
-            n !== 'S' && s !== 'S' && w !== 'S' && e !== 'S')
-          prop('arvore', gx + rng.range(-0.2, 0.2), gz + rng.range(-0.2, 0.2));
+            n !== 'S' && s !== 'S' && w !== 'S' && e !== 'S') {
+          const grove = fbm(cx / 55, cz / 55, 91);
+          const keep = patternId === 'historia'
+            ? 0.30 + 0.70 * grove
+            : 0.65 + 0.35 * grove;
+          if (hash2(cx, cz, 92) < keep) {
+            prop('arvore',
+              gx + (hash2(cx, cz, 93) - 0.5) * 0.9,
+              gz + (hash2(cx, cz, 94) - 0.5) * 0.9);
+            // Companheira no bosque denso, fora da grade.
+            if (grove > 0.62 && hash2(cx, cz, 95) < 0.55 &&
+                charAt(cx + 1, cz + 1) === 'P')
+              prop('arvore',
+                gx + 1.1 + (hash2(cx, cz, 96) - 0.5) * 0.7,
+                gz + 1.1 + (hash2(cx, cz, 97) - 0.5) * 0.7);
+          }
+        }
         // Banco só em célula livre de árvore (nem colado numa): a copa
         // da árvore ocupa quase uma célula inteira.
         let nearTree = false;
@@ -893,18 +912,24 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     b.seed = q;
   }
 
-  // Relevo (build 84): UM motor angular pros dois modos
-  // (world/relief.ts) e o resultado entra no JSON do mapa
-  // (heights no manifest) junto com o grid — não é
-  // pós-processamento. Livre sorteia as mesas pela seed;
-  // História usa as mesas autorais. Calculado antes dos
-  // chunks pra comida e poleiro nascerem já na altura.
+  // Relevo (build 84; urbanização por bairro na 86): UM motor
+  // angular pros dois modos (world/relief.ts) e o resultado
+  // entra no JSON do mapa (heights no manifest) junto com o
+  // grid — não é pós-processamento. Livre sorteia as mesas
+  // pela seed; História usa as mesas autorais. Calculado
+  // antes dos chunks pra comida e poleiro nascerem na altura.
   const reliefPlan = patternId === 'historia'
     ? null : planRelief(patternId, seed);
+  // Build 86: casa/sobrado planifica o lote inteiro (quintal
+  // junto); prédio/construção grande, só a footprint.
+  const reliefLots: ReliefLot[] = buildings.map(b => ({
+    x: b.x, z: b.z, w: b.w, d: b.d,
+    yard: b.type === 'casa' || b.type === 'sobrado' ? 2 : 0,
+  }));
   const freeRelief = reliefPlan
-    ? computeFreeHeights(cells, N, patternId, reliefPlan, buildings) : null;
+    ? computeFreeHeights(cells, N, patternId, reliefPlan, reliefLots) : null;
   const heights = patternId === 'historia' && islandDist
-    ? computeHistoriaHeights(cells, islandDist, N, buildings)
+    ? computeHistoriaHeights(cells, islandDist, N, reliefLots)
     : freeRelief?.heights;
   const terrainYAtCell = (gx: number, gz: number) => heights
     ? levelToHeight(heights[
@@ -1076,12 +1101,13 @@ export function historiaDistrictAt(x: number, z: number): HistoriaDistrict {
 }
 
 
-// ---------- relevo da História (build 84) ----------
+// ---------- relevo da História (build 84; bairro na 86) ----------
 // Mesmas mesas/patamares do Modo Livre, só que autorais
-// (HISTORIA_MESAS em world/relief.ts): distrito do interior em
-// morro com rua em ladeira de 10°/20°, orla baixa, Parque do
-// Ninho em patamares, Ilha do Farol em terraços e a Ilha do
-// Ninho como montanha de terraços a 45°/60° até ~58 m. O teto
+// (HISTORIA_MESAS em world/relief.ts): distrito urbanizado em
+// patamar por bairro (transição a 10°, industrial/periferia
+// a 20°), orla baixa, Parque do Ninho como praça da cidade,
+// Ilha do Farol em terraços e a Ilha do Ninho como montanha
+// de terraços a 45°/60° até ~58 m. O teto
 // da costa é um plano reto: a altura permitida sobe a 20°
 // conforme a célula se afasta do mar (60° na ilha montanhosa),
 // então perto da praia é baixo e longe é montanhoso, sem
@@ -1094,13 +1120,35 @@ export function computeHistoriaHeights(
   return computeReliefHeights(cells, N, HISTORIA_MESAS, {
     lots,
     pins: HISTORIA_PINS,
+    // Build 86: mesmo motor, mesma urbanização — bairro de
+    // 96 células em patamar, transição a 10° entre bairros e
+    // a 20° encostando na periferia (industrial nordeste e
+    // anel de fora da cidade). Ilha/montanha/parque sem
+    // urbanização não são planificados.
+    urban: {
+      blockCells: 96,
+      transitionCells: 8,
+      angle: 10,
+      peripheryAngle: 20,
+      isUrban: cell => 'CVXSE'.includes(cell),
+      isPeriphery: (cx, cz) =>
+        (cx > 1100 && cz < 850) ||
+        Math.hypot(cx - 1152, cz - 1152) > 950,
+      // Ilha adjacente não é bairro: Descanso, Farol e a
+      // montanha do Ninho mantêm os terraços autorais.
+      urbanBlockAt: (cx, cz) =>
+        cx < 1700 && !(cx > 1400 && cz > 1900),
+    },
     capAt: (x, z) => {
       const dist = islandDist[z * N + x];
       const box = HISTORIA_MOUNTAIN_BOX;
       const mountain = x >= box.x0 && x < box.x1 &&
         z >= box.z0 && z < box.z1;
+      // Build 86: teto da costa a 10° (perto da praia é baixo
+      // e suave; 20° só na transição de periferia). Montanha
+      // segue podendo nascer perto da praia, a 60°.
       return Math.max(0, dist - 6) *
-        risePerCell(mountain ? 60 : 20);
+        risePerCell(mountain ? 60 : 10);
     },
     pinnedAt: (cell, x, z) => {
       if (cell === 'I') return 0; // píer: deck em altura absoluta

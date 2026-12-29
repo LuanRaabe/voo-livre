@@ -355,15 +355,32 @@ export class ChunkBuilder {
       box.translate(cx, (floorY + bottomY) / 2, cz);
       baseGeos[material].push(box);
     };
+    // Base REDONDA (build 86): canteiro circular da árvore/
+    // palmeira — cilindro de terra com o mesmo topo/fundo da
+    // caixa que a colisão usa (pegada quadrada conservadora).
+    const addBaseRound = (
+      cx: number, cz: number, radius: number,
+      floorY: number, bottomY: number, material: BaseMaterial,
+    ) => {
+      const cyl = new THREE.CylinderGeometry(
+        radius, radius, floorY - bottomY, 14);
+      cyl.translate(cx, (floorY + bottomY) / 2, cz);
+      baseGeos[material].push(cyl);
+    };
     // Assenta uma pegada (coords locais do chunk) e registra a
     // base dela; devolve o Y do piso pra instância.
     const seatStructure = (
       cx: number, cz: number, hw: number, hd: number,
       lip: number, material: BaseMaterial,
+      shape: 'box' | 'round' = 'box',
     ): number => {
       const seat = seatFloor(manifest, ox + cx, oz + cz, hw, hd, lip);
-      if (seat.hasBase)
-        addBaseBox(cx, cz, hw, hd, seat.floorY, seat.bottomY, material);
+      if (seat.hasBase) {
+        if (shape === 'round')
+          addBaseRound(cx, cz, hw, seat.floorY, seat.bottomY, material);
+        else
+          addBaseBox(cx, cz, hw, hd, seat.floorY, seat.bottomY, material);
+      }
       return seat.floorY;
     };
     const seatProp = (
@@ -372,7 +389,7 @@ export class ChunkBuilder {
       const ext = propBaseHalfExtents(kind, swapped);
       if (!ext) return groundY(cx, cz);
       return seatStructure(cx, cz, ext.hw, ext.hd,
-        PROP_BASE_LIP, ext.material);
+        PROP_BASE_LIP, ext.material, ext.shape);
     };
     const flushBases = () => {
       const colors: Record<BaseMaterial, number> = {
@@ -600,11 +617,15 @@ export class ChunkBuilder {
         hash2(data.chunk[0] * CH + Math.floor(p.x),
               data.chunk[1] * CH + Math.floor(p.z), 51) < 0.4)
         .map(p => {
-          const s2 = 2.0 + (p.seed % 10) / 7;
-          const k = 0.62 + 0.11 * s2;
+          // Porte variado (build 86): copa de 0,72× a 1,38× e
+          // altura desacoplada da largura — floresta de verdade
+          // não tem árvore clonada. Colisão do tronco segue a
+          // pegada da base; copa não colide (build 49).
+          const k = 0.72 + ((p.seed * 37) % 100) / 100 * 0.66;
+          const ky = k * (0.85 + ((p.seed * 53) % 100) / 100 * 0.45);
           return {
             x: p.x * CS, y: seatProp('arvore', p.x * CS, p.z * CS, false),
-            z: p.z * CS, sx: k, sy: k, sz: k,
+            z: p.z * CS, sx: k, sy: ky, sz: k,
             ry: p.seed, variant: p.seed % 6,
           };
         }), propShadow);
@@ -688,8 +709,10 @@ export class ChunkBuilder {
       const bushes: Place[] = [];
       for (const [x, z] of parkCells) {
         const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
-        if (hash2(gx, gz, 14) > 0.18) continue;
-        const s = 0.7 + hash2(gx, gz, 16) * 0.7;
+        // Sub-bosque mais denso (build 86): arbusto preenche o
+        // chão entre as árvores, sem virar tapete uniforme.
+        if (hash2(gx, gz, 14) > 0.30) continue;
+        const s = 0.55 + hash2(gx, gz, 16) * 1.0;
         bushes.push({
           x: (x + 0.5) * CS,
           // Arbusto também assenta: canteiro de terra na ladeira

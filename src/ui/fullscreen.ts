@@ -93,6 +93,7 @@ export async function toggleFullscreen(
 export interface FullscreenButtonLike {
   textContent: string | null;
   style: { display: string };
+  dataset?: { iconOnly?: string };
   setAttribute: (name: string, value: string) => void;
   addEventListener: (type: string, listener: () => void) => void;
 }
@@ -124,7 +125,16 @@ export function wireFullscreenButtons(
     const active = isFullscreen(doc);
     for (const btn of buttons) {
       btn.style.display = usable ? '' : 'none';
-      btn.textContent = fullscreenButtonLabel(active);
+      // Build 86: na pausa o botão é só ícone — estado vai no
+      // aria-pressed/label, sem apagar o SVG com textContent.
+      if (btn.dataset?.iconOnly) {
+        btn.setAttribute('aria-label',
+          active ? 'Sair da tela cheia' : 'Tela cheia');
+        btn.setAttribute('title',
+          active ? 'Sair da tela cheia' : 'Tela cheia');
+      } else {
+        btn.textContent = fullscreenButtonLabel(active);
+      }
       btn.setAttribute('aria-pressed', String(active));
     }
   };
@@ -132,7 +142,7 @@ export function wireFullscreenButtons(
   for (const btn of buttons) {
     btn.addEventListener('click', () => {
       void toggleFullscreen(doc, orientation).then(result => {
-        if (result === 'failed') {
+        if (result === 'failed' && !btn.dataset?.iconOnly) {
           // Feedback no próprio botão (toast ficaria atrás do menu/pausa).
           btn.textContent = '⛶ Não deu pra abrir';
           setTimeout(refresh, 2600);

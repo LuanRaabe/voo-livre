@@ -413,26 +413,32 @@ export const BUILDING_BASE_MARGIN = 0.35;
 export const BUILDING_BASE_LIP = 0.18;
 export const PROP_BASE_LIP = 0.12;
 export type BaseMaterial = 'concreto' | 'terra' | 'madeira';
-export interface PropBase { hw: number; hd: number; material: BaseMaterial }
+// Build 86: base de prédio quadrada tá aprovada; base de
+// ÁRVORE é redonda (canteiro circular de terra, raio = hw).
+// Palmeira acompanha a árvore. O resto segue caixa.
+export type BaseShape = 'box' | 'round';
+export interface PropBase {
+  hw: number; hd: number; material: BaseMaterial; shape: BaseShape;
+}
 // Pegada da base por tipo de prop (meia-largura/profundidade,
 // m). Banco e barraca giram em múltiplos de 90°: seed ímpar
 // troca os eixos, igual à caixa de colisão.
 export const PROP_BASES: Record<string, PropBase> = {
-  'arvore': { hw: 1.05, hd: 1.05, material: 'terra' },
-  'palmeira': { hw: 1.05, hd: 1.05, material: 'terra' },
-  'poste': { hw: 0.62, hd: 0.62, material: 'concreto' },
-  'banco': { hw: 1.25, hd: 0.75, material: 'concreto' },
-  'lixeira': { hw: 0.55, hd: 0.55, material: 'concreto' },
-  'barraca': { hw: 2.45, hd: 2.15, material: 'madeira' },
-  'guarda-sol': { hw: 1.7, hd: 1.7, material: 'madeira' },
+  'arvore': { hw: 1.05, hd: 1.05, material: 'terra', shape: 'round' },
+  'palmeira': { hw: 1.05, hd: 1.05, material: 'terra', shape: 'round' },
+  'poste': { hw: 0.62, hd: 0.62, material: 'concreto', shape: 'box' },
+  'banco': { hw: 1.25, hd: 0.75, material: 'concreto', shape: 'box' },
+  'lixeira': { hw: 0.55, hd: 0.55, material: 'concreto', shape: 'box' },
+  'barraca': { hw: 2.45, hd: 2.15, material: 'madeira', shape: 'box' },
+  'guarda-sol': { hw: 1.7, hd: 1.7, material: 'madeira', shape: 'box' },
 };
 export function propBaseHalfExtents(
   kind: string, swapped: boolean,
-): { hw: number; hd: number; material: BaseMaterial } | null {
+): { hw: number; hd: number; material: BaseMaterial; shape: BaseShape } | null {
   const base = PROP_BASES[kind];
   if (!base) return null;
   return swapped
-    ? { hw: base.hd, hd: base.hw, material: base.material }
+    ? { hw: base.hd, hd: base.hw, material: base.material, shape: base.shape }
     : { ...base };
 }
 // Piso (topo da base) e fundo da fundação de uma pegada

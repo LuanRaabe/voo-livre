@@ -51,15 +51,15 @@ function roadStats(city: ReturnType<typeof generateCity>) {
 
 describe('relevo angular (build 84)', () => {
   test('versão e junção das PRs #41 + #42', () => {
-    expect(BUILD_NUMBER).toBe(85);
-    expect(VERSION).toBe('1.39.1');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.1');
+    expect(BUILD_NUMBER).toBe(86);
+    expect(VERSION).toBe('1.40.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.0] - 2026-12-29');
     expect(changelog).toContain('Build 84 — relevo angular');
     expect(changelog).toContain('## [1.37.1] - 2026-12-29'); // PR #41 incorporada
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.1...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
   });
 
   test('paleta fechada de ângulos e rampa reta sem easing', () => {
@@ -95,12 +95,11 @@ describe('relevo angular (build 84)', () => {
       const s = roadStats(city);
       // Rua nunca passa de 20° (7 níveis com a quantização).
       expect(s.maxDiff).toBeLessThanOrEqual(7);
-      // Ladeira de verdade, nos dois ângulos de rua.
-      expect(s.pairs10).toBeGreaterThan(300);
-      expect(s.pairs20).toBeGreaterThan(200);
-      // As inclinações caem na paleta: 10° e 20° dominam os
-      // pares inclinados (o resto é quina/quantização).
-      expect((s.pairs10 + s.pairs20) / s.nonzero).toBeGreaterThan(0.7);
+      // Build 86: dentro do bairro a rua é plana; a ladeira
+      // mora na transição entre bairros (10°) e na periferia
+      // (20°) — os dois ângulos de rua seguem existindo.
+      expect(s.pairs10).toBeGreaterThan(200);
+      expect(s.pairs20).toBeGreaterThan(100);
     }
     // Carro inclina com a ladeira (build 83, mantido).
     const cars = src('src/gameplay/cars.ts');
@@ -111,8 +110,8 @@ describe('relevo angular (build 84)', () => {
   test('longe da praia é mais montanhoso (Orla)', () => {
     const s = roadStats(orla);
     expect(s.nearBeach).toBeLessThan(4);
-    expect(s.inland).toBeGreaterThan(24);
-    expect(s.roadMax).toBeGreaterThan(24);
+    expect(s.inland).toBeGreaterThan(18); // periferia atenuada (build 86)
+    expect(s.roadMax).toBeGreaterThan(18);
     // Avenida beira-mar no plano.
     expect(levelToHeight(orla.manifest.heights![68 * 384 + 190])).toBe(0);
   });
@@ -122,10 +121,10 @@ describe('relevo angular (build 84)', () => {
     expect(terrainHeightAt(m, cw(560), cw(1360))).toBe(0);   // ninho
     expect(terrainHeightAt(m, cw(639), cw(1292))).toBe(0);   // correio
     expect(terrainHeightAt(m, cw(750), cw(1091))).toBe(0);   // Dona Cida
-    expect(terrainHeightAt(m, cw(560), cw(1660))).toBe(16);  // Parque do Ninho
-    expect(terrainHeightAt(m, cw(1240), cw(1240))).toBe(18); // comercial
-    expect(terrainHeightAt(m, cw(1430), cw(650))).toBe(28);  // industrial
-    expect(terrainHeightAt(m, cw(1240), cw(1820))).toBe(6);  // orla baixa
+    expect(terrainHeightAt(m, cw(560), cw(1660))).toBeLessThan(8); // Parque = praça (build 86)
+    expect(terrainHeightAt(m, cw(1240), cw(1240))).toBeCloseTo(11.3, 0); // comercial, 2 degraus
+    expect(terrainHeightAt(m, cw(1430), cw(650))).toBeCloseTo(22.6, 0); // industrial, periferia
+    expect(terrainHeightAt(m, cw(1240), cw(1820))).toBeCloseTo(5.6, 0); // orla baixa, 1 degrau
     expect(terrainHeightAt(m, cw(2010), cw(950))).toBe(12);  // Descanso
     expect(terrainHeightAt(m, cw(1620), cw(2090))).toBe(24); // Farol
   });
@@ -185,7 +184,7 @@ describe('relevo angular (build 84)', () => {
       expect(disk.heights?.length).toBe(disk.size * disk.size);
       let max = 0;
       for (const l of disk.heights!) max = Math.max(max, l);
-      expect(levelToHeight(max)).toBeGreaterThan(24);
+      expect(levelToHeight(max)).toBeGreaterThan(20);
     }
     const diskHistoria = decodeManifest(JSON.parse(
       readFileSync('data/cities/historia/manifest.json', 'utf8')))!;

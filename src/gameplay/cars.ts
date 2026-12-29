@@ -136,7 +136,8 @@ export class Cars {
       // Não nasce em cima de outro carro.
       if (this.cars.some(o => Math.hypot(o.state.x - state.x, o.state.z - state.z) < CAR_LENGTH)) continue;
       const { group, variant } = this.makeCar(); this.group.add(group);
-      group.position.set(state.x, 0, state.z);
+      group.rotation.order = 'YXZ';
+      group.position.set(state.x, this.collision.terrainAt(state.x, state.z), state.z);
       group.rotation.y = state.heading;
       this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0, spin: 0, px: state.x, pz: state.z, variant });
     }
@@ -164,16 +165,22 @@ export class Cars {
         const fwdX = s.axis === 'x' ? s.dir : 0, fwdZ = s.axis === 'z' ? s.dir : 0;
         const ahead = dx * fwdX + dz * fwdZ;
         const side = Math.abs(dx * fwdZ - dz * fwdX);
-        const onRoof = bird.landed && bird.y > 1.1 && Math.hypot(dx, dz) < 2.6;
+        const onRoof = bird.landed && bird.y > this.collision.terrainAt(s.x, s.z) + 1.1 && Math.hypot(dx, dz) < 2.6;
         if (onRoof) speedScale = 0;
-        else if (bird.y < 3 && ahead > 0 && ahead < 10 && side < 2.4) speedScale = Math.min(speedScale, 0.15);
+        else if (bird.y < this.collision.terrainAt(s.x, s.z) + 3 && ahead > 0 && ahead < 10 && side < 2.4) speedScale = Math.min(speedScale, 0.15);
       }
       const result = stepCar(this.collision, s, dt, Math.random, speedScale);
       if (result === 'despawn') {
         this.group.remove(c.group); this.cars = this.cars.filter(o => o !== c); continue;
       }
-      c.group.position.set(s.x, 0, s.z);
-      c.group.rotation.y = s.heading;
+      // Relevo (build 82): carro assenta na rua e inclina com a
+      // ladeira (amostra o terreno na frente e atrás).
+      const gy = this.collision.terrainAt(s.x, s.z);
+      const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+      const slope = (this.collision.terrainAt(s.x + fx * 2, s.z + fz * 2) -
+        this.collision.terrainAt(s.x - fx * 2, s.z - fz * 2)) / 4;
+      c.group.position.set(s.x, gy, s.z);
+      c.group.rotation.set(-Math.atan(slope), s.heading, 0);
       const moved = Math.hypot(s.x - c.px, s.z - c.pz);
       c.spin += moved / WHEEL_R;
       s.blockedT = moved > 1e-4 ? 0 : s.blockedT + dt;
@@ -186,7 +193,9 @@ export class Cars {
       const s = c.state, cos = Math.cos(s.heading), sin = Math.sin(s.heading);
       for (const ox of [-WHEEL_X, WHEEL_X]) for (const oz of [-WHEEL_Z, WHEEL_Z]) {
         this.dummy.position.set(
-          s.x + ox * cos + oz * sin, WHEEL_Y, s.z - ox * sin + oz * cos);
+          s.x + ox * cos + oz * sin,
+          this.collision.terrainAt(s.x, s.z) + WHEEL_Y,
+          s.z - ox * sin + oz * cos);
         this.dummy.rotation.set(ox > 0 ? c.spin : -c.spin,
           s.heading + (ox > 0 ? 0 : Math.PI), 0);
         this.dummy.updateMatrix();
@@ -203,7 +212,7 @@ export class Cars {
         if (!side) continue;
         const s = c.state, cos = Math.cos(s.heading), sin = Math.sin(s.heading);
         const lx = side === 'left' ? 0.82 : -0.82, lz = CAR_LENGTH / 2 - 0.2;
-        this.dummy.position.set(s.x + lx * cos + lz * sin, 0.68, s.z - lx * sin + lz * cos);
+        this.dummy.position.set(s.x + lx * cos + lz * sin, this.collision.terrainAt(s.x, s.z) + 0.68, s.z - lx * sin + lz * cos);
         this.dummy.rotation.set(0, s.heading, 0);
         this.dummy.updateMatrix();
         this.blinkers.setMatrixAt(bi++, this.dummy.matrix);
@@ -225,14 +234,15 @@ export class Cars {
       const s = c.state;
       const alongX = s.axis === 'x';
       return {
-        kind: 'car' as const, x: s.x, z: s.z, h: CAR_HEIGHT,
+        kind: 'car' as const, x: s.x, z: s.z,
+        h: this.collision.terrainAt(s.x, s.z) + CAR_HEIGHT,
         halfX: alongX ? 2.15 : 0.95, halfZ: alongX ? 0.95 : 2.15,
         brake: () => { c.brakeUntil = t + 1.6; },
       };
     });
   }
   targets(t: number) {
-    return this.cars.map(c => ({ x: c.state.x, y: CAR_HEIGHT, z: c.state.z, r: 2.4, points: 30, label: 'carro',
+    return this.cars.map(c => ({ x: c.state.x, y: this.collision.terrainAt(c.state.x, c.state.z) + CAR_HEIGHT, z: c.state.z, r: 2.4, points: 30, label: 'carro',
       onHit: () => { c.splatUntil = t + 2.5; } }));
   }
   clear() { this.cars.forEach(c => this.group.remove(c.group)); this.cars = []; this.wheels.count = 0; this.blinkers.count = 0; }

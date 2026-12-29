@@ -12,6 +12,26 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.38.0] - 2026-12-29
+
+**Build 82 — relevo no Modo Livre (minor).** MVP do plano em
+`docs/RELEVO-LIVRE.md`: a geração randômica passa a levar os 3
+eixos em conta. A seed sorteia um **tipo de relevo** — plano
+costeiro, colinas suaves, morro no parque, encosta ou vale
+(`src/world/relief.ts`, parâmetros por tipo) — e o gerador grava
+altura por célula no manifest, no mesmo formato do piloto da
+História. Diferente do piloto, o bairro inteiro acompanha um
+campo base suave (rua, calçada e lote sobem juntos, declive
+limitado por validação), parque ganha bônus de morro com
+encosta borrada e a costa da Orla tem perfil próprio (fundo do
+mar, areia subindo, avenida baixa, píer em 0). Orla oficial
+caiu em morro no parque (~10 m), Centro em colinas suaves
+(~6,5 m); o tipo aparece no cartão da cidade e no mapa. Carro
+assenta e inclina na ladeira, teto de carro/pedestre leem o
+terreno, silhueta distante assenta no morro, comida/poleiro
+nascem na altura. RNG próprio: mesma seed, mesma cidade, agora
+com altura. História intacta. Testes em `tests/build82.test.ts`.
+
 ## [1.37.0] - 2026-12-29
 
 **Build 80 — alfinete no mapa completo + contraste (minor).**
@@ -710,6 +730,7 @@ build 50 é a `v1.17.0`.
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
+| 82 | minor | v1.38.0 | Relevo no Modo Livre: tipo sorteado pela seed (plano costeiro, colinas, morro no parque, encosta, vale), bairro acompanha o campo de altura |
 
 ## [0.1.0] - 2026-12-27
 
@@ -786,7 +807,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD
+[1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3

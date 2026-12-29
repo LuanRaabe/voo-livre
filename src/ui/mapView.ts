@@ -146,7 +146,8 @@ export class MapView {
     this.player = { ...player };
     this.centerX = player.x; this.centerZ = player.z;
     this.zoom = 1;
-    this.titleEl.textContent = `${manifest.name} · seed ${manifest.seed}`;
+    this.titleEl.textContent = `${manifest.name} · seed ${manifest.seed}` +
+      (manifest.relief ? ` · relevo ${manifest.relief.label.toLowerCase()}` : '');
     this.mode = data?.mode ?? 'livre';
     this.markers = data ? data.markers.map(m => ({ ...m })) : [];
     this.filters = data ? { ...data.filters } : defaultMapFilters();

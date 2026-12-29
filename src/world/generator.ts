@@ -14,7 +14,8 @@ import {
   type ChunkData, type CityManifest, type PoiData,
 } from './cityTypes';
 import { StreetNetwork } from './street';
-import { heightToLevel, HEIGHT_FLAT_LEVEL } from './terrain';
+import { heightToLevel, levelToHeight, HEIGHT_FLAT_LEVEL } from './terrain';
+import { planRelief, computeFreeHeights } from './relief';
 import { ORLA } from '../../tools/patterns/orla';
 import { CENTRO } from '../../tools/patterns/centro';
 import { HISTORIA } from '../../tools/patterns/historia';
@@ -888,6 +889,23 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     b.seed = q;
   }
 
+  // Relevo: História segue o piloto autoral (build 79); Modo
+  // Livre sorteia o tipo pela seed (build 82, world/relief.ts e
+  // docs/RELEVO-LIVRE.md). Calculado antes dos chunks pra comida
+  // e poleiro nascerem já na altura do terreno/telhado.
+  const reliefPlan = patternId === 'historia'
+    ? null : planRelief(patternId, seed);
+  const freeRelief = reliefPlan
+    ? computeFreeHeights(cells, N, patternId, reliefPlan) : null;
+  const heights = patternId === 'historia' && islandDist
+    ? computeHistoriaHeights(cells, islandDist, N)
+    : freeRelief?.heights;
+  const terrainYAtCell = (gx: number, gz: number) => heights
+    ? levelToHeight(heights[
+        Math.max(0, Math.min(N - 1, Math.floor(gz))) * N +
+        Math.max(0, Math.min(N - 1, Math.floor(gx)))])
+    : 0;
+
   // ---------- monta os chunks ----------
   const chunks: ChunkData[] = [];
   for (let cz = 0; cz < N / CH; cz++) for (let cx = 0; cx < N / CH; cx++) {
@@ -916,20 +934,20 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     const chunk = chunkOf(f.gx, f.gz);
     chunk.food.push({
       kind: f.kind,
-      x: f.gx - chunk.chunk[0] * CH, z: f.gz - chunk.chunk[1] * CH, y: f.y,
+      x: f.gx - chunk.chunk[0] * CH, z: f.gz - chunk.chunk[1] * CH,
+      // y é altura absoluta no mundo: soma o terreno (comida de
+      // telhado sobe junto com o prédio, a de chão com o morro).
+      // Praia/mar/píer ficam no perfil deles (terreno <= 0,2 m).
+      y: f.y + Math.max(0, terrainYAtCell(f.gx, f.gz)),
     });
   }
   for (const p of perches) {
     const chunk = chunkOf(p.x, p.z);
-    chunk.perches.push({ x: p.x - chunk.chunk[0] * CH, z: p.z - chunk.chunk[1] * CH, y: p.y });
+    chunk.perches.push({
+      x: p.x - chunk.chunk[0] * CH, z: p.z - chunk.chunk[1] * CH,
+      y: p.y + Math.max(0, terrainYAtCell(p.x, p.z)),
+    });
   }
-
-  // Relevo piloto (build 79): altura por célula só na História,
-  // morro no Parque do Ninho e na Ilha do Farol. Fora do piloto
-  // fica plano até o Luan aprovar o piloto e a gente espalhar.
-  const heights = patternId === 'historia' && islandDist
-    ? computeHistoriaHeights(cells, islandDist, N)
-    : undefined;
 
   const spawn = patternId === 'orla'
     ? { x: cellToWorld(190), y: 44, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade
@@ -941,7 +959,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     legend: { ...CELL_LEGEND },
     id: patternId, pattern: patternId, name: pat.name, seed,
     cellSize: CS, size: N, chunkCells: CH, spawn,
-    cells: grid, heights, pois,
+    cells: grid, heights,
+    relief: reliefPlan && freeRelief ? {
+      type: reliefPlan.type.id, label: reliefPlan.type.label,
+      maxHeight: freeRelief.maxHeight,
+    } : undefined,
+    pois,
     sky: pat.sky, fog: pat.fog, sun: pat.sun, ground: pat.ground,
   };
   setCityCells(prevCells);
@@ -1205,19 +1228,40 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
   if (manifest.schemaVersion !== CITY_SCHEMA_VERSION)
     errors.push(`schemaVersion ${manifest.schemaVersion} != ${CITY_SCHEMA_VERSION}`);
   if (manifest.cells.length !== N * N) errors.push('grid com tamanho errado');
-  // Relevo (build 79): nível por célula, construído/pista em 0,
-  // morro dentro do orçamento do piloto.
+  // Relevo: nível por célula e morro dentro do orçamento.
+  // História (build 79): construído/pista exatamente em 0.
+  // Livre (build 82): bairro inteiro acompanha o campo base,
+  // então a regra vira declive limitado entre células vizinhas
+  // de terra (rua/prédio não podem virar penhasco) e píer em 0.
   if (manifest.heights) {
     if (manifest.heights.length !== N * N)
       errors.push('heights com tamanho errado');
     else {
-      let flatErrors = 0, maxLevel = 0;
+      let flatErrors = 0, slopeErrors = 0, maxLevel = 0;
       for (let i = 0; i < N * N; i++) {
         const level = manifest.heights[i];
         if (level > maxLevel) maxLevel = level;
-        if ('VXCEI'.includes(manifest.cells[i]) &&
+        if (manifest.pattern === 'historia' &&
+            'VXCEI'.includes(manifest.cells[i]) &&
             level !== HEIGHT_FLAT_LEVEL && flatErrors++ < 8)
           errors.push(`relevo em célula construída/pista ${i % N},${Math.floor(i / N)}`);
+        if (manifest.pattern !== 'historia') {
+          if (manifest.cells[i] === 'I' &&
+              level !== HEIGHT_FLAT_LEVEL && flatErrors++ < 8)
+            errors.push(`píer fora do nível 0 em ${i % N},${Math.floor(i / N)}`);
+          const x = i % N, z = Math.floor(i / N);
+          for (const j of [x + 1 < N ? i + 1 : -1, z + 1 < N ? i + N : -1]) {
+            if (j < 0) continue;
+            // Costa (mar/areia) tem perfil próprio, fora da regra.
+            if ('MA'.includes(manifest.cells[i]) ||
+                'MA'.includes(manifest.cells[j])) continue;
+            if (Math.abs(level - manifest.heights[j]) > 4 &&
+                slopeErrors++ < 8)
+              errors.push(
+                `declive forte demais em ${x},${z}: ` +
+                `${level} -> ${manifest.heights[j]}`);
+          }
+        }
       }
       if (maxLevel > HEIGHT_FLAT_LEVEL + 120)
         errors.push(`morro alto demais: nível ${maxLevel}`);

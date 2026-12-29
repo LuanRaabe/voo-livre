@@ -33,20 +33,25 @@ export function silhouetteColor(fogHex: string): string {
   return '#' + to2(mix(fr, tr)) + to2(mix(fg, tg)) + to2(mix(fb, tb));
 }
 
-export interface FarBox { x: number; z: number; w: number; d: number; h: number; }
+export interface FarBox { x: number; y: number; z: number; w: number; d: number; h: number; }
 
 // Caixas de silhueta de um chunk: mesma pegada e altura do prédio real
 // (mesmo recuo de 1,2 m da footprint do chunkBuilder), em coordenadas
 // de mundo (cidade centrada na origem).
-export function farBoxes(chunk: ChunkData): FarBox[] {
+export function farBoxes(chunk: ChunkData, manifest?: CityManifest): FarBox[] {
   const CS = CONFIG.cellSize, N = CONFIG.cityCells, CH = CONFIG.chunkCells;
   const ox = (chunk.chunk[0] * CH - N / 2) * CS;
   const oz = (chunk.chunk[1] * CH - N / 2) * CS;
   const out: FarBox[] = [];
   for (const b of chunk.buildings) {
+    const bx = ox + (b.x + b.w / 2) * CS;
+    const bz = oz + (b.z + b.d / 2) * CS;
     out.push({
-      x: ox + (b.x + b.w / 2) * CS,
-      z: oz + (b.z + b.d / 2) * CS,
+      x: bx,
+      // Relevo (build 82): silhueta assenta no terreno, igual ao
+      // prédio 3D — sem isto o bairro alto flutua/enterra de longe.
+      y: manifest ? terrainHeightAt(manifest, bx, bz) : 0,
+      z: bz,
       w: Math.max(1, b.w * CS - 2.4),
       d: Math.max(1, b.d * CS - 2.4),
       h: Math.max(1, b.h),
@@ -62,6 +67,7 @@ export class FarCity {
   private range = new Map<string, number>();
   private built = new Set<string>();
   private fogHex = '#bfe6f7';
+  private manifest: CityManifest | null = null;
   private count = 0;
   private capacity = 0;
 
@@ -75,6 +81,7 @@ export class FarCity {
   // depois, chunk a chunk, em addChunk().
   setManifest(manifest: CityManifest): void {
     this.dispose();
+    this.manifest = manifest;
     this.fogHex = manifest.fog;
     const N = manifest.size;
     const c = document.createElement('canvas');
@@ -117,7 +124,7 @@ export class FarCity {
     if (!this.group) return;
     const key = chunk.chunk[0] + ',' + chunk.chunk[1];
     if (this.boxes.has(key)) return;
-    const list = farBoxes(chunk);
+    const list = farBoxes(chunk, this.manifest ?? undefined);
     this.boxes.set(key, list);
     this.range.set(key, this.count);
     if (!list.length) return;
@@ -227,7 +234,7 @@ export class FarCity {
       if (built) {
         d.position.set(0, 0, 0); d.scale.set(0, 0, 0);
       } else {
-        d.position.set(b.x, 0, b.z); d.scale.set(b.w, b.h, b.d);
+        d.position.set(b.x, b.y, b.z); d.scale.set(b.w, b.h, b.d);
       }
       d.rotation.set(0, 0, 0);
       d.updateMatrix();

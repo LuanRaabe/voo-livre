@@ -186,7 +186,10 @@ describe('carros não se atravessam', () => {
 });
 
 describe('props sólidos', () => {
-  const { manifest } = generateCity('orla', 'fortaleza-01');
+  // Geometria do prop em si: manifest sem alturas (plano), pra
+  // altura absoluta do teste não somar o relevo da build 82.
+  const { manifest: withRelief } = generateCity('orla', 'fortaleza-01');
+  const manifest = { ...withRelief, heights: undefined, relief: undefined };
   const chunk: ChunkData = {
     chunk: [6, 6], cells: 'P'.repeat(1024), buildings: [],
     props: [

@@ -89,7 +89,12 @@
 // no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
 // remove) como categoria 'pins' dos chips da build 73, contraste
 // escuro dos marcadores e seta de comida do radar sempre opaca.
-export const VERSION = '1.37.0';
-export const BUILD_NUMBER = 80;
+// A build 82 (v1.38.0, minor) leva o relevo pro Modo Livre:
+// a seed sorteia o tipo (plano costeiro, colinas suaves, morro
+// no parque, encosta, vale), o bairro inteiro acompanha um
+// campo de altura suave e parque/costa têm perfil próprio.
+// Plano e parâmetros em docs/RELEVO-LIVRE.md. História intacta.
+export const VERSION = '1.38.0';
+export const BUILD_NUMBER = 82;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

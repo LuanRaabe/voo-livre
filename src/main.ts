@@ -62,7 +62,7 @@ import { PoopSystem } from './gameplay/poop';
 import { createComboState, registerPoopHit, comboLabel } from './gameplay/combo';
 import { Radar } from './gameplay/radar';
 import { Pedestrians } from './gameplay/pedestrians';
-import { Cars, CAR_HEIGHT } from './gameplay/cars';
+import { Cars } from './gameplay/cars';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/dynamicCollision';
 import { FollowCamera } from './camera/followCamera';
 import { Sound } from './audio/sound';
@@ -850,10 +850,11 @@ $('btn-skip-intro').addEventListener('click', finishIntro);
 // stepGround enxerga o carro como chão (e sair da borda cai).
 function surfaceWithCars(x: number, z: number, refY = Infinity): number {
   let best = collision ? collision.surfaceAt(x, z, refY) : 0;
-  if (cars && refY >= CAR_HEIGHT - 0.6)
+  if (cars)
     for (const b of cars.bodies(simTime))
-      if (Math.abs(x - b.x) <= b.halfX + 0.2 && Math.abs(z - b.z) <= b.halfZ + 0.2)
-        best = Math.max(best, CAR_HEIGHT);
+      if (refY >= b.h - 0.6 &&
+          Math.abs(x - b.x) <= b.halfX + 0.2 && Math.abs(z - b.z) <= b.halfZ + 0.2)
+        best = Math.max(best, b.h); // teto do carro, já com o relevo
   return best;
 }
 const groundSurface = {
@@ -906,7 +907,9 @@ function tryLandToggle() {
 function canPeckNow(): boolean {
   return state.state === 'flying' && mode === 'landed' && !!collision &&
     canPeckCell(collision.cellAt(flight.x, flight.z)) &&
-    surfaceWithCars(flight.x, flight.z, flight.y) <= 0.6 && !swimmingNow;
+    surfaceWithCars(flight.x, flight.z, flight.y) <=
+      (collision ? collision.terrainAt(flight.x, flight.z) : 0) + 0.6 &&
+    !swimmingNow;
 }
 function tryPeck() {
   if (!canPeckNow() || peckT >= 0 || peckCooldown > 0 || takeoff.phase === 'crouch') return;
@@ -1247,13 +1250,13 @@ function update(dt: number) {
       if (cars) for (const b of cars.bodies(simTime)) {
         const overRoof = Math.abs(flight.x - b.x) <= b.halfX + 0.2 &&
           Math.abs(flight.z - b.z) <= b.halfZ + 0.2;
-        if (overRoof && prevY - STAND_HEIGHT >= CAR_HEIGHT - 0.4 &&
-            flight.y - STAND_HEIGHT <= CAR_HEIGHT + 0.12 &&
+        if (overRoof && prevY - STAND_HEIGHT >= b.h - 0.4 &&
+            flight.y - STAND_HEIGHT <= b.h + 0.12 &&
             (mode === 'landing' || (flight.vy > -8 && flight.speed < 25))) {
           settleDuration = 0.42; settleRemaining = settleDuration;
           settleSpeed = Math.min(flight.speed, 6);
           if (input.flap) flapTakeoffArmed = false;
-          mode = 'landed'; flight.y = CAR_HEIGHT + STAND_HEIGHT;
+          mode = 'landed'; flight.y = b.h + STAND_HEIGHT;
           flight.pitch = 0; flight.vy = 0; score += 5;
           hud.toast('Pousou no teto do carro (+5)', simTime);
           sound.chirp();

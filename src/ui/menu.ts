@@ -459,6 +459,7 @@ export class Menu {
         <span class="city-info"><strong>${pat.name}</strong>
         <span class="tagline">${pat.description}</span>
         <span class="seed">seed: ${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' (gerada)' : ''}</span>
+        ${manifest?.relief ? `<span class="city-progress">relevo: ${manifest.relief.label} · até ${String(manifest.relief.maxHeight).replace('.', ',')} m</span>` : ''}
         <span class="city-progress">${cityProgressSummary(this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])}</span></span>`;
       if (manifest) drawMinimap(card.querySelector('canvas')!, manifest);
       card.addEventListener('click', () => {

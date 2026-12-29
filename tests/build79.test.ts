@@ -17,14 +17,14 @@ const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (centro)
 
 describe('relevo piloto (build 79)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(80);
-    expect(VERSION).toBe('1.37.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.37.0');
+    expect(BUILD_NUMBER).toBe(82);
+    expect(VERSION).toBe('1.38.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.36.0] - 2026-12-28');
     expect(changelog).toContain('Build 79 — relevo piloto');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD');
   });
 
   test('cidade válida e alturas no manifest', () => {
@@ -94,9 +94,9 @@ describe('relevo piloto (build 79)', () => {
     expect(terrainHeightAt(disk, cw(560), cw(1660))).toBeGreaterThan(11);
   });
 
-  test('Modo Livre segue plano', () => {
+  test('Modo Livre ganhou relevo próprio (build 82)', () => {
     const orla = generateCity('orla', 'fortaleza-01');
-    expect(orla.manifest.heights).toBeUndefined();
-    expect(terrainHeightAt(orla.manifest, 0, 0)).toBe(0);
+    expect(orla.manifest.heights?.length).toBe(384 * 384);
+    expect(orla.manifest.relief?.type).toBe('morro-parque');
   });
 });

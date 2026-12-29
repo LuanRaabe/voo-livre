@@ -8,6 +8,10 @@ o correio (build 71) e os prédios: atlas de paleta 256² com
 variantes por coluna (parede/telhado/detalhe mudam juntos),
 AO assado em COLOR_0, 1 material, GLB estático quantizado
 (glblib.static_glb). Nada de superfície ondulada de massinha.
+Regra do Luan: construção é APENAS polígono — forma e cor por
+geometria/atlas de paleta (célula sólida), nada de textura
+pintada nem detalhe desenhado fingindo volume; placa, ícone,
+veneziana, portão e toldo são peças de geometria.
 
 Cada construção tem o modelo completo (anel do jogador) e o
 LOD do mesmo builder (lod=True: sem nervura de telha, veneziana

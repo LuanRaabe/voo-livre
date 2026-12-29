@@ -208,6 +208,30 @@ describe('construções dos distritos (build 75)', () => {
     }
   });
 
+  test('só polígono: atlas de paleta, nada de textura pintada', () => {
+    // Regra do Luan: forma e cor por geometria/atlas de paleta;
+    // nenhum detalhe desenhado fingindo volume. O pipeline não
+    // usa região pintada do atlas e cada célula do atlas dos
+    // GLBs é uma cor sólida só.
+    const pipeline = readFileSync(
+      'tools/assets-pipeline/construcoes.py', 'utf8');
+    expect(pipeline).not.toContain('.region(');
+    for (const name of ['casa', 'sobrado', 'loja', 'mercado',
+      'galpao', 'fabrica', 'farol']) {
+      const buf = readFileSync(`assets/${name}.glb`);
+      const jsonLen = buf.readUInt32LE(12);
+      const gltf = JSON.parse(
+        buf.subarray(20, 20 + jsonLen).toString('utf8'));
+      const view = gltf.bufferViews[gltf.images[0].bufferView];
+      const png = buf.subarray(20 + jsonLen + 8 + (view.byteOffset ?? 0),
+        20 + jsonLen + 8 + (view.byteOffset ?? 0) + view.byteLength);
+      // PNG 256² RGB sem filtro por linha inflaria; aqui basta o
+      // tamanho: paleta sólida comprime pra poucos KB, textura
+      // pintada com detalhe passaria disso fácil.
+      expect(png.length, name).toBeLessThan(4096);
+    }
+  });
+
   test('debug: construções + farol + LODs no catálogo', () => {
     for (const id of ['casa', 'sobrado', 'loja', 'mercado',
       'galpao', 'fabrica']) {

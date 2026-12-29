@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { generateCity, validateCity } from '../src/world/generator';
 import { levelToHeight } from '../src/world/terrain';
-import { RELIEF_TYPES, planRelief, computeFreeHeights, MAX_SLOPE_PER_CELL } from '../src/world/relief';
+import { RELIEF_TYPES, planRelief, computeFreeHeights, risePerCell } from '../src/world/relief';
 import { Collision } from '../src/world/collision';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
@@ -35,21 +35,22 @@ function stats(city: ReturnType<typeof generateCity>) {
 
 describe('morros e ladeiras (build 83)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(83);
-    expect(VERSION).toBe('1.38.0');
+    expect(BUILD_NUMBER).toBe(84);
+    expect(VERSION).toBe('1.39.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 83 — morros e ladeiras');
-    expect(src('docs/RELEVO-LIVRE.md')).toContain('30-40 m');
+    expect(src('docs/RELEVO-LIVRE.md')).toContain('ângulos predefinidos');
   });
 
   test('tipos de morro com amplitude de verdade', () => {
-    expect(RELIEF_TYPES['colinas-suaves'].amplitude).toBeGreaterThanOrEqual(36);
-    expect(RELIEF_TYPES['encosta'].amplitude).toBeGreaterThanOrEqual(36);
-    expect(RELIEF_TYPES['vale'].amplitude).toBeGreaterThanOrEqual(36);
-    expect(RELIEF_TYPES['morro-parque'].parkBonus).toBeGreaterThanOrEqual(48);
+    expect(RELIEF_TYPES['colinas-suaves'].maxHeight).toBeGreaterThanOrEqual(34);
+    expect(RELIEF_TYPES['encosta'].maxHeight).toBeGreaterThanOrEqual(34);
+    expect(RELIEF_TYPES['vale'].maxHeight).toBeGreaterThanOrEqual(32);
+    expect(RELIEF_TYPES['morro-parque'].maxHeight).toBeGreaterThanOrEqual(32);
     // Plano costeiro segue sendo o contraste baixo.
-    expect(RELIEF_TYPES['plano-costeiro'].amplitude).toBeLessThanOrEqual(8);
-    expect(MAX_SLOPE_PER_CELL).toBeLessThanOrEqual(0.9);
+    expect(RELIEF_TYPES['plano-costeiro'].maxHeight).toBeLessThanOrEqual(8);
+    // Rua em ladeira forte é 20°: 1,46 m por célula de 4 m.
+    expect(risePerCell(20)).toBeCloseTo(1.456, 2);
   });
 
   test('cidades oficiais: morro de 30 m e rua em ladeira', () => {
@@ -62,7 +63,7 @@ describe('morros e ladeiras (build 83)', () => {
       expect(s.lotMax).toBeGreaterThan(25);
       // Ladeira visível em muita rua, sem penhasco.
       expect(s.steepRoadPairs).toBeGreaterThan(800);
-      expect(s.maxRoadSlope).toBeLessThanOrEqual(4);
+      expect(s.maxRoadSlope).toBeLessThanOrEqual(7); // teto de 20° na rua
     }
   });
 
@@ -93,7 +94,7 @@ describe('morros e ladeiras (build 83)', () => {
         const plan = planRelief(pat, 'seed-' + i);
         const { heights, maxHeight } =
           computeFreeHeights(cells, 384, pat, plan, lots);
-        expect(maxHeight).toBeLessThanOrEqual(47.5);
+        expect(maxHeight).toBeLessThanOrEqual(60);
         if (plan.type.id !== 'plano-costeiro')
           expect(maxHeight).toBeGreaterThan(18);
         let worst = 0;
@@ -102,7 +103,7 @@ describe('morros e ladeiras (build 83)', () => {
           for (const b of [x + 1 < 384 ? a + 1 : -1, z + 1 < 384 ? a + 384 : -1]) {
             if (b < 0 || 'MA'.includes(cells[a]) || 'MA'.includes(cells[b]))
               continue;
-            const cap = cells[a] === 'C' || cells[b] === 'C' ? 12 : 10;
+            const cap = 'VX'.includes(cells[a]) && 'VX'.includes(cells[b]) ? 7 : 30;
             worst = Math.max(worst,
               Math.abs(heights[a] - heights[b]) - cap);
           }
@@ -133,7 +134,7 @@ describe('morros e ladeiras (build 83)', () => {
     expect(cars).toContain('c.slopeF * oz + c.slopeS * ox');
   });
 
-  test('História intacta', () => {
+  test('História no mesmo motor angular (build 84)', () => {
     const disk = JSON.parse(
       readFileSync('data/cities/historia/manifest.json', 'utf8'));
     expect(disk.relief).toBeUndefined();

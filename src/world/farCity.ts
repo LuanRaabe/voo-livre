@@ -10,15 +10,37 @@
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { paintCellGrid } from './minimap';
-import { terrainHeightAt } from './terrain';
+import { farGroundHeightAt, terrainHeightAt } from './terrain';
 
-// Cores do chão distante (sem textura de célula, só a mancha do tipo de
-// quadra): cinzas neutros, sem verde de grama nem areia berrante, pra
-// fora do raio 3D ler como massa cinza dentro da névoa (build 44).
+// Cores do chão distante (sem textura de célula, só a mancha do
+// tipo de quadra). Build 44 era cinza neutro pra ler como massa
+// na névoa, mas no aparelho a silhueta começa a ~300 m com a
+// névoa ainda fina: lia como placa cinza sem cor no meio do
+// bairro (build 81, print do Luan). Agora é a cor do solo
+// dessaturada — grama esverdeada, areia, asfalto — e a névoa
+// continua fechando a distância.
 export const FAR_GROUND_COLORS: Record<string, string> = {
-  C: '#8f979d', V: '#878e94', S: '#9aa0a5', X: '#a3a8ac',
-  P: '#929896', A: '#a09e99', I: '#97928d', M: '#8a949b', E: '#9b9893',
+  C: '#a3967f', V: '#6d7278', S: '#b8ab94', X: '#767c83',
+  P: '#7fa07c', A: '#d6c096', I: '#a67c58', M: '#6f97a8', E: '#c79d73',
 };
+
+// Cor da caixa distante por tipo de construção (build 81): a
+// massa além do raio 3D ganha a cor aproximada do prédio real
+// (variante pela palette), dessaturada pra névoa — perto do 3D
+// não lê mais como bloco cinza sem janela nem cor.
+const FAR_BOX_PALETTES: Record<string, string[]> = {
+  casa: ['#dfb48c', '#a9c2a4', '#d9c08a', '#9fb8cc', '#d3a08e', '#c9b8d9'],
+  sobrado: ['#d29a72', '#93b096', '#cdb279', '#8fa9c4', '#c48d7d', '#b7a3cc'],
+  loja: ['#e3c878', '#9fc6c0', '#d99a7c', '#a9b8d9', '#d9b3a7', '#b5c99a'],
+  mercado: ['#d9a05f', '#8fb8a8', '#c98a6b', '#93a8c4', '#cbbaa6', '#a8b89a'],
+  galpao: ['#9aa7b1', '#a8a29a', '#93a3ad', '#b0a89c', '#8d9aa8', '#a39a8d'],
+  fabrica: ['#b98a72', '#a89a8d', '#c09a7d', '#9a8d84', '#b3907a', '#a39890'],
+};
+const FAR_PREDIO_PALETTE = ['#cbbaa6', '#b3c0cc', '#c9bfa8', '#aebfae', '#d0b8a8', '#b8b3cc'];
+export function farBoxColor(type: string, palette: number): string {
+  const pal = FAR_BOX_PALETTES[type] || FAR_PREDIO_PALETTE;
+  return pal[Math.abs(palette | 0) % pal.length];
+}
 
 // Cinza da silhueta: cor da névoa puxada um pouco pro cinza escuro,
 // pra ler como contorno na névoa e sumir de forma contínua com a
@@ -33,7 +55,10 @@ export function silhouetteColor(fogHex: string): string {
   return '#' + to2(mix(fr, tr)) + to2(mix(fg, tg)) + to2(mix(fb, tb));
 }
 
-export interface FarBox { x: number; y: number; z: number; w: number; d: number; h: number; }
+export interface FarBox {
+  x: number; y: number; z: number; w: number; d: number; h: number;
+  color: string; // cor dessaturada do tipo (build 81)
+}
 
 // Caixas de silhueta de um chunk: mesma pegada e altura do prédio real
 // (mesmo recuo de 1,2 m da footprint do chunkBuilder), em coordenadas
@@ -55,6 +80,7 @@ export function farBoxes(chunk: ChunkData, manifest?: CityManifest): FarBox[] {
       w: Math.max(1, b.w * CS - 2.4),
       d: Math.max(1, b.d * CS - 2.4),
       h: Math.max(1, b.h),
+      color: farBoxColor(b.type, b.palette),
     });
   }
   return out;
@@ -93,17 +119,27 @@ export class FarCity {
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
-    // Relevo (build 79): chão distante com segmentos grossos
-    // (72 m/vértice) seguindo o morro, pra silhueta do Parque do
-    // Ninho/Farol ler de longe; sem alturas segue plano.
-    const segs = manifest.heights ? 128 : 1;
+    // Relevo (build 79, corrigido na 81): chão distante seguindo
+    // o morro pra silhueta do Parque do Ninho/Farol ler de longe;
+    // sem alturas segue plano. A build 79 usava vértice a cada
+    // 72 m amostrado no ponto e a corda atravessava o morro —
+    // placas triangulares por cima do parque. Agora o vértice é
+    // a cada 32 m e a altura é o MÍNIMO do terreno na vizinhança
+    // (farGroundHeightAt): o plano distante nunca fica acima do
+    // chão de verdade, então some embaixo dos chunks 3D. Build
+    // 84: o raio do mínimo é o passo inteiro do vértice — com
+    // meio passo a corda cortava o pé do terraço da montanha
+    // (riser de 60°) e a placa voltava a aparecer.
+    const segs = manifest.heights ? 288 : 1;
     const planeGeo = new THREE.PlaneGeometry(
       N * CONFIG.cellSize, N * CONFIG.cellSize, segs, segs);
     planeGeo.rotateX(-Math.PI / 2);
     if (manifest.heights) {
       const pos = planeGeo.attributes.position;
+      const radius = (N * CONFIG.cellSize) / segs;
       for (let i = 0; i < pos.count; i++)
-        pos.setY(i, terrainHeightAt(manifest, pos.getX(i), pos.getZ(i)));
+        pos.setY(i, farGroundHeightAt(
+          manifest, pos.getX(i), pos.getZ(i), radius));
     }
     const plane = new THREE.Mesh(planeGeo,
       new THREE.MeshBasicMaterial({ map: tex, fog: true }));
@@ -161,6 +197,7 @@ export class FarCity {
     }
     this.mesh.count = this.count;
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
   // Monta a silhueta inteira de uma vez (compat: testes e qualquer
@@ -183,8 +220,9 @@ export class FarCity {
     if (!geo) {
       geo = new THREE.BoxGeometry(1, 1, 1);
       geo.translate(0, 0.5, 0);
-      mat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(silhouetteColor(this.fogHex)), fog: true });
+      // Branco: a cor vem por instância (farBoxColor, build 81);
+      // a névoa dessatura com a distância como antes.
+      mat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
     }
     const mesh = new THREE.InstancedMesh(geo, mat, capacity);
     mesh.name = 'cidade-silhueta';
@@ -198,6 +236,12 @@ export class FarCity {
     if (this.mesh) {
       mesh.instanceMatrix.array.set(
         this.mesh.instanceMatrix.array.subarray(0, this.count * 16));
+      if (this.mesh.instanceColor) {
+        // Nasce o buffer de cor da malha nova copiando o antigo.
+        mesh.setColorAt(0, new THREE.Color(0xffffff));
+        mesh.instanceColor.array.set(
+          this.mesh.instanceColor.array.subarray(0, this.count * 3));
+      }
       this.group.remove(this.mesh);
     }
     mesh.count = this.count;
@@ -213,6 +257,7 @@ export class FarCity {
     const attr = this.mesh.instanceMatrix;
     if (attr.addUpdateRange) attr.addUpdateRange(start * 16, length * 16);
     attr.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
   // O 3D do chunk entrou na cena (true) ou saiu do raio (false):
@@ -238,7 +283,9 @@ export class FarCity {
       }
       d.rotation.set(0, 0, 0);
       d.updateMatrix();
-      mesh.setMatrixAt(i++, d.matrix);
+      mesh.setMatrixAt(i, d.matrix);
+      mesh.setColorAt(i, new THREE.Color(b.color));
+      i++;
     }
   }
 

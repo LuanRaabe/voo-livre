@@ -89,6 +89,10 @@
 // no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
 // remove) como categoria 'pins' dos chips da build 73, contraste
 // escuro dos marcadores e seta de comida do radar sempre opaca.
+// A build 81 (v1.37.1, patch) corrige os prints do aparelho:
+// plano distante da silhueta atravessando o morro do parque
+// (placas cinzas), parceiro como cubo placeholder (modelo
+// montado antes do preload) e prédios distantes sem cor.
 // A build 82 (v1.38.0, minor) leva o relevo pro Modo Livre:
 // a seed sorteia o tipo (plano costeiro, colinas, morro no
 // parque, encosta, vale), o bairro inteiro acompanha um campo
@@ -98,7 +102,16 @@
 // 30-40 m, rua em ladeira com declive limitado, platô por lote
 // (terraço) e carro inclinando nos dois eixos na ladeira.
 // Plano e parâmetros em docs/RELEVO-LIVRE.md. História intacta.
-export const VERSION = '1.38.0';
-export const BUILD_NUMBER = 83;
+// A build 84 (v1.39.0, minor) junta as PRs #41 e #42 numa
+// branch só e troca o relevo suave por relevo ANGULAR: um
+// motor só pros dois modos (world/relief.ts), mesas de patamar
+// plano com rampa reta nos ângulos predefinidos 10/20/30/45/
+// 60/90 graus, sem easing — rua em ladeira de 10°/20° com
+// carro subindo e descendo, mais montanhoso longe da praia,
+// distritos da História em morro e a Ilha do Ninho como
+// montanha de terraços até ~58 m. O relevo faz parte do JSON
+// do mapa (heights no manifest), gerado com a cidade.
+export const VERSION = '1.39.0';
+export const BUILD_NUMBER = 84;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

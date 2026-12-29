@@ -43,6 +43,42 @@ export function terrainHeightAt(
   return top + (bot - top) * fz;
 }
 
+// Alguma célula do retângulo fora do nível plano? Chunk costeiro
+// do piloto só desce (areia/mar abaixo de 0, sem morro): pela
+// maior altura ele lia "plano" e desenhava 1 quad a y=0 cortando
+// a encosta do vizinho segmentado (build 81).
+export function terrainVariesInCells(
+  manifest: CityManifest, x0: number, z0: number, w: number, d: number,
+): boolean {
+  const heights = manifest.heights;
+  if (!heights) return false;
+  const N = manifest.size;
+  for (let z = Math.max(0, z0); z < Math.min(N, z0 + d); z++)
+    for (let x = Math.max(0, x0); x < Math.min(N, x0 + w); x++)
+      if (heights[z * N + x] !== HEIGHT_FLAT_LEVEL) return true;
+  return false;
+}
+
+// Altura do chão DISTANTE (silhueta) num vértice: o mínimo do
+// terreno num raio de `radius` metros, menos uma margem. O plano
+// distante é grosso (build 79: vértice a cada 72 m amostrado no
+// ponto) e a corda entre vértices atravessava o morro do Parque
+// do Ninho — placas cinzas triangulares cortando o parque por
+// cima do chão de verdade. Com o mínimo da vizinhança, nenhum
+// ponto do plano distante fica acima do terreno real: ele some
+// embaixo dos chunks 3D e só aparece onde o 3D ainda não chegou.
+export function farGroundHeightAt(
+  manifest: CityManifest, x: number, z: number, radius: number,
+): number {
+  if (!manifest.heights) return 0;
+  let min = Infinity;
+  const step = Math.max(4, radius / 2);
+  for (let dz = -radius; dz <= radius; dz += step)
+    for (let dx = -radius; dx <= radius; dx += step)
+      min = Math.min(min, terrainHeightAt(manifest, x + dx, z + dz));
+  return min - 0.35;
+}
+
 // Maior altura num retângulo de células (chunk decide se o chão
 // precisa de segmentos ou segue plano de 1 quad).
 export function terrainMaxInCells(

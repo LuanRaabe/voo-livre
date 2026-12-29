@@ -17,14 +17,14 @@ const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (centro)
 
 describe('relevo piloto (build 79)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(83);
-    expect(VERSION).toBe('1.38.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
+    expect(BUILD_NUMBER).toBe(84);
+    expect(VERSION).toBe('1.39.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.36.0] - 2026-12-28');
     expect(changelog).toContain('Build 79 — relevo piloto');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
   });
 
   test('cidade válida e alturas no manifest', () => {
@@ -40,15 +40,17 @@ describe('relevo piloto (build 79)', () => {
     expect(terrainHeightAt(manifest, cw(639), cw(1292))).toBeLessThan(2);
   });
 
-  test('distrito construído achatado, fora do piloto plano', () => {
-    // Residencial (Dona Cida), comercial e industrial em 0.
+  test('distritos em morro desde a build 84, história no plano', () => {
+    // Dona Cida segue no plano ao sul do patamar residencial;
+    // comercial e industrial moram no patamar deles (build 84:
+    // distrito construído não é mais achatado em 0).
     expect(terrainHeightAt(manifest, cw(750), cw(1091))).toBe(0);
-    expect(terrainHeightAt(manifest, cw(1240), cw(1240))).toBe(0);
-    expect(terrainHeightAt(manifest, cw(1430), cw(650))).toBe(0);
-    // Nenhuma célula de pista/lote fora do nível plano.
+    expect(terrainHeightAt(manifest, cw(1240), cw(1240))).toBeGreaterThan(15);
+    expect(terrainHeightAt(manifest, cw(1430), cw(650))).toBeGreaterThan(24);
+    // Píer continua em 0 (deck em altura absoluta).
     const heights = manifest.heights!;
     for (let i = 0; i < manifest.cells.length; i++)
-      if ('VXCEI'.includes(manifest.cells[i]))
+      if (manifest.cells[i] === 'I')
         expect(heights[i]).toBe(HEIGHT_FLAT_LEVEL);
   });
 

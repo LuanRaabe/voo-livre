@@ -148,16 +148,16 @@ describe('menu e main (build 55)', () => {
 describe('build 55', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.38.0'");
-    expect(version).toContain('BUILD_NUMBER = 83');
-    expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
+    expect(version).toContain("VERSION = '1.39.0'");
+    expect(version).toContain('BUILD_NUMBER = 84');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');
     expect(changelog).toContain('| 53 | patch | v1.19.1 |');
     expect(changelog).toContain('| 54 | minor | v1.20.0 |');
     expect(changelog).toContain('| 55 | minor | v1.21.0 | Confirmação ao importar e apagar save');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
     expect(changelog).toContain('[1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0');
   });
 });

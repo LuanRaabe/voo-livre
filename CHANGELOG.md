@@ -12,6 +12,40 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.39.0] - 2026-12-29
+
+**Build 84 — relevo angular nos dois modos (minor).** O Luan
+pediu pra deixar o pombo de lado e voltar pro relevo com a
+estética do jogo: ângulos retos e **predefinidos — 10, 20, 30,
+45, 60 e 90 graus** — sem o easing que deixava o morro com
+cara de relevo real. Sai o campo suave de ruído das builds
+79/82-83 e entra um **motor só pros dois modos**
+(`src/world/relief.ts`): a peça é a **mesa**, patamar
+retangular plano com rampas retas descendo nos quatro lados
+no ângulo da paleta, quina viva no encontro com o patamar e
+chão facetado sem normal suavizada. Rua em morro é 10°,
+ladeira forte é 20° (trechos de cidade com carro subindo e
+descendo inclinado), miolo de parque sobe a 30°, face de
+montanha é 45°/60° e o degrau do lote contra a rua é o
+terraço de 90°, agora com **muro de arrimo** desenhado.
+Longe da praia é mais montanhoso: teto reto a partir da
+avenida/costa limita a altura perto da areia e libera pra
+dentro — Orla oficial tem rua a 30 m no interior e avenida
+no plano, Centro a ~34 m. Na História, os distritos do
+interior ganham morro com rua em ladeira (residencial 20 m,
+comercial 18 m, industrial 28 m a 20°), a orla segue baixa
+(6 m), o Parque do Ninho vira patamares de 8/16 m com ninho
+e correio no plano, a Ilha do Farol terraços de 8/16/24 m e
+a **Ilha do Ninho vira montanha de terraços** até 58 m, com
+rocha e neve no alto. O relevo **faz parte do JSON do mapa**
+(altura por célula no manifest, gerada com a cidade — nada
+de pós-processamento de build) e as cidades oficiais foram
+regeneradas. Esta build também **junta as PRs #41 e #42**
+numa branch só (relevo sem placas, parceiro pombo e silhueta
+com cor da build 81 incorporados; a #41 fecha como
+incorporada). Testes em `tests/build84.test.ts`; plano e
+parâmetros em `docs/RELEVO-LIVRE.md`.
+
 ## [1.38.0] - 2026-12-29
 
 **Build 83 — morros e ladeiras de verdade (mesma versão, PR
@@ -46,6 +80,26 @@ assenta e inclina na ladeira, teto de carro/pedestre leem o
 terreno, silhueta distante assenta no morro, comida/poleiro
 nascem na altura. RNG próprio: mesma seed, mesma cidade, agora
 com altura. História intacta. Testes em `tests/build82.test.ts`.
+## [1.37.1] - 2026-12-29
+
+**Build 81 — relevo, parceiro e silhueta corrigidos (patch).**
+Prints do aparelho depois da build 80: (1) o plano de chão
+distante da silhueta (vértice a cada 72 m amostrado no ponto)
+atravessava o morro do Parque do Ninho como placas cinzas
+triangulares por cima do parque — agora o vértice é a cada
+32 m com a altura do **mínimo** do terreno na vizinhança
+(`farGroundHeightAt`), então o plano distante nunca fica acima
+do chão de verdade e some embaixo dos chunks 3D; chunk costeiro
+que só desce (areia/mar do piloto) também ganha segmentos em
+vez de 1 quad a y=0 cortando a encosta. (2) O parceiro voava
+como cubo: o modelo era montado no boot, antes do preload dos
+GLBs, e ficava com o placeholder da caixa — agora nasce
+preguiçoso quando o GLB do pombo chega, com tint quente próprio
+pra ler como outro pombo. (3) Prédios além do raio 3D liam como
+bloco cinza sem cor a ~300 m (névoa ainda fina): a silhueta
+ganha cor dessaturada por tipo de construção/variante e o chão
+distante ganha a cor do solo (grama, areia, asfalto) em vez de
+cinza neutro. Testes em `tests/build81.test.ts`.
 
 ## [1.37.0] - 2026-12-29
 
@@ -745,7 +799,10 @@ build 50 é a `v1.17.0`.
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
+| 81 | patch | v1.37.1 | Relevo sem placas, parceiro pombo de verdade, silhueta distante com cor |
 | 82 | minor | v1.38.0 | Relevo no Modo Livre: tipo sorteado pela seed (plano costeiro, colinas, morro no parque, encosta, vale), bairro acompanha o campo de altura |
+| 83 | minor | v1.38.0 | Morros e ladeiras de verdade no Livre: amplitude de 30-40 m, platô por lote, carro inclinando nos dois eixos |
+| 84 | minor | v1.39.0 | Relevo angular nos dois modos: mesas de patamar com rampa reta a 10/20/30/45/60/90°, sem easing; Ilha do Ninho montanhosa; PRs #41+#42 juntas |
 
 ## [0.1.0] - 2026-12-27
 
@@ -822,8 +879,10 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD
+[1.39.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.0
 [1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
+[1.37.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.37.1
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3

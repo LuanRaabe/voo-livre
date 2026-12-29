@@ -14,7 +14,7 @@ import { Materials } from './materials';
 import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacements, isConstruction, constructionLayout } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
-import { terrainHeightAt, terrainMaxInCells } from './terrain';
+import { terrainHeightAt, terrainVariesInCells } from './terrain';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 // Raio visual do canto da calçada no cruzamento (m). O carro faz a
@@ -44,7 +44,12 @@ function makeTiles(): Record<string, HTMLCanvasElement> {
   const water = tile('#3596bd', 'rgba(20,110,160,.4)', 'rgba(140,220,240,.35)', 60, 66);
   const lot = tile('#b7ab93', 'rgba(130,115,90,.35)', 'rgba(225,215,195,.45)', 70, 77);
   const deck = tile('#9c6b47', 'rgba(120,75,45,.45)', 'rgba(205,160,115,.4)', 50, 88);
-  return { C: lot, V: asphalt, S: sidewalk, X: asphalt, P: grass, A: sand, I: deck, M: water, E: plaza };
+  // Montanha (build 84): verde vira rocha e depois neve conforme
+  // a altura da célula — terraço alto lê como montanha, não
+  // como parque elevado.
+  const rock = tile('#8d8578', 'rgba(90,82,70,.5)', 'rgba(190,182,168,.4)', 110, 99);
+  const snow = tile('#f4f8fa', 'rgba(190,215,230,.45)', 'rgba(255,255,255,.6)', 60, 111);
+  return { C: lot, V: asphalt, S: sidewalk, X: asphalt, P: grass, A: sand, I: deck, M: water, E: plaza, rock, snow };
 }
 
 export interface BuiltChunk { group: any; foodMeshes: { kind: string; x: number; y: number; z: number; mesh: any }[]; }
@@ -113,10 +118,15 @@ export class ChunkBuilder {
       // dele (mar ou areia), não um tile marrom de "deck" a y=0 —
       // era esse tile que preenchia o vão entre estacas e fazia
       // o píer ler como massa sólida em escada.
-      const tile = cell === 'I'
+      let tile = cell === 'I'
         ? ('M' === n || 'M' === s2 || 'M' === w || 'M' === e
             ? tiles.M : tiles.A)
         : tiles[cell] || tiles.C;
+      if (cell === 'P' && manifest.heights) {
+        const h = (manifest.heights[gz * N() + gx] - 8) * 0.25;
+        if (h >= 52) tile = tiles.snow;
+        else if (h >= 38) tile = tiles.rock;
+      }
       g.drawImage(tile, px, pz, S, S);
       const v = hash2(gx, gz, 1);
       g.fillStyle = v < 0.5 ? `rgba(60,50,30,${(0.5 - v) * 0.10})` : `rgba(255,255,240,${(v - 0.5) * 0.09})`;
@@ -294,13 +304,14 @@ export class ChunkBuilder {
     }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
-    // Relevo (build 79): chunk com morro ganha segmentos por
-    // célula e vértice na altura do terreno (mesma conta bilinear
-    // do pouso); chunk plano segue 1 quad, custo zero.
-    const hasRelief = terrainMaxInCells(manifest,
-      data.chunk[0] * CH - 1, data.chunk[1] * CH - 1, CH + 2, CH + 2) > 0 ||
-      (manifest.heights !== undefined &&
-        terrainHeightAt(manifest, ox, oz) < -0.01);
+    // Relevo (build 79): chunk com altura fora do plano ganha
+    // segmentos por célula e vértice na altura do terreno (mesma
+    // conta bilinear do pouso); chunk plano segue 1 quad, custo
+    // zero. Build 81: vale também pra chunk que só desce (costa
+    // do piloto, areia/mar abaixo de 0) — pela maior altura ele
+    // lia plano e o quad a y=0 cortava a encosta do vizinho.
+    const hasRelief = terrainVariesInCells(manifest,
+      data.chunk[0] * CH - 1, data.chunk[1] * CH - 1, CH + 2, CH + 2);
     const groundGeo = hasRelief
       ? new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, CH, CH)
       : new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE);
@@ -313,8 +324,13 @@ export class ChunkBuilder {
           ox + pos.getX(i), oz + pos.getZ(i)));
       groundGeo.computeVertexNormals();
     }
+    // Relevo angular (build 84): faceta chapada por triângulo,
+    // sem normal suavizada — patamar, rampa reta e quina leem
+    // como polígono, igual ao resto do jogo. Sem isto o
+    // computeVertexNormals arredondava a luz e o morro voltava
+    // a ter cara de relevo real.
     const ground = new THREE.Mesh(groundGeo,
-      new THREE.MeshLambertMaterial({ map: tex }));
+      new THREE.MeshLambertMaterial({ map: tex, flatShading: hasRelief }));
     ground.receiveShadow = true; ground.name = 'chunk-ground';
     group.add(ground);
     // Altura do terreno em coordenadas locais do chunk: tudo que
@@ -424,6 +440,40 @@ export class ChunkBuilder {
       cx: (b.x + b.w / 2) * CS, cz: (b.z + b.d / 2) * CS,
       w: b.w * CS - 2.4, d: b.d * CS - 2.4,
     });
+    // Muro de arrimo (build 84, o 90° da paleta): lote em
+    // patamar contra a rua em ladeira ganha fundação vertical
+    // de concreto até o chão mais baixo em volta — sem ela o
+    // prédio flutuava do lado de baixo da ladeira e enterrava
+    // do lado de cima. Uma malha fundida por chunk.
+    if (manifest.heights && data.buildings.length) {
+      const walls: any[] = [];
+      for (const b of data.buildings) {
+        const f = footprint(b);
+        const plateauY = groundY(f.cx, f.cz);
+        let minY = plateauY;
+        const hw = f.w / 2 + 1, hd = f.d / 2 + 1;
+        for (let t = -1; t <= 1; t += 0.5) {
+          minY = Math.min(minY,
+            groundY(f.cx + t * hw, f.cz - hd),
+            groundY(f.cx + t * hw, f.cz + hd),
+            groundY(f.cx - hw, f.cz + t * hd),
+            groundY(f.cx + hw, f.cz + t * hd));
+        }
+        if (plateauY - minY < 0.45) continue;
+        const top = plateauY + 0.02, bottom = minY - 0.8;
+        const box = new THREE.BoxGeometry(f.w + 1.2, top - bottom, f.d + 1.2);
+        box.translate(f.cx, (top + bottom) / 2, f.cz);
+        walls.push(box);
+      }
+      if (walls.length) {
+        const wall = new THREE.Mesh(mergeGeos(walls),
+          new THREE.MeshLambertMaterial({ color: 0xa89a84 }));
+        wall.name = 'muro-arrimo';
+        wall.receiveShadow = true;
+        wall.castShadow = level >= 1;
+        group.add(wall);
+      }
+    }
     // Construções dos distritos (build 75): casa/sobrado/loja/
     // mercado/galpão/fábrica instanciados por tipo (1 draw call
     // por tipo/chunk), frente pra calçada, variante do atlas por

@@ -18,14 +18,14 @@ const centro = generateCity('centro', 'centro-01');
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(83);
-    expect(VERSION).toBe('1.38.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
+    expect(BUILD_NUMBER).toBe(84);
+    expect(VERSION).toBe('1.39.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.38.0] - 2026-12-29');
     expect(changelog).toContain('Build 82 — relevo no Modo Livre');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
     expect(src('docs/RELEVO-LIVRE.md')).toContain('Morro no parque');
   });
 
@@ -36,9 +36,9 @@ describe('relevo no Modo Livre (build 82)', () => {
     ]);
     for (const t of Object.values(RELIEF_TYPES)) {
       expect(t.label.length).toBeGreaterThan(3);
-      expect(t.amplitude).toBeGreaterThan(0);
-      expect(t.wavelength).toBeGreaterThan(80);
-      expect(t.parkBonus).toBeGreaterThan(0);
+      expect(t.maxHeight).toBeGreaterThan(0);
+      expect(t.streetAngles.length).toBeGreaterThan(0);
+      for (const a of t.streetAngles) expect([10, 20]).toContain(a);
     }
   });
 
@@ -78,14 +78,13 @@ describe('relevo no Modo Livre (build 82)', () => {
         const h = levelToHeight(heights![i]);
         if (cells[i] === 'V') roadHigh = Math.max(roadHigh, h);
         if (cells[i] === 'C') lotHigh = Math.max(lotHigh, h);
-        // Declive entre vizinhos de terra <= 1,5 m por célula;
-        // entre dois lotes o degrau é talude de terraço (build
-        // 83), teto de 2 m.
+        // Declive da paleta angular (build 84): rua até 20°
+        // (7 níveis), terra até 60° (30 níveis, terraço/montanha).
         const x = i % 384, z = Math.floor(i / 384);
         for (const j of [x + 1 < 384 ? i + 1 : -1, z + 1 < 384 ? i + 384 : -1]) {
-          if (j < 0 || 'MA'.includes(cells[i]) || 'MA'.includes(cells[j]))
+          if (j < 0 || 'MAI'.includes(cells[i]) || 'MAI'.includes(cells[j]))
             continue;
-          const cap = cells[i] === 'C' || cells[j] === 'C' ? 8 : 6;
+          const cap = 'VX'.includes(cells[i]) && 'VX'.includes(cells[j]) ? 7 : 30;
           expect(Math.abs(heights![i] - heights![j]))
             .toBeLessThanOrEqual(cap);
         }
@@ -160,7 +159,10 @@ describe('relevo no Modo Livre (build 82)', () => {
   });
 
   test('silhueta distante assenta no terreno', () => {
-    const chunk = centro.chunks.find(c => c.buildings.length > 0)!;
+    const chunk = centro.chunks.find(c => c.buildings.some(b =>
+      terrainHeightAt(centro.manifest,
+        (c.chunk[0] * 32 + b.x + b.w / 2 - 192) * 4,
+        (c.chunk[1] * 32 + b.z + b.d / 2 - 192) * 4) > 0.5))!;
     const boxes = farBoxes(chunk, centro.manifest);
     expect(boxes.length).toBe(chunk.buildings.length);
     for (const b of boxes)
@@ -169,7 +171,7 @@ describe('relevo no Modo Livre (build 82)', () => {
     expect(boxes.some(b => b.y > 0.5)).toBe(true);
   });
 
-  test('História intacta: piloto autoral segue como estava', () => {
+  test('História no mesmo motor: mesas autorais no manifest', () => {
     const disk = decodeManifest(JSON.parse(
       readFileSync('data/cities/historia/manifest.json', 'utf8')))!;
     expect(disk.relief).toBeUndefined();

@@ -169,14 +169,15 @@ describe('alfinete no mapa completo (build 80)', () => {
     expect(css).toContain('text-shadow: -1px -1px 0 #173042, 1px -1px 0 #173042, -1px 1px 0 #173042, 1px 1px 0 #173042,');
   });
 
-  test('versão build 80 / v1.37.0', () => {
+  test('versão build 81 / v1.37.1', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.37.0'");
-    expect(version).toContain('BUILD_NUMBER = 80');
-    expect(JSON.parse(src('package.json')).version).toBe('1.37.0');
+    expect(version).toContain("VERSION = '1.37.1'");
+    expect(version).toContain('BUILD_NUMBER = 81');
+    expect(JSON.parse(src('package.json')).version).toBe('1.37.1');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.37.0] - 2026-12-29');
+    expect(changelog).toContain('## [1.37.1] - 2026-12-29');
     expect(changelog).toContain('| 80 | minor | v1.37.0 |');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD');
+    expect(changelog).toContain('| 81 | patch | v1.37.1 |');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.1...HEAD');
   });
 });

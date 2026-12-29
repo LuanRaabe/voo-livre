@@ -43,13 +43,15 @@ describe('silhueta distante (build 43)', () => {
     for (const c of 'CVSXPAIME') expect(typeof FAR_GROUND_COLORS[c]).toBe('string');
   });
 
-  test('chão distante é cinza neutro (sem verde de grama) e a névoa fecha antes da borda do mundo', () => {
-    for (const c of 'CVSXPAIME') {
-      const hex = FAR_GROUND_COLORS[c];
-      expect(/^#[0-9a-f]{6}$/.test(hex)).toBe(true);
-      const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
-      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(20);
-    }
+  test('chão distante tem a cor do solo dessaturada (build 81) e a névoa fecha antes da borda do mundo', () => {
+    for (const c of 'CVSXPAIME')
+      expect(/^#[0-9a-f]{6}$/.test(FAR_GROUND_COLORS[c])).toBe(true);
+    const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const [pr, pg, pb] = rgb(FAR_GROUND_COLORS.P);
+    expect(pg).toBeGreaterThan(pr); // parque esverdeado, não cinza
+    expect(pg).toBeGreaterThan(pb);
+    const [ar, , ab] = rgb(FAR_GROUND_COLORS.A);
+    expect(ar).toBeGreaterThan(ab); // areia quente
     expect(CONFIG.fogFar).toBeLessThanOrEqual(768);
     expect(CONFIG.fogNear).toBeLessThan(CONFIG.fogFar);
   });
@@ -119,6 +121,12 @@ describe('silhueta incremental + upload parcial (build 45)', () => {
         };
       }
       setMatrixAt(i: number, m: Float32Array) { this.instanceMatrix.array.set(m, i * 16); }
+      instanceColor: any = null;
+      setColorAt(i: number, c: any) {
+        if (!this.instanceColor)
+          this.instanceColor = { array: new Float32Array(4096 * 3), needsUpdate: false };
+        this.instanceColor.array.set([1, 1, 1], i * 3);
+      }
     }
     class Group {
       children: any[] = []; name = '';

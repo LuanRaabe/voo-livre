@@ -12,6 +12,27 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.37.1] - 2026-12-29
+
+**Build 81 — relevo, parceiro e silhueta corrigidos (patch).**
+Prints do aparelho depois da build 80: (1) o plano de chão
+distante da silhueta (vértice a cada 72 m amostrado no ponto)
+atravessava o morro do Parque do Ninho como placas cinzas
+triangulares por cima do parque — agora o vértice é a cada
+32 m com a altura do **mínimo** do terreno na vizinhança
+(`farGroundHeightAt`), então o plano distante nunca fica acima
+do chão de verdade e some embaixo dos chunks 3D; chunk costeiro
+que só desce (areia/mar do piloto) também ganha segmentos em
+vez de 1 quad a y=0 cortando a encosta. (2) O parceiro voava
+como cubo: o modelo era montado no boot, antes do preload dos
+GLBs, e ficava com o placeholder da caixa — agora nasce
+preguiçoso quando o GLB do pombo chega, com tint quente próprio
+pra ler como outro pombo. (3) Prédios além do raio 3D liam como
+bloco cinza sem cor a ~300 m (névoa ainda fina): a silhueta
+ganha cor dessaturada por tipo de construção/variante e o chão
+distante ganha a cor do solo (grama, areia, asfalto) em vez de
+cinza neutro. Testes em `tests/build81.test.ts`.
+
 ## [1.37.0] - 2026-12-29
 
 **Build 80 — alfinete no mapa completo + contraste (minor).**
@@ -710,6 +731,7 @@ build 50 é a `v1.17.0`.
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
+| 81 | patch | v1.37.1 | Relevo sem placas, parceiro pombo de verdade, silhueta distante com cor |
 
 ## [0.1.0] - 2026-12-27
 
@@ -786,7 +808,7 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.1...HEAD
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3

@@ -14,7 +14,7 @@ import { Materials } from './materials';
 import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacements, isConstruction, constructionLayout } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
-import { terrainHeightAt, terrainMaxInCells } from './terrain';
+import { terrainHeightAt, terrainVariesInCells } from './terrain';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 // Raio visual do canto da calçada no cruzamento (m). O carro faz a
@@ -294,13 +294,14 @@ export class ChunkBuilder {
     }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
-    // Relevo (build 79): chunk com morro ganha segmentos por
-    // célula e vértice na altura do terreno (mesma conta bilinear
-    // do pouso); chunk plano segue 1 quad, custo zero.
-    const hasRelief = terrainMaxInCells(manifest,
-      data.chunk[0] * CH - 1, data.chunk[1] * CH - 1, CH + 2, CH + 2) > 0 ||
-      (manifest.heights !== undefined &&
-        terrainHeightAt(manifest, ox, oz) < -0.01);
+    // Relevo (build 79): chunk com altura fora do plano ganha
+    // segmentos por célula e vértice na altura do terreno (mesma
+    // conta bilinear do pouso); chunk plano segue 1 quad, custo
+    // zero. Build 81: vale também pra chunk que só desce (costa
+    // do piloto, areia/mar abaixo de 0) — pela maior altura ele
+    // lia plano e o quad a y=0 cortava a encosta do vizinho.
+    const hasRelief = terrainVariesInCells(manifest,
+      data.chunk[0] * CH - 1, data.chunk[1] * CH - 1, CH + 2, CH + 2);
     const groundGeo = hasRelief
       ? new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, CH, CH)
       : new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE);

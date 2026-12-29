@@ -89,7 +89,11 @@
 // no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
 // remove) como categoria 'pins' dos chips da build 73, contraste
 // escuro dos marcadores e seta de comida do radar sempre opaca.
-export const VERSION = '1.37.0';
-export const BUILD_NUMBER = 80;
+// A build 81 (v1.37.1, patch) corrige os prints do aparelho:
+// plano distante da silhueta atravessando o morro do parque
+// (placas cinzas), parceiro como cubo placeholder (modelo
+// montado antes do preload) e prédios distantes sem cor.
+export const VERSION = '1.37.1';
+export const BUILD_NUMBER = 81;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

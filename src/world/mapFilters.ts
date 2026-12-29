@@ -10,15 +10,16 @@
 // contraste, ainda aberta sobre a main) e os pontos de comida no
 // mapa/minimapa vêm da PR #31 (builds 67–68 da main, já mergeada).
 // Aqui as categorias ganham missão atual, ninho/correio e parceiro
-// ao vivo, que só existem na branch da História — sem duplicar o
-// alfinete da #35, que segue lá pra ser mergeado por cima depois.
+// ao vivo, que só existem na branch da História. Build 80: o
+// alfinete da #35 entra por cima, como categoria própria
+// ('pins', nos dois modos) sobre estes mesmos chips.
 import type { GameMode } from '../core/modes';
 
-export type MapFilterId = 'mission' | 'food' | 'places' | 'partner' | 'poi';
+export type MapFilterId = 'mission' | 'food' | 'places' | 'partner' | 'poi' | 'pins';
 export type MapFilters = Record<MapFilterId, boolean>;
 
 export const MAP_FILTER_ORDER: MapFilterId[] =
-  ['mission', 'food', 'places', 'partner', 'poi'];
+  ['mission', 'food', 'places', 'partner', 'poi', 'pins'];
 
 export const MAP_FILTER_LABELS: Record<MapFilterId, string> = {
   mission: 'Missões',
@@ -26,6 +27,7 @@ export const MAP_FILTER_LABELS: Record<MapFilterId, string> = {
   places: 'Ninho e correio',
   partner: 'Parceiro',
   poi: 'Pontos de interesse',
+  pins: 'Alfinetes',
 };
 
 // Cor do pontinho de cada categoria (chips do mapa e marcadores).
@@ -35,19 +37,20 @@ export const MAP_FILTER_COLORS: Record<MapFilterId, string> = {
   places: '#f4a259',
   partner: '#4cc9f0',
   poi: '#e63946',
+  pins: '#b56bff',
 };
 
 // Cada modo mostra só os filtros que fazem sentido: comida é do
 // Livre (História não tem fome); missão, ninho/correio e parceiro
-// são da História; pontos de interesse valem nos dois.
+// são da História; pontos de interesse e alfinetes valem nos dois.
 export function filtersForMode(mode: GameMode): MapFilterId[] {
   return mode === 'historia'
-    ? ['mission', 'places', 'partner', 'poi']
-    : ['food', 'poi'];
+    ? ['mission', 'places', 'partner', 'poi', 'pins']
+    : ['food', 'poi', 'pins'];
 }
 
 export function defaultMapFilters(): MapFilters {
-  return { mission: true, food: true, places: true, partner: true, poi: true };
+  return { mission: true, food: true, places: true, partner: true, poi: true, pins: true };
 }
 
 export function toggleMapFilter(filters: MapFilters, id: MapFilterId): MapFilters {

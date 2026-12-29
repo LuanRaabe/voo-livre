@@ -4,12 +4,20 @@
 // Build 73: filtros por categoria (missões, comida, ninho/correio,
 // parceiro, pontos de interesse) — ligar/desligar aqui reflete no
 // minimapa em jogo, e a missão atual entra com nome e distância.
+// Build 80 (PR #35): toque curto ou longo sem arrastar fixa um
+// alfinete roxo; toque num alfinete escolhe ele pro HUD/minimapa;
+// toque duplo nele remove. Até 8, um ativo.
 import type { CityManifest } from '../world/cityTypes';
 import type { GameMode } from '../core/modes';
 import {
-  baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, MAP_ZOOM_MIN, MAP_ZOOM_MAX,
-  type MapPlayer,
+  baseMap, mapArrowAngle, clampMapCenter, clampMapZoom, mapProject, mapUnproject,
+  MAP_ZOOM_MIN, MAP_ZOOM_MAX, PIN_COLOR, addMapPin, pickMapPin, removeMapPin,
+  type MapPlayer, type MapPin,
 } from '../world/minimap';
+
+const PIN_LONG_PRESS_MS = 450;
+const PIN_DRAG_PX = 7;
+const PIN_DOUBLE_TAP_MS = 350;
 import {
   MAP_FILTER_COLORS, MAP_FILTER_LABELS, defaultMapFilters, filtersForMode,
   formatMapDistance, toggleMapFilter, visibleMarkers,
@@ -44,9 +52,14 @@ export class MapView {
   private markers: MapMarker[] = [];
   private filters: MapFilters = defaultMapFilters();
   private onFilters: ((filters: MapFilters) => void) | null = null;
+  private pins: MapPin[] = [];
+  private activePin = -1;
+  private lastPinTap: { index: number; time: number } | null = null;
+  private press: { id: number; x: number; y: number; time: number; dragging: boolean; fired: boolean } | null = null;
+  private pressTimer: ReturnType<typeof setTimeout> | null = null;
   isOpen = false;
 
-  constructor(private onClose: () => void) {
+  constructor(private onClose: () => void, private onPins?: (pins: MapPin[], active: number) => void) {
     this.el = document.getElementById('map-view')!;
     this.canvas = document.getElementById('map-canvas') as HTMLCanvasElement;
     this.g = this.canvas.getContext('2d')!;
@@ -61,7 +74,18 @@ export class MapView {
       e.preventDefault();
       this.canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.pointers.size === 2) {
+      if (this.pointers.size === 1) {
+        this.cancelPress();
+        const press = { id: e.pointerId, x: e.clientX, y: e.clientY, time: Date.now(), dragging: false, fired: false };
+        this.press = press;
+        this.pressTimer = setTimeout(() => {
+          if (this.press !== press || press.dragging || this.pointers.size !== 1) return;
+          press.fired = true;
+          // Toque longo: cria no ponto vazio (ou escolhe o sob o dedo).
+          this.placePinAt(press.x, press.y, true);
+        }, PIN_LONG_PRESS_MS);
+      } else if (this.pointers.size === 2) {
+        this.cancelPress();
         const [a, b] = [...this.pointers.values()];
         this.lastPinch = Math.hypot(a.x - b.x, a.y - b.y);
       }
@@ -70,6 +94,13 @@ export class MapView {
       const prev = this.pointers.get(e.pointerId);
       if (!prev) return;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.press && this.press.id === e.pointerId && !this.press.fired) {
+        if (!this.press.dragging && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > PIN_DRAG_PX) {
+          this.press.dragging = true;
+          this.clearPressTimer();
+        }
+        if (!this.press.dragging) return; // ainda é toque, não arrasto
+      }
       if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -78,6 +109,7 @@ export class MapView {
         if (this.lastPinch > 0 && dist > 0) this.zoomAt(dist / this.lastPinch, mx, my);
         this.lastPinch = dist;
       } else if (this.pointers.size === 1) {
+        if (this.press?.fired) return; // segurou: não vira arrasto ao mexer
         const scale = this.scale();
         this.centerX -= (e.clientX - prev.x) / scale;
         this.centerZ -= (e.clientY - prev.y) / scale;
@@ -89,6 +121,15 @@ export class MapView {
       if (!this.pointers.has(e.pointerId)) return;
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) this.lastPinch = 0;
+      if (this.press && this.press.id === e.pointerId) {
+        const press = this.press;
+        this.cancelPress();
+        // Toque curto sem arrastar (antes do toque longo) fixa o alfinete.
+        if (e.type === 'pointerup' && !press.dragging && !press.fired &&
+            Date.now() - press.time < PIN_LONG_PRESS_MS) {
+          this.placePinAt(e.clientX, e.clientY);
+        }
+      }
     };
     this.canvas.addEventListener('pointerup', endPointer);
     this.canvas.addEventListener('pointercancel', endPointer);
@@ -111,6 +152,7 @@ export class MapView {
     this.filters = data ? { ...data.filters } : defaultMapFilters();
     this.onFilters = data?.onFilters ?? null;
     this.renderFilterMenu();
+    this.lastPinTap = null;
     this.pointers.clear(); this.lastPinch = 0;
     this.el.style.display = 'block';
     this.el.setAttribute('aria-hidden', 'false');
@@ -153,8 +195,61 @@ export class MapView {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.pointers.clear(); this.lastPinch = 0;
+    this.lastPinTap = null;
+    this.cancelPress();
     this.el.style.display = 'none';
     this.el.setAttribute('aria-hidden', 'true');
+  }
+
+  // Alfinetes da sessão (build 80): o main guarda lista e ativo;
+  // o mapa mostra todos, minimapa e HUD só o ativo.
+  setPins(pins: readonly MapPin[], active = -1) {
+    this.pins = pins.map(p => ({ x: p.x, z: p.z }));
+    this.activePin = active >= 0 && active < this.pins.length ? active : -1;
+    if (this.isOpen) this.draw();
+  }
+
+  private clearPressTimer() {
+    if (this.pressTimer !== null) { clearTimeout(this.pressTimer); this.pressTimer = null; }
+  }
+
+  private cancelPress() {
+    this.clearPressTimer();
+    this.press = null;
+  }
+
+  private placePinAt(clientX: number, clientY: number, longPress = false) {
+    if (!this.manifest) return;
+    // Filtro de alfinetes desligado: não aparecem nem recebem
+    // toque (nada de criar/escolher/remover às cegas).
+    if (!this.filters.pins) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left, sy = clientY - rect.top;
+    const hit = pickMapPin(this.pins, this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);
+    if (hit >= 0) {
+      const now = Date.now();
+      if (!longPress && this.lastPinTap && this.lastPinTap.index === hit &&
+          now - this.lastPinTap.time <= PIN_DOUBLE_TAP_MS) {
+        this.lastPinTap = null;
+        const r = removeMapPin(this.pins, this.activePin, hit);
+        this.setPins(r.pins, r.active);
+        this.onPins?.(r.pins.map(p => ({ ...p })), r.active);
+        return;
+      }
+      this.lastPinTap = longPress ? null : { index: hit, time: now };
+      this.setPins(this.pins, hit);
+      this.onPins?.(this.pins.map(p => ({ ...p })), hit);
+      return;
+    }
+    this.lastPinTap = null;
+    const w = mapUnproject(this.centerX, this.centerZ, this.scale(), this.w, this.h, sx, sy);
+    const halfWorld = (this.manifest.size * this.manifest.cellSize) / 2;
+    const pin = { x: clampMapCenter(w.x, halfWorld), z: clampMapCenter(w.z, halfWorld) };
+    const next = addMapPin(this.pins, pin);
+    if (!next) return; // lista cheia (MAX_MAP_PINS)
+    const active = next.length - 1;
+    this.setPins(next, active);
+    this.onPins?.(next.map(p => ({ ...p })), active);
   }
 
   recenter() {
@@ -173,6 +268,10 @@ export class MapView {
       mode: this.mode, filters: { ...this.filters },
       markers: this.markers.length, visibleMarkers: visible.length,
       currentMission: this.markers.find(m => m.current)?.name ?? null,
+      pins: this.pins.map(p => ({ x: p.x, z: p.z })),
+      activePin: this.activePin,
+      pin: this.activePin >= 0 && this.pins[this.activePin]
+        ? { x: this.pins[this.activePin].x, z: this.pins[this.activePin].z } : null,
     };
   }
 
@@ -281,6 +380,33 @@ export class MapView {
       } else if (showLabels) {
         label(m.name, x + 9, y);
       }
+    }
+
+    // Alfinetes (build 80): roxos; o ativo ganha halo e é maior.
+    if (this.filters.pins) {
+      const drawPin = (pin: MapPin, active: boolean) => {
+        const p = mapProject(this.centerX, this.centerZ, scale, this.w, this.h, pin.x, pin.z);
+        const k = active ? 1 : 0.78;
+        g.save();
+        g.translate(p.x, p.y);
+        if (active) {
+          g.beginPath(); g.arc(0, -19, 15, 0, Math.PI * 2);
+          g.fillStyle = 'rgba(255,255,255,.95)'; g.fill();
+          g.lineWidth = 2.2; g.strokeStyle = '#173042'; g.stroke();
+        }
+        g.globalAlpha = active ? 1 : 0.82;
+        g.beginPath();
+        g.moveTo(0, 0); g.lineTo(-6.5 * k, -14 * k); g.lineTo(6.5 * k, -14 * k); g.closePath();
+        g.fillStyle = PIN_COLOR; g.fill();
+        g.lineWidth = 2.4; g.strokeStyle = '#173042'; g.stroke();
+        g.beginPath(); g.arc(0, -19 * k, 9 * k, 0, Math.PI * 2);
+        g.fillStyle = PIN_COLOR; g.fill(); g.stroke();
+        g.beginPath(); g.arc(0, -19 * k, 3.2 * k, 0, Math.PI * 2);
+        g.fillStyle = '#fff'; g.fill();
+        g.restore();
+      };
+      this.pins.forEach((pin, i) => { if (i !== this.activePin) drawPin(pin, false); });
+      if (this.activePin >= 0 && this.pins[this.activePin]) drawPin(this.pins[this.activePin], true);
     }
 
     // Pássaro: seta amarela girando com o rumo.

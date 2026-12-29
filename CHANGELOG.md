@@ -12,6 +12,25 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.37.0] - 2026-12-29
+
+**Build 80 — alfinete no mapa completo + contraste (minor).**
+Merge da PR #35 do Freebuff, renumerada (era build 69/v1.31.0
+sobre uma main antiga) e adaptada por cima dos filtros da
+build 73 e do relevo da build 79: no mapa completo, toque curto
+ou toque longo sem arrastar fixa um alfinete roxo no ponto
+(até 8 por sessão); toque num alfinete escolhe ele pro HUD
+(`Alfinete · distância`, com seta pelo rumo relativo ao bico;
+tocar no chip cicla) e pro minimapa (preso na borda do círculo
+quando fora do raio); toque duplo nele remove. Os alfinetes são
+a categoria **Alfinetes** dos chips de filtro, nos dois modos —
+desligada, somem do mapa, do minimapa e do HUD. Nova partida
+limpa os alfinetes. Junto vem o contraste dos marcadores:
+comida e POIs do mapa/minimapa/preview com contorno escuro
+(`#173042`) em vez de branco, e a seta de comida do radar
+sempre opaca com contorno escuro forte. Testes em
+`tests/build80.test.ts`.
+
 ## [1.36.0] - 2026-12-28
 
 **Build 79 — relevo piloto: Parque do Ninho e Ilha do Farol
@@ -690,6 +709,7 @@ build 50 é a `v1.17.0`.
 | 77 | minor | v1.35.0 | Construções dos distritos só com polígonos: casas, lojas, galpões e farol |
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
+| 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
 
 ## [0.1.0] - 2026-12-27
 
@@ -766,7 +786,7 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.36.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3
@@ -774,6 +794,7 @@ descrições das PRs.
 [1.30.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.1
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
+[1.37.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.37.0
 [1.36.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.36.0
 [1.35.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.35.1
 [1.35.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.35.0

@@ -38,7 +38,9 @@ export class Radar {
       tri.style.transform = `rotate(${onScreen ? Math.PI : angle}rad)`;
       tri.style.color = f.color;
       (el.querySelector('.ra-dist') as HTMLElement).textContent = Math.round(Math.hypot(f.x - px, f.z - pz)) + 'm';
-      el.style.opacity = onScreen ? '0.55' : '1';
+      // Build 69: sem opacidade reduzida na tela — a seta da comida
+      // visível ficava quase transparente e difícil de ler.
+      el.style.opacity = '1';
     });
   }
   hide() { this.arrows.forEach(a => a.style.display = 'none'); }

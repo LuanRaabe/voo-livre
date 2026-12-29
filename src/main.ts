@@ -26,9 +26,12 @@ import { Materials } from './world/materials';
 import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
-import { drawPlayerMinimap } from './world/minimap';
 import {
-  defaultMapFilters, poiFilterId, visibleMarkers,
+  drawPlayerMinimap, drawMinimapPin, pinDistance, pinRelativeBearing,
+  nextMapPinIndex, type MapPin,
+} from './world/minimap';
+import {
+  defaultMapFilters, formatMapDistance, poiFilterId, visibleMarkers,
   type MapFilters, type MapMarker,
 } from './world/mapFilters';
 import { MapView } from './ui/mapView';
@@ -266,13 +269,32 @@ let peckT = -1; // >=0: ciscando (segundos decorridos)
 let peckCooldown = 0;
 let mapReturnTo: 'flying' | 'paused' = 'flying';
 
-const hud = new Hud(document.body, () => pauseGame());
+// Build 80 (PR #35): alfinetes do mapa completo, da sessão;
+// activePin é o escolhido pro HUD e o minimapa.
+let mapPins: MapPin[] = [];
+let activePin = -1;
+function clearMapPins() {
+  mapPins = []; activePin = -1;
+  mapView.setPins(mapPins, activePin); hud.setPin(null);
+}
+function selectMapPin(index: number) {
+  if (index < 0 || index >= mapPins.length) return;
+  activePin = index;
+  mapView.setPins(mapPins, activePin);
+}
+function cycleMapPin() {
+  if (mapPins.length < 2) return;
+  selectMapPin(nextMapPinIndex(activePin, mapPins.length));
+}
+const hud = new Hud(document.body, () => pauseGame(), cycleMapPin);
 // Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
 // Build 73: filtros por categoria — o estado vive aqui e alimenta o
 // mapa completo e o minimapa; a missão atual aparece no minimapa
 // mesmo com o filtro de missões desligado.
 let mapFilters: MapFilters = defaultMapFilters();
-const mapView = new MapView(() => closeMap());
+const mapView = new MapView(() => closeMap(), (pins, active) => {
+  mapPins = pins.map(p => ({ ...p })); activePin = active;
+});
 const minimapEl = $('minimap') as HTMLCanvasElement;
 minimapEl.addEventListener('click', () => openMap());
 // Marcadores do mapa/minimapa a partir do estado vivo do jogo:
@@ -323,6 +345,7 @@ function openMap() {
       filters: mapFilters,
       onFilters: f => { mapFilters = f; },
     });
+  mapView.setPins(mapPins, activePin);
   input.clearPressed();
 }
 function closeMap() {
@@ -494,6 +517,10 @@ setupOrbitControls({
     open: () => { openMap(); return mapView.state(); },
     close: () => { closeMap(); return mapView.state(); },
     state: () => mapView.state(),
+    pin: () => activePin >= 0 && mapPins[activePin] ? { ...mapPins[activePin] } : null,
+    pins: () => mapPins.map(p => ({ ...p })),
+    activePin: () => activePin,
+    selectPin: (index: number) => { selectMapPin(index); return activePin; },
   },
   setQualityTier: (tier: number) => {
     quality.tier = Math.max(0, Math.min(5, tier));
@@ -637,6 +664,7 @@ $('btn-menu').addEventListener('click', () => {
   clearStoryMilho();
   (renderer.domElement as HTMLElement).style.filter = '';
   minimapEl.style.display = 'none';
+  clearMapPins();
 });
 
 async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {}) {
@@ -739,6 +767,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   hud.setHungerVisible(sel.mode === 'livre');
   applyStorySaturation();
   combo = createComboState(); hud.setCombo(null);
+  clearMapPins();
   flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
   bonk.active = 0; bonk.cooldown = 0; bonk.recoilX = 0; bonk.recoilZ = 0;
@@ -1606,6 +1635,7 @@ function render(dt: number, alpha = 1) {
   // jogo voava liso. Agora usa a mesma posição/rumo interpolados do
   // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
   // Pausado ele já está desenhado e nada se move, então não redesenha.
+  const activePinPoint = mapFilters.pins && activePin >= 0 ? mapPins[activePin] : null;
   if (state.state === 'flying' && currentManifest) {
     // Build 73: minimapa mostra o essencial do filtro ativo
     // (comida perto no Livre; ninho/correio, parceiro e POIs na
@@ -1614,6 +1644,14 @@ function render(dt: number, alpha = 1) {
     drawPlayerMinimap(minimapEl, currentManifest,
       { x: rx, z: rz, heading: rHeading },
       visibleMarkers(buildMapMarkers(5), mapFilters, { missionAlways: true }));
+    if (activePinPoint) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, activePinPoint);
+  }
+  if (activePinPoint) {
+    const label = mapPins.length > 1 ? `Alfinete ${activePin + 1}/${mapPins.length}` : 'Alfinete';
+    hud.setPin(`${label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, activePinPoint))}`,
+      pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, activePinPoint) * 180 / Math.PI);
+  } else {
+    hud.setPin(null);
   }
   hud.debug(debugOn
     ? `${BUILD_LABEL} · fps ${fps} · draw calls ${renderer.info.render.calls} · triângulos ${renderer.info.render.triangles.toLocaleString('pt-BR')}\nqualidade tier ${quality.tier} · pixelRatio ${renderer.getPixelRatio().toFixed(2)} · chunks ativos ${streamer.activeCount}/${(2 * CONFIG.streamKeepRadius + 1) ** 2} · dados ${streamer.dataMap.size}\ncidade ${currentManifest?.pattern} seed ${currentManifest?.seed} (${isFetchFallback() ? 'fallback memória' : 'JSON'}) · carros ${cars ? cars.snapshot().length : 0} · pedestres ${peds ? peds.snapshot().length : 0}\npos ${Math.round(flight.x)}, ${Math.round(flight.y)}, ${Math.round(flight.z)} · ${mode}${swimmingNow ? ' nadando' : ''} · idle ${idle.gesture ?? '-'} ${Math.round(idle.idleTime)}s${idle.sleeping ? ' dormindo' : ''} · cam yaw ${followCam.orbitYaw.toFixed(2)} zoom ${followCam.zoom.toFixed(2)}`

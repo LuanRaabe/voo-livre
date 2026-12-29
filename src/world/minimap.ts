@@ -86,6 +86,82 @@ export function baseMap(manifest: CityManifest): HTMLCanvasElement {
 
 export interface MapPlayer { x: number; z: number; heading: number; }
 
+// Alfinete do mapa completo (build 80, PR #35 do Freebuff): ponto
+// do mundo marcado pelo jogador, com distância e rumo no HUD e no
+// minimapa. Vários por sessão; um deles é o ativo.
+export interface MapPin { x: number; z: number; }
+export const PIN_COLOR = '#b56bff';
+export const MAX_MAP_PINS = 8;
+export const PIN_PICK_RADIUS_PX = 18;
+
+// Adiciona um alfinete no fim da lista; null se a lista estiver cheia.
+export function addMapPin(pins: readonly MapPin[], pin: MapPin, max = MAX_MAP_PINS): MapPin[] | null {
+  if (pins.length >= max) return null;
+  return [...pins.map(p => ({ x: p.x, z: p.z })), { x: pin.x, z: pin.z }];
+}
+
+// Qual alfinete está sob o toque no mapa completo (mais próximo
+// dentro do raio), ou -1.
+export function pickMapPin(
+  pins: readonly MapPin[], centerX: number, centerZ: number, scale: number,
+  screenW: number, screenH: number, sx: number, sy: number, radius = PIN_PICK_RADIUS_PX,
+): number {
+  let best = -1, bestD = radius;
+  for (let i = 0; i < pins.length; i++) {
+    const p = mapProject(centerX, centerZ, scale, screenW, screenH, pins[i].x, pins[i].z);
+    const d = Math.hypot(p.x - sx, p.y - sy);
+    if (d <= bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+// Remove o alfinete do índice (toque duplo/longo nele). Se era o
+// ativo, o ativo passa pro vizinho ou pra nenhum (-1).
+export function removeMapPin(
+  pins: readonly MapPin[], active: number, index: number,
+): { pins: MapPin[]; active: number } {
+  if (index < 0 || index >= pins.length) {
+    return { pins: pins.map(p => ({ x: p.x, z: p.z })), active };
+  }
+  const next = pins.filter((_, i) => i !== index).map(p => ({ x: p.x, z: p.z }));
+  if (next.length === 0) return { pins: next, active: -1 };
+  let nextActive = active;
+  if (active === index) nextActive = Math.min(index, next.length - 1);
+  else if (active > index) nextActive = active - 1;
+  else if (active < 0) nextActive = -1;
+  return { pins: next, active: nextActive };
+}
+
+// Próximo alfinete ativo ao tocar no chip do HUD: volta ao começo.
+export function nextMapPinIndex(active: number, count: number): number {
+  if (count <= 0) return -1;
+  return (active < 0 ? 0 : (active + 1) % count);
+}
+
+// Distância em metros do pássaro até o alfinete.
+export function pinDistance(player: { x: number; z: number }, pin: MapPin): number {
+  return Math.hypot(pin.x - player.x, pin.z - player.z);
+}
+
+// Rumo relativo do alfinete: 0 = na frente do bico, +π/2 = à
+// direita, -π/2 = à esquerda, π = atrás (radianos).
+export function pinRelativeBearing(player: MapPlayer, pin: MapPin): number {
+  const dx = pin.x - player.x, dz = pin.z - player.z;
+  const forward = dx * Math.sin(player.heading) + dz * Math.cos(player.heading);
+  const right = -dx * Math.cos(player.heading) + dz * Math.sin(player.heading);
+  return Math.atan2(right, forward);
+}
+
+// Alfinete no minimapa girado: projeta com o pássaro e, fora do
+// círculo, prende na borda mantendo o rumo.
+export function minimapPinPoint(
+  player: MapPlayer, pin: MapPin, pxPerMeter: number, centerPx: number, margin = 8,
+): { x: number; y: number; outside: boolean } {
+  const p = minimapProject(player.x, player.z, player.heading, pin.x, pin.z, pxPerMeter, centerPx);
+  const pos = clampToMinimapCircle(p.x, p.y, centerPx, Math.max(0, centerPx - margin));
+  return { x: pos.x, y: pos.y, outside: pos.clamped };
+}
+
 // Coordenadas do minimapa girado: centro no pássaro e a frente dele
 // (avanço = (sin heading, cos heading)) sempre apontando pra cima.
 // A direita da câmera (-cos heading, sin heading) cai pra direita.
@@ -113,6 +189,21 @@ export function clampMapCenter(v: number, halfWorld: number): number {
 
 export function clampMapZoom(z: number): number {
   return Math.max(MAP_ZOOM_MIN, Math.min(MAP_ZOOM_MAX, z));
+}
+
+// Mapa completo (norte pra cima): mundo -> pixel da tela e volta.
+export function mapProject(
+  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
+  wx: number, wz: number,
+): { x: number; y: number } {
+  return { x: screenW / 2 + (wx - centerX) * scale, y: screenH / 2 + (wz - centerZ) * scale };
+}
+
+export function mapUnproject(
+  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
+  sx: number, sy: number,
+): MapPin {
+  return { x: centerX + (sx - screenW / 2) / scale, z: centerZ + (sy - screenH / 2) / scale };
 }
 
 // Janela do mapa base que o minimapa recorta por frame (build 47):
@@ -230,7 +321,8 @@ export function drawPlayerMinimap(
       }
     }
   } else {
-    g.strokeStyle = '#fff';
+    // Contorno escuro (build 80): o branco sumia no fundo claro.
+    g.strokeStyle = '#173042';
     g.lineWidth = 1.5;
     for (const poi of manifest.pois) {
       const { x: px, y: py } = project(poi.x, poi.z);
@@ -256,6 +348,29 @@ export function drawPlayerMinimap(
   g.restore();
 }
 
+// Alfinete ativo por cima do minimapa já pintado (build 80), sem
+// limpar o canvas: chamado logo depois de drawPlayerMinimap.
+export function drawMinimapPin(canvas: HTMLCanvasElement, player: MapPlayer, pin: MapPin) {
+  let g = ctxCache.get(canvas);
+  if (!g) {
+    g = canvas.getContext('2d') ?? undefined;
+    if (!g) return;
+    ctxCache.set(canvas, g);
+  }
+  const size = canvas.width, half = size / 2;
+  const scale = half / MINIMAP_VIEW_RADIUS;
+  const p = minimapPinPoint(player, pin, scale, half, Math.max(7, size * 0.055));
+  const r = Math.max(3.2, size * 0.026);
+  g.save();
+  g.translate(p.x, p.y);
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fillStyle = PIN_COLOR; g.fill();
+  g.lineWidth = 1.8; g.strokeStyle = '#173042'; g.stroke();
+  g.beginPath(); g.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+  g.fillStyle = '#fff'; g.fill();
+  g.restore();
+}
+
 // Preview estático da cidade inteira (cards do menu e troca de cidade).
 export function drawMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, player?: MapPlayer) {
   const g = canvas.getContext('2d')!;
@@ -267,7 +382,7 @@ export function drawMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, p
     const reserved = isStoryReservedKind(poi.kind);
     g.fillStyle = reserved ? '#ffd23f' : '#e63946';
     g.beginPath(); g.arc(px, pz, Math.max(2, s * (reserved ? 10 : 6)), 0, Math.PI * 2); g.fill();
-    if (reserved) { g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke(); }
+    g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke(); // contorno escuro em todos (build 80)
   }
   if (player) {
     const px = (player.x / manifest.cellSize + N / 2) * s, pz = (player.z / manifest.cellSize + N / 2) * s;

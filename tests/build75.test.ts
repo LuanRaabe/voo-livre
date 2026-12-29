@@ -17,8 +17,8 @@ describe('filtros do mapa (build 73)', () => {
   test('cada modo mostra só os filtros que fazem sentido', () => {
     // História sem fome: nada de comida; tem missão/ninho/parceiro.
     expect(filtersForMode('historia')).toEqual(
-      ['mission', 'places', 'partner', 'poi']);
-    expect(filtersForMode('livre')).toEqual(['food', 'poi']);
+      ['mission', 'places', 'partner', 'poi', 'pins']);
+    expect(filtersForMode('livre')).toEqual(['food', 'poi', 'pins']);
     for (const id of filtersForMode('historia'))
       expect(MAP_FILTER_LABELS[id].length).toBeGreaterThan(0);
   });
@@ -90,9 +90,9 @@ describe('filtros do mapa (build 73)', () => {
 
   test('versão build 73 / v1.31.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.36.0'");
-    expect(version).toContain('BUILD_NUMBER = 79');
-    expect(JSON.parse(src('package.json')).version).toBe('1.36.0');
+    expect(version).toContain("VERSION = '1.37.0'");
+    expect(version).toContain('BUILD_NUMBER = 80');
+    expect(JSON.parse(src('package.json')).version).toBe('1.37.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.33.0] - 2026-12-28');
     expect(changelog).toContain('Build 75');

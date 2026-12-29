@@ -84,7 +84,12 @@
 // Parque do Ninho (~14,5 m) e na Ilha do Farol (farol num platô
 // a ~20,5 m), distrito construído achatado, costa descendo pra
 // praia e pouso/andar seguindo o terreno. Modo Livre segue plano.
-export const VERSION = '1.36.0';
-export const BUILD_NUMBER = 79;
+// A build 80 (v1.37.0, minor) mergeia a PR #35 do Freebuff
+// renumerada (era build 69/v1.31.0 sobre main antiga): alfinetes
+// no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
+// remove) como categoria 'pins' dos chips da build 73, contraste
+// escuro dos marcadores e seta de comida do radar sempre opaca.
+export const VERSION = '1.37.0';
+export const BUILD_NUMBER = 80;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

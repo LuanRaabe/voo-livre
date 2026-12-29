@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–68
+// VERSION é o SemVer derivado da contabilidade das builds 1–76
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -18,13 +18,78 @@
 // A build 64 (v1.27.1, patch) é performance e materiais das skills (FrontSide, Lambert, sombra seletiva).
 // A build 65 (v1.27.2, patch) é água, mar e nuvens pelo tamanho do mundo (skills).
 // A build 66 (v1.28.0, minor) é vento nas copas, environment leve e progresso de boot (skills).
-// A build 67 (v1.29.0, minor) é a comida próxima no minimapa e no mapa completo
-// (branch comida-no-mapa, builds 63/66 renumeradas no merge).
-// A build 68 (v1.30.0, minor) é a comida por área do mapa (telhado, barraca, praia)
-// (mesma branch, builds 64/67 renumeradas no merge).
-// A build 69 (v1.31.0, minor) é o alfinete no mapa completo: toque ou toque longo
-// fixa um marcador com distância e rumo no HUD e no minimapa.
-export const VERSION = '1.31.0';
-export const BUILD_NUMBER = 69;
+// As builds 67–68 da main são a comida no mapa (PR #31); a pilha
+// da História correu em branch como builds 67–76 e foi renumerada
+// pra 69–78 no merge (2026-12-28), sem colidir.
+// A build 69 (v1.31.0, minor) é a primeira fatia jogável da
+// história "A carta pra casa": acordar no Parque do Ninho, parceiro
+// guiando ao correio, primeira carta entregue, memória e cor do
+// bairro; História sem escolha de personagem (só pombo) e sem
+// fome (energia fica); mudo sai do HUD pra pausa.
+// A build 70 (v1.32.0, minor) dá corpo aos assets da história:
+// correio dos pombos (GLB Hunyuan limpo + textura assada,
+// pousável no Parque do Ninho), carta/envelope com lacre na pata
+// e nas mãos, Dona Cida e neto nomeados no mundo e balão de fala
+// preso aos personagens.
+// A build 71 (v1.32.2, patch) reorganiza o catálogo do debug em
+// grupos por assunto (Personagens, História com Dona Cida e neto,
+// Cidade e props, Natureza, Comidas, Cena e efeitos, LODs por
+// último) e a busca casa nome/grupo/id sem acento, sem deixar
+// cabeçalho de grupo vazio.
+// A build 72 (v1.32.2, patch) refaz a textura do correio no
+// padrão lisinho da barraquinha de feira: região chapada por
+// geometria, tile próprio no atlas, envelope nítido na placa.
+// A build 73 (v1.32.3, patch) refaz o correio do mesmo jeito
+// que os prédios: geometria construída por peças retas com
+// canto vivo (sobrado, telhado, terraço pousável com mureta,
+// pombal, placa com envelope, toldo, porta, vitrine, caixas
+// azuis, faixa de buraquinhos) no atlas de paleta + AO — sai
+// a superfície ondulada de massinha do GLB Hunyuan, que fica
+// só em referencias/.
+// A build 74 (v1.32.4, patch) regera o pombo bonitinho do
+// mesmo jeito construído (loft liso por peças, atlas de paleta,
+// rig próprio de 9 ossos nos mesmos pivôs) — SÓ no menu de
+// debug, pra comparar com o pombo atual lado a lado; o jogo
+// segue com o modelo do Hunyuan até aprovação.
+// A build 75 (v1.33.0, minor) filtra tudo no mapa: ao abrir o
+// mapa completo pelo minimapa dá pra ligar/desligar missões,
+// comida (só Livre), ninho e correio, parceiro e pontos de
+// interesse; o minimapa mostra o essencial do filtro ativo e a
+// missão atual sempre (com nome e distância no mapa completo).
+// Base do Freebuff: categorias da PR #35 e comida no mapa da
+// PR #31, adaptadas pra branch da História.
+// A build 76 (v1.34.0, minor) redesenha o mapa da História
+// como ilha: Cidade Grande gordinha de costa irregular
+// assimétrica (contorno v5 aprovado pelo Luan), praia e
+// calçadão em volta, mar como fronteira, distritos (Parque do
+// Ninho+Correio, residencial, comercial/feira, industrial do
+// gato, orla/píer) e três ilhas adjacentes maiores — Descanso,
+// Ninho final e Farol. Lugares reservados e a fatia jogável
+// reposicionados; Modo Livre intacto.
+// A build 77 (v1.35.0, minor) foca nas construções dos
+// distritos da ilha, construídas por peças como o correio:
+// casas/sobrados do residencial (variantes de cor/telhado),
+// lojas/mercado do comercial/feira, galpões/fábricas do
+// industrial e o farol da Ilha do Farol (galeria pousável).
+// Substituem o prédio genérico onde faz sentido (orla e torres
+// do comercial seguem o kit), frente pra calçada, telhado
+// pousável em degraus; dragão segue placeholder como está.
+// A build 78 (v1.35.1, patch) corrige o pombo: sai a pena
+// solta ao lado da cabeça, a borda da frente da asa fica lisa
+// e arredondada e a de trás ganha primárias em leque; soma a
+// simetria de geometria/skin da PR #36 (Copilot), renumerada
+// pra não colidir com a pilha da História.
+// A build 79 (v1.36.0, minor) é o piloto de relevo: altura por
+// célula no grid da História (gerada fora do runtime), morro no
+// Parque do Ninho (~14,5 m) e na Ilha do Farol (farol num platô
+// a ~20,5 m), distrito construído achatado, costa descendo pra
+// praia e pouso/andar seguindo o terreno. Modo Livre segue plano.
+// A build 80 (v1.37.0, minor) mergeia a PR #35 do Freebuff
+// renumerada (era build 69/v1.31.0 sobre main antiga): alfinetes
+// no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
+// remove) como categoria 'pins' dos chips da build 73, contraste
+// escuro dos marcadores e seta de comida do radar sempre opaca.
+export const VERSION = '1.37.0';
+export const BUILD_NUMBER = 80;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

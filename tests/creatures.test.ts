@@ -250,7 +250,8 @@ describe('criaturas jogáveis (build 58)', () => {
       const m = DEBUG_MODELS.find(x => x.id === id)!;
       expect(m, id).toBeDefined();
       expect(m.kind, id).toBe('creature');
-      expect(m.group, id).toBe('Personagens');
+      // Build 69: principal em Personagens, LOD no grupo final.
+      expect(m.group, id).toBe(id.endsWith('-lod') ? 'LODs' : 'Personagens');
       expect(ASSET_NAMES as readonly string[], id)
         .toContain(m.assetId!);
       expect(m.variants.length, id).toBe(3);

@@ -7,6 +7,9 @@
 // LODs próprios no anel externo — todos inspecionáveis um a um.
 // Cada modelo GLB mostra as métricas antes/depois na nota. Só
 // metadados — a construção usa as fábricas reais do jogo.
+// Build 69 reorganiza a lista em grupos por assunto (Personagens,
+// História, Cidade e props, Natureza, Comidas, Cena e efeitos e
+// LODs por último) e a busca casa nome/grupo/id sem acento.
 import { SPECIES } from '../birds/species';
 import { BIRD_ANIMATION_DEFS } from './birdAnimations';
 import { CAR_COLORS } from '../gameplay/cars';
@@ -32,6 +35,7 @@ export interface DebugModel {
   sourceId: string; // espécie / asset / comida / procedural de origem
   assetId?: string; // GLB exato quando difere da fonte (LOD, fritas)
   lod?: boolean;
+  stageScale?: number; // escala do palco (personagem da história)
   note: string;
   animations: DebugAnimation[];
   variants: DebugVariant[];
@@ -79,7 +83,7 @@ const birdModels: DebugModel[] = SPECIES
     {
       id: 'ave-' + sp.id,
       name: sp.name,
-      group: 'Aves',
+      group: 'Personagens',
       origin: 'GLB decimado do original (Hunyuan3D) + animação por código',
       kind: 'bird' as const,
       sourceId: sp.id,
@@ -92,7 +96,7 @@ const birdModels: DebugModel[] = SPECIES
     {
       id: 'ave-' + sp.id + '-lod',
       name: sp.name + ' (LOD dos bots)',
-      group: 'Aves',
+      group: 'LODs',
       origin: 'GLB LOD decimado do original + animação por código',
       kind: 'bird' as const,
       sourceId: sp.id,
@@ -106,6 +110,33 @@ const birdModels: DebugModel[] = SPECIES
     },
   ];
 });
+
+// Build 72: pombo construído por peças (mesmo jeito limpo do
+// correio/prédios), SÓ no debug pra comparar com o atual lado a
+// lado — o jogo segue com o pombo do Hunyuan até aprovação.
+// Mesmas animações do pombo (rig de 9 ossos nos mesmos pivôs).
+const pigeonNewModel: DebugModel = {
+  id: 'ave-pombo-novo',
+  name: 'Pombo novo (construído)',
+  group: 'Personagens',
+  origin: 'Construído por peças como o correio/prédios: loft ' +
+    'liso + atlas de paleta e AO assado (build 72), rig próprio ' +
+    'de 9 ossos nos mesmos pivôs do pombo atual',
+  kind: 'bird',
+  sourceId: 'pombo',
+  assetId: 'pombo-novo',
+  note: 'Candidato a substituir o pombo atual: corpo fofo de ' +
+    'superfície lisa controlada (sem a ondulação de massinha ' +
+    'do Hunyuan), faixa iridescente verde/roxa, barras escuras ' +
+    'nas asas, cabeça reta e olhos simétricos. Mesmas ' +
+    'animações do pombo — bater asas, fechar no chão, andar, ' +
+    'ciscar, dormir. Só debug por enquanto. ' +
+    metricsNote('pombo-novo'),
+  animations: BIRD_ANIMATION_DEFS
+    .filter(a => !a.gullOnly)
+    .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description })),
+  variants: [{ id: 'pombo', name: 'Construído (novo)', color: 0xaebfd4 }],
+};
 
 // Galinha e dragãozinho — jogáveis desde a build 56 (escolha
 // de personagens), refeitos do começo na build 58 (SDF liso
@@ -150,7 +181,7 @@ const creatureModels: DebugModel[] = ([
     },
     {
       id: c.id + '-lod', name: c.name + ' (LOD)',
-      group: 'Personagens',
+      group: 'LODs',
       origin, kind: 'creature' as const, sourceId: c.id,
       assetId: c.id + '-lod', lod: true,
       note: 'Versão leve do mesmo modelo, mesma skin e ' +
@@ -162,7 +193,7 @@ const creatureModels: DebugModel[] = ([
 
 const glbModels: DebugModel[] = [
   {
-    id: 'barraca', name: 'Barraca de feira', group: 'Estruturas (GLB)',
+    id: 'barraca', name: 'Barraca de feira', group: 'Cidade e props',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'barraca',
     note: 'Balcão, banquinhos, cocos e mercadoria; fileira da orla/feira. ' +
@@ -172,7 +203,7 @@ const glbModels: DebugModel[] = [
       ['Verde-azulado', 'Vermelho', 'Amarelo', 'Azul']),
   },
   {
-    id: 'palmeira', name: 'Palmeira', group: 'Estruturas (GLB)',
+    id: 'palmeira', name: 'Palmeira', group: 'Natureza',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'palmeira',
     note: 'Tronco curvo sólido; copa sem colisão (build 49), voa através das folhas. Variantes são os tons de folha do atlas. ' +
@@ -182,7 +213,7 @@ const glbModels: DebugModel[] = [
       ['Natural', 'Verde-claro', 'Ensolarado', 'Azulado']),
   },
   {
-    id: 'guarda-sol', name: 'Guarda-sol + cadeira', group: 'Estruturas (GLB)',
+    id: 'guarda-sol', name: 'Guarda-sol + cadeira', group: 'Cidade e props',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'guarda-sol',
     note: 'Copa listrada, haste inclinada, cadeira e areia; dá pra pousar na copa. ' +
@@ -192,7 +223,7 @@ const glbModels: DebugModel[] = [
       ['Coral', 'Verde-azulado', 'Amarelo', 'Rosa']),
   },
   {
-    id: 'arvore', name: 'Árvore', group: 'Estruturas (GLB)',
+    id: 'arvore', name: 'Árvore', group: 'Natureza',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'arvore',
     note: 'Tronco com galhos sólido; copa de bolhas facetadas sem colisão (build 49). ' +
@@ -202,7 +233,7 @@ const glbModels: DebugModel[] = [
       ['Verde 1', 'Verde 2', 'Verde 3', 'Verde 4', 'Verde 5', 'Verde 6']),
   },
   {
-    id: 'banco', name: 'Banco', group: 'Estruturas (GLB)',
+    id: 'banco', name: 'Banco', group: 'Cidade e props',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'banco',
     note: 'Réguas de madeira, laterais de ferro verde, pousável. ' +
@@ -212,7 +243,7 @@ const glbModels: DebugModel[] = [
       ['Madeira', 'Verde-azulado', 'Laranja', 'Azul']),
   },
   {
-    id: 'poste', name: 'Poste de luz', group: 'Estruturas (GLB)',
+    id: 'poste', name: 'Poste de luz', group: 'Cidade e props',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'poste',
     note: 'Poste verde de dois globos; na rua e sobre o deck do píer. ' +
@@ -224,7 +255,7 @@ const glbModels: DebugModel[] = [
     ],
   },
   {
-    id: 'predio', name: 'Prédio / kit da orla', group: 'Estruturas (GLB)',
+    id: 'predio', name: 'Prédio / kit da orla', group: 'Cidade e props',
     origin: 'Kit GLB (térreo + andar repetível + topo) (build 30)',
     kind: 'glb', sourceId: 'predio',
     note: 'Kit empilhável sem distorcer a fachada: térreo comercial, ' +
@@ -238,8 +269,87 @@ const glbModels: DebugModel[] = [
       [0xf6d9c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3, 0xe2d8f0],
       ['Pêssego', 'Verde-água', 'Areia', 'Azul-claro', 'Rosa', 'Lavanda']),
   },
+  // Build 75: construções dos distritos da ilha, por peças como
+  // o correio — variante troca parede + telhado + detalhe.
   {
-    id: 'pier', name: 'Píer (módulo)', group: 'Estruturas (GLB)',
+    id: 'casa', name: 'Casa', group: 'Cidade e props',
+    origin: 'Construída por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'casa',
+    note: 'Casa térrea do bairro residencial: varanda com rede, ' +
+      'venezianas, telha de duas águas, caixa-d\'água e antena. ' +
+      'Frente virada pra calçada, telhado pousável em degraus. ' +
+      metricsNote('casa'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0x5b9bd5, 0xf2c14e, 0xf0a6b8, 0x7fc9b4, 0xf6e3c0, 0xb8a6dd],
+      ['Azul', 'Amarela', 'Rosa', 'Verde-água', 'Creme', 'Lavanda']),
+  },
+  {
+    id: 'sobrado', name: 'Sobrado', group: 'Cidade e props',
+    origin: 'Construído por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'sobrado',
+    note: 'Sobrado de dois andares do residencial: garagem, ' +
+      'varanda no andar de cima e telha. O azul é o da Dona Cida. ' +
+      metricsNote('sobrado'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0x5b9bd5, 0xf2c14e, 0xf0a6b8, 0x7fc9b4, 0xf6e3c0, 0xb8a6dd],
+      ['Azul (Dona Cida)', 'Amarelo', 'Rosa', 'Verde-água',
+       'Creme', 'Lavanda']),
+  },
+  {
+    id: 'loja', name: 'Loja', group: 'Cidade e props',
+    origin: 'Construída por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'loja',
+    note: 'Loja do comercial: vitrine com mercadoria, toldo ' +
+      'listrado pousável, placa com sacola e andar de cima. ' +
+      metricsNote('loja'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xd64541, 0x128291, 0xe08a2e, 0x2a6f9e, 0xc94f7c, 0x4e9e57],
+      ['Vermelha', 'Verde-azulada', 'Laranja', 'Azul', 'Rosa',
+       'Verde']),
+  },
+  {
+    id: 'mercado', name: 'Mercado', group: 'Cidade e props',
+    origin: 'Construído por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'mercado',
+    note: 'Mercado do comercial/feira: entrada larga, bancas de ' +
+      'fruta, placa com peixe, toldo comprido e lanternim. ' +
+      metricsNote('mercado'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xf2c14e, 0xf6e3c0, 0xdff0e8, 0xfbe3e8, 0xeaf3d8, 0xfdeec9],
+      ['Amarelo', 'Creme', 'Verde-água', 'Rosa', 'Verde', 'Areia']),
+  },
+  {
+    id: 'galpao', name: 'Galpão', group: 'Cidade e props',
+    origin: 'Construído por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'galpao',
+    note: 'Galpão do industrial: portão de enrolar, janelas ' +
+      'altas, ventiladores no telhado — onde o gato mora. ' +
+      metricsNote('galpao'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xb8c4c9, 0xc9bfa8, 0xaebfb4, 0xc4b8c9, 0xbcc9d4, 0xd0c4b0],
+      ['Cinza-azulado', 'Areia', 'Verde-cinza', 'Lilás-cinza',
+       'Azul-cinza', 'Bege']),
+  },
+  {
+    id: 'fabrica', name: 'Fábrica', group: 'Cidade e props',
+    origin: 'Construída por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'fabrica',
+    note: 'Fábrica do industrial: janelas em arco, relógio na ' +
+      'fachada, chaminé com fumacinha e silo nos fundos. ' +
+      metricsNote('fabrica'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xc46a4a, 0xd8cdbc, 0xb85c48, 0xe0d0b0, 0xc98a6a, 0xa8b0b4],
+      ['Tijolo', 'Concreto', 'Tijolo escuro', 'Areia',
+       'Terracota claro', 'Cinza industrial']),
+  },
+  {
+    id: 'pier', name: 'Píer (módulo)', group: 'Cidade e props',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
     kind: 'glb', sourceId: 'pier',
     note: 'Módulo 4×4 de tábuas sobre estacas (topo 1,2 m) + ' +
@@ -249,7 +359,7 @@ const glbModels: DebugModel[] = [
     variants: [{ id: '0', name: 'Módulo com guarda-corpo' }],
   },
   {
-    id: 'carro', name: 'Carro', group: 'Veículos e pessoas',
+    id: 'carro', name: 'Carro', group: 'Cidade e props',
     origin: 'GLB loft arredondado + atlas de paleta (builds 27-30)',
     kind: 'car', sourceId: 'carro',
     note: 'Hatch de 4,3 m aprovado como piloto e agora oficial no jogo; ' +
@@ -265,7 +375,7 @@ const glbModels: DebugModel[] = [
       ['Vermelho vivo', 'Branco', 'Azul', 'Amarelo', 'Verde-azulado', 'Cinza', 'Preto', 'Laranja']),
   },
   {
-    id: 'pedestre', name: 'Pedestre', group: 'Veículos e pessoas',
+    id: 'pedestre', name: 'Pedestre', group: 'Personagens',
     origin: 'Base Hunyuan refeito: textura pintada + rig/clips próprios (builds 39-40)',
     kind: 'pedestrian', sourceId: 'pedestre',
     note: '1,73 m, textura pintada sobre a superfície (rosto, ' +
@@ -292,12 +402,15 @@ const glbModels: DebugModel[] = [
 const lodModels: DebugModel[] = [
   'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
   'predio',
+  // Build 75: LODs das construções dos distritos.
+  'casa', 'sobrado', 'loja', 'mercado', 'galpao', 'fabrica',
 ].map(baseId => {
   const base = glbModels.find(m => m.id === baseId)!;
   return {
     ...base,
     id: baseId + '-lod',
     name: base.name + ' (LOD do mundo)',
+    group: 'LODs',
     origin: 'GLB LOD do mesmo builder (build 32, lod=True)',
     sourceId: baseId,
     assetId: baseId + '-lod',
@@ -312,7 +425,7 @@ const lodModels: DebugModel[] = [
 // não resta modelo procedural no catálogo (só cocô, efeito).
 const extraGlbModels: DebugModel[] = [
   {
-    id: 'arbusto', name: 'Arbusto', group: 'Estruturas (GLB)',
+    id: 'arbusto', name: 'Arbusto', group: 'Natureza',
     origin: 'GLB limpo + atlas de paleta (build 34)',
     kind: 'glb', sourceId: 'arbusto',
     note: 'Espalhado nos parques, sem colisão; variante = verde do atlas. ' +
@@ -322,7 +435,7 @@ const extraGlbModels: DebugModel[] = [
       ['Verde 1', 'Verde 2', 'Verde 3', 'Verde 4', 'Verde 5', 'Verde 6']),
   },
   {
-    id: 'lixeira', name: 'Lixeira', group: 'Estruturas (GLB)',
+    id: 'lixeira', name: 'Lixeira', group: 'Cidade e props',
     origin: 'GLB limpo + atlas de paleta (build 34)',
     kind: 'glb', sourceId: 'lixeira',
     note: 'Nas calçadas e praças, sólida. ' + metricsNote('lixeira'),
@@ -330,7 +443,7 @@ const extraGlbModels: DebugModel[] = [
     variants: [{ id: '0', name: 'Padrão' }],
   },
   {
-    id: 'guarda-corpo', name: 'Guarda-corpo do píer', group: 'Estruturas (GLB)',
+    id: 'guarda-corpo', name: 'Guarda-corpo do píer', group: 'Cidade e props',
     origin: 'GLB do píer (trecho de madeira)',
     kind: 'glb', sourceId: 'guarda-corpo', assetId: 'pier',
     note: 'Trecho de 4 m da borda do píer; dá pra pousar no trilho.',
@@ -338,7 +451,7 @@ const extraGlbModels: DebugModel[] = [
     variants: [{ id: '0', name: 'Trecho de 4 m' }],
   },
   {
-    id: 'olhos', name: 'Olhos das aves', group: 'Aves',
+    id: 'olhos', name: 'Olhos das aves', group: 'Personagens',
     origin: 'GLB limpo + atlas de paleta (build 34)',
     kind: 'glb', sourceId: 'olhos',
     note: 'Calota + pupila + brilho presos no osso da cabeça; ' +
@@ -347,7 +460,41 @@ const extraGlbModels: DebugModel[] = [
     variants: colorVariants([0xf06a12, 0x14100c, 0x241611],
       ['Pombo (laranja)', 'Corvo (escuro)', 'Gaivota (marrom)']),
   },
+  {
+    id: 'correio', name: 'Correio dos pombos', group: 'História',
+    origin: 'Construído por peças retas como os prédios + atlas ' +
+      'de paleta e AO assado (build 71)',
+    kind: 'glb', sourceId: 'correio',
+    note: 'Prédio da história no Parque do Ninho: placa do ' +
+      'envelope, toldo listrado, caixas azuis, faixa de ' +
+      'buraquinhos, pombal no terraço pousável. ' +
+      metricsNote('correio'),
+    animations: staticAnim,
+    variants: [{ id: '0', name: 'Padrão' }],
+  },
+  {
+    id: 'carta', name: 'Carta / envelope', group: 'História',
+    origin: 'Construída da referência + textura assada (build 68)',
+    kind: 'glb', sourceId: 'carta',
+    note: 'Envelope fofinho com lacre vermelho e barbante: na ' +
+      'mão da Dona Cida, amarrada na pata do jogador e na mão ' +
+      'do neto depois da entrega. ' + metricsNote('carta'),
+    animations: staticAnim,
+    variants: [{ id: '0', name: 'Padrão' }],
+  },
 ];
+
+// Build 75: farol autoral da Ilha do Farol (grupo História).
+const farolModel: DebugModel = {
+  id: 'farol', name: 'Farol', group: 'História',
+  origin: 'Construído por peças + atlas de paleta (build 75)',
+  kind: 'glb', sourceId: 'farol',
+  note: 'Torre listrada vermelho/branco na Ilha do Farol: ' +
+    'galeria pousável em volta da sala da lâmpada acesa, cúpula ' +
+    'e casinha do faroleiro ao lado. ' + metricsNote('farol'),
+  animations: staticAnim,
+  variants: [{ id: '0', name: 'Vermelho e branco' }],
+};
 
 const foodModels: DebugModel[] = Object.keys(FOOD_LABEL).map(kind => ({
   id: 'comida-' + kind,
@@ -397,10 +544,114 @@ const effectModels: DebugModel[] = [
   },
 ];
 
-export const DEBUG_MODELS: DebugModel[] = [
-  ...birdModels, ...creatureModels, ...glbModels, ...lodModels,
-  ...extraGlbModels,
+// Build 69: Dona Cida e neto ganham entrada própria no grupo
+// História. No mundo eles são o modelo do pedestre em roupa e
+// escala próprias (storyAssets.ts, fonte única) até os GLBs
+// deles saírem do Hunyuan — o palco mostra exatamente isso:
+// mesma roupa, mesma escala, clip que eles usam na cena.
+const storyPeopleModels: DebugModel[] = [
+  {
+    id: 'dona-cida', name: 'Dona Cida', group: 'História',
+    origin: 'Modelo do pedestre em roupa/escala próprias ' +
+      '(build 68); GLB próprio pendente do Hunyuan',
+    kind: 'pedestrian', sourceId: 'pedestre', stageScale: 0.94,
+    note: 'Remetente da primeira carta, na calçada do sobrado ' +
+      'azul com o envelope na mão até o jogador pegar. Roupa ' +
+      'verde-azulada (a mais perto do cardigã da referência), ' +
+      'escala 0,94 e clip Idle_Subtle, como no mundo. ' +
+      metricsNote('pedestre'),
+    animations: PED_CLIPS.map(c => ({
+      id: c.name, name: c.name, duration: c.duration,
+      description: c.name === 'Idle_Subtle'
+        ? 'Parada esperando na calçada — o clip dela no jogo.'
+        : 'Clip autoral do pedestre (só debug).',
+    })),
+    variants: [{
+      id: '4', name: 'Cardigã verde-azulado (roupa do jogo)',
+      color: PEDESTRIAN_VARIANTS[4].shirt,
+    }],
+  },
+  {
+    id: 'neto', name: 'Neto da Dona Cida', group: 'História',
+    origin: 'Modelo do pedestre em roupa/escala próprias ' +
+      '(build 68); GLB próprio pendente do Hunyuan',
+    kind: 'pedestrian', sourceId: 'pedestre', stageScale: 0.68,
+    note: 'Destinatário da primeira carta, na calçada da casa ' +
+      'da cortina amarela; a carta aparece na mão dele depois ' +
+      'da entrega. Camiseta amarela, escala 0,68 (menorzinho) ' +
+      'e clip Idle_A, como no mundo. ' + metricsNote('pedestre'),
+    animations: PED_CLIPS.map(c => ({
+      id: c.name, name: c.name, duration: c.duration,
+      description: c.name === 'Idle_A'
+        ? 'Parado esperando na calçada — o clip dele no jogo.'
+        : 'Clip autoral do pedestre (só debug).',
+    })),
+    variants: [{
+      id: '3', name: 'Camiseta amarela (roupa do jogo)',
+      color: PEDESTRIAN_VARIANTS[3].shirt,
+    }],
+  },
+];
+
+// Build 69: ordem dos grupos na lista do debug — quem joga e
+// quem conta a história primeiro, cenário depois, LODs por
+// último (são as versões leves dos de cima). A ordem dentro de
+// cada grupo é a desta tabela; modelo novo fora dela entra no
+// fim (e o teste da build cobra a entrada na tabela).
+export const DEBUG_GROUPS = [
+  'Personagens', 'História', 'Cidade e props', 'Natureza',
+  'Comidas', 'Cena e efeitos', 'LODs',
+] as const;
+const DEBUG_ORDER: string[] = [
+  // Personagens
+  'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+  'galinha', 'dragao',
+  'pedestre', 'olhos',
+  // História
+  'correio', 'carta', 'farol', 'dona-cida', 'neto',
+  // Cidade e props
+  'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
+  'fabrica', 'barraca', 'guarda-sol', 'banco', 'poste', 'lixeira',
+  'pier', 'guarda-corpo', 'carro',
+  // Natureza
+  'arvore', 'palmeira', 'arbusto',
+  // Comidas
+  'comida-pizza', 'comida-fritas', 'comida-fruta', 'comida-peixe',
+  'comida-resto', 'comida-pipoca',
+  // Cena e efeitos
+  'nuvem', 'coco',
+  // LODs
+  'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
+  'galinha-lod', 'dragao-lod',
+  'predio-lod', 'casa-lod', 'sobrado-lod', 'loja-lod',
+  'mercado-lod', 'galpao-lod', 'fabrica-lod',
+  'barraca-lod', 'guarda-sol-lod', 'banco-lod',
+  'poste-lod', 'arvore-lod', 'palmeira-lod',
+];
+const allModels: DebugModel[] = [
+  ...birdModels, pigeonNewModel, ...creatureModels, ...glbModels,
+  ...lodModels,
+  ...extraGlbModels, farolModel, ...storyPeopleModels,
   ...foodModels, ...effectModels,
 ];
+export const DEBUG_MODELS: DebugModel[] = [
+  ...DEBUG_ORDER
+    .map(id => allModels.find(m => m.id === id))
+    .filter((m): m is DebugModel => !!m),
+  ...allModels.filter(m => !DEBUG_ORDER.includes(m.id)),
+];
+
+// Busca da lista (build 69): casa nome, grupo e id, ignorando
+// acento e caixa — "historia" acha o grupo História inteiro,
+// "arvore" acha a Árvore, "ave-pombo-lod" acha pelo id.
+export const normalizeSearch = (s: string): string =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().trim();
+export const modelSearchText = (m: DebugModel): string =>
+  normalizeSearch(`${m.name} ${m.group} ${m.id}`);
+export const modelMatchesSearch = (m: DebugModel, query: string): boolean => {
+  const q = normalizeSearch(query);
+  return !q || modelSearchText(m).includes(q);
+};
 export const debugModelById = (id: string) =>
   DEBUG_MODELS.find(m => m.id === id) || DEBUG_MODELS[0];

@@ -12,53 +12,259 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.37.0] - 2026-12-29
+
+**Build 80 — alfinete no mapa completo + contraste (minor).**
+Merge da PR #35 do Freebuff, renumerada (era build 69/v1.31.0
+sobre uma main antiga) e adaptada por cima dos filtros da
+build 73 e do relevo da build 79: no mapa completo, toque curto
+ou toque longo sem arrastar fixa um alfinete roxo no ponto
+(até 8 por sessão); toque num alfinete escolhe ele pro HUD
+(`Alfinete · distância`, com seta pelo rumo relativo ao bico;
+tocar no chip cicla) e pro minimapa (preso na borda do círculo
+quando fora do raio); toque duplo nele remove. Os alfinetes são
+a categoria **Alfinetes** dos chips de filtro, nos dois modos —
+desligada, somem do mapa, do minimapa e do HUD. Nova partida
+limpa os alfinetes. Junto vem o contraste dos marcadores:
+comida e POIs do mapa/minimapa/preview com contorno escuro
+(`#173042`) em vez de branco, e a seta de comida do radar
+sempre opaca com contorno escuro forte. Testes em
+`tests/build80.test.ts`.
+
+## [1.36.0] - 2026-12-28
+
+**Build 79 — relevo piloto: Parque do Ninho e Ilha do Farol
+(minor).** O jogo era uma folha plana; agora a Cidade Grande
+guarda altura por célula no grid (nível de 0,25 m no manifest,
+gerado fora do runtime igual à ilha — `computeHistoriaHeights`
+em `src/world/generator.ts`, leitura em `src/world/terrain.ts`).
+Piloto em dois lugares pro Luan julgar antes de espalhar: morro
+largo no Parque do Ninho (~14,5 m no miolo, ninho e correio em
+platô na encosta norte) e subida na Ilha do Farol (farol num
+platô a ~20,5 m, galeria a ~39 m). Distrito construído achata:
+pista/zebra/lote/especial/píer ficam em 0 e a encosta desce
+suave até a rua; trilha do parque acompanha o morro; areia sobe
+da água pro calçadão e o fundo do mar desce na costa do piloto.
+Chão do chunk desloca por célula, prédio/prop/correio/farol
+assentam na altura do ponto, pouso e andar seguem o terreno
+(`Collision.surfaceAt`), pedestre sobe a trilha, silhueta
+distante e mapa ganham o morro (sombra de relevo no mapa).
+Modo Livre segue plano. Testes em `tests/build79.test.ts`.
+
+## [1.35.1] - 2026-12-28
+
+**Build 78 — pombo corrigido (patch).** Sai a pena/fragmento
+solto ao lado da cabeça (componente desconectado do modelo
+original), a borda da frente da asa fica lisa e arredondada
+e a de trás ganha as primárias separadas em leque, como
+pássaro de verdade — antes era o contrário. Incorpora a
+correção de simetria de geometria e skin da PR #36
+(Copilot: bochecha direita rotulada como asa interna),
+renumerada pra não colidir com a pilha da História
+(ilha/filtros/construções). Pombo e LOD regenerados pelo
+mesmo pipeline (`organic.py`); dragão segue placeholder.
+
+## [1.35.0] - 2026-12-28
+
+**Build 77 — construções dos distritos (minor).** Foco nas
+construções da ilha, construídas por peças retas com canto
+vivo do mesmo jeito que o correio/prédios (atlas de paleta +
+AO assado, GLB, debug e jogo da mesma fonte —
+`tools/assets-pipeline/construcoes.py`): **casas e sobrados**
+do residencial (varanda com rede, garagem, venezianas,
+caixa-d'água e antena; 6 variantes de parede/telhado/detalhe,
+o sobrado azul é o da Dona Cida), **lojas e mercado** do
+comercial/feira (vitrine com mercadoria, toldo listrado,
+placa, bancas de fruta, lanternim), **galpões e fábricas**
+do industrial (portão de enrolar, ventiladores, janelas em
+arco, relógio, chaminé com fumacinha e silo — o gato mora
+nos galpões) e o **farol** da Ilha do Farol (torre listrada,
+galeria pousável, lâmpada acesa, casinha do faroleiro).
+Integração por distrito substituindo o prédio genérico onde
+faz sentido: residencial vira bairro baixo de telha,
+comercial mistura loja/mercado no térreo com as torres do
+kit, industrial vira galpão/fábrica largo; orla segue o kit
+de prédio e o Modo Livre não muda. Frente virada pra
+calçada, instanciado por chunk com LOD do mesmo builder nos
+anéis externos, colisão coerente (corpo até o beiral,
+telhado pousável em degraus, varanda/toldo e galeria do
+farol pousáveis). Dragão segue placeholder como está, sem
+mexer. Testes em `tests/build77.test.ts`.
+
+## [1.34.0] - 2026-12-28
+
+**Build 76 — a Cidade Grande vira ilha (minor).** O mapa do
+Modo História é redesenhado no contorno aprovado pelo Luan
+(proposta v5): ilha gigante gordinha de costa irregular
+assimétrica — lado pesado a oeste/sudoeste, ombro industrial a
+nordeste, baía funda a leste — com praia e calçadão em volta e
+o mar como fronteira natural, nada de formato quadrado. Três
+ilhas adjacentes maiores a leste/sul (Descanso, Ninho final e
+Farol) são parque puro com praia em volta: chega voando sobre
+o mar. Distritos com fronteira ondulada mandam em altura,
+densidade e verde: Parque do Ninho + Correio no sudoeste (sem
+pista, só trilhas), bairro residencial a noroeste,
+comercial/feira no centro-leste, industrial de galpões baixos
+e cinzas a nordeste (o gato mora lá, na ilha principal — ilha
+isolada deixaria ele sem caçar e voltar) e orla/píer ao sul.
+Lugares reservados (ninho final, farol, descanso, galpões do
+gato, missões) e a fatia jogável (ninho, correio, Dona Cida,
+neto) reposicionados coerentes com os distritos, em voo curto.
+O gerador continua fora do runtime (ruído determinístico +
+grid JSON por chunks, silhueta e streaming como hoje), no
+mesmo tamanho de 9,2 km de lado; Modo Livre intacto. Testes
+em `tests/build76.test.ts`.
+
+## [1.33.0] - 2026-12-28
+
+**Build 75 — filtrar tudo no mapa (minor).** Ao abrir o mapa
+completo pelo minimapa, chips ligam/desligam cada categoria:
+missões, comida (só no Modo Livre — História não tem fome),
+ninho e correio, parceiro e pontos de interesse. O minimapa em
+jogo mostra o essencial do filtro ativo (comida perto, lugares,
+parceiro, POIs) e a missão atual sempre, presa na borda do
+círculo quando está fora do raio de visão; no mapa completo a
+missão atual ganha anel dourado, nome e distância. Base
+aproveitada do Freebuff sem duplicar: o desenho de categorias
+por modo vem da PR #35 (alfinete + contraste, ainda aberta
+sobre a main — o alfinete não entra aqui) e os pontos de comida
+no mapa/minimapa vêm da PR #31 (builds 67–68 da main),
+adaptados pra branch da História com missão atual, correio e
+parceiro ao vivo. Regras puras em `src/world/mapFilters.ts`,
+testes em `tests/build75.test.ts`.
+
+## [1.32.4] - 2026-12-28
+
+**Build 74 — pombo bonitinho construído por peças, só no debug
+(patch).** Depois do correio (build 73), o pombo ganha o mesmo
+tratamento: montado por código em peças de superfície lisa e
+controlada — corpo e cabeça em loft de anéis elípticos com
+normal suave, faixa iridescente do pescoço em anéis chapados
+(verde/teal/roxo), asas em painel sólido com as duas barras
+escuras e primárias em leque, rabo em leque de penas, bico
+rosado com cere branca e pés vermelhos — UV pontual no atlas
+de paleta 256², AO assado em `COLOR_0`, 1 material e 1 draw
+call (2.964 tri, dentro do orçamento de 3.500; 116 KB). Rig
+próprio de 9 ossos com os mesmos nomes/pivôs e o mesmo
+referencial de malha do pombo atual, então as animações de
+sempre (bater asas sem parar com o botão segurado, fechar no
+chão, andar, ciscar, dormir) rodam sem ajuste; a cabeça já
+nasce reta e os olhos são simétricos, sem endireitar
+referência virada. **Só no menu de debug** ("Pombo novo
+(construído)", logo depois do Pombo, com as mesmas animações
+inspecionáveis) pra comparar lado a lado — o jogo segue com o
+pombo do Hunyuan até aprovação. Pipeline em
+`tools/assets-pipeline/pombo.py`; prova atual × novo em
+`referencias/preview-pombo-construido.png.b64`
+(`tools/assets-pipeline/preview_pombo.py`).
+
+## [1.32.3] - 2026-12-28
+
+**Build 73 — correio dos pombos construído por peças, como os
+prédios (patch).** O correio do Hunyuan (builds 68/70) lia como
+massinha de modelar: a superfície veio toda ondulada, sem aresta
+viva, e a luz escorregava na ondulação igual dedo em massinha.
+Agora ele é montado por código em peças retas com canto vivo, do
+mesmo jeito que os prédios e a barraquinha de feira: caixa do
+sobrado amarelo com pilastras de canto, telhado terracota em
+faixas de telha com nervuras e espigões, terraço pousável com
+mureta, pombal de madeira com bocas e poleiros, placa com
+envelope em relevo, toldo listrado com borda ondulada, porta em
+arco com almofadas, vitrine com balcão e pacotes, caixas de
+correio azuis na lateral e faixa creme de buraquinhos sob o
+beiral — tudo geometria, UV pontual no atlas de paleta 256² e AO
+assado em `COLOR_0`, 1 material e 1 draw call (3.789 tri, dentro
+do orçamento de 4.500; o GLB cai de 188 KB pra 116 KB). Mesmas
+medidas e colisão de antes (7,7 × 9,61 × 7,5 m, terraço a 7,9 m),
+com a caixa do pombal corrigida pro canto onde ele está de
+verdade. O original cru do Hunyuan segue em
+`referencias/correio-hunyuan.glb.gz.b64`. Prova lado a lado
+correio novo × barraquinha e antes/depois em
+`referencias/preview-correio-construido.png.b64`
+(`tools/assets-pipeline/preview_correio.py`).
+
+## [1.32.2] - 2026-12-28
+
+**Build 72 — textura do correio refeita, lisinha igual à
+barraquinha (patch).** A textura da build 70 ficou respingada:
+os retângulos pintados por posição não casavam com a geometria
+derretida do Hunyuan e, na projeção em caixa, o telhado pintava
+por cima dos texels do toldo, da placa e das caixas. Agora cada
+face do correio é classificada numa região pela geometria de
+verdade (parede amarela, telhado terracota, placa com envelope,
+toldo listrado, porta, vitrine, caixas azuis, faixa de
+buraquinhos, mureta e pombal de madeira, base de pedra), a
+fronteira entre regiões é suavizada pela vizinhança e a textura
+contínua embutida no GLB pinta cor chapada por região, com um
+tile próprio do atlas por região (parede tem um por fachada),
+detalhes gráficos recortados pela região, atlas dilatado pro
+mipmap não borrar a borda e normais com vinco pro sombreamento
+ficar nítido como nos props construídos. Prova lado a lado
+correio × barraquinha e antes/depois em
+`referencias/preview-correio-textura.png.b64`
+(`tools/assets-pipeline/preview_correio.py`).
+
+## [1.32.1] - 2026-12-28
+
+**Build 71 — catálogo do debug reorganizado (patch).** A lista de
+modelos do menu de debug sai da ordem de chegada dos assets e
+entra em grupos por assunto: **Personagens** (pombo, corvo,
+gaivota, galinha, dragãozinho, pedestre e olhos das aves),
+**História** (correio dos pombos, carta, Dona Cida e neto — os
+dois últimos ganham entrada própria, no modelo do pedestre com a
+roupa, a escala e o clip que usam no mundo), **Cidade e props**
+(prédio, barraca, guarda-sol, banco, poste, lixeira, píer,
+guarda-corpo e carro), **Natureza** (árvore, palmeira e
+arbusto), **Comidas**, **Cena e efeitos** (nuvem e cocô) e
+**LODs** por último, com todas as versões leves juntas. A busca
+da lista passa a casar nome, grupo e id ignorando acento
+("historia" acha o grupo inteiro, "arvore" acha a Árvore) e
+cabeçalho de grupo sem modelo visível some junto, na lista e no
+select do celular.
+
+## [1.32.0] - 2026-12-28
+
+**Build 70 — assets da história: correio, carta, personagens e
+balão de fala (minor: funcionalidade nova).** Os placeholders da
+primeira fatia ganham corpo, um asset por vez pelo pipeline das
+aves. **Correio dos pombos**: GLB gerado no Hunyuan3D a partir da
+referência (10.000 tri, só forma), limpo com weld/despike/Taubin
+de vinco e QEM com peso na frente até 4.200 tri, textura contínua
+pintada por texel e assada no GLB (parede amarela, telha
+terracota, placa do envelope, toldo listrado, caixas azuis,
+pombal no topo) — prédio de verdade no Parque do Ninho, com
+colisão e telhado pousável. **Carta**: envelope construído da
+referência (corpo fofinho, lacre vermelho, barbante, listras de
+carta aérea) amarrado na pata do jogador desde a abertura, na mão
+da Dona Cida até pegar e na mão do neto depois da entrega.
+**Dona Cida e neto** nomeados no mundo (modelo do pedestre em
+escala/roupa próprias até os GLBs deles saírem do Hunyuan —
+referências 3/4 prontas em `referencias/`). **Balão de fala**
+preso ao personagem (parceiro, correio, Dona Cida, neto), com nome
+e fala curta por etapa, projetado pra tela sem bloquear os
+controles. Correio e carta entram no menu de debug (grupo
+História) como fonte única do jogo.
+
 ## [1.31.0] - 2026-12-28
 
-**Build 69 — alfinete no mapa completo (minor: funcionalidade nova).**
-Pedido do Kanban: clicar (toque curto) ou segurar (toque longo, 450 ms)
-num ponto do mapa completo sem arrastar cria um alfinete ali. Arrastar
-o mapa continua igual; pinça e roda seguem no zoom. Agora dá para ter
-vários alfinetes ao mesmo tempo (até 8, `MAX_MAP_PINS`): um toque num
-ponto novo cria outro, e tocar num alfinete existente escolhe qual
-deles aparece no HUD e no minimapa (o ativo ganha halo branco e é
-maior no mapa; os outros ficam em roxo mais discreto). O chip do HUD
-(`Alfinete 1/3 · 803 m`) também é um botão que troca o alfinete ativo a
-cada toque. Para remover um alfinete só, toque duas vezes seguidas
-nele no mapa (dentro de 350 ms); se era o ativo, o HUD passa para o
-vizinho ou some quando não sobra nenhum. Segurar num ponto vazio
-continua criando outro alfinete. Começar outra partida ou voltar ao
-menu limpa todos os alfinetes. As contas de lista, escolha e remoção
-ficam em `src/world/minimap.ts` (`addMapPin`, `pickMapPin`,
-`removeMapPin`, `nextMapPinIndex`).
-O mapa completo ganhou um menu flutuante de filtros no canto superior
-esquerdo (`#map-filters`): Comida, Marcadores personalizados, Locais de
-interesse, Ninho e Objetivo. Cada modo mostra só os filtros que fazem
-sentido (`filtersForMode` em `src/world/mapFilters.ts`): no Modo Livre
-aparecem comida, personalizados e locais de interesse; no Modo História
-aparecem personalizados, locais de interesse, ninho e objetivo (comida
-fica de fora). Os POIs são separados por `poiFilterId`: `historia-ninho`
-vira Ninho; `historia-missao` e `historia-parceiro` viram Objetivo; os
-demais viram Locais de interesse. Com o filtro desligado o marcador
-some do mapa e não recebe toque. O jogo informa o modo ao mapa com
-`mapView.setMode(...)`. O mapa mostra o alfinete em roxo (`PIN_COLOR`, gota com a
-ponta no ponto exato). No voo, o HUD ganha uma etiqueta com a
-**distância** (`formatMapDistance`: metros até 1 km, depois km com uma
-casa) e uma **seta** que gira com o rumo relativo ao bico do pássaro
-(`pinRelativeBearing`). O minimapa desenha o mesmo alfinete na projeção
-girada; se ele fica fora do círculo visível, fica preso na borda,
-mantendo o rumo (`minimapPinPoint`). As contas puras ficam em
-`src/world/minimap.ts` (`mapUnproject`, `pinDistance`,
-`pinRelativeBearing`, `minimapPinPoint`), a interação em
-`src/ui/mapView.ts` e o chip em `src/ui/hud.ts`.
-Na mesma build, a pedido do Luan, os marcadores do mapa (comida e POIs,
-no mapa completo, no minimapa e no preview) ganharam contorno escuro
-(`#173042`) em vez do branco, que sumia sobre telhados e ruas claras,
-e ficaram um pouco maiores; o alfinete do minimapa também usa contorno
-escuro. A comida clara (pipoca) agora se destaca no fundo do mapa.
-As setas de comida do radar em jogo (`src/gameplay/radar.ts`) pararam de
-ficar com opacidade 0,55 quando a comida está na tela: agora ficam
-opacas (1) e com contorno escuro forte no CSS (`.ra-tri`), para não
-sumirem contra prédios e céu.
+**Build 69 — A carta pra casa: primeira fatia jogável da história
+(minor: funcionalidade nova).** O Modo História ganha o começo da
+história aprovada: tu acorda pousado no Parque do Ninho, sem
+memória, com a carta "pra casa" amarrada na pata; o parceiro (pombo
+que te conhece de antes) pousa do teu lado, te guia voando até o
+correio dos pombos — que vai fechar no fim do mês — e depois voa
+junto, pousa perto e dorme junto. Primeira carta completa: pegar
+com a Dona Cida no sobrado azul, voar com seta e distância até o
+neto da cortina amarela, pousar e entregar; a entrega destrava a
+memória "o peso de uma carta", a Dona Cida deixa milho e
+bandeirinhas na janela e o bairro ganha um pouco de cor (o mundo
+começa lavado e satura conforme as entregas). Progresso da missão,
+memórias e cor ficam no save do História. Regras do Luan nesta
+fatia: História **sem escolha de personagem** (só o pombo; o Livre
+mantém os cinco), **sem mecânica de fome/comida** (sem barra, sem
+aviso, sem penalidade — a energia de voo fica, regenerando no
+planeio e no descanso) e o **mudo sai do HUD pra dentro do menu de
+pausa**, nos dois modos.
 
 ## [1.30.0] - 2026-12-28
 
@@ -489,9 +695,21 @@ build 50 é a `v1.17.0`.
 | 64 | patch | v1.27.1 | Skills 1/3: FrontSide nos sólidos, Lambert nos props, sombra só onde lê, chão externo 256², textura do pedestre menor na GPU |
 | 65 | patch | v1.27.2 | Skills 2/3: linha da praia do manifest (uShoreZ), mar aberto e chão base escalados, nuvens reciclando ao redor do jogador |
 | 66 | minor | v1.28.0 | Skills 3/3: vento nas copas por shader, environment PMREM leve pros heróis, progresso real de carregamento dos modelos |
-| 67 | minor | v1.29.0 | Comida próxima no minimapa e no mapa completo (branch comida-no-mapa, builds 63/66 renumeradas) |
-| 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia; mesma branch, builds 64/67 renumeradas) |
-| 69 | minor | v1.31.0 | Alfinete no mapa completo (marcador com distância e rumo no HUD e no minimapa) |
+| 67 | minor | v1.29.0 | Comida próxima no minimapa e no mapa completo (PR #31) |
+| 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia; PR #31) |
+| 69 | minor | v1.31.0 | A carta pra casa: primeira fatia da história (parceiro, correio, primeira carta, memória e cor); História só pombo e sem fome; mudo na pausa |
+| 70 | minor | v1.32.0 | Assets da história: correio Hunyuan pousável, carta com lacre, Dona Cida/neto nomeados, balão de fala |
+| 71 | patch | v1.32.1 | Catálogo do debug em grupos por assunto, Dona Cida/neto com entrada própria, busca sem acento |
+| 72 | patch | v1.32.2 | Textura do correio refeita lisinha igual à barraquinha: região chapada por geometria, tile por região, envelope nítido |
+
+| 73 | patch | v1.32.3 | Correio construído por peças retas, como os prédios |
+| 74 | patch | v1.32.4 | Pombo construído por peças, só no debug pra comparar |
+| 75 | minor | v1.33.0 | Filtrar tudo no mapa: chips por categoria, missão atual sempre visível |
+| 76 | minor | v1.34.0 | Cidade Grande vira ilha: costa irregular, distritos e três ilhas adjacentes |
+| 77 | minor | v1.35.0 | Construções dos distritos só com polígonos: casas, lojas, galpões e farol |
+| 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
+| 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
+| 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
 
 ## [0.1.0] - 2026-12-27
 
@@ -568,10 +786,25 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.31.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
+[1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
+[1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3
+[1.30.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.2
+[1.30.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.1
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
+[1.37.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.37.0
+[1.36.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.36.0
+[1.35.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.35.1
+[1.35.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.35.0
+[1.34.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.34.0
+[1.33.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.33.0
+[1.32.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.32.4
+[1.32.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.32.3
+[1.32.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.32.2
+[1.32.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.32.1
+[1.32.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.32.0
 [1.28.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.28.0
 [1.27.2]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.2
 [1.27.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.27.1

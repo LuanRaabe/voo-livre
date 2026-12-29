@@ -56,6 +56,13 @@ O carro vem de `tools/car-pilot/build_car.py` (aprovado); o
   Taubin com peso por diedro, QEM com penalidade de agulha,
   métricas de espinho) + remesh SDF vetorizado (marching
   tetrahedra por `np.unique` nos segmentos da grade).
+- `pombo.py` — pombo construído por peças (build 72, só debug
+  pra aprovação): loft liso de corpo/cabeça, faixa iridescente
+  em anéis, asas em painel com barras e primárias, rabo em
+  leque, atlas de paleta + AO e rig próprio de 9 ossos nos
+  mesmos pivôs do pombo atual (animações intactas).
+  `preview_pombo.py` gera a folha atual × novo nas poses do
+  jogo (pousado, frente, voo, planeio, ciscar, dormir).
 - `organic.py` — aves e pedestre por decimação controlada
   (cluster de vértices com média de atributos) dos originais
   aprovados, preservando pesos de skin, clips do AFK e a pisada

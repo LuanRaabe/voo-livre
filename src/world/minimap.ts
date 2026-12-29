@@ -6,8 +6,8 @@
 // completo (ui/mapView.ts) centrado nele, com arrastar e zoom.
 import { CELL_COLORS } from './materials';
 import type { CityManifest } from './cityTypes';
-import { foodCssColor } from '../gameplay/food';
 import { isStoryReservedKind } from '../core/modes';
+import { MAP_FILTER_COLORS, type MapMarker } from './mapFilters';
 
 // Metros do centro até a borda do minimapa em jogo (~320 m de diâmetro).
 export const MINIMAP_VIEW_RADIUS = 160;
@@ -43,17 +43,33 @@ export function paintCellGrid(
   };
   const byCode = new Map<number, [number, number, number]>();
   const cells = manifest.cells;
+  const heights = manifest.heights;
   for (let y = 0; y < dim; y++) {
     const rowBase = Math.min(N - 1, y * step) * N;
     for (let x = 0; x < dim; x++) {
-      const code = cells.charCodeAt(rowBase + Math.min(N - 1, x * step));
+      const cx = Math.min(N - 1, x * step);
+      const code = cells.charCodeAt(rowBase + cx);
       let c = byCode.get(code);
       if (!c) {
         c = parse(colors[String.fromCharCode(code)] || fallback);
         byCode.set(code, c);
       }
+      // Sombra de relevo (build 79): encosta virada pro sol
+      // clareia, a oposta escurece — morro lê no mapa.
+      let shade = 1;
+      if (heights) {
+        const hl = heights[rowBase + Math.max(0, cx - step)];
+        const hr = heights[rowBase + Math.min(N - 1, cx + step)];
+        const hu = heights[Math.max(0, Math.min(N - 1, y * step) - step) * N + cx];
+        const hd = heights[Math.min(N - 1, (y + 1) * step) * N + cx];
+        shade = Math.max(0.72, Math.min(1.22,
+          1 + ((hl - hr) + (hu - hd)) * 0.045));
+      }
       const o = (y * dim + x) * 4;
-      data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+      data[o] = Math.min(255, c[0] * shade);
+      data[o + 1] = Math.min(255, c[1] * shade);
+      data[o + 2] = Math.min(255, c[2] * shade);
+      data[o + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
@@ -69,22 +85,23 @@ export function baseMap(manifest: CityManifest): HTMLCanvasElement {
 }
 
 export interface MapPlayer { x: number; z: number; heading: number; }
-export interface MapFood { kind: string; x: number; z: number; }
-// Alfinete do mapa completo (build 69): um ponto do mundo marcado pelo
-// jogador, com distância e rumo mostrados no HUD e no minimapa.
+
+// Alfinete do mapa completo (build 80, PR #35 do Freebuff): ponto
+// do mundo marcado pelo jogador, com distância e rumo no HUD e no
+// minimapa. Vários por sessão; um deles é o ativo.
 export interface MapPin { x: number; z: number; }
 export const PIN_COLOR = '#b56bff';
-// Build 69: vários alfinetes por sessão; um deles é o ativo (HUD e minimapa).
 export const MAX_MAP_PINS = 8;
 export const PIN_PICK_RADIUS_PX = 18;
 
-// Adiciona um alfinete novo no fim da lista; devolve null se a lista estiver cheia.
+// Adiciona um alfinete no fim da lista; null se a lista estiver cheia.
 export function addMapPin(pins: readonly MapPin[], pin: MapPin, max = MAX_MAP_PINS): MapPin[] | null {
   if (pins.length >= max) return null;
   return [...pins.map(p => ({ x: p.x, z: p.z })), { x: pin.x, z: pin.z }];
 }
 
-// Qual alfinete está sob o toque no mapa completo (índice mais próximo dentro do raio), ou -1.
+// Qual alfinete está sob o toque no mapa completo (mais próximo
+// dentro do raio), ou -1.
 export function pickMapPin(
   pins: readonly MapPin[], centerX: number, centerZ: number, scale: number,
   screenW: number, screenH: number, sx: number, sy: number, radius = PIN_PICK_RADIUS_PX,
@@ -98,8 +115,8 @@ export function pickMapPin(
   return best;
 }
 
-// Remove o alfinete do índice (toque longo nele no mapa). Se era o ativo,
-// passa o ativo para o vizinho ou para nenhum (-1) se a lista esvaziar.
+// Remove o alfinete do índice (toque duplo/longo nele). Se era o
+// ativo, o ativo passa pro vizinho ou pra nenhum (-1).
 export function removeMapPin(
   pins: readonly MapPin[], active: number, index: number,
 ): { pins: MapPin[]; active: number } {
@@ -115,41 +132,10 @@ export function removeMapPin(
   return { pins: next, active: nextActive };
 }
 
-// Próximo alfinete ativo ao tocar no chip do HUD: volta ao começo no fim.
+// Próximo alfinete ativo ao tocar no chip do HUD: volta ao começo.
 export function nextMapPinIndex(active: number, count: number): number {
   if (count <= 0) return -1;
   return (active < 0 ? 0 : (active + 1) % count);
-}
-
-// Comida próxima no minimapa girado: projeta pelo mesmo referencial do
-// pássaro e descarta o que fica fora do círculo visível.
-export function minimapFoodPoints(
-  player: MapPlayer, foods: readonly MapFood[], pxPerMeter: number,
-  centerPx: number, margin = 5,
-): Array<{ x: number; y: number; kind: string }> {
-  const out: Array<{ x: number; y: number; kind: string }> = [];
-  for (const f of foods) {
-    const p = minimapProject(player.x, player.z, player.heading, f.x, f.z, pxPerMeter, centerPx);
-    if (Math.hypot(p.x - centerPx, p.y - centerPx) > centerPx - margin) continue;
-    out.push({ ...p, kind: f.kind });
-  }
-  return out;
-}
-
-// Mapa completo (norte pra cima): mundo -> pixel da tela.
-export function mapProject(
-  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
-  wx: number, wz: number,
-): { x: number; y: number } {
-  return { x: screenW / 2 + (wx - centerX) * scale, y: screenH / 2 + (wz - centerZ) * scale };
-}
-
-// Inverso do mapa completo: pixel da tela -> ponto do mundo (build 69).
-export function mapUnproject(
-  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
-  sx: number, sy: number,
-): MapPin {
-  return { x: centerX + (sx - screenW / 2) / scale, z: centerZ + (sy - screenH / 2) / scale };
 }
 
 // Distância em metros do pássaro até o alfinete.
@@ -157,8 +143,8 @@ export function pinDistance(player: { x: number; z: number }, pin: MapPin): numb
   return Math.hypot(pin.x - player.x, pin.z - player.z);
 }
 
-// Rumo relativo do alfinete: 0 = na frente do bico, +π/2 = à direita,
-// -π/2 = à esquerda, π = atrás (radianos, sentido horário na tela).
+// Rumo relativo do alfinete: 0 = na frente do bico, +π/2 = à
+// direita, -π/2 = à esquerda, π = atrás (radianos).
 export function pinRelativeBearing(player: MapPlayer, pin: MapPin): number {
   const dx = pin.x - player.x, dz = pin.z - player.z;
   const forward = dx * Math.sin(player.heading) + dz * Math.cos(player.heading);
@@ -166,24 +152,14 @@ export function pinRelativeBearing(player: MapPlayer, pin: MapPin): number {
   return Math.atan2(right, forward);
 }
 
-// Distância curta pro HUD: metros inteiros até 1 km, senão km com 1 casa.
-export function formatMapDistance(meters: number): string {
-  if (meters >= 1000) return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
-  return `${Math.round(meters)} m`;
-}
-
-// Alfinete no minimapa girado: projeta com o pássaro e, se ficar fora
-// do círculo, prende na borda (mantendo o rumo) pra continuar visível.
+// Alfinete no minimapa girado: projeta com o pássaro e, fora do
+// círculo, prende na borda mantendo o rumo.
 export function minimapPinPoint(
   player: MapPlayer, pin: MapPin, pxPerMeter: number, centerPx: number, margin = 8,
 ): { x: number; y: number; outside: boolean } {
   const p = minimapProject(player.x, player.z, player.heading, pin.x, pin.z, pxPerMeter, centerPx);
-  const dx = p.x - centerPx, dy = p.y - centerPx;
-  const maxR = Math.max(0, centerPx - margin);
-  const dist = Math.hypot(dx, dy);
-  if (dist <= maxR) return { x: p.x, y: p.y, outside: false };
-  const k = maxR / dist;
-  return { x: centerPx + dx * k, y: centerPx + dy * k, outside: true };
+  const pos = clampToMinimapCircle(p.x, p.y, centerPx, Math.max(0, centerPx - margin));
+  return { x: pos.x, y: pos.y, outside: pos.clamped };
 }
 
 // Coordenadas do minimapa girado: centro no pássaro e a frente dele
@@ -215,6 +191,21 @@ export function clampMapZoom(z: number): number {
   return Math.max(MAP_ZOOM_MIN, Math.min(MAP_ZOOM_MAX, z));
 }
 
+// Mapa completo (norte pra cima): mundo -> pixel da tela e volta.
+export function mapProject(
+  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
+  wx: number, wz: number,
+): { x: number; y: number } {
+  return { x: screenW / 2 + (wx - centerX) * scale, y: screenH / 2 + (wz - centerZ) * scale };
+}
+
+export function mapUnproject(
+  centerX: number, centerZ: number, scale: number, screenW: number, screenH: number,
+  sx: number, sy: number,
+): MapPin {
+  return { x: centerX + (sx - screenW / 2) / scale, z: centerZ + (sy - screenH / 2) / scale };
+}
+
 // Janela do mapa base que o minimapa recorta por frame (build 47):
 // quadrado ao redor do pássaro grande o bastante pra cobrir o círculo
 // visível em qualquer rotação (lado = diagonal do círculo + margem),
@@ -240,14 +231,37 @@ export function minimapWindow(
   };
 }
 
+// Prende um ponto projetado na borda do círculo do minimapa
+// (build 73): a missão atual fora do raio de visão continua
+// visível na borda, na direção certa, em vez de sumir.
+export function clampToMinimapCircle(
+  x: number, y: number, center: number, radius: number,
+): { x: number; y: number; clamped: boolean } {
+  const dx = x - center, dy = y - center;
+  const d = Math.hypot(dx, dy);
+  if (d <= radius || d === 0) return { x, y, clamped: false };
+  return {
+    x: center + (dx / d) * radius,
+    y: center + (dy / d) * radius,
+    clamped: true,
+  };
+}
+
 const ctxCache = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
 
 // Minimapa em jogo: pedaço do mapa ao redor do pássaro, girando com o
-// rumo dele (o pombo aponta sempre pra cima). POIs entram como pontos.
-// Desenhado a cada frame do render (build 47), com a mesma posição
-// interpolada do pássaro/câmera — custo é um blit recortado de
-// ~278x278 px do mapa pré-renderizado, sem throttle.
-export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, player: MapPlayer, foods: readonly MapFood[] = []) {
+// rumo dele (o pombo aponta sempre pra cima). Build 73: os marcadores
+// vêm de fora já filtrados (world/mapFilters.ts) — missão atual,
+// comida perto, ninho/correio, parceiro e POIs conforme o filtro
+// ativo no mapa completo. Sem marcadores, cai nos POIs do manifest
+// (preview/compatibilidade). Desenhado a cada frame do render
+// (build 47), com a mesma posição interpolada do pássaro/câmera —
+// custo é um blit recortado de ~278x278 px do mapa pré-renderizado,
+// sem throttle.
+export function drawPlayerMinimap(
+  canvas: HTMLCanvasElement, manifest: CityManifest, player: MapPlayer,
+  markers?: readonly MapMarker[],
+) {
   let g = ctxCache.get(canvas);
   if (!g) {
     g = canvas.getContext('2d') ?? undefined;
@@ -271,30 +285,55 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
   g.drawImage(baseMap(manifest), w.sx, w.sy, w.sw, w.sh, w.dx, w.dy, w.dw, w.dh);
   g.restore();
 
-  // Comida próxima (build 66): mesmos pontos do radar, cor por tipo.
-  // Contorno escuro (build 69): marcadores claros sumiam no fundo claro.
-  const foodRadius = Math.max(2.2, size * 0.016);
-  g.strokeStyle = '#173042';
-  g.lineWidth = 1.5;
-  for (const f of minimapFoodPoints(player, foods, scale, half)) {
-    g.beginPath(); g.arc(f.x, f.y, foodRadius, 0, Math.PI * 2);
-    g.fillStyle = foodCssColor(f.kind); g.fill(); g.stroke();
-  }
-
-  g.strokeStyle = '#173042';
-  g.lineWidth = 1.8;
   const c = Math.cos(player.heading), s = Math.sin(player.heading);
-  for (const poi of manifest.pois) {
-    const ddx = poi.x - player.x, ddz = poi.z - player.z;
-    const px = half + scale * (-c * ddx + s * ddz);
-    const py = half + scale * (-s * ddx - c * ddz);
-    if (Math.hypot(px - half, py - half) > half - 5) continue;
-    // Lugares reservados da História (build 59): dourados e maiores.
-    const reserved = isStoryReservedKind(poi.kind);
-    g.fillStyle = reserved ? '#ffd23f' : '#e63946';
-    g.beginPath();
-    g.arc(px, py, Math.max(2.2, size * (reserved ? 0.026 : 0.017)), 0, Math.PI * 2);
-    g.fill(); g.stroke();
+  const project = (wx: number, wz: number) => {
+    const ddx = wx - player.x, ddz = wz - player.z;
+    return {
+      x: half + scale * (-c * ddx + s * ddz),
+      y: half + scale * (-s * ddx - c * ddz),
+    };
+  };
+  if (markers) {
+    // Marcadores filtrados (build 73). Contorno escuro pra não
+    // sumir sobre telhado/rua clara (contraste da PR #35 do
+    // Freebuff). A missão atual fora do círculo prende na borda
+    // com anel, apontando a direção; o resto fora do raio some.
+    for (const m of markers) {
+      const p = project(m.x, m.z);
+      const edge = half - Math.max(7, size * 0.045);
+      const pos = m.current
+        ? clampToMinimapCircle(p.x, p.y, half, edge)
+        : { ...p, clamped: false };
+      if (!m.current && Math.hypot(p.x - half, p.y - half) > half - 5) continue;
+      const r = Math.max(2.4, size * (m.current ? 0.034
+        : m.category === 'poi' || m.category === 'food' ? 0.019 : 0.027));
+      if (m.current) {
+        g.beginPath(); g.arc(pos.x, pos.y, r + 3.2, 0, Math.PI * 2);
+        g.lineWidth = 2; g.strokeStyle = '#ffd23f'; g.stroke();
+      }
+      g.beginPath(); g.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      g.fillStyle = m.color || MAP_FILTER_COLORS[m.category];
+      g.fill();
+      g.lineWidth = 1.6; g.strokeStyle = '#173042'; g.stroke();
+      if (m.category === 'partner') {
+        g.beginPath(); g.arc(pos.x, pos.y, r * 0.42, 0, Math.PI * 2);
+        g.fillStyle = '#173042'; g.fill();
+      }
+    }
+  } else {
+    // Contorno escuro (build 80): o branco sumia no fundo claro.
+    g.strokeStyle = '#173042';
+    g.lineWidth = 1.5;
+    for (const poi of manifest.pois) {
+      const { x: px, y: py } = project(poi.x, poi.z);
+      if (Math.hypot(px - half, py - half) > half - 5) continue;
+      // Lugares reservados da História (build 59): dourados e maiores.
+      const reserved = isStoryReservedKind(poi.kind);
+      g.fillStyle = reserved ? '#ffd23f' : '#e63946';
+      g.beginPath();
+      g.arc(px, py, Math.max(2.2, size * (reserved ? 0.026 : 0.017)), 0, Math.PI * 2);
+      g.fill(); g.stroke();
+    }
   }
 
   // Pássaro no centro, sempre apontando pra cima.
@@ -309,7 +348,7 @@ export function drawPlayerMinimap(canvas: HTMLCanvasElement, manifest: CityManif
   g.restore();
 }
 
-// Alfinete desenhado por cima do minimapa já pintado (build 69), sem
+// Alfinete ativo por cima do minimapa já pintado (build 80), sem
 // limpar o canvas: chamado logo depois de drawPlayerMinimap.
 export function drawMinimapPin(canvas: HTMLCanvasElement, player: MapPlayer, pin: MapPin) {
   let g = ctxCache.get(canvas);
@@ -343,8 +382,7 @@ export function drawMinimap(canvas: HTMLCanvasElement, manifest: CityManifest, p
     const reserved = isStoryReservedKind(poi.kind);
     g.fillStyle = reserved ? '#ffd23f' : '#e63946';
     g.beginPath(); g.arc(px, pz, Math.max(2, s * (reserved ? 10 : 6)), 0, Math.PI * 2); g.fill();
-    // Contorno escuro em todos os POIs (build 69) para ler no fundo claro.
-    g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke();
+    g.lineWidth = 1.2; g.strokeStyle = '#173042'; g.stroke(); // contorno escuro em todos (build 80)
   }
   if (player) {
     const px = (player.x / manifest.cellSize + N / 2) * s, pz = (player.z / manifest.cellSize + N / 2) * s;

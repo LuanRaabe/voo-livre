@@ -405,9 +405,34 @@
   "sha256": "de21e3ec4e6e3c23c0a8242a5f36e55874e500cf72c51de1774c9d8eb866a59a"
  },
  {
+  "arquivo": "carta-referencia.png",
+  "bytes": 964171,
+  "sha256": "7695611b1091b9229e110c1fe3d0b30deab6ee28497818b9869617bd9a6242e4"
+ },
+ {
+  "arquivo": "carta.glb",
+  "bytes": 33048,
+  "sha256": "e365d3a9e05eafaf3be9b69fb6cf9532ca0ccb433c700d4bbb2e7d3afde41caa"
+ },
+ {
   "arquivo": "comida-praia-referencia-34.png",
   "bytes": 863293,
   "sha256": "8cee8635f4f29dd2ed7d9235b5dca51a4c70b1396ff34c8e71753e5d854652cf"
+ },
+ {
+  "arquivo": "correio-hunyuan.glb",
+  "bytes": 180548,
+  "sha256": "d2b79d08f4e390016184b19c06d001e90261f7d127a4199768d7495c8434a391"
+ },
+ {
+  "arquivo": "correio-referencia.png",
+  "bytes": 1179839,
+  "sha256": "a40a897aa50f6621943bf2450f11abf91c2647453137b103f5942abac1acc51d"
+ },
+ {
+  "arquivo": "correio.glb",
+  "bytes": 115644,
+  "sha256": "4b1b01d1eef3701b1f105fa9e6e952d4ab621faff3f4946570805c7dc7591b55"
  },
  {
   "arquivo": "corvo-gaivota-hunyuan-preview.png",
@@ -423,6 +448,11 @@
   "arquivo": "corvo-referencia-34.png",
   "bytes": 862549,
   "sha256": "979a97f1f2c5e3e52d04ee2c81a4f22d1ca66eb3f89f46b1dabbc24f0b3b2358"
+ },
+ {
+  "arquivo": "dona-cida-referencia.png",
+  "bytes": 947599,
+  "sha256": "52e52570abd7f34285ef3fd56132e6136835384263398c03e9c7decffccb7947"
  },
  {
   "arquivo": "dragao-hunyuan.glb",
@@ -625,6 +655,11 @@
   "sha256": "7ed63fa77b5ef99619d78edba462ecaa9abdc3729d1810225627fd7ed7844d69"
  },
  {
+  "arquivo": "neto-referencia.png",
+  "bytes": 1089251,
+  "sha256": "33ada8200c533696bf3af3b908c20d33556e4e5dac10bd3d01fd375e4a8aa9c2"
+ },
+ {
   "arquivo": "palmeira-hunyuan-34.glb",
   "bytes": 180116,
   "sha256": "82493785254cf1370ce8be52b00a21b408cda81f1890dc3eb976b3842db5528a"
@@ -678,6 +713,11 @@
   "arquivo": "pombo-hunyuan.glb",
   "bytes": 172556,
   "sha256": "1edd85eb4dce66728e8f01a9a7c442f638228bb32076c57408b25db13a93c47c"
+ },
+ {
+  "arquivo": "pombo-novo.glb",
+  "bytes": 115708,
+  "sha256": "583498785cdd06c182cac499b74f9f8807caffdf14a2499e3bf854db31a68f9e"
  },
  {
   "arquivo": "pombo-referencia-34.png",
@@ -878,6 +918,21 @@
   "arquivo": "preview-build40-pedestre-ossos.png",
   "bytes": 402351,
   "sha256": "dd7d44414f4b73de8aad66a700c6ad5741736862a57095f01a06bfc6af3412ae"
+ },
+ {
+  "arquivo": "preview-correio-construido.png",
+  "bytes": 258576,
+  "sha256": "391cc49ea3ad7ee03b37ea3a80c652d122a7b661c796cd3a1339c144e6ce6dbc"
+ },
+ {
+  "arquivo": "preview-correio-textura.png",
+  "bytes": 509764,
+  "sha256": "d6c1d4b18152997a24ee3b56e4329fc4a2c7ba76f41dc9b7c88e939dfd134759"
+ },
+ {
+  "arquivo": "preview-pombo-construido.png",
+  "bytes": 312619,
+  "sha256": "79861f06cb2212ead1a8847105e88fab6a17fcf9d0ed248b13a511109eeb25de"
  },
  {
   "arquivo": "preview-skin-pescoco-34.png",

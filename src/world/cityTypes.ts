@@ -40,6 +40,9 @@ export interface CityManifest {
   cellSize: number; size: number; chunkCells: number;
   spawn: { x: number; y: number; z: number; heading: number };
   cells: string; // grid completo (size x size) p/ minimapa, colisão e NPC
+  // Relevo (build 79): nível de altura por célula (world/terrain.ts),
+  // mesmo tamanho do grid. Ausente = mundo plano (Modo Livre).
+  heights?: Uint8Array;
   pois: PoiData[];
   sky: string; fog: string; sun: string; ground: string;
 }
@@ -86,9 +89,41 @@ function rleDecodeRow(enc: string, size: number): string | null {
   return out.length === size ? out : null;
 }
 
+// Alturas em disco (build 79): mesmo truque das células —
+// dicionário de linhas + RLE, corrida como `nivel:quantidade`
+// separada por vírgula. Linha plana vira "8:2304"; só as linhas
+// do piloto (Parque do Ninho/Farol) têm corrida de verdade.
+export const HEIGHTS_ENCODING = 'levels-rle-v1';
+function rleEncodeLevels(heights: Uint8Array, z: number, n: number): string {
+  const parts: string[] = [];
+  let i = 0;
+  while (i < n) {
+    const level = heights[z * n + i];
+    let j = i + 1;
+    while (j < n && heights[z * n + j] === level) j++;
+    parts.push(level + ':' + (j - i));
+    i = j;
+  }
+  return parts.join(',');
+}
+function rleDecodeLevels(enc: string, n: number, out: Uint8Array, z: number): boolean {
+  let x = 0;
+  for (const part of enc.split(',')) {
+    const sep = part.indexOf(':');
+    if (sep < 0) return false;
+    const level = Number(part.slice(0, sep));
+    const count = Number(part.slice(sep + 1));
+    if (!Number.isInteger(level) || level < 0 || level > 255 ||
+        !Number.isInteger(count) || count <= 0 || x + count > n) return false;
+    out.fill(level, z * n + x, z * n + x + count);
+    x += count;
+  }
+  return x === n;
+}
+
 // Manifest em memória -> objeto JSON compacto pra escrever em disco.
 export function encodeManifest(manifest: CityManifest): Record<string, unknown> {
-  const { cells, ...rest } = manifest;
+  const { cells, heights, ...rest } = manifest;
   const n = manifest.size;
   const dict = new Map<string, number>();
   const rowDict: string[] = [];
@@ -103,7 +138,27 @@ export function encodeManifest(manifest: CityManifest): Record<string, unknown> 
     }
     rowIndex.push(idx);
   }
-  return { ...rest, cellsEncoding: CELLS_ENCODING, rowDict, rowIndex };
+  const out: Record<string, unknown> =
+    { ...rest, cellsEncoding: CELLS_ENCODING, rowDict, rowIndex };
+  if (heights && heights.length === n * n) {
+    const hDict = new Map<string, number>();
+    const heightRowDict: string[] = [];
+    const heightRowIndex: number[] = [];
+    for (let z = 0; z < n; z++) {
+      const enc = rleEncodeLevels(heights, z, n);
+      let idx = hDict.get(enc);
+      if (idx === undefined) {
+        idx = heightRowDict.length;
+        hDict.set(enc, idx);
+        heightRowDict.push(enc);
+      }
+      heightRowIndex.push(idx);
+    }
+    out.heightsEncoding = HEIGHTS_ENCODING;
+    out.heightRowDict = heightRowDict;
+    out.heightRowIndex = heightRowIndex;
+  }
+  return out;
 }
 
 // JSON do disco (compacto ou, por compatibilidade, com `cells`
@@ -128,8 +183,28 @@ export function decodeManifest(raw: any): CityManifest | null {
     if (!Number.isInteger(idx) || idx < 0 || idx >= rows.length) return null;
     parts.push(rows[idx]);
   }
-  const { cellsEncoding, rowDict, rowIndex, ...rest } = raw;
-  return { ...rest, cells: parts.join('') } as CityManifest;
+  const { cellsEncoding, rowDict, rowIndex,
+          heightsEncoding, heightRowDict, heightRowIndex, ...rest } = raw;
+  const manifest = { ...rest, cells: parts.join('') } as CityManifest;
+  // Relevo é opcional: manifest antigo (sem alturas) segue plano;
+  // altura malformada invalida o manifest (loader regenera).
+  if (heightsEncoding !== undefined) {
+    if (heightsEncoding !== HEIGHTS_ENCODING ||
+        !Array.isArray(heightRowDict) || !Array.isArray(heightRowIndex) ||
+        heightRowIndex.length !== n) return null;
+    const heights = new Uint8Array(n * n);
+    const decodedRows = new Map<number, boolean>();
+    for (let z = 0; z < n; z++) {
+      const idx = heightRowIndex[z];
+      if (!Number.isInteger(idx) || idx < 0 || idx >= heightRowDict.length)
+        return null;
+      if (typeof heightRowDict[idx] !== 'string') return null;
+      if (!rleDecodeLevels(heightRowDict[idx], n, heights, z)) return null;
+      decodedRows.set(idx, true);
+    }
+    manifest.heights = heights;
+  }
+  return manifest;
 }
 
 // Validação de schema do loader: v1 (célula 16 m, R/B/W) é recusado

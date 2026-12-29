@@ -129,7 +129,10 @@ describe('silhueta incremental + upload parcial (build 45)', () => {
     return {
       CanvasTexture: class { colorSpace = ''; magFilter = 0; minFilter = 0; generateMipmaps = true; dispose() {} },
       SRGBColorSpace: 'srgb', LinearFilter: 1,
-      PlaneGeometry: class { dispose() {} },
+      PlaneGeometry: class {
+        attributes = { position: { count: 0, getX: () => 0, getZ: () => 0, setY() {} } };
+        rotateX() {} dispose() {}
+      },
       BoxGeometry: class { translate() {} dispose() {} },
       MeshBasicMaterial: class { map: any; constructor(o: any) { this.map = o?.map; } dispose() {} },
       Color: class { constructor(public hex: string) {} },

@@ -86,7 +86,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   display: none; background: #ffd23f; color: #173042; font-weight: 800; font-size: .95rem;
   padding: 5px 14px; border-radius: 999px; box-shadow: 0 4px 12px rgba(10,40,60,.3); white-space: nowrap; }
 #hud-combo.show { display: block; }
-/* Build 69: alfinete do mapa completo (distância + seta do rumo). */
+/* Build 80: alfinete do mapa completo (distância + seta do rumo). */
 #hud-pin { position: absolute; top: 98px; left: 50%; transform: translateX(-50%);
   display: none; align-items: center; gap: 7px; background: rgba(16,42,60,.72); color: #fff;
   pointer-events: auto; cursor: pointer; min-height: 0;
@@ -107,7 +107,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 .radar-arrow { position: absolute; top: 0; left: 0; width: 44px; height: 44px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ra-tri { font-size: 20px; line-height: 1; display: block;
-  /* Build 69: contorno escuro forte para a seta ler em céu, prédio e chão. */
+  /* Build 80: contorno escuro forte pra seta ler em céu, prédio e chão. */
   text-shadow: -1px -1px 0 #173042, 1px -1px 0 #173042, -1px 1px 0 #173042, 1px 1px 0 #173042,
     0 1px 4px rgba(10,40,60,.9); }
 .ra-dist { font-size: .66rem; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(10,40,60,.9); }
@@ -123,7 +123,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   touch-action: none; cursor: grab; }
 #map-canvas:active { cursor: grabbing; }
-#map-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; z-index: 3;
+#map-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px;
   padding: max(env(safe-area-inset-top, 0px), 10px) 14px 10px;
   background: linear-gradient(180deg, rgba(16,42,60,.78), rgba(16,42,60,0)); pointer-events: none; }
 #map-title { color: #fff; font-weight: 800; font-size: 1rem; text-shadow: 0 1px 4px rgba(10,40,60,.8);
@@ -131,30 +131,35 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #map-buttons { margin-left: auto; display: flex; gap: 8px; pointer-events: auto; }
 #map-buttons button { width: 44px; height: 44px; border: none; border-radius: 12px;
   background: rgba(16,42,60,.72); color: #fff; font-size: 1.15rem; font-weight: 800; }
-/* Build 69: menu flutuante de filtros de marcadores, canto superior esquerdo. */
-#map-filters { position: absolute; left: 12px; top: calc(max(env(safe-area-inset-top, 0px), 10px) + 58px);
-  z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 8px;
-  background: rgba(16,42,60,.84); border-radius: 12px; box-shadow: 0 6px 16px rgba(10,40,60,.35);
-  pointer-events: auto; }
-.map-filter { display: flex; align-items: center; gap: 7px; border: 1px solid rgba(255,255,255,.22);
-  border-radius: 999px; padding: 5px 10px; min-height: 0; background: rgba(255,255,255,.14);
-  color: #fff; font-size: .76rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.map-filter.off { background: rgba(255,255,255,.04); color: rgba(255,255,255,.55);
-  text-decoration: line-through; }
-.map-filter-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto;
-  box-shadow: 0 0 0 1.5px #173042; }
-.dot-food { background: #e3b34c; }
-.dot-pins { background: #b56bff; }
-.dot-poi { background: #e63946; }
-.dot-nest { background: #7bc950; }
-.dot-goal { background: #ffd23f; }
 #map-hint { position: absolute; left: 50%; transform: translateX(-50%); text-align: center;
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 12px);
   background: rgba(16,42,60,.72); color: #fff; border-radius: 999px; padding: 6px 14px;
   font-size: .78rem; white-space: nowrap; pointer-events: none; }
 @media (max-width: 640px) { #map-hint { font-size: .68rem; padding: 5px 10px; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; } }
-@media (max-width: 640px) { #map-filters { top: calc(max(env(safe-area-inset-top, 0px), 10px) + 54px); left: 8px; gap: 4px; padding: 6px; }
-  .map-filter { font-size: .68rem; padding: 4px 8px; } }
+/* Filtros do mapa (build 73): chips logo abaixo do topo, um por
+   categoria do modo. Ligado = fundo escuro e texto branco;
+   desligado = apagado, com o pontinho sem cor. */
+#map-filters { position: absolute; left: 0; right: 0;
+  top: calc(max(env(safe-area-inset-top, 0px), 10px) + 56px);
+  display: flex; flex-wrap: wrap; gap: 7px; padding: 0 14px;
+  pointer-events: none; }
+.map-filter { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px;
+  border: 2px solid rgba(255,255,255,.65); border-radius: 999px;
+  background: rgba(16,42,60,.82); color: #fff; font-weight: 700; font-size: .82rem;
+  padding: 7px 13px; min-height: 2.3rem; box-shadow: 0 4px 12px rgba(10,40,60,.3); }
+.map-filter-dot { width: 12px; height: 12px; border-radius: 50%; flex: none;
+  box-shadow: inset 0 0 0 1.5px #173042; }
+.map-filter.off { background: rgba(16,42,60,.45); color: rgba(255,255,255,.55);
+  border-color: rgba(255,255,255,.3); box-shadow: none; }
+.map-filter.off .map-filter-dot { filter: grayscale(1); opacity: .45; }
+@media (max-width: 640px) {
+  #map-filters { gap: 6px; padding: 0 10px; }
+  .map-filter { font-size: .76rem; padding: 6px 11px; }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  #map-filters { top: calc(max(env(safe-area-inset-top, 0px), 10px) + 52px); }
+  .map-filter { font-size: .78rem; padding: 5px 11px; min-height: 2.1rem; }
+}
 
 /* ---------- pausa ---------- */
 #pause { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
@@ -483,4 +488,40 @@ html:fullscreen #game { inset: 0; }
   .mode-card { padding: 11px 14px; }
   .mode-card strong { font-size: 1.15rem; }
   #story-map { width: 132px; height: 132px; }
+}
+
+/* ---------- build 67: história (objetivo + cartão) ---------- */
+#story-objective { position: fixed; z-index: 24; left: 50%; transform: translateX(-50%);
+  top: calc(max(env(safe-area-inset-top, 0px), 0px) + 64px);
+  background: rgba(16,42,60,.82); color: #fff; font-weight: 700; font-size: .88rem;
+  padding: 7px 16px; border-radius: 999px; box-shadow: 0 6px 16px rgba(10,40,60,.35);
+  max-width: calc(100vw - 28px); text-align: center; pointer-events: none; }
+#story-dialog-wrap { position: fixed; inset: auto 0 0 0; z-index: 27;
+  display: flex; justify-content: center; pointer-events: none;
+  padding: 0 14px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px); }
+#story-dialog { pointer-events: auto; width: min(540px, 100%);
+  background: rgba(16,42,60,.92); color: #fff; border-radius: 16px;
+  padding: 16px 20px; box-shadow: 0 14px 34px rgba(10,40,60,.45); }
+#story-dialog-title { display: block; font-size: 1.25rem; color: #ffd23f; margin-bottom: 6px; }
+#story-dialog-text { margin: 0; line-height: 1.5; font-size: .98rem; color: #eaf6fd; }
+#story-dialog-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+#story-dialog-button { border-radius: 999px; padding: 9px 18px; font-weight: 800;
+  border: 2px solid #ffd23f; background: #ffd23f; color: #173042; }
+/* Balão de fala preso ao personagem (build 68) */
+#speech-bubble { position: fixed; z-index: 26; transform: translate(-50%, -100%);
+  width: max-content; max-width: min(300px, calc(100vw - 32px));
+  background: #fffdf4; color: #173042; border-radius: 16px;
+  padding: 9px 14px 11px; box-shadow: 0 10px 26px rgba(10,40,60,.35);
+  pointer-events: none; text-align: left; }
+#speech-bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px;
+  transform: translateX(-50%); border: 9px solid transparent;
+  border-top-color: #fffdf4; border-bottom: none; }
+#speech-bubble-name { display: block; font-size: .72rem; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase; color: #b3541e; }
+#speech-bubble-text { display: block; font-size: .94rem; line-height: 1.35;
+  font-weight: 600; margin-top: 1px; }
+@media (orientation: landscape) and (pointer: coarse) {
+  #story-dialog { width: min(480px, 56vw); padding: 12px 16px; }
+  #story-dialog-text { font-size: .9rem; }
+  #story-objective { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 58px); font-size: .8rem; }
 }

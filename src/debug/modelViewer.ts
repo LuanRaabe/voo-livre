@@ -7,7 +7,10 @@
 // flutuar/girar). Câmera orbital arrastar/pinça/roda, vistas
 // prontas, giro automático, play/pause/frame a frame/velocidade,
 // variantes de cor e destaque de parte segmentada/classe de cor.
-import { DEBUG_MODELS, DebugModel, debugModelById } from './catalog';
+import {
+  DEBUG_MODELS, DebugModel, debugModelById,
+  modelMatchesSearch, modelSearchText, normalizeSearch,
+} from './catalog';
 import { BirdAnimationDriver } from './birdAnimations';
 import { speciesById } from '../birds/species';
 import { createBirdModel, BirdModel } from '../birds/birdModel';
@@ -349,7 +352,11 @@ export class ModelViewer {
     switch (m.kind) {
       case 'bird': {
         const sp = speciesById(m.sourceId);
-        this.bird = createBirdModel(sp, { lod: !!m.lod });
+        this.bird = createBirdModel(sp, {
+          lod: !!m.lod,
+          // Build 72: pombo construído, só aqui no debug.
+          pomboNovo: m.assetId === 'pombo-novo',
+        });
         this.obj = this.bird.group;
         this.driver = new BirdAnimationDriver(sp, this.animationId);
         break;
@@ -394,6 +401,8 @@ export class ModelViewer {
       case 'pedestrian': {
         this.afk = createPedestrianGlb(vi);
         this.obj = this.afk.group;
+        // Personagem da história (build 69): mesma escala do mundo.
+        if (m.stageScale) this.obj.scale.setScalar(m.stageScale);
         if (m.animations.some(a => a.id === this.animationId))
           this.afk.player.setClip(this.animationId, 0);
         break;
@@ -615,6 +624,9 @@ export class ModelViewer {
   }
 
   // ---------- listas da UI ----------
+  // Build 69: grupos por assunto (catálogo já vem ordenado) e
+  // busca casando nome/grupo/id sem acento; cabeçalho de grupo
+  // sem nenhum modelo visível some junto (lista e select).
   private renderModelList() {
     const list = this.el.querySelector('#dbg-model-list') as HTMLElement;
     const select = this.el.querySelector('#dbg-model-select') as HTMLSelectElement;
@@ -625,31 +637,51 @@ export class ModelViewer {
         group = m.group;
         const h = document.createElement('h4');
         h.textContent = group;
+        h.dataset.group = group;
         list.appendChild(h);
         optgroup = document.createElement('optgroup');
         optgroup.label = group;
+        optgroup.dataset.group = group;
         select.appendChild(optgroup);
       }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'dbg-model-btn';
       btn.dataset.model = m.id;
-      btn.dataset.name = m.name.toLowerCase();
+      btn.dataset.search = modelSearchText(m);
       btn.textContent = m.name;
       btn.addEventListener('click', () => this.select(m.id));
       list.appendChild(btn);
       const opt = document.createElement('option');
       opt.value = m.id;
       opt.textContent = m.name;
+      opt.dataset.search = modelSearchText(m);
       optgroup!.appendChild(opt);
     }
     select.addEventListener('change', () => this.select(select.value));
     const search = this.el.querySelector('#dbg-search') as HTMLInputElement;
     search.addEventListener('input', () => {
-      const q = search.value.trim().toLowerCase();
+      const q = normalizeSearch(search.value);
+      const visibleGroups = new Set(
+        DEBUG_MODELS.filter(m => modelMatchesSearch(m, q))
+          .map(m => m.group));
       list.querySelectorAll('.dbg-model-btn').forEach(el => {
         const b = el as HTMLElement;
-        b.style.display = !q || (b.dataset.name || '').includes(q) ? '' : 'none';
+        b.style.display = !q || (b.dataset.search || '').includes(q)
+          ? '' : 'none';
+      });
+      list.querySelectorAll('h4[data-group]').forEach(el => {
+        const h = el as HTMLElement;
+        h.style.display = visibleGroups.has(h.dataset.group || '')
+          ? '' : 'none';
+      });
+      select.querySelectorAll('option').forEach(el => {
+        const o = el as HTMLOptionElement;
+        o.hidden = !!q && !(o.dataset.search || '').includes(q);
+      });
+      select.querySelectorAll('optgroup').forEach(el => {
+        const g = el as HTMLOptGroupElement;
+        g.hidden = !visibleGroups.has(g.dataset.group || '');
       });
     });
   }
@@ -732,6 +764,9 @@ export class ModelViewer {
     this.applyAnimation(1 / 60);
   }
   private selectVariant(id: string) {
+    // Pombo novo (build 72) não tem variante de espécie: o chip
+    // dele é só o rótulo, clicar não sai da tela de comparação.
+    if (this.model.assetId === 'pombo-novo') return;
     if (this.model.kind === 'bird') {
       // Variante da ave = trocar de espécie sem sair da tela,
       // preservando modelo cheio vs LOD.

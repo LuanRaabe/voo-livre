@@ -19,9 +19,9 @@ function parseGlb(name: string) {
 
 describe('poses de referência, corpo e asas (build 87)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(88);
-    expect(VERSION).toBe('1.43.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.43.0');
+    expect(BUILD_NUMBER).toBe(89);
+    expect(VERSION).toBe('1.44.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.42.0] - 2026-12-29');
     expect(changelog).toContain('Build 87 — poses de referência');

@@ -1707,4 +1707,5 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveCurrentBest();
 });
 
-new Loop(CONFIG.fixedStep, update, render).start();
+// Build 89 (skill threejs-animation): setAnimationLoop do renderer.
+new Loop(CONFIG.fixedStep, update, render, renderer).start();

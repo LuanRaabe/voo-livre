@@ -35,7 +35,8 @@
 //   entravam crus e davam tranco).
 import type { Species } from './species';
 import type { BirdPose } from './animation';
-import { foldCurves, blinkAmount, wingCycleAngles, pigeonHeadBob } from './animation';
+import { foldCurves, blinkAmount, wingCycleAngles } from './animation';
+import { PoseMixer, PoseChannels } from './poseClips';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { cloneAsset, assetMesh } from '../assets/glbAssets';
 
@@ -279,6 +280,10 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
 
   group.scale.setScalar(sp.scale);
   const seed = Math.random() * 100;
+  // Build 89 (skill threejs-animation): pombo/parceiro animam por
+  // AnimationMixer + clips + crossfade (poseClips.ts); corvo e
+  // gaivota seguem na cinemática procedural anterior, intactos.
+  const poseMixer = cfg.pigeonAnim ? new PoseMixer(sp.flapHz, seed) : null;
   let flapPhase = Math.random() * 6;
   // Estado suavizado de TODOS os campos da pose (build 15).
   const sm = {
@@ -343,14 +348,34 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     // torção, varredura, V de planeio mais marcado); corvo e
     // gaivota seguem no ciclo anterior, sem leque/torção.
     const pigeon = !!cfg.pigeonAnim;
-    const cycle = wingCycleAngles(flapPhase, env,
-      (pigeon ? 0.23 : 0.16) + correction);
-    const flapAngle = cycle.inner;
-    const flexAngle = cycle.outer - cycle.inner;
-    const fan = pigeon
-      ? Math.max(cycle.fan, sm.fan * (1 - fold)) * (1 - fold) : 0;
-    const twist = pigeon ? cycle.twist * (1 - fold) : 0;
-    const cycleSweep = pigeon ? cycle.sweep * (1 - fold) : 0;
+    // Build 89: no pombo/parceiro quem toca o ciclo é o mixer
+    // (clips amostrados da mesma matemática da build 88); os
+    // overrides contínuos abaixo entram DEPOIS do mixer.update,
+    // como manda a skill. Corvo/gaivota: ciclo procedural igual.
+    let ch: PoseChannels | null = null;
+    let flapAngle: number, flexAngle: number;
+    let fan = 0, twist = 0, cycleSweep = 0;
+    if (poseMixer) {
+      ch = poseMixer.update(step, {
+        env, flapRate: sm.rate, fold,
+        walkAmount: sm.walk, walkPhase: pose.walkPhase,
+        sleep: pose.sleep,
+      });
+      // Rajada/susto (env > 1) amplifica além do clip, como a
+      // amplitude antiga fazia; correção de rumo só no planeio.
+      const amp = Math.max(1, Math.min(1.3, env));
+      flapAngle = 0.23 + (ch.inner - 0.23) * amp
+        + correction * (1 - envBlend);
+      flexAngle = (ch.outer - ch.inner) * amp;
+      fan = Math.max(ch.fan, sm.fan * (1 - fold)) * (1 - fold);
+      twist = ch.twist * (1 - fold);
+      cycleSweep = ch.sweep * (1 - fold);
+    } else {
+      const cycle = wingCycleAngles(flapPhase, env, 0.16 + correction);
+      flapAngle = cycle.inner;
+      flexAngle = cycle.outer - cycle.inner;
+    }
+    const sleepAmt = ch ? ch.sleepAmt : sm.sleep;
 
     const setWing = (w: { inner: any; outer: any; base: any }, side: number, lift: number,
                      qFlight: any, qFoldInner: any, qFoldOuter: any,
@@ -421,24 +446,28 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     // sobe-e-desce acompanha a batida só na rajada (envelope).
     const meshPitch = lerp(0.78, 0.10, fold)
       - sm.pitch * 0.55 * (1 - fold)
-      + sm.crouch * 0.24 + sm.sleep * 0.10 + sm.swim * 0.55 * fold;
-    pitchGroup.rotation.x = meshPitch
-      + Math.sin(flapPhase - 0.5) * 0.035 * envBlend;
+      + sm.crouch * 0.24 + sleepAmt * 0.10 + sm.swim * 0.55 * fold;
+    pitchGroup.rotation.x = meshPitch + (ch
+      ? ch.pitchOsc * 0.035
+      : Math.sin(flapPhase - 0.5) * 0.035 * envBlend);
     const breatheRate = sm.sleep > 0.5 ? 1.5 : 2.7;
-    const breathe = fold > 0.55
-      ? Math.sin(t * breatheRate + seed) * (0.011 + sm.sleep * 0.018) : 0;
-    const stretch = Math.cos(flapPhase - 0.4) * 0.025 * envBlend;
+    const breathe = fold <= 0.55 ? 0 : ch
+      ? ch.breathe * 0.011 // clip pousado/dormir (build 89)
+      : Math.sin(t * breatheRate + seed) * (0.011 + sm.sleep * 0.018);
+    const stretch = ch ? ch.stretch * 0.025
+      : Math.cos(flapPhase - 0.4) * 0.025 * envBlend;
     const squash = sm.squash;
     body.rotation.z = sm.bank * 0.55 + sm.roll + sm.shake * 0.07
       + Math.sin(t * 1.4 + seed) * 0.02 * glide;
     body.scale.set(
       1 + squash * 0.14 + sm.fluff * 0.1 + breathe - stretch * 0.7,
-      1 - squash * 0.22 - sm.sleep * (pigeon ? 0.15 : 0.09) + sm.fluff * 0.06 + stretch,
+      1 - squash * 0.22 - sleepAmt * (pigeon ? 0.15 : 0.09) + sm.fluff * 0.06 + stretch,
       1 + squash * 0.1 + sm.fluff * 0.07 + breathe * 0.6 - stretch * 0.5);
     const waveBob = sm.swim > 0.05
       ? Math.sin(t * 1.9 + pose.walkPhase * 0.4) * 0.045 * sm.swim : 0;
-    body.position.y = Math.sin(flapPhase - 0.7) * (pigeon ? 0.065 : 0.045) * envBlend
-      - sm.swim * 0.13 - sm.sleep * (pigeon ? 0.17 : 0.1)
+    body.position.y = (ch ? ch.bob * 0.065
+        : Math.sin(flapPhase - 0.7) * 0.045 * envBlend)
+      - sm.swim * 0.13 - sleepAmt * (pigeon ? 0.17 : 0.1)
       - sm.crouch * 0.14 - squash * 0.06
       + Math.abs(sm.legStep) * 0.03 + sm.bob * 0.05 * sm.walk
       + sm.hop * 0.38 + waveBob;
@@ -450,34 +479,35 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     // sono. Voando, cabeça erguida olhando pra frente (build 15:
     // antes caía -0,34 e o pescoço parecia torto/quebrado).
     const walking = sm.walk > 0.05 && fold > 0.5;
-    // Build 88: andando, o pombo segura a cabeça e impulsiona
-    // (pigeonHeadBob); os outros seguem no vai-e-vem antigo.
+    // Build 88/89: andando, o pombo segura a cabeça e impulsiona
+    // (clip caminhada, amostrado do pigeonHeadBob); os outros
+    // seguem no vai-e-vem antigo.
     const headThrust = walking
-      ? (pigeon ? pigeonHeadBob(pose.walkPhase) * 0.15 * sm.walk
+      ? (ch ? ch.headBob * 0.15 * sm.walk // clip caminhada (build 89)
         : Math.max(0, Math.sin(pose.walkPhase * 2 + 0.6)) * 0.17 * sm.walk)
       : fold > 0.5 && sm.peck < 0.05 && pose.sleep < 0.3 && Math.abs(sm.headYaw) < 0.05
         ? Math.max(0, Math.sin(t * 5.2 + seed)) * 0.04 : 0;
     const peck = sm.peck;
     head.position.set(
       cfg.headBaseX + Math.sin(sm.headYaw) * 0.05
-        + (pigeon ? Math.sign(sm.headYaw) * sm.sleep * 0.07 : 0),
+        + (pigeon ? Math.sign(sm.headYaw) * sleepAmt * 0.07 : 0),
       cfg.headPivot[1] - peck * (pigeon ? 0.58 : 0.27)
         - sm.headDrop * 0.58 + sm.recoil * 0.06
-        - sm.sleep * (pigeon ? 0.09 : 0.05)
+        - sleepAmt * (pigeon ? 0.09 : 0.05)
         + (walking ? Math.abs(Math.sin(pose.walkPhase * 2)) * 0.035 * sm.walk : 0)
-        - Math.sin(flapPhase - 0.9) * 0.025 * envBlend,
+        - (ch ? ch.headOsc * 0.025 : Math.sin(flapPhase - 0.9) * 0.025 * envBlend),
       cfg.headPivot[2] + headThrust - sm.recoil * 0.20
         + peck * (pigeon ? 0.10 : -0.04) + sm.headReach * 0.82
-        - (pigeon ? sm.sleep * 0.06 : 0));
+        - (pigeon ? sleepAmt * 0.06 : 0));
     head.rotation.order = 'YXZ';
     head.rotation.y = cfg.headStraighten + sm.headYaw * 0.88;
     head.rotation.z = cfg.headRoll + sm.headTilt + sm.shake * 0.16;
     head.rotation.x = lerp(-0.16, 0.02, fold)
       + headThrust * (pigeon && walking ? 0.35 : 1.0)
       + sm.look * 0.55 + peck * (pigeon ? 0.95 : 0.52)
-      - sm.recoil * 0.35 + sm.sleep * (pigeon ? 0.42 : 0.30);
+      - sm.recoil * 0.35 + sleepAmt * (pigeon ? 0.42 : 0.30);
     const blink = fold > 0.4 || sm.flap < 0.4 ? blinkAmount(t, seed) : 0;
-    const eyeClose = Math.max(sm.eye, blink * (1 - sm.sleep));
+    const eyeClose = Math.max(sm.eye, blink * (1 - sleepAmt));
     for (const eye of eyeGroups) {
       eye.scale.y = 1 - eyeClose * 0.9;
       eye.scale.x = eye.scale.z = 1 - eyeClose * 0.12;
@@ -488,8 +518,9 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     tail.scale.x = pigeon ? 0.52 + spread * 0.58 : 0.62 + spread * 0.38;
     tail.rotation.x = lerp(-0.14, 0.04, fold) + spread * 0.22
       + (pigeon ? sm.tailPitch : 0)
-      + Math.sin(flapPhase - 1.1) * 0.045 * envBlend
-      + sm.swim * 0.2 - sm.sleep * 0.1 + sm.crouch * 0.12;
+      + (ch ? ch.tailOsc * 0.045
+        : Math.sin(flapPhase - 1.1) * 0.045 * envBlend)
+      + sm.swim * 0.2 - sleepAmt * 0.1 + sm.crouch * 0.12;
     tail.rotation.y = sm.tailWag * 0.4 + sm.shake * 0.14
       + Math.sin(t * 1.6 + seed) * 0.03 * glide;
     tail.rotation.z = sm.tailWag * 0.15 - sm.bank * 0.12 * (1 - fold);
@@ -498,10 +529,13 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
     // recolhidas voando (build 15: tuck extra só com perna
     // recolhida — no flare elas estendem igual a antes), prontas
     // no flare, passo alternado andando, pulinho no idle.
-    const setLeg = (leg: any, phaseOff: number, stepSign: number) => {
+    const setLeg = (leg: any, phaseOff: number, stepSign: number,
+                    clipSwing?: number, clipLift?: number) => {
       const ph = pose.walkPhase + phaseOff;
-      const swing = Math.sin(ph) * 0.62 * sm.walk;
-      const lift = Math.max(0, Math.cos(ph)) * sm.walk;
+      const swing = clipSwing !== undefined
+        ? clipSwing * sm.walk : Math.sin(ph) * 0.62 * sm.walk;
+      const lift = clipLift !== undefined
+        ? clipLift * sm.walk : Math.max(0, Math.cos(ph)) * sm.walk;
       leg.rotation.x = (1 - fold) * (1.45 + cfg.legTuck * (1 - sm.legs) - 2.05 * sm.legs)
         - swing + sm.legStep * 0.5 * stepSign
         - lift * 0.5 - sm.hop * 0.4 + sm.crouch * 0.25 + sm.swim * 0.9;
@@ -509,8 +543,8 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
         + (1 - fold) * (1 - sm.legs) * 0.17; // recolhe pra dentro da barriga
       leg.scale.setScalar(1 - (1 - fold) * (1 - sm.legs) * 0.28);
     };
-    setLeg(legR, 0, 1);
-    setLeg(legL, Math.PI, -1);
+    setLeg(legR, 0, 1, ch?.legSwingR, ch?.legLiftR);
+    setLeg(legL, Math.PI, -1, ch?.legSwingL, ch?.legLiftL);
   };
   return {
     group, wingL: wingL.inner, wingR: wingR.inner, head, body,

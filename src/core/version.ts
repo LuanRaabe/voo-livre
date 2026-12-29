@@ -132,7 +132,17 @@
 // ciscada com golpe rápido e cauda levantada, dormir com cabeça
 // recolhida no ombro e idle sacádico/coçar mais fundos. Só
 // pombo/parceiro (flag pigeonAnim); corvo/gaivota intactos.
-export const VERSION = '1.43.0';
-export const BUILD_NUMBER = 88;
+// A build 89 (v1.44.0, minor) aplica EXPLICITAMENTE a skill
+// threejs-animation nas animações do pombo/parceiro: os ciclos
+// (batida, planeio, pousado, caminhada, dormir) viraram
+// AnimationClips com KeyframeTracks amostradas da matemática da
+// build 88, tocados por um AnimationMixer por pássaro com
+// crossfade entre estados, blend por peso (envelope/passo),
+// timeScale (flapHz × flapRate), LoopOnce+clamp no dormir e
+// clips compartilhados; o loop principal adotou
+// renderer.setAnimationLoop. Pose nos frames-chave igual à da
+// build 88 — muda quem toca, não o desenho. Só pombo/parceiro.
+export const VERSION = '1.44.0';
+export const BUILD_NUMBER = 89;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

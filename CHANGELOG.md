@@ -12,6 +12,36 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.44.0] - 2026-12-29
+
+**Build 89 — animações do pombo/parceiro pela skill
+threejs-animation (minor).** O Luan perguntou se as skills do
+Three.js tinham sido usadas e pediu a de **animação aplicada
+explicitamente** na próxima passada. Aplicada item a item
+(declarado no cabeçalho de `src/birds/poseClips.ts`): os ciclos
+— **batida, planeio, pousado, caminhada e dormir** — viraram
+**AnimationClips com KeyframeTracks** amostradas da mesma
+matemática da build 88 (leque, torção, cabeça
+segurar-impulsionar), tocados por um **AnimationMixer** por
+pássaro com **crossfade entre estados** (batida↔planeio 0,3 s,
+voo↔chão 0,35 s, pousado↔caminhada 0,25 s, dormir 1,2 s /
+acordar 0,55 s, com histerese), **blend por peso** seguindo o
+envelope bater/planar, **timeScale** pela frequência da espécie
+× flapRate (flare/rajada aceleram sem trocar de clip),
+**LoopOnce + clamp** segurando a pose do sono e **clips
+compartilhados** entre jogador, parceiro, bots e debug. O loop
+principal adotou **renderer.setAnimationLoop**, como a skill
+recomenda. A pose nos frames-chave é a da build 88 — muda quem
+toca, não o desenho; idle gestual, ciscada, dobra em dois tempos
+e envelopes de flare/susto/bonk seguem máquinas de estado puras
+por cima do mixer. Divergência declarada: a skill mira o three
+r188 e o jogo usa o r170, onde `THREE.Timer` não existe no core
+— o delta segue clampado no loop, mesma proteção pós-aba-oculta.
+Vale pro **pombo e pro parceiro**; corvo/gaivota intactos.
+Folha de frames-chave com os crossfades em
+`referencias/preview-animacoes-pombo-build89.png.b64`
+(`tools/assets-pipeline/preview_animacoes_pombo_build89.py`).
+
 ## [1.43.0] - 2026-12-29
 
 **Build 88 — animações do pombo refeitas guiadas pelas poses de
@@ -853,6 +883,7 @@ build 50 é a `v1.17.0`.
 | 86 | minor | v1.41.0 | Silhueta da asa: envergadura maior, leque de primárias aberto (pombo + parceiro) |
 | 87 | minor | v1.42.0 | Poses de referência; corpo em gota, asa-remo, cauda em leque, dobra rente ao flanco |
 | 88 | minor | v1.43.0 | Animações do pombo/parceiro: leque e torção na batida, planeio em V, flare, cabeça segurar-impulsionar, ciscar, dormir, idle |
+| 89 | minor | v1.44.0 | Skill threejs-animation: clips/mixer/crossfade/blend/timeScale nas animações do pombo/parceiro + setAnimationLoop |
 
 ## [0.1.0] - 2026-12-27
 

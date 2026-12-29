@@ -148,9 +148,9 @@ describe('menu e main (build 55)', () => {
 describe('build 55', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.43.0'");
-    expect(version).toContain('BUILD_NUMBER = 88');
-    expect(JSON.parse(src('package.json')).version).toBe('1.43.0');
+    expect(version).toContain("VERSION = '1.44.0'");
+    expect(version).toContain('BUILD_NUMBER = 89');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');

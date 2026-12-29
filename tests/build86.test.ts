@@ -16,9 +16,9 @@ function parseGlb(name: string) {
 
 describe('silhueta da asa (build 86)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(86);
-    expect(VERSION).toBe('1.41.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.41.0');
+    expect(BUILD_NUMBER).toBe(87);
+    expect(VERSION).toBe('1.42.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.42.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain('Build 86 — silhueta da asa primeiro');
@@ -30,11 +30,11 @@ describe('silhueta da asa (build 86)', () => {
       const gltf = parseGlb(name);
       const prim = gltf.meshes[0].primitives[0];
       const pos = gltf.accessors[prim.attributes.POSITION];
-      // Repouso em V: ponta da asa bem além do ~0,98 da build 85
-      // (primárias longas em leque desenham a ponta).
-      expect(pos.max[0], name).toBeGreaterThan(1.10);
-      expect(pos.min[0], name).toBeLessThan(-1.10);
-      expect(gltf.extras.build, name).toBe(86);
+      // Build 87 encurtou a asa-remo (a 86 alongou demais vs
+      // referência): repouso em V com ponta ~0,86.
+      expect(pos.max[0], name).toBeGreaterThan(0.80);
+      expect(pos.min[0], name).toBeLessThan(-0.80);
+      expect(gltf.extras.build, name).toBe(87);
       const m = ASSET_METRICS[name];
       expect(m.tris, name).toBeGreaterThan(9000);
       expect(m.tris, name).toBeLessThanOrEqual(11000);
@@ -47,12 +47,13 @@ describe('silhueta da asa (build 86)', () => {
 
   test('gerador: contorno antes do detalhe', () => {
     const gen = src('tools/assets-pipeline/pombo_procedural.py');
-    // Painel afinando pra ponta fina e enflechamento maior.
-    expect(gen).toContain('(1.26, 0.08, 0.011)');
-    expect(gen).toContain('sweep = 0.17 * (length / 1.26) ** 2');
-    // Leque de primárias bem aberto, penas longas.
-    expect(gen).toContain('angle = 6 + t_i * 52');
-    expect(gen).toContain('0.40 + t_i * 0.26, 0.098, 0.016,');
-    expect(gen).toContain('silhueta primeiro');
+    // Build 87: painel-remo de corda larga (silhueta da
+    // folha de poses), enflechamento suave.
+    expect(gen).toContain('(0.98, 0.11, 0.014)');
+    expect(gen).toContain('sweep = 0.13 * (length / 0.98) ** 2');
+    // Primárias largas em leque de dedos arredondados.
+    expect(gen).toContain('angle = 4 + t_i * 38');
+    expect(gen).toContain('0.32 + t_i * 0.16, 0.135, 0.016,');
+    expect(gen).toContain('contorno/silhueta');
   });
 });

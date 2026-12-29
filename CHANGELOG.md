@@ -12,6 +12,35 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.42.0] - 2026-12-29
+
+**Build 87 — poses de referência, corpo e asas corrigidos
+(minor).** O Luan pediu imagens do pombo de referência nas
+poses que o jogo precisa e apontou que corpo e asas ainda
+estavam errados. Folha gerada com a mesma identidade da
+ilustração — **pousado de frente e de lado, voo batendo,
+planeio por cima, asa dobrada, ciscando e dormindo**
+(`referencias/pombo-referencia-poses.png.b64`) — e o gerador
+procedural refeito guiado por ela, silhueta primeiro: **corpo
+longo em gota** (coluna esticada, ~20% mais estreito, peito
+fundo e dorso em rampa; antes era quase uma esfera), **cabeça
+pequena e alongada**, iridescência como **colar no pescoço**
+(rosa/teal/verde, sem babador), **asa-remo de corda larga**
+que se mantém até a ponta arredondada com envergadura ~1,5x o
+comprimento do corpo (a build 86 tinha alongado pra 2,0x e
+afinado a corda até virar asa de avião), **primárias largas**
+em leque de dedos arredondados, dorso da asa claro com as
+duas barras, e **cauda em leque de verdade** — o giro das
+penas era invertido e elas se cruzavam pra dentro, virando o
+espeto estreito das builds 85/86. A **dobra da asa** ganha
+alvos próprios do pombo/parceiro no rig (config por espécie,
+corvo/gaivota intactos): a concha oval deita rente ao flanco
+em vez de virar escudo ao lado da cabeça. Parceiro caramelo
+do mesmo gerador, definição/facetas mantidas (10.222 tri, LOD
+1.160). Folha de prova nas 7 poses em
+`referencias/preview-pombo-procedural.png.b64`. Testes em
+`tests/build87.test.ts`.
+
 ## [1.41.0] - 2026-12-29
 
 **Build 86 — silhueta da asa primeiro (minor).** O Luan achou o
@@ -795,6 +824,7 @@ build 50 é a `v1.17.0`.
 | 84 | minor | v1.39.0 | Pombo nas cores da referência + parceiro caramelo do mesmo gerador |
 | 85 | minor | v1.40.0 | Definição dos polígonos no nível da ilustração (pombo + parceiro) |
 | 86 | minor | v1.41.0 | Silhueta da asa: envergadura maior, leque de primárias aberto (pombo + parceiro) |
+| 87 | minor | v1.42.0 | Poses de referência; corpo em gota, asa-remo, cauda em leque, dobra rente ao flanco |
 
 ## [0.1.0] - 2026-12-27
 
@@ -871,7 +901,7 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.42.0...HEAD
 [1.41.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.41.0
 [1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
 [1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0

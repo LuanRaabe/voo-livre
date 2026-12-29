@@ -55,6 +55,10 @@ export interface GeneratedBirdConfig {
   legPivotY: number;
   legTuck: number; // recolhimento extra das pernas em voo (pés grandes)
   wingRestU: [number, number, number]; // envergadura na pose da referência (V)
+  // Build 87: dobra própria por espécie (u = envergadura dobrada,
+  // n = normal). Sem isso vale a dobra genérica do corvo/gaivota.
+  foldInnerU?: [number, number, number]; foldInnerN?: [number, number, number];
+  foldOuterU?: [number, number, number]; foldOuterN?: [number, number, number];
   eyes: { center: [number, number, number]; dir: [number, number, number] }[];
   bakedEyes?: boolean; // build 81: olhos já são geometria da malha (sem olhos.glb)
   eyeR: number; eyeColor: number; eyeVariant: number; // coluna do atlas de olhos.glb
@@ -251,10 +255,14 @@ export function createGeneratedBird(sp: Species, cfg: GeneratedBirdConfig,
   const qFlightL = wingQuat(-1, cfg.wingRestU, [1, 0.02, -0.05], DORSAL);
   // Dobra colada no flanco (build 15: ponta mais pra baixo/trás e
   // menos cruzada sobre o rabo — antes abria como saia espetada).
-  const qFoldInnerR = wingQuat(1, cfg.wingRestU, [0.12, -0.50, -0.85], [0.93, -0.29, 0.30], true);
-  const qFoldInnerL = wingQuat(-1, cfg.wingRestU, [0.12, -0.50, -0.85], [0.93, -0.29, 0.30]);
-  const qFoldOuterR = wingQuat(1, cfg.wingRestU, [0.02, -0.40, -0.92], [1.0, 0.0, 0.05], true);
-  const qFoldOuterL = wingQuat(-1, cfg.wingRestU, [0.02, -0.40, -0.92], [1.0, 0.0, 0.05]);
+  const foldInnerU = cfg.foldInnerU ?? [0.12, -0.50, -0.85];
+  const foldInnerN = cfg.foldInnerN ?? [0.93, -0.29, 0.30];
+  const foldOuterU = cfg.foldOuterU ?? [0.02, -0.40, -0.92];
+  const foldOuterN = cfg.foldOuterN ?? [1.0, 0.0, 0.05];
+  const qFoldInnerR = wingQuat(1, cfg.wingRestU, foldInnerU, foldInnerN, true);
+  const qFoldInnerL = wingQuat(-1, cfg.wingRestU, foldInnerU, foldInnerN);
+  const qFoldOuterR = wingQuat(1, cfg.wingRestU, foldOuterU, foldOuterN, true);
+  const qFoldOuterL = wingQuat(-1, cfg.wingRestU, foldOuterU, foldOuterN);
   const qUpR = wingQuat(1, cfg.wingRestU, [0.40, 0.88, 0.10], [0.10, 0.30, 0.95], true);
   const qUpL = wingQuat(-1, cfg.wingRestU, [0.40, 0.88, 0.10], [0.10, 0.30, 0.95]);
   const qUpOuterR = wingQuat(1, cfg.wingRestU, [0.26, 0.93, 0.02], [0.08, 0.30, 0.95], true);

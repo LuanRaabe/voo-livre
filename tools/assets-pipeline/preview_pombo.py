@@ -93,13 +93,21 @@ def euler_yxz(yaw, pitch, roll):
             @ axis_matrix([0, 0, 1], math.degrees(roll)))
 
 
-def wing_pose(side, kind, flap_deg=0.0, flex_deg=0.0):
+# Dobra do pombo procedural (build 87, pigeonModel.ts):
+# asa-remo rente ao flanco. Sem fold, vale a genérica.
+PIGEON_FOLD = ([0.10, -0.75, -0.65], [0.75, -0.10, -0.65],
+               [0.02, -0.55, -0.83], [0.85, 0.0, -0.5])
+
+
+def wing_pose(side, kind, flap_deg=0.0, flex_deg=0.0, fold=None):
     mirrored = side > 0
     if kind == 'fold':
-        inner = wing_matrix(side, [0.12, -0.50, -0.85],
-                            [0.93, -0.29, 0.30], mirrored)
-        outer_world = wing_matrix(side, [0.02, -0.40, -0.92],
-                                  [1.0, 0.0, 0.05], mirrored)
+        iu, inn, ou, on = fold or ([0.12, -0.50, -0.85],
+                                   [0.93, -0.29, 0.30],
+                                   [0.02, -0.40, -0.92],
+                                   [1.0, 0.0, 0.05])
+        inner = wing_matrix(side, iu, inn, mirrored)
+        outer_world = wing_matrix(side, ou, on, mirrored)
     else:  # voo/planeio: envergadura horizontal, normal dorsal
         flight = wing_matrix(side, [1, 0.02, -0.05], DORSAL, mirrored)
         inner = axis_matrix(SPINE, side * flap_deg) @ flight
@@ -110,11 +118,11 @@ def wing_pose(side, kind, flap_deg=0.0, flex_deg=0.0):
 
 
 def pose(kind, head_old=False, head_pitch=0.02, leg_deg=0.0,
-         flap_deg=0.0, flex_deg=0.0):
+         flap_deg=0.0, flex_deg=0.0, fold=None):
     rotations = {}
     for side, names in ((1, ('wingRInner', 'wingROuter')),
                         (-1, ('wingLInner', 'wingLOuter'))):
-        inner, outer = wing_pose(side, kind, flap_deg, flex_deg)
+        inner, outer = wing_pose(side, kind, flap_deg, flex_deg, fold)
         rotations[names[0]] = [('q', quat_of(inner))]
         rotations[names[1]] = [('q', quat_of(outer))]
     yaw = 0.63 if head_old else 0.0       # endireitar (build 15)

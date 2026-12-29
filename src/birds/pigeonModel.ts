@@ -32,6 +32,12 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
   headPivot: [0, 0.23, 0.46], headStraighten: 0,
   headBaseX: 0, headRoll: 0, headAxisX: 0,
   legPivotY: -0.62, legTuck: 0.65, wingRestU: [0.62, 0.78, 0.02],
+  // Build 87 (poses de referência): asa-remo de corda larga
+  // dobra rente ao flanco — envergadura pra baixo/trás e
+  // normal virada pra trás, pra concha oval deitar sobre o
+  // corpo em vez de virar escudo ao lado da cabeça.
+  foldInnerU: [0.10, -0.75, -0.65], foldInnerN: [0.75, -0.10, -0.65],
+  foldOuterU: [0.02, -0.55, -0.83], foldOuterN: [0.85, 0.0, -0.5],
   eyes: PIGEON_EYES.map(e => ({
     center: [...e.center] as [number, number, number],
     dir: [...e.dir] as [number, number, number],
@@ -40,7 +46,7 @@ export const PIGEON_CONFIG: GeneratedBirdConfig = {
   bakedEyes: true,
   eyeR: 0.086, eyeColor: 0x14161c, eyeVariant: 0,
   roughness: 0.72, metalness: 0.02,
-  openSpan: 2.57,
+  openSpan: 3.26, // medido no planeio (build 87): ~1,5x o comprimento
 };
 
 export function createPigeon(sp: Species, opts: BirdModelOptions = {}): BirdModel {

@@ -113,7 +113,16 @@
 // borda de ataque lisa, primárias longas em leque bem aberto
 // terminando em dedos separados, secundárias/coberteiras
 // acompanhando e cauda em leque mais largo — pombo e parceiro.
-export const VERSION = '1.41.0';
-export const BUILD_NUMBER = 86;
+// A build 87 (v1.42.0, minor) gera a folha de poses do pombo
+// de referência (pousado frente/lado, voo batendo, planeio por
+// cima, asa dobrada, ciscando, dormindo) e corrige corpo e
+// asas guiado por ela: corpo longo em gota com peito fundo,
+// cabeça pequena, colar iridescente no pescoço, asa-remo de
+// corda larga com envergadura ~1,5x o comprimento, primárias
+// largas em leque, cauda em leque de verdade (o giro das penas
+// era invertido e elas se cruzavam) e dobra rente ao flanco
+// própria do pombo/parceiro — silhueta primeiro, como pedido.
+export const VERSION = '1.42.0';
+export const BUILD_NUMBER = 87;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

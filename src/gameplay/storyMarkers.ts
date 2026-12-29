@@ -79,6 +79,30 @@ export class StoryMarkers {
     this.scene.add(this.group);
   }
 
+  // Build 67: marcador único do objetivo atual da história
+  // (anel + pilar dourados), em vez de todos os lugares reservados.
+  setTarget(point: { x: number; z: number } | null,
+            surfaceY: (x: number, z: number) => number): void {
+    this.clear();
+    if (!point) return;
+    this.markers = [{ kind: 'historia-missao', name: 'Objetivo', x: point.x, z: point.z }];
+    this.group = new THREE.Group();
+    this.group.name = 'objetivo-historia';
+    const y = surfaceY(point.x, point.z);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(5.2, 6.4, 40),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(point.x, y + 0.25, point.z);
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 2.6, 46, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, fog: true }));
+    pillar.position.set(point.x, y + 23, point.z);
+    this.group.add(ring, pillar);
+    this.pillars.push(pillar);
+    this.scene.add(this.group);
+  }
+
   // Pulso leve do pilar pra ler como "lugar especial" de longe.
   update(time: number): void {
     const s = 1 + Math.sin(time * 2.2) * 0.08;

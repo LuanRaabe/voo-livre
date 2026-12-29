@@ -6,7 +6,7 @@
 // transição alguma, jogador e bots inclusos.
 import type { Species } from './species';
 import type { BirdPose } from './animation';
-import { createPigeon } from './pigeonModel';
+import { createPigeon, createPigeonNovo } from './pigeonModel';
 import { createGeneratedBird, GENERATED_CONFIGS } from './generatedModel';
 import { createCreatureBird } from './creatureModel';
 
@@ -19,6 +19,9 @@ export interface BirdModel {
 export interface BirdModelOptions {
   shadow?: boolean; // bots voando longe não precisam projetar sombra
   lod?: boolean; // build 30: GLB LOD (~900 tri) pros bots
+  // Build 72: pombo construído por peças, só no debug pra
+  // aprovação — o jogo nunca passa isto (segue o Hunyuan).
+  pomboNovo?: boolean;
 }
 
 // Rota espécie -> modelo, testável sem navegador.
@@ -35,6 +38,7 @@ export function createBird(sp: Species, opts: BirdModelOptions = {}): BirdModel 
   if (sp.kind === 'criatura') return createCreatureBird(sp, opts);
   const cfg = GENERATED_CONFIGS[sp.id];
   if (cfg) return createGeneratedBird(sp, cfg, opts);
+  if (opts.pomboNovo) return createPigeonNovo(sp, opts);
   return createPigeon(sp, opts);
 }
 export const createBirdModel = createBird;

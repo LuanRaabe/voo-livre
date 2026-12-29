@@ -147,6 +147,112 @@ def top4_weights(full):
     return idx.astype(np.uint8), w
 
 
+def symmetrize_pigeon(verts, colors, weights, bones, tolerance=0.08):
+    """Espelha pares do rig e corrige pesos da bochecha direita.
+
+    O Hunyuan deixa diferenças de forma, pintura e skin. Manter o grupo
+    dominante evita transferir pesos de asa para a cabeça ou o corpo.
+    Na bochecha direita, o grupo asa interna é um erro de origem; o par
+    espelhado da cabeça fornece os pesos corretos.
+    """
+    verts = verts.copy()
+    original_verts = verts.copy()
+    colors = colors.astype(float, copy=True)
+    weights = weights.copy()
+    paired = np.zeros(len(verts), dtype=bool)
+    dominant = weights.argmax(axis=1)
+    bone_index = {name: i for i, name in enumerate(bones)}
+    mirror_bone = np.arange(len(bones))
+    bone_pairs = [
+        ('body', 'body'), ('head', 'head'),
+        ('wingRInner', 'wingLInner'), ('wingROuter', 'wingLOuter'),
+        ('tail', 'tail'), ('legR', 'legL'),
+    ]
+    for right, left in bone_pairs:
+        if right in bone_index and left in bone_index:
+            mirror_bone[bone_index[right]] = bone_index[left]
+            mirror_bone[bone_index[left]] = bone_index[right]
+
+    pairs = 0
+
+    def align_pair(right_id, left_id, head_weights=None):
+        nonlocal pairs
+        midpoint = (verts[right_id] +
+                    verts[left_id] * np.array([-1.0, 1.0, 1.0])) * 0.5
+        verts[right_id] = midpoint
+        verts[left_id] = midpoint * np.array([-1.0, 1.0, 1.0])
+
+        color = (colors[right_id] + colors[left_id]) * 0.5
+        colors[right_id] = color
+        colors[left_id] = color
+
+        if head_weights is None:
+            right_weights = weights[right_id].copy()
+            mirrored_weights = weights[left_id, mirror_bone]
+            average_weights = (right_weights + mirrored_weights) * 0.5
+            weights[right_id] = average_weights
+            weights[left_id] = average_weights[mirror_bone]
+        else:
+            weights[right_id] = head_weights
+            weights[left_id] = head_weights[mirror_bone]
+        paired[[right_id, left_id]] = True
+        pairs += 1
+
+    right_name, left_name = 'wingRInner', 'head'
+    if right_name in bone_index and left_name in bone_index:
+        right_ids = np.flatnonzero(
+            (dominant == bone_index[right_name])
+            & (original_verts[:, 0] > 0.02))
+        left_ids = np.flatnonzero(
+            (dominant == bone_index[left_name])
+            & (original_verts[:, 0] < -0.02))
+        if len(right_ids) and len(left_ids):
+            mirrored_left = (original_verts[left_ids]
+                             * np.array([-1.0, 1.0, 1.0]))
+            delta = (original_verts[right_ids, None, :]
+                     - mirrored_left[None, :, :])
+            distance_sq = np.sum(delta * delta, axis=2)
+            right_match = distance_sq.argmin(axis=1)
+            left_match = distance_sq.argmin(axis=0)
+            for right_pos, left_pos in enumerate(right_match):
+                if (left_match[left_pos] != right_pos
+                        or distance_sq[right_pos, left_pos] > tolerance ** 2):
+                    continue
+                right_id, left_id = right_ids[right_pos], left_ids[left_pos]
+                head_weights = weights[left_id, mirror_bone].copy()
+                for wing in ('wingRInner', 'wingROuter',
+                             'wingLInner', 'wingLOuter'):
+                    if wing in bone_index:
+                        head_weights[bone_index[wing]] = 0
+                head_weights /= head_weights.sum()
+                align_pair(right_id, left_id, head_weights)
+
+    for right_name, left_name in bone_pairs:
+        if right_name not in bone_index or left_name not in bone_index:
+            continue
+        right_ids = np.flatnonzero(
+            (~paired) & (dominant == bone_index[right_name])
+            & (verts[:, 0] > 0.02))
+        left_ids = np.flatnonzero(
+            (~paired) & (dominant == bone_index[left_name])
+            & (verts[:, 0] < -0.02))
+        if not len(right_ids) or not len(left_ids):
+            continue
+
+        mirrored_left = verts[left_ids] * np.array([-1.0, 1.0, 1.0])
+        delta = verts[right_ids, None, :] - mirrored_left[None, :, :]
+        distance_sq = np.sum(delta * delta, axis=2)
+        right_match = distance_sq.argmin(axis=1)
+        left_match = distance_sq.argmin(axis=0)
+        for right_pos, left_pos in enumerate(right_match):
+            if (left_match[left_pos] != right_pos
+                    or distance_sq[right_pos, left_pos] > tolerance ** 2):
+                continue
+            right_id, left_id = right_ids[right_pos], left_ids[left_pos]
+            align_pair(right_id, left_id)
+    return verts, colors, weights, pairs
+
+
 def color_atlas(colors, max_colors=192):
     """Quantiza cores numa paleta do atlas 256² (grade 16×16).
     Devolve (png_bytes, uv_por_item, atribuição, nº de cores).
@@ -213,6 +319,79 @@ BIRD_PARENTS = {'body': -1, 'head': 0, 'wingRInner': 0, 'wingROuter': 2,
                 'legR': 0, 'legL': 0}
 
 
+def fix_pigeon_geometry(verts, tris, colors, weights, bones):
+    """Build 76: tira a pena solta e inverte o serrilhado da asa.
+
+    O Hunyuan deixou um fragmento desconectado (57 vértices) ao lado
+    da cabeça e a borda da frente da asa em zig-zag, com a de trás
+    lisa — o contrário de um pássaro. Aqui: componentes pequenos
+    saem (pernas/asa têm centenas de vértices, ficam), a borda da
+    frente é puxada pra uma curva lisa e arredondada e a de trás
+    ganha primárias separadas em leque (pontas pra trás com
+    entalhes entre elas, crescendo pra ponta da asa). Frente é +z.
+    O deslocamento depende só de |x| e da posição na corda, então
+    os dois lados continuam espelhados.
+    """
+    parent = list(range(len(verts)))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for a, b, c in tris:
+        for x, y in ((a, b), (b, c)):
+            ra, rb = find(int(x)), find(int(y))
+            if ra != rb:
+                parent[ra] = rb
+    sizes = {}
+    for i in range(len(verts)):
+        sizes[find(i)] = sizes.get(find(i), 0) + 1
+    keep = np.array([sizes[find(i)] >= 100 for i in range(len(verts))])
+    # só conta o fragmento de verdade (o resto são vértices soltos
+    # sem triângulo, que a decimação já ignorava)
+    removed = int((~keep)[np.unique(tris)].sum())
+    remap = -np.ones(len(verts), dtype=int)
+    remap[keep] = np.arange(int(keep.sum()))
+    verts, colors, weights = verts[keep], colors[keep], weights[keep]
+    tris = remap[tris]
+    tris = tris[(tris >= 0).all(axis=1)]
+
+    verts = verts.copy()
+    dominant = weights.argmax(axis=1)
+    wing = np.isin(dominant, [bones.index(b) for b in
+                              ('wingRInner', 'wingROuter',
+                               'wingLInner', 'wingLOuter')])
+    s = np.abs(verts[:, 0])
+    z = verts[:, 2]
+    z_lead = 0.352 - 0.55 * np.maximum(0.0, s - 0.78) ** 2
+    z_trail = 0.175 + 0.07 * s
+    t = np.clip((z - z_trail) / np.maximum(z_lead - z_trail, 1e-6), 0, 1)
+
+    def smoothstep(x):
+        x = np.clip(x, 0, 1)
+        return x * x * (3 - 2 * x)
+
+    shoulder = smoothstep((s - 0.40) / 0.08)
+    # Borda da frente lisa: vértices perto dela assentam na curva.
+    front = wing & (t > 0.68)
+    blend = smoothstep((t - 0.68) / 0.32) * 0.88 * shoulder
+    z[front] += (z_lead[front] - 0.004 - z[front]) * blend[front]
+    # Borda de trás em leque: primárias pra trás, entalhe entre elas.
+    amp = 0.105 * smoothstep((s - 0.46) / 0.42)
+    fan = (0.5 + 0.5 * np.cos(2 * np.pi * (s - 0.46) / 0.115)) ** 1.3
+    back = wing & (t < 0.5)
+    push = amp * (0.22 + 0.78 * fan) * (1 - t) ** 2
+    z[back] -= push[back]
+    spread = 0.022 * fan * (1 - t) * smoothstep((s - 0.55) / 0.35)
+    verts[back, 0] += np.sign(verts[back, 0]) * spread[back]
+    verts[:, 2] = z
+    print(f'pombo: {removed} vértices de fragmento solto removidos; '
+          'borda da frente lisa, primárias em leque atrás')
+    return verts, tris, colors, weights
+
+
 def build_bird(name, target=2800):
     data = load_input(f'bird-{name}.json')
     verts = np.array(data['verts']).reshape(-1, 3)
@@ -225,6 +404,12 @@ def build_bird(name, target=2800):
     wval = np.array(data['weights']).reshape(-1, 4)
     for k in range(4):
         np.add.at(full, (np.arange(len(verts)), widx[:, k]), wval[:, k])
+    if name == 'pombo':
+        verts, colors, full, pairs = symmetrize_pigeon(
+            verts, colors, full, bones)
+        print(f'pombo: {pairs} pares de vértices espelhados')
+        verts, tris, colors, full = fix_pigeon_geometry(
+            verts, tris, colors, full, bones)
     before = len(tris)
     nv, nt, attrs, _inv, _source = decimate_to(
         verts, tris, target,

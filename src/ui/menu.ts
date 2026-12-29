@@ -1,8 +1,9 @@
 // Menu inicial: primeira tela escolhe o MODO (build 59) —
 // Livre (cidades por seed, o jogo de sempre) ou História (mapa
-// fixo gigante, Cidade Grande) — e só depois personagem (+ cidade
-// no Livre; na História o mapa é um só). Modelos (debug) e save
-// ficam na tela inicial, como antes.
+// fixo gigante, Cidade Grande). No Livre, depois vem personagem
+// + cidade; na História não há escolha de personagem (build 67:
+// a história é do pombo, só ele) nem de cidade. Modelos (debug)
+// e save ficam na tela inicial, como antes.
 import { SPECIES } from '../birds/species';
 import { PATTERNS } from '../world/generator';
 import { parseCityKey } from '../world/cityLoader';
@@ -13,7 +14,7 @@ import {
   defaultSaveData, cityProgressSummary, citiesWithProgress, importSaveJson,
   importedSaveVersion, type SaveData,
 } from '../core/save';
-import { MODE_INFO, STORY_MAP, isStoryReservedKind, type GameMode } from '../core/modes';
+import { MODE_INFO, STORY_MAP, type GameMode } from '../core/modes';
 import { formatFlightSummaryLines, type FlightSummary } from '../core/flightSummary';
 import { InputContext, menuControlsSummary } from './controlHints';
 
@@ -109,8 +110,10 @@ export class Menu {
             <button id="btn-back-home" aria-label="Voltar ao menu inicial">← Menu</button>
             <h1 class="select-title" id="select-title">Quem vai voar?</h1>
           </div>
-          <h2>Personagem</h2>
-          <div id="bird-cards"></div>
+          <div id="bird-section">
+            <h2>Personagem</h2>
+            <div id="bird-cards"></div>
+          </div>
           <div id="city-section">
             <h2>Cidade</h2>
             <div id="city-cards"></div>
@@ -121,10 +124,10 @@ export class Menu {
               <canvas id="story-map" width="288" height="288"></canvas>
               <span class="city-info">
                 <strong>${STORY_MAP.name}</strong>
-                <span class="tagline">Orla com píer ao norte, centro de prédios altos no meio, bairros ao redor e o Parque do Ninho ao sul. O mesmo mapa pra todo mundo, sempre.</span>
+                <span class="tagline">Ilha gigante de costa irregular: Parque do Ninho e correio no sudoeste, bairro residencial, comercial e feira, industrial do gato, orla com píer ao sul — e três ilhas adjacentes cruzando o mar. O mesmo mapa pra todo mundo, sempre.</span>
                 <span class="seed">${(STORY_MAP.sizeMeters / 1000).toFixed(1).replace('.', ',')} km de lado · ${STORY_MAP.chunks.toLocaleString('pt-BR')} chunks (36x a área de uma cidade do Modo Livre)</span>
                 <span class="city-progress" id="story-progress"></span>
-                <span class="tagline" id="story-reserved">Lugares reservados no mapa (dourados): ninho, parceiro e pontos de missão — as mecânicas chegam nas próximas etapas.</span>
+                <span class="tagline" id="story-reserved">Tu é o pombo-correio que acordou no Parque do Ninho com uma carta "pra casa" na pata. Sem fome: o verbo aqui é entregar carta e lembrar.</span>
               </span>
             </div>
           </div>
@@ -236,7 +239,8 @@ export class Menu {
   chooseMode(mode: GameMode) {
     if (this.onChooseMode) this.onChooseMode(mode);
     this.selection.mode = mode;
-    this.selection.birdId = this.birdByMode[mode];
+    // Build 67: História é só o pombo (sem escolha de personagem).
+    this.selection.birdId = mode === 'historia' ? 'pombo' : this.birdByMode[mode];
     if (mode === 'historia') {
       this.selection.patternId = STORY_MAP.patternId;
       this.selection.seed = STORY_MAP.seed;
@@ -254,10 +258,14 @@ export class Menu {
   private applyModeToSelect() {
     const historia = this.selection.mode === 'historia';
     const title = this.el.querySelector('#select-title');
-    if (title) title.textContent = historia ? MODE_INFO.historia.name : 'Quem vai voar?';
+    if (title) title.textContent = historia ? 'A carta pra casa' : 'Quem vai voar?';
     const citySection = this.el.querySelector('#city-section') as HTMLElement | null;
     const storySection = this.el.querySelector('#story-section') as HTMLElement | null;
     const newCity = this.el.querySelector('#btn-new-city') as HTMLElement | null;
+    const birdSection = this.el.querySelector('#bird-section') as HTMLElement | null;
+    if (birdSection) birdSection.style.display = historia ? 'none' : 'block';
+    const flyBtn = this.el.querySelector('#btn-fly') as HTMLElement | null;
+    if (flyBtn) flyBtn.textContent = historia ? 'Acordar no Parque do Ninho' : 'Voar';
     if (citySection) citySection.style.display = historia ? 'none' : 'block';
     if (storySection) storySection.style.display = historia ? 'block' : 'none';
     if (newCity) newCity.style.display = historia ? 'none' : 'block';
@@ -272,11 +280,11 @@ export class Menu {
       progress.textContent = cityProgressSummary(
         this.getSaveData().historia.progress[STORY_MAP.patternId + ':' + STORY_MAP.seed]);
     const reserved = this.el.querySelector('#story-reserved');
-    if (reserved && manifest) {
-      const names = manifest.pois.filter(p => isStoryReservedKind(p.kind)).map(p => p.name);
-      if (names.length)
-        reserved.textContent = 'Lugares reservados no mapa (dourados): ' + names.join(' · ') +
-          '. As mecânicas chegam nas próximas etapas.';
+    if (reserved) {
+      const story = this.getSaveData().historia.story;
+      reserved.textContent = story && story.delivered.length
+        ? `Primeira carta entregue · ${story.memories.length} memória · o bairro já ganhou um pouco de cor.`
+        : 'Tu é o pombo-correio que acordou no Parque do Ninho com uma carta "pra casa" na pata. Sem fome: o verbo aqui é entregar carta e lembrar.';
     }
   }
   // Resumo de progresso em cada cartão de modo da tela inicial.

@@ -11,7 +11,7 @@
 import { CONFIG, CHUNK_SIZE } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { Materials } from './materials';
-import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacements } from './props';
+import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacements, isConstruction, constructionLayout } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 
@@ -395,7 +395,33 @@ export class ChunkBuilder {
       cx: (b.x + b.w / 2) * CS, cz: (b.z + b.d / 2) * CS,
       w: b.w * CS - 2.4, d: b.d * CS - 2.4,
     });
-    if (data.buildings.length) {
+    // Construções dos distritos (build 75): casa/sobrado/loja/
+    // mercado/galpão/fábrica instanciados por tipo (1 draw call
+    // por tipo/chunk), frente pra calçada, variante do atlas por
+    // prédio. Centro usa o modelo completo, anéis o LOD do mesmo
+    // builder — fonte única com o debug, como o kit de prédio.
+    const constructions = data.buildings.filter(b => isConstruction(b.type));
+    if (constructions.length) {
+      const byType = new Map<string, Place[]>();
+      for (const b of constructions) {
+        const f = footprint(b);
+        const gx = data.chunk[0] * CH + b.x;
+        const gz = data.chunk[1] * CH + b.z;
+        const lay = constructionLayout(b, gx, gz, charAt);
+        const list = byType.get(b.type) || [];
+        list.push({
+          x: f.cx, y: 0, z: f.cz,
+          sx: lay.sx, sy: lay.sy, sz: lay.sz,
+          ry: lay.ry, variant: lay.variant,
+        });
+        byType.set(b.type, list);
+      }
+      for (const [type, places] of byType)
+        addAsset(level === 2 ? type : type + '-lod', places,
+          level >= 1);
+    }
+    const predios = data.buildings.filter(b => !isConstruction(b.type));
+    if (predios.length) {
       // Kit do debug no mundo: térreo comercial + andares
       // empilhados + topo, tiles na largura, variante do atlas por
       // prédio. Centro usa o kit completo, anel vizinho o LOD.
@@ -405,7 +431,7 @@ export class ChunkBuilder {
       // andares altos do chunk central usam o módulo LOD.
       const terreo: Place[] = [], andar: Place[] = [],
         andarAlto: Place[] = [], topo: Place[] = [], caixa: Place[] = [];
-      for (const b of data.buildings) {
+      for (const b of predios) {
         const f = footprint(b), lay = buildingLayout(b);
         const cos = Math.cos(lay.ry), sin = Math.sin(lay.ry);
         for (let t = 0; t < lay.nx; t++) {

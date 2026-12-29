@@ -19,11 +19,11 @@ function parseGlb(name: string) {
 
 describe('definição da ilustração (build 85)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(85);
-    expect(VERSION).toBe('1.40.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
+    expect(BUILD_NUMBER).toBe(86);
+    expect(VERSION).toBe('1.41.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.41.0');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.40.0] - 2026-12-29');
+    expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain('Build 85 — definição dos polígonos');
     expect(changelog).toContain('| 85 | minor | v1.40.0 |');
   });
@@ -43,7 +43,7 @@ describe('definição da ilustração (build 85)', () => {
       expect(nor.componentType, name).toBe(5120);
       expect(nor.normalized, name).toBe(true);
       expect(gltf.extensionsUsed, name).toContain('KHR_mesh_quantization');
-      expect(gltf.extras.build, name).toBe(85);
+      expect(gltf.extras.build, name).toBe(86);
     }
     // Mesma malha, outra paleta; LOD como estava (~1,2k tri).
     expect(ASSET_METRICS.parceiro.tris).toBe(ASSET_METRICS.pombo.tris);

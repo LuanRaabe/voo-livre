@@ -1,4 +1,4 @@
-"""Folha de prova do pombo procedural + parceiro caramelo (build 85):
+"""Folha de prova do pombo procedural + parceiro caramelo (build 86):
 asas abertas por cima (definição da ilustração), pousado, frente e voando,
 com as rotações de osso do generatedModel.ts replicadas. Lê o GLB
 sem textura, usando COLOR_0 direto (linear -> sRGB pra exibir).
@@ -236,7 +236,7 @@ def main():
         f_small = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 18)
     except Exception:
         f_title = f_small = ImageFont.load_default()
-    draw.text((24, 16), 'Pombo + parceiro (build 85) — definição da ilustração', fill=INK, font=f_title)
+    draw.text((24, 16), 'Pombo + parceiro (build 86) — silhueta da ilustração', fill=INK, font=f_title)
     cells = []
     for r in range(2):
         for c in range(3):

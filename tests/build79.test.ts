@@ -17,14 +17,14 @@ const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (centro)
 
 describe('relevo piloto (build 79)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(85);
-    expect(VERSION).toBe('1.40.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
+    expect(BUILD_NUMBER).toBe(86);
+    expect(VERSION).toBe('1.41.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.41.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.36.0] - 2026-12-28');
     expect(changelog).toContain('Build 79 — relevo piloto');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
   });
 
   test('cidade válida e alturas no manifest', () => {

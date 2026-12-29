@@ -2,7 +2,9 @@
 """Pombo urbano procedural estilizado (build 81, Freebuff; build 84
 ajusta proporções/cores pra referência do Luan e gera o parceiro;
 build 85 sobe o nível de definição dos polígonos pro da ilustração
-de asas abertas por cima).
+de asas abertas por cima; build 86 refaz o contorno/silhueta da
+asa — longa, leque de primárias aberto, ponta em dedos — antes
+de detalhar, na ordem do Luan).
 
 Base declarada: gerador do Freebuff (PR freebuff/pombo-procedural).
 Build 84: paleta azul-acinzentada clara da referência, faixa
@@ -842,11 +844,16 @@ def build_wing(p, side, lod=False):
     # giro das penas compensa o espelho.
     if normal[2] < 0:
         normal = -normal
+    # Build 86 (silhueta primeiro, ordem do Luan): o painel
+    # encolhe e afina pra fora — quem desenha a ponta da asa
+    # são as primárias em leque, não um retângulo de painel.
+    # Borda de ataque lisa e convexa até a ponta fina; a corda
+    # externa cai rápido pra borda de fuga abrir em dedos.
     if lod:
         stations = [
-            (0.0, 0.62, 0.055), (0.25, 0.56, 0.048),
-            (0.55, 0.48, 0.040), (0.80, 0.40, 0.030),
-            (1.0, 0.28, 0.020), (1.13, 0.14, 0.014),
+            (0.0, 0.62, 0.055), (0.28, 0.56, 0.048),
+            (0.58, 0.47, 0.040), (0.86, 0.36, 0.030),
+            (1.08, 0.23, 0.020), (1.24, 0.10, 0.014),
         ]
         fracs = [0.0, 0.5, 1.0]
     else:
@@ -854,12 +861,12 @@ def build_wing(p, side, lod=False):
         # envergadura e 8 frações de corda — painel facetado
         # embaixo das fileiras de penas.
         controls = [
-            (0.0, 0.62, 0.055), (0.16, 0.60, 0.052),
-            (0.32, 0.56, 0.048), (0.48, 0.52, 0.044),
-            (0.60, 0.48, 0.040), (0.68, 0.44, 0.034),
-            (0.80, 0.40, 0.030), (0.88, 0.34, 0.025),
-            (0.96, 0.26, 0.020), (1.06, 0.18, 0.016),
-            (1.14, 0.12, 0.012),
+            (0.0, 0.70, 0.055), (0.17, 0.68, 0.052),
+            (0.34, 0.63, 0.048), (0.51, 0.57, 0.044),
+            (0.64, 0.51, 0.040), (0.74, 0.45, 0.034),
+            (0.86, 0.38, 0.029), (0.96, 0.30, 0.024),
+            (1.06, 0.22, 0.019), (1.16, 0.15, 0.015),
+            (1.26, 0.08, 0.011),
         ]
         stations = []
         for a, b in zip(controls, controls[1:]):
@@ -880,7 +887,9 @@ def build_wing(p, side, lod=False):
         return {outer: 1.0}
 
     def center_at(length):
-        sweep = 0.10 * (length / 1.14) ** 2
+        # Build 86: enflechamento maior — a ponta varre pra
+        # trás e a asa lê longa, não um leque retangular.
+        sweep = 0.17 * (length / 1.26) ** 2
         return shoulder + span_dir * length + chord_dir * sweep
 
     top, bottom = [], []
@@ -913,7 +922,7 @@ def build_wing(p, side, lod=False):
         f = (fracs[j] + fracs[j + 1]) / 2 if j + 1 < len(fracs) else 1.0
         if not lod and length < 0.82:
             for arc in (0.54, 0.78):
-                center_f = arc - 0.06 * (length / 1.14)
+                center_f = arc - 0.06 * (length / 1.26)
                 if abs(f - center_f) < 0.045:
                     return 'bar'
         if lod and ((0.60 <= length <= 0.68)
@@ -921,7 +930,7 @@ def build_wing(p, side, lod=False):
             return 'bar'
         c = _mix('side', 'wing', min(1.0, 0.35 + f * 2.2))
         c = _mix(c, 'covert', 0.20 + max(0.0, (f - 0.35) / 0.65) * 0.75)
-        c = _mix(c, 'primary', max(0.0, (length - 0.72) / 0.42) * 0.55)
+        c = _mix(c, 'primary', max(0.0, (length - 0.78) / 0.48) * 0.55)
         return c
 
     for seg_i in range(len(stations) - 1):
@@ -952,24 +961,30 @@ def build_wing(p, side, lod=False):
     p.quad(*tip, 'primaryTip')
 
     # Primárias individuais em leque na borda de fuga externa.
-    # Build 85: 10 penas mais longas e estreitas, pontas
-    # separadas como dedos (ilustração por cima).
+    # Build 86 (silhueta): leque bem mais aberto que a 85 —
+    # bases espalhadas até perto da ponta do painel, penas
+    # longas e estreitas com vão entre elas, ângulo varrendo
+    # de quase-corda (interna) até quase-envergadura (externa),
+    # pra ponta da asa terminar em dedos separados como na
+    # ilustração. Base mais pra frente na corda (0.55) pra
+    # maior parte da pena ficar fora do painel.
     n_prim = 3 if lod else 10
     for i in range(n_prim):
         t_i = i / max(1, n_prim - 1)
-        length = 0.56 + t_i * 0.46
-        chord = 0.47 - t_i * 0.21
+        length = 0.58 + t_i * 0.58
+        chord = 0.55 - t_i * 0.36
         center = center_at(length)
         base = (center - chord_dir * (chord * 0.38)
-                + chord_dir * (chord * 0.78) + normal * 0.035)
-        angle = 12 + t_i * 36
+                + chord_dir * (chord * 0.58)
+                + normal * (0.040 - t_i * 0.016))
+        angle = 6 + t_i * 52
         direction = _rot(normal, -side * angle)(chord_dir)
         width_axis = _n(np.cross(normal, direction))
         wf = ({inner: 0.35, outer: 0.65} if i == 0
               else {outer: 1.0})
         _feather(
             p, base, direction, width_axis,
-            0.35 + t_i * 0.13, 0.088, 0.016,
+            0.40 + t_i * 0.26, 0.098, 0.016,
             ['covert', 'primary', 'primary', 'primaryTip',
              'primaryTip'],
             ['primaryUnder', 'primaryUnder', 'primary',
@@ -979,19 +994,21 @@ def build_wing(p, side, lod=False):
             ao=0.98, lod=lod, curve=0.018,
             tip_color='primaryTip')
 
-    # Secundárias no segmento interno (build 85: 7 em leque).
+    # Secundárias no segmento interno (build 85: 7 em leque;
+    # build 86: um pouco mais longas e abertas, acompanhando
+    # a silhueta nova sem serrilhar a borda de fuga interna).
     n_sec = 2 if lod else 7
     for i in range(n_sec):
         t_i = i / max(1, n_sec - 1)
-        length = 0.14 + t_i * 0.40
-        chord = 0.59 - t_i * 0.05
+        length = 0.14 + t_i * 0.46
+        chord = 0.66 - t_i * 0.10
         center = center_at(length)
         base = (center - chord_dir * (chord * 0.38)
-                + chord_dir * (chord * 0.84) + normal * 0.035)
-        direction = _rot(normal, -side * (8 + t_i * 14))(chord_dir)
+                + chord_dir * (chord * 0.80) + normal * 0.035)
+        direction = _rot(normal, -side * (6 + t_i * 18))(chord_dir)
         width_axis = _n(np.cross(normal, direction))
         _feather(p, base, direction, width_axis,
-                 0.26 - t_i * 0.02, 0.102, 0.016,
+                 0.32 - t_i * 0.02, 0.104, 0.016,
                  ['wing', 'covert', 'covert', 'primary'],
                  ['primaryUnder', 'primaryUnder', 'primaryUnder'],
                  lambda f: {inner: 1.0}, ao=0.98, lod=lod, curve=0.012,
@@ -1001,14 +1018,14 @@ def build_wing(p, side, lod=False):
     # escalonadas (maiores e médias) com ponta mais escura —
     # o efeito de escama da ilustração.
     cov_rows = [(1, 0.25, 0.20, 0.095, 0.055)] if lod else [
-        (6, 0.50, 0.24, 0.105, 0.060),   # maiores, sobre as penas de voo
-        (6, 0.27, 0.19, 0.100, 0.070),   # médias, perto da borda de ataque
+        (7, 0.50, 0.26, 0.100, 0.060),   # maiores, sobre as penas de voo
+        (7, 0.27, 0.20, 0.096, 0.070),   # médias, perto da borda de ataque
     ]
     for row, (n_cov, chord_f, cov_len, cov_w, lift) in enumerate(cov_rows):
         for i in range(n_cov):
             t_i = i / max(1, n_cov - 1)
-            length = 0.12 + row * 0.045 + t_i * 0.46
-            chord = 0.52 - t_i * 0.08
+            length = 0.12 + row * 0.045 + t_i * 0.62
+            chord = 0.60 - t_i * 0.20
             center = center_at(length)
             base = (center - chord_dir * (chord * 0.38)
                     + chord_dir * (chord * chord_f) + normal * lift)
@@ -1031,18 +1048,20 @@ def build_tail(p, lod=False):
     half = n_feathers // 2
     tip_light = _mix('tail', 'belly', 0.55)
     for i in range(-half, half + 1):
-        step = 18 if lod else 14.0
+        # Build 86: leque da cauda mais aberto e longo, como o
+        # da ilustração por cima (silhueta rechonchuda).
+        step = 18 if lod else 17.0
         direction = _rot(DORSAL, i * step)(tail_dir)
         width_axis = _n(np.cross(direction, DORSAL))
-        length = (0.52 if lod else 0.60) - abs(i) * (0.03 if lod else 0.016)
-        start = (base + LATERAL * (i * (0.060 if lod else 0.046))
+        length = (0.54 if lod else 0.60) - abs(i) * (0.03 if lod else 0.014)
+        start = (base + LATERAL * (i * (0.060 if lod else 0.062))
                  + DORSAL * (-0.008 * abs(i)))
         stops = (['tail', 'tail', 'tailBand'] if lod else
                  ['tail', 'tail', 'tail', 'tail', 'tail',
                   'tailBand', 'tailBand', tip_light])
         _feather(
             p, start, direction, width_axis, length,
-            0.135 if lod else 0.13, 0.02,
+            0.15 if lod else 0.165, 0.02,
             stops, stops,
             lambda f: {'body': 0.35 * (1 - f),
                        'tail': 0.65 + 0.35 * f},
@@ -1116,10 +1135,10 @@ def export_glb(name, lod, out_path, refs_path, palette=None):
     positions, normals, colors, index, joints, weights = build_mesh(
         lod, palette or PALETTE_HEX)
     writer = ColorGlbWriter(
-        generator='voo-livre pombo procedural (build 85)',
+        generator='voo-livre pombo procedural (build 86)',
         material_name='pombo-procedural')
     extras = {
-        'build': 85,
+        'build': 86,
         'budget': 1200 if lod else 11000,
         'origem': 'procedural estilizado (loft de anéis, penas '
                   'individuais, cauda em leque) com cores por vértice, '

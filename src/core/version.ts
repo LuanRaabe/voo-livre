@@ -107,7 +107,13 @@
 // coberteiras), cauda de 11 penas com faixa, barras em arco,
 // iridescência em manchas e asa realinhada à convenção do rig
 // (penas na borda de fuga no voo). LOD mantido (1.160 tri).
-export const VERSION = '1.40.0';
-export const BUILD_NUMBER = 85;
+// A build 86 (v1.41.0, minor) refaz o CONTORNO da asa antes
+// de qualquer detalhe (ordem do Luan: silhueta primeiro):
+// envergadura ~20% maior, painel afinando pra ponta fina com
+// borda de ataque lisa, primárias longas em leque bem aberto
+// terminando em dedos separados, secundárias/coberteiras
+// acompanhando e cauda em leque mais largo — pombo e parceiro.
+export const VERSION = '1.41.0';
+export const BUILD_NUMBER = 86;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

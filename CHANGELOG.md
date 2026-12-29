@@ -12,6 +12,22 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.41.0] - 2026-12-29
+
+**Build 86 — silhueta da asa primeiro (minor).** O Luan achou o
+formato das asas geradas ruim (curtas e arredondadas) e mandou
+começar pelo **contorno** pra ficar próximo da ilustração, só
+depois detalhar. Pombo e parceiro: **envergadura ~20% maior**,
+painel da asa afinando até ponta fina com **borda de ataque
+lisa**, enflechamento maior e **primárias longas em leque bem
+aberto** (ângulo varrendo da corda até quase a envergadura),
+terminando em **dedos separados** na ponta; secundárias e
+coberteiras acompanham o comprimento novo e a **cauda abre em
+leque mais largo**. Corpo rechonchudo e definição/facetas da
+build 85 mantidos (10.382 tri, LOD 1.160). Folha de silhueta
+por cima e de lado contra a ilustração conferida antes do
+detalhe. Testes em `tests/build86.test.ts`.
+
 ## [1.40.0] - 2026-12-29
 
 **Build 85 — definição dos polígonos no nível da ilustração
@@ -778,6 +794,7 @@ build 50 é a `v1.17.0`.
 | 81 | minor | v1.38.0 | Pombo procedural estilizado com cores por vértice, sem textura/UV, mesmo rig de 9 ossos |
 | 84 | minor | v1.39.0 | Pombo nas cores da referência + parceiro caramelo do mesmo gerador |
 | 85 | minor | v1.40.0 | Definição dos polígonos no nível da ilustração (pombo + parceiro) |
+| 86 | minor | v1.41.0 | Silhueta da asa: envergadura maior, leque de primárias aberto (pombo + parceiro) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -854,7 +871,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD
+[1.41.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.41.0
 [1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
 [1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0

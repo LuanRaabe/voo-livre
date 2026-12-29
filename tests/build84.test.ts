@@ -14,9 +14,9 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('pombo + parceiro da referência (build 84)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(84);
-    expect(VERSION).toBe('1.39.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
+    expect(BUILD_NUMBER).toBe(85);
+    expect(VERSION).toBe('1.40.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.0] - 2026-12-29');
     expect(changelog).toContain('Build 84 — pombo e parceiro');
@@ -27,7 +27,7 @@ describe('pombo + parceiro da referência (build 84)', () => {
     const gen = src('tools/assets-pipeline/pombo_procedural.py');
     // Pombo azul-acinzentado claro, rosa/teal, barra azul-marinho.
     expect(gen).toContain("'body': 0xb8cbdd");
-    expect(gen).toContain("'neckPurple': 0xe563a8");
+    expect(gen).toContain("'neckPurple': 0xe04a9a"); // build 85: rosa mais saturado
     expect(gen).toContain("'bar': 0x24344d");
     // Parceiro marrom/caramelo do mesmo gerador.
     expect(gen).toContain('PALETTE_PARCEIRO_HEX');

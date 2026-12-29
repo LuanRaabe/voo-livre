@@ -99,7 +99,15 @@
 // barras azul-marinho, corpo mais rechonchudo, cauda curta) e
 // gera o parceiro marrom/caramelo do mesmo código — asset
 // próprio no jogo e no debug, sem tint por cima do cinza.
-export const VERSION = '1.39.0';
-export const BUILD_NUMBER = 84;
+// A build 85 (v1.40.0, minor) sobe a definição dos polígonos
+// do pombo e do parceiro pro nível da ilustração de asas
+// abertas por cima: malha ~3x mais densa (10.126 tri), faceta
+// plana com variação de tom por triângulo, penas com quilha
+// em leque (10 primárias, 7 secundárias, 2 fileiras de
+// coberteiras), cauda de 11 penas com faixa, barras em arco,
+// iridescência em manchas e asa realinhada à convenção do rig
+// (penas na borda de fuga no voo). LOD mantido (1.160 tri).
+export const VERSION = '1.40.0';
+export const BUILD_NUMBER = 85;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

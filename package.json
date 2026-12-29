@@ -1,7 +1,7 @@
 {
   "name": "voo-livre",
   "private": true,
-  "version": "1.39.0",
+  "version": "1.40.0",
   "description": "Jogo de voo de pássaro no navegador (Three.js, singleplayer, cidade em grid JSON por chunks)",
   "scripts": {
     "dev": "bun tools/build.ts && bun tools/serve.ts",

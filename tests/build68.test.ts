@@ -169,13 +169,13 @@ describe('comida por área do mapa (build 68)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.39.0'");
-    expect(version).toContain('BUILD_NUMBER = 84');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
+    expect(version).toContain("VERSION = '1.40.0'");
+    expect(version).toContain('BUILD_NUMBER = 85');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.30.0] - 2026-12-28');
     expect(changelog).toContain('| 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
     expect(changelog).toContain('[1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0');
   });
 });

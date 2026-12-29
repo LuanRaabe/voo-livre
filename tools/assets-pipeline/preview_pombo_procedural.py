@@ -1,5 +1,5 @@
-"""Folha de prova do pombo procedural + parceiro caramelo (build 84):
-pousado de asa fechada, frente e voando, dos dois,
+"""Folha de prova do pombo procedural + parceiro caramelo (build 85):
+asas abertas por cima (definição da ilustração), pousado, frente e voando,
 com as rotações de osso do generatedModel.ts replicadas. Lê o GLB
 sem textura, usando COLOR_0 direto (linear -> sRGB pra exibir).
 Uso: python3 tools/assets-pipeline/preview_pombo_procedural.py
@@ -35,7 +35,11 @@ def parse_color_glb(path):
         return arr.reshape(-1, comps) if comps > 1 else arr
 
     pos = read(prim['attributes']['POSITION'], '<f4', 3).astype(float)
-    nor = read(prim['attributes']['NORMAL'], '<f4', 3).astype(float)
+    nor_acc = acc[prim['attributes']['NORMAL']]
+    if nor_acc['componentType'] == 5120:  # int8 normalizada (build 85)
+        nor = read(prim['attributes']['NORMAL'], 'i1', 3).astype(float) / 127.0
+    else:
+        nor = read(prim['attributes']['NORMAL'], '<f4', 3).astype(float)
     col = read(prim['attributes']['COLOR_0'], 'u1', 3).astype(float) / 255.0
     joints = read(prim['attributes']['JOINTS_0'], 'u1', 4).astype(int)
     weights = read(prim['attributes']['WEIGHTS_0'], 'u1', 4).astype(float) / 255.0
@@ -187,6 +191,40 @@ def render(img, draw, box, model, rotations, yaw=-34, pitch=16,
         draw.polygon(pts, fill=cc)
 
 
+SPINE = np.array([0, 0.72, 0.69])
+SPINE = SPINE / np.linalg.norm(SPINE)
+DORSAL = np.array([0, 0.69, -0.72])
+DORSAL = DORSAL / np.linalg.norm(DORSAL)
+
+
+def render_dorsal(img, draw, box, model, rotations, scale=235):
+    """Vista por cima (build 85): dorso pra câmera, cabeça pra
+    cima da folha — a pose da ilustração de asas abertas."""
+    pos = pose_positions(model, rotations)
+    view = np.stack([pos[:, 0], pos @ SPINE, pos @ DORSAL], axis=1)
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    sx = cx + view[:, 0] * scale
+    sy = cy - view[:, 1] * scale
+    tris = model['tris']
+    order = np.argsort(view[tris].mean(axis=1)[:, 2])
+    light = np.array([0.35, 0.45, 0.82])
+    light = light / np.linalg.norm(light)
+    srgb = glblin_to_srgb(model['col']) * 255
+    for t in order:
+        a, b, c = tris[t]
+        n = np.cross(view[b] - view[a], view[c] - view[a])
+        ln = np.linalg.norm(n)
+        if ln < 1e-12:
+            continue
+        n = n / ln
+        if n[2] < 0:
+            n = -n
+        k = 0.62 + 0.38 * max(0.0, float(n @ light))
+        base = (srgb[a] + srgb[b] + srgb[c]) / 3 * k
+        draw.polygon([(sx[a], sy[a]), (sx[b], sy[b]), (sx[c], sy[c])],
+                     fill=tuple(int(max(0, min(255, v))) for v in base))
+
+
 def main():
     model = parse_color_glb(ROOT / 'assets/pombo.glb')
     parceiro = parse_color_glb(ROOT / 'assets/parceiro.glb')
@@ -198,30 +236,30 @@ def main():
         f_small = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 18)
     except Exception:
         f_title = f_small = ImageFont.load_default()
-    draw.text((24, 16), 'Pombo + parceiro (build 84) — cores da referência', fill=INK, font=f_title)
+    draw.text((24, 16), 'Pombo + parceiro (build 85) — definição da ilustração', fill=INK, font=f_title)
     cells = []
     for r in range(2):
         for c in range(3):
             x0, y0 = 20 + c * 460, 64 + r * 480
             cells.append((x0, y0, x0 + 440, y0 + 450))
-    labels = ['pombo pousado', 'pombo frente', 'pombo voando (batida)',
-              'parceiro pousado', 'parceiro frente', 'parceiro planeio']
+    labels = ['pombo asas abertas (por cima)', 'parceiro asas abertas (por cima)',
+              'pombo voando (batida)',
+              'pombo pousado', 'parceiro pousado', 'parceiro frente']
     for cell, label in zip(cells, labels):
         draw.text((cell[0] + 14, cell[1] + 6), label, fill=INK, font=f_small)
     fold = pose('fold')
-    render(img, draw, cells[0], model, fold, lift=0.55, scale=180)
-    render(img, draw, cells[1], model, fold, yaw=0, pitch=6, lift=0.55, scale=180)
+    glide = pose('flight', head_pitch=-0.16, leg_deg=120,
+                 flap_deg=4, flex_deg=2)
+    render_dorsal(img, draw, cells[0], model, glide, scale=138)
+    render_dorsal(img, draw, cells[1], parceiro, glide, scale=138)
     flight = pose('flight', head_pitch=-0.16, leg_deg=120,
                   flap_deg=38, flex_deg=22)
     render(img, draw, cells[2], model, flight,
            body_pitch=39, lift=0.55, scale=205)
-    glide = pose('flight', head_pitch=-0.16, leg_deg=120,
-                 flap_deg=10, flex_deg=4)
-    render(img, draw, cells[3], parceiro, fold, yaw=34, lift=0.55, scale=180)
-    render(img, draw, cells[4], parceiro, fold, yaw=0, pitch=6,
+    render(img, draw, cells[3], model, fold, lift=0.55, scale=180)
+    render(img, draw, cells[4], parceiro, fold, yaw=34, lift=0.55, scale=180)
+    render(img, draw, cells[5], parceiro, fold, yaw=0, pitch=6,
            lift=0.55, scale=180)
-    render(img, draw, cells[5], parceiro, glide, yaw=-90, pitch=10,
-           body_pitch=39, lift=0.55, scale=205)
     out = Path('/tmp/preview-pombo-procedural.png')
     img.save(out)
     import base64

@@ -139,8 +139,10 @@ describe('GLBs das builds 30-31', () => {
   });
 
   test('antes/depois: migrados bem mais leves que os originais', () => {
+    // Pombo saiu da lista na build 85: definição da ilustração
+    // pediu malha densa (10.126 tri, antes 3.362 na build 84).
     for (const name of ['barraca', 'palmeira', 'guarda-sol', 'carro',
-                        'pombo', 'corvo', 'gaivota', 'pedestre']) {
+                        'corvo', 'gaivota', 'pedestre']) {
       const m = ASSET_METRICS[name];
       expect(m.beforeTris, name).toBeGreaterThan(9000);
       expect(m.tris, name).toBeLessThan(m.beforeTris! / 3);

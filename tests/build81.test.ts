@@ -59,12 +59,12 @@ describe('pombo procedural estilizado (build 81)', () => {
     }
   });
 
-  test('limite de 5.000 triângulos, orçamento e LOD menor que a metade', () => {
+  test('orçamento de triângulos e LOD menor que a metade (build 85: definição da ilustração)', () => {
     for (const name of ['pombo', 'pombo-lod'] as const) {
       const { gltf } = parseGlb(name);
       const prim = gltf.meshes[0].primitives[0];
       const tris = gltf.accessors[prim.indices].count / 3;
-      expect(tris, name).toBeLessThanOrEqual(5000);
+      expect(tris, name).toBeLessThanOrEqual(name === 'pombo' ? 11000 : 1200);
       expect(ASSET_METRICS[name].tris, name).toBe(tris);
       expect(ASSET_METRICS[name].drawCalls, name).toBe(1);
       expect(ASSET_METRICS[name].budget, name).toBeGreaterThanOrEqual(tris);
@@ -164,13 +164,13 @@ describe('pombo procedural estilizado (build 81)', () => {
   });
 
   test('versão build 81 / v1.38.0', () => {
-    expect(BUILD_NUMBER).toBe(84);
-    expect(VERSION).toBe('1.39.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
+    expect(BUILD_NUMBER).toBe(85);
+    expect(VERSION).toBe('1.40.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.0] - 2026-12-29');
     expect(changelog).toContain('| 84 | minor | v1.39.0 |');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
   });
 });

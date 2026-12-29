@@ -85,7 +85,7 @@ const birdModels: DebugModel[] = SPECIES
       name: sp.name,
       group: 'Personagens',
       origin: sp.id === 'pombo'
-        ? 'Modelo procedural estilizado (build 81): geometria por código + cores por vértice, sem textura/UV, animação por código'
+        ? 'Modelo procedural estilizado (builds 81/84/85): geometria por código + cores por vértice, sem textura/UV, animação por código; build 85 = definição da ilustração (10.126 tri, facetas, penas em leque)'
         : 'GLB decimado do original (Hunyuan3D) + animação por código',
       kind: 'bird' as const,
       sourceId: sp.id,
@@ -151,6 +151,7 @@ const partnerModel: DebugModel = {
   group: 'Personagens',
   origin: 'Mesmo gerador procedural do pombo (Freebuff, build ' +
     '81), paleta marrom/caramelo da referência (build 84), ' +
+    'definição da ilustração (build 85), ' +
     'cores por vértice, rig de 9 ossos nos mesmos pivôs',
   kind: 'bird',
   sourceId: 'pombo',

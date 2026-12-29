@@ -20,7 +20,10 @@ describe('aves GLB (build 30)', () => {
       const cfg = CONFIGS[sp.id as keyof typeof CONFIGS];
       expect(cfg, sp.id).toBeDefined();
       expect(cfg.asset, sp.id).toBe(sp.id);
-      expect(ASSET_METRICS[sp.id].tris, sp.id).toBeLessThanOrEqual(3500);
+      // Build 85: pombo denso no nível da ilustração (orçamento
+      // 11.000); corvo/gaivota seguem no teto antigo.
+      expect(ASSET_METRICS[sp.id].tris, sp.id)
+        .toBeLessThanOrEqual(sp.id === 'pombo' ? 11000 : 3500);
       expect(ASSET_METRICS[sp.id + '-lod'].tris, sp.id)
         .toBeLessThan(ASSET_METRICS[sp.id].tris / 2);
     }

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Pombo urbano procedural estilizado (build 81, Freebuff; build 84
-ajusta proporções/cores pra referência do Luan e gera o parceiro).
+ajusta proporções/cores pra referência do Luan e gera o parceiro;
+build 85 sobe o nível de definição dos polígonos pro da ilustração
+de asas abertas por cima).
 
 Base declarada: gerador do Freebuff (PR freebuff/pombo-procedural).
 Build 84: paleta azul-acinzentada clara da referência, faixa
@@ -9,6 +11,14 @@ limpo), barras de asa mais escuras, corpo mais rechonchudo,
 cauda curta em leque, olho maior — e a variante PARCEIRO
 marrom/caramelo do mesmo gerador (assets/parceiro.glb), pro
 parceiro da História não ser só o pombo cinza.
+Build 85 (definição): malha ~3x mais densa com faceta plana por
+triângulo e variação de tom por faceta (o mosaico da ilustração,
+sem virar massinha), anéis com jitter espelhado pra triangulação
+orgânica, penas com quilha central separadas em leque (10
+primárias, 7 secundárias, 2 fileiras de coberteiras por asa),
+cauda de 11 penas com faixa escura e ponta clara, barras de asa
+em arco e iridescência em manchas por faceta. LOD mantido como
+estava (~1,2k tri) pros bots/distância.
 
 Modelo 3D gerado por código para o Voo Livre:
 - corpo robusto e peito cheio em loft de anéis elípticos;
@@ -72,7 +82,7 @@ PALETTE_HEX = {
     # peito rosa/teal iridescente, barras de asa azul-marinho.
     'body': 0xb8cbdd, 'back': 0xa5bad0, 'side': 0xc6d6e4,
     'belly': 0xe6edf3, 'head': 0xb4c7da, 'cheek': 0xd8e4ee,
-    'neckGreen': 0x3d9db8, 'neckTeal': 0x4aa8b8, 'neckPurple': 0xe563a8,
+    'neckGreen': 0x2e9e77, 'neckTeal': 0x2fa3a0, 'neckPurple': 0xe04a9a,
     'wing': 0xa4b8cc, 'wingUnder': 0xd3dee8,
     'bar': 0x24344d, 'primary': 0x5d718c, 'primaryTip': 0x2c3a50,
     'primaryUnder': 0x8496ad, 'covert': 0x8fa6bd,
@@ -139,6 +149,31 @@ def _resolve(color):
     return PAL[color] if isinstance(color, str) else np.array(color, dtype=float)
 
 
+def _noise(*keys):
+    """Ruído determinístico [0,1) por chaves inteiras (build 85):
+    jitter de faceta/cor estável entre gerações e paletas."""
+    h = 2166136261
+    for k in keys:
+        h = ((h ^ (int(k) & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+    h ^= h >> 13
+    h = (h * 0x5BD1E995) & 0xFFFFFFFF
+    h ^= h >> 15
+    return (h & 0xFFFFFF) / 0x1000000
+
+
+def _gradient(colors, f):
+    """Cor interpolada entre paradas igualmente espaçadas."""
+    if len(colors) == 1:
+        return _resolve(colors[0])
+    x = max(0.0, min(1.0, f)) * (len(colors) - 1)
+    i = min(int(x), len(colors) - 2)
+    return _mix(colors[i], colors[i + 1], x - i)
+
+
+def _shade(color, k):
+    return np.clip(_resolve(color) * k, 0.0, 1.0)
+
+
 class ColorPieces:
     """Acumula peças com cor por vértice, pesos de skin e AO."""
 
@@ -179,9 +214,17 @@ class ColorPieces:
             for j in range(n):
                 j1 = (j + 1) % n
                 color = color_fn(seg, j) if color_fn else None
-                self.quad(idx[seg][j], idx[seg][j1],
-                          idx[seg + 1][j1], idx[seg + 1][j],
-                          color)
+                # Build 85: diagonal alternada — triangulação
+                # orgânica da ilustração, sem grade de lathe.
+                if (seg + j) % 2:
+                    self.tri(idx[seg][j], idx[seg][j1],
+                             idx[seg + 1][j], color)
+                    self.tri(idx[seg][j1], idx[seg + 1][j1],
+                             idx[seg + 1][j], color)
+                else:
+                    self.quad(idx[seg][j], idx[seg][j1],
+                              idx[seg + 1][j1], idx[seg + 1][j],
+                              color)
         for ring_i, cap, flip in ((0, cap_start, True),
                                   (-1, cap_end, False)):
             if cap is None:
@@ -202,7 +245,11 @@ class ColorPieces:
                     self.tri(c, idx[ring_i][j], idx[ring_i][j1], cap)
         return idx
 
-    def finish(self, crease_deg=55):
+    def finish(self, crease_deg=10, facet_jitter=0.055):
+        # Build 85: crease baixo = faceta plana definida por
+        # triângulo (nível da ilustração); facet_jitter varia o
+        # tom de cada faceta (mosaico), determinístico pelo
+        # centroide pra pombo e parceiro casarem.
         verts = np.array(self.verts)
         tris = np.array([[a, b, c] for a, b, c, _ in self.tris])
         fn = np.cross(verts[tris[:, 1]] - verts[tris[:, 0]],
@@ -224,6 +271,16 @@ class ColorPieces:
         joint_list, weight_list, index = [], [], []
         seen = {}
         for fi, (a, b, c, color_override) in enumerate(self.tris):
+            centroid = (verts[a] + verts[b] + verts[c]) / 3.0
+            # Espelha x no hash: faceta esquerda/direita com o
+            # mesmo tom (simetria da ilustração).
+            keys = [int(round(abs(centroid[0]) * 400)),
+                    int(round(centroid[1] * 400)),
+                    int(round(centroid[2] * 400))]
+            facet_tone = np.array([
+                1.0 + round((_noise(keys[0], keys[1], keys[2], ch)
+                             - 0.5) * 2 * facet_jitter / 0.02) * 0.02
+                for ch in range(3)])
             for vi in (a, b, c):
                 acc = np.zeros(3)
                 for fj in touching[vi]:
@@ -233,7 +290,7 @@ class ColorPieces:
                 normal = acc / ln if ln > 1e-12 else fn_unit[fi]
                 base = (self.colors[vi] if color_override is None
                         else color_override)
-                rgb = np.clip(base * self.aos[vi], 0.0, 1.0)
+                rgb = np.clip(base * self.aos[vi] * facet_tone, 0.0, 1.0)
                 key = (vi, tuple(np.round(rgb, 4)),
                        tuple(np.round(normal, 3)))
                 ci = seen.get(key)
@@ -310,7 +367,8 @@ class ColorGlbWriter:
         pos_bytes = pos.tobytes()
         mins = [float(pos[:, i].min()) for i in range(3)]
         maxs = [float(pos[:, i].max()) for i in range(3)]
-        nor = np.array(normals, dtype='<f4').tobytes()
+        nor = np.round(np.clip(np.array(normals), -1, 1)
+                       * 127).astype(np.int8).tobytes()
         col = np.round(np.clip(np.array(colors), 0, 1) * 255).astype(np.uint8)
         col_bytes = col.tobytes()
         if n > 65535 or max(index) > 65535:
@@ -346,7 +404,8 @@ class ColorGlbWriter:
         attrs = {
             'POSITION': self.add_accessor(v_pos, 5126, n, 'VEC3',
                                           minmax=(mins, maxs)),
-            'NORMAL': self.add_accessor(v_nor, 5126, n, 'VEC3'),
+            'NORMAL': self.add_accessor(v_nor, 5120, n, 'VEC3',
+                                        normalized=True),
             'COLOR_0': self.add_accessor(v_col, 5121, n, 'VEC3',
                                          normalized=True),
         }
@@ -384,6 +443,7 @@ class ColorGlbWriter:
                                   children=[bone_nodes[0]])
         gltf = {
             'asset': {'version': '2.0', 'generator': self.generator},
+            'extensionsUsed': ['KHR_mesh_quantization'],
             'scene': 0,
             'scenes': [{'nodes': [mesh_node]}],
             'nodes': self.nodes,
@@ -419,13 +479,19 @@ class ColorGlbWriter:
 
 
 def _ellipse_ring(center, axis_u, ru, axis_v, rv, weights, seg,
-                  ao_fn=None, color_fn=None):
+                  ao_fn=None, color_fn=None, jitter=0.0, seed=0):
     ring = []
     for j in range(seg):
         t = j / seg * 2 * math.pi
+        # Build 85: raio com jitter determinístico espelhado
+        # (j e seg-j iguais) — facetas irregulares sem perder a
+        # simetria nem a silhueta.
+        k = 1.0
+        if jitter:
+            k += (_noise(seed, min(j, seg - j)) - 0.5) * 2 * jitter
         p = (np.array(center, dtype=float)
-             + axis_u * (ru * math.cos(t))
-             + axis_v * (rv * math.sin(t)))
+             + axis_u * (ru * k * math.cos(t))
+             + axis_v * (rv * k * math.sin(t)))
         ao = ao_fn(t) if ao_fn else 1.0
         col = color_fn(t) if color_fn else 'body'
         ring.append((p, weights, ao, col))
@@ -438,15 +504,25 @@ def _body_color(t):
         return _mix('side', 'belly', (-s - 0.35) / 0.65)
     if s < 0.30:
         return _mix('side', 'back', (s + 0.35) / 0.65)
-    return _mix('back', 'body', (s - 0.30) / 0.70)
+    return _mix('back', 'covert', (s - 0.30) / 0.70 * 0.65)
 
 
 def _body_ao(t):
     return 0.86 + 0.14 * (0.5 + 0.5 * math.sin(t))
 
 
+def _subdivide(profile, lerp):
+    """Insere o ponto médio entre cada par do perfil (build 85:
+    anéis mais densos sem mudar a silhueta)."""
+    out = [profile[0]]
+    for a, b in zip(profile, profile[1:]):
+        out.append(lerp(a, b))
+        out.append(b)
+    return out
+
+
 def build_body(p, lod=False):
-    seg = 10 if lod else 20
+    seg = 10 if lod else 32
     # (centro y,z), raio lateral, raio dorso-ventre: barriga
     # rechonchuda, peito cheio, pescoço curto.
     profile = [
@@ -462,34 +538,55 @@ def build_body(p, lod=False):
     ]
     if lod:
         profile = [profile[i] for i in (0, 1, 3, 4, 5, 7, 8)]
+    else:
+        profile = _subdivide(profile, lambda a, b: (
+            ((a[0][0] + b[0][0]) / 2, (a[0][1] + b[0][1]) / 2),
+            (a[1] + b[1]) / 2, (a[2] + b[2]) / 2))
     rings = []
     for i, ((y, z), rx, rp) in enumerate(profile):
         weights = {'body': 1.0}
+        if i >= len(profile) - 2 and not lod:
+            weights = {'body': 0.8, 'head': 0.2}
         if i == len(profile) - 1:
             weights = {'body': 0.6, 'head': 0.4}
         rings.append(_ellipse_ring(
             (0, y, z), LATERAL, rx, DORSAL, rp, weights, seg,
-            ao_fn=_body_ao, color_fn=_body_color))
-    p.loft(rings, cap_start='back', cap_end='body')
+            ao_fn=_body_ao, color_fn=_body_color,
+            jitter=0.0 if lod else 0.016, seed=100 + i))
+
+    def color(seg_i, j):
+        # Cor por faceta (não interpolada): mosaico da ilustração.
+        return _body_color((j + 0.5) / seg * 2 * math.pi)
+    p.loft(rings, color_fn=color, cap_start='back', cap_end='body')
 
 
 def build_neck_band(p, lod=False):
-    seg = 10 if lod else 20
+    seg = 10 if lod else 32
     profile = [
         # Mancha desce pelo peito (build 84, referência): anel
         # baixo abraçando o peito cheio, não só o pescoço.
-        ((0.00, 0.335), 0.445, 0.465, {'body': 1.0}),
-        ((0.09, 0.385), 0.375, 0.395, {'body': 1.0}),
-        ((0.155, 0.43), 0.335, 0.355, {'body': 0.75, 'head': 0.25}),
-        ((0.215, 0.465), 0.30, 0.32, {'body': 0.45, 'head': 0.55}),
-        ((0.275, 0.49), 0.272, 0.292, {'body': 0.15, 'head': 0.85}),
-        ((0.335, 0.505), 0.248, 0.268, {'head': 1.0}),
+        # Build 85: +0,012 de folga pro jitter não furar o corpo.
+        ((0.00, 0.335), 0.483, 0.503, {'body': 1.0}),
+        ((0.09, 0.385), 0.413, 0.433, {'body': 1.0}),
+        ((0.155, 0.43), 0.373, 0.393, {'body': 0.75, 'head': 0.25}),
+        ((0.215, 0.465), 0.338, 0.358, {'body': 0.45, 'head': 0.55}),
+        ((0.275, 0.49), 0.310, 0.330, {'body': 0.15, 'head': 0.85}),
+        ((0.335, 0.505), 0.286, 0.306, {'head': 1.0}),
     ]
     if lod:
         profile = [profile[i] for i in (0, 2, 4, 5)]
+
+    def lerp_neck(a, b):
+        w = {k: (a[3].get(k, 0) + b[3].get(k, 0)) / 2
+             for k in set(a[3]) | set(b[3])}
+        return (((a[0][0] + b[0][0]) / 2, (a[0][1] + b[0][1]) / 2),
+                (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w)
+    if not lod:
+        profile = _subdivide(profile, lerp_neck)
     rings = [_ellipse_ring((0, y, z), LATERAL, rx, DORSAL, rp, w, seg,
-                           ao_fn=_body_ao)
-             for (y, z), rx, rp, w in profile]
+                           ao_fn=_body_ao,
+                           jitter=0.0 if lod else 0.008, seed=300 + i)
+             for i, ((y, z), rx, rp, w) in enumerate(profile)]
     nseg = len(rings) - 1
 
     def color(seg_i, j):
@@ -506,12 +603,22 @@ def build_neck_band(p, lod=False):
         else:
             c = _mix('neckTeal', 'neckGreen', (k - 0.85) / 0.15)
         c = _mix(c, 'side', 0.10)
+        # Build 85: iridescência em manchas por faceta (rosa,
+        # teal e verde quebrados, como na ilustração), espelhada.
+        patch = _noise(700 + seg_i // 2, min(j, seg - j) // 2)
+        if patch > 0.62:
+            c = _mix(c, 'neckGreen', (patch - 0.62) * 1.6)
+        elif patch < 0.30:
+            c = _mix(c, 'neckPurple', (0.30 - patch) * 1.4)
         sheen = 0.5 + 0.5 * math.sin(t * 2 + seg_i * 1.7)
         if sheen > 0.7:
             c = _mix(c, 'neckGreen' if k > 0.6 else 'neckPurple',
                      (sheen - 0.7) * 0.7)
         front = max(0.0, min(1.0, (0.35 - math.sin(t)) / 0.9))
-        return _mix('back', c, 0.30 + 0.70 * front)
+        # De cima (ilustração) a mancha abraça o pescoço: dorso
+        # ganha cor no alto, sem virar anel de cachecol embaixo.
+        dorsal = 0.35 + 0.55 * max(0.0, (k - 0.45) / 0.55)
+        return _mix('back', c, max(dorsal, 0.30 + 0.70 * front))
     p.loft(rings, color_fn=color)
 
 
@@ -558,7 +665,7 @@ def _sphere(p, center, radius, color, weights, seg=8, rings=4,
 
 
 def build_head(p, lod=False):
-    seg = 10 if lod else 20
+    seg = 10 if lod else 26
     axis = _n([0, 0.88, 0.47])
     face = _n([0, -0.47, 0.88])
     center = np.array([0, 0.40, 0.50])
@@ -571,21 +678,25 @@ def build_head(p, lod=False):
     ]
     if lod:
         profile = [profile[i] for i in (0, 2, 3, 5, 6, 8)]
+    else:
+        profile = _subdivide(profile, lambda a, b: (
+            (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2))
     rings = []
     for i, (h, rx, rf) in enumerate(profile):
         weights = {'head': 1.0}
         if i == 0:
             weights = {'head': 0.7, 'body': 0.3}
 
-        def col(t):
+        def col(t, i=i):
             s = math.sin(t)
-            if s > 0.30 and i < 5:
+            if s > 0.30 and i < 9:
                 return _mix('head', 'cheek', (s - 0.30) / 0.70)
             return _mix('head', 'back', max(0.0, 0.20 - s) * 0.6)
         rings.append(_ellipse_ring(
             center + axis * h, LATERAL, rx, face, rf, weights, seg,
             ao_fn=lambda t: 0.94 + 0.06 * (0.5 + 0.5 * math.sin(t)),
-            color_fn=col))
+            color_fn=col, jitter=0.0 if lod else 0.014,
+            seed=500 + i))
 
     def color(seg_i, j):
         t = (j + 0.5) / seg * 2 * math.pi
@@ -624,8 +735,8 @@ def build_head(p, lod=False):
         beak((0, 0.335, 0.70), (0, 0.315, 0.855), 0.052, 'beakLow', 6,
              (0.0, 0.6, 1.0))
     else:
-        beak((0, 0.395, 0.70), (0, 0.335, 0.90), 0.078, 'beak', 12)
-        beak((0, 0.335, 0.70), (0, 0.315, 0.855), 0.052, 'beakLow', 10)
+        beak((0, 0.395, 0.70), (0, 0.335, 0.90), 0.078, 'beak', 16)
+        beak((0, 0.335, 0.70), (0, 0.315, 0.855), 0.052, 'beakLow', 12)
     # Cere branca na base do bico de cima.
     cere_center = np.array([0, 0.44, 0.725])
     c_axis = np.array([0, 0.35, 0.94])
@@ -636,7 +747,7 @@ def build_head(p, lod=False):
         cere_prof = [cere_prof[i] for i in (0, 2, 4)]
     rings_c = [_ellipse_ring(cere_center + c_axis * h, LATERAL, r * 1.15,
                              c_side, r * 0.72, {'head': 1.0},
-                             8 if lod else 14, color_fn=lambda t: 'cere')
+                             8 if lod else 18, color_fn=lambda t: 'cere')
                for h, r in cere_prof]
     p.loft(rings_c, cap_start='cere')
 
@@ -646,61 +757,90 @@ def build_head(p, lod=False):
         glint = _n([
             side * 0.62 + side * 0.5, 0.45, 0.95 - side * 0.25])
         _sphere(p, eye_center, 0.066, 'eye', {'head': 1.0},
-                seg=6 if lod else 8, rings=3 if lod else 5,
+                seg=6 if lod else 12, rings=3 if lod else 7,
                 glint_dir=glint, ao=1.0)
 
 
 def _feather(p, base, direction, width_axis, length, width, thickness,
              colors_top, colors_bottom, weights_fn, ao=1.0, lod=False,
              curve=0.0, tip_color=None):
+    """Pena individual. Build 85: seção com quilha central (3
+    colunas em cima/embaixo), 6 segmentos ao longo do comprimento
+    e cor em gradiente por segmento — cada metade da pena vira
+    facetas próprias, como as penas separadas da ilustração.
+    LOD mantém a seção simples de 2 colunas."""
     direction = _n(direction)
     width_axis = _n(width_axis)
     normal = _n(np.cross(direction, width_axis))
     if lod:
         profile = [(0.0, 0.65), (0.55, 0.95), (1.0, 0.22)]
+        cols = (-1.0, 1.0)
     else:
-        profile = [(0.0, 0.52), (0.32, 1.0), (0.70, 0.90), (1.0, 0.25)]
+        profile = [(0.0, 0.45), (0.20, 0.85), (0.42, 1.0),
+                   (0.66, 0.94), (0.86, 0.72), (1.0, 0.14)]
+        cols = (-1.0, 0.0, 1.0)
     top, bottom = [], []
     for f, wf in profile:
         c = (np.array(base, dtype=float) + direction * (length * f)
              + normal * (curve * math.sin(math.pi * f)))
         half = width / 2 * wf
         t = thickness / 2 * (1 - 0.55 * f)
+        keel = thickness * 0.85 * (1 - 0.6 * f) if not lod else 0.0
         w = weights_fn(f)
-        top.append([p.vert(c - width_axis * half + normal * t, w,
-                           colors_top[0], ao),
-                    p.vert(c + width_axis * half + normal * t, w,
-                           colors_top[0], ao)])
-        bottom.append([
-            p.vert(c - width_axis * half - normal * t, w,
-                   colors_bottom[0], ao * 0.82),
-            p.vert(c + width_axis * half - normal * t, w,
-                   colors_bottom[0], ao * 0.82)])
+        t_row, b_row = [], []
+        for cx in cols:
+            lift = keel if cx == 0.0 else 0.0
+            t_row.append(p.vert(
+                c + width_axis * (half * cx) + normal * (t + lift),
+                w, colors_top[0], ao))
+            b_row.append(p.vert(
+                c + width_axis * (half * cx) - normal * (t + lift * 0.4),
+                w, colors_bottom[0], ao * 0.82))
+        top.append(t_row)
+        bottom.append(b_row)
     nseg = len(profile) - 1
+    ncol = len(cols) - 1
     for seg_i in range(nseg):
-        ct = _resolve(colors_top[min(seg_i, len(colors_top) - 1)])
-        cb = _resolve(colors_bottom[min(seg_i, len(colors_bottom) - 1)])
-        p.quad(top[seg_i][0], top[seg_i][1], top[seg_i + 1][1],
-               top[seg_i + 1][0], ct)
-        p.quad(bottom[seg_i][1], bottom[seg_i][0],
-               bottom[seg_i + 1][0], bottom[seg_i + 1][1], cb)
+        f_mid = (profile[seg_i][0] + profile[seg_i + 1][0]) / 2
+        ct = _gradient(colors_top, f_mid)
+        cb = _gradient(colors_bottom, f_mid)
+        for j in range(ncol):
+            # Metade esquerda um tom abaixo, direita acima: a
+            # quilha lê como dobra mesmo com luz chapada.
+            k_top = 0.93 if j == 0 and ncol > 1 else 1.04
+            k_bot = 1.0 if j == 0 and ncol > 1 else 0.94
+            p.quad(top[seg_i][j], top[seg_i][j + 1],
+                   top[seg_i + 1][j + 1], top[seg_i + 1][j],
+                   _shade(ct, k_top))
+            p.quad(bottom[seg_i][j + 1], bottom[seg_i][j],
+                   bottom[seg_i + 1][j], bottom[seg_i + 1][j + 1],
+                   _shade(cb, k_bot))
         p.quad(bottom[seg_i][0], top[seg_i][0], top[seg_i + 1][0],
-               bottom[seg_i + 1][0], ct)
-        p.quad(top[seg_i][1], bottom[seg_i][1], bottom[seg_i + 1][1],
-               top[seg_i + 1][1], cb)
-    tc = tip_color or colors_top[-1]
-    p.quad(top[-1][0], top[-1][1], bottom[-1][1], bottom[-1][0], tc)
+               bottom[seg_i + 1][0], _shade(ct, 0.88))
+        p.quad(top[seg_i][-1], bottom[seg_i][-1],
+               bottom[seg_i + 1][-1], top[seg_i + 1][-1],
+               _shade(cb, 0.88))
+    tc = colors_top[-1] if tip_color is None else tip_color
+    for j in range(ncol):
+        p.quad(top[-1][j], top[-1][j + 1],
+               bottom[-1][j + 1], bottom[-1][j], tc)
 
 
 def build_wing(p, side, lod=False):
     inner = 'wingRInner' if side > 0 else 'wingLInner'
     outer = 'wingROuter' if side > 0 else 'wingLOuter'
     span_dir = _n([side * 0.62, 0.78, 0.02])
-    # ombro um pouco mais atrás: ponta da asa (|x|>0,8) fica com z<0,36
     shoulder = np.array([side * 0.26, -0.02, 0.26])
-    chord_dir = -SPINE
+    # Build 85: corda na convenção do rig (como as aves do
+    # Hunyuan): no repouso a asa é um V no plano frontal, corda
+    # subindo pra dentro e normal pra frente. Antes a corda ia
+    # ao longo da coluna e, no voo, as penas serrilhavam a
+    # borda de ataque em vez da de fuga.
+    chord_dir = _n([-side * 0.55, 0.83, 0.05])
     normal = _n(np.cross(span_dir, chord_dir))
-    if normal @ DORSAL < 0:
+    # Dorso da asa pra frente (+z) dos dois lados; o sinal do
+    # giro das penas compensa o espelho.
+    if normal[2] < 0:
         normal = -normal
     if lod:
         stations = [
@@ -710,7 +850,10 @@ def build_wing(p, side, lod=False):
         ]
         fracs = [0.0, 0.5, 1.0]
     else:
-        stations = [
+        # Build 85: estações interpoladas a cada ~0,07 de
+        # envergadura e 8 frações de corda — painel facetado
+        # embaixo das fileiras de penas.
+        controls = [
             (0.0, 0.62, 0.055), (0.16, 0.60, 0.052),
             (0.32, 0.56, 0.048), (0.48, 0.52, 0.044),
             (0.60, 0.48, 0.040), (0.68, 0.44, 0.034),
@@ -718,7 +861,12 @@ def build_wing(p, side, lod=False):
             (0.96, 0.26, 0.020), (1.06, 0.18, 0.016),
             (1.14, 0.12, 0.012),
         ]
-        fracs = [0.0, 0.25, 0.5, 0.75, 1.0]
+        stations = []
+        for a, b in zip(controls, controls[1:]):
+            stations.append(a)
+            stations.append(tuple((x + y) / 2 for x, y in zip(a, b)))
+        stations.append(controls[-1])
+        fracs = [0.0, 0.12, 0.24, 0.36, 0.48, 0.60, 0.72, 0.84, 0.93, 1.0]
 
     def weights_at(length):
         if length < 0.14:
@@ -732,36 +880,54 @@ def build_wing(p, side, lod=False):
         return {outer: 1.0}
 
     def center_at(length):
-        sweep = 0.09 * (length / 1.14) ** 2
-        return shoulder + span_dir * length + np.array([0, 0, -sweep])
+        sweep = 0.10 * (length / 1.14) ** 2
+        return shoulder + span_dir * length + chord_dir * sweep
 
     top, bottom = [], []
-    for length, chord, thick in stations:
+    for si, (length, chord, thick) in enumerate(stations):
         center = center_at(length)
-        leading = center + SPINE * (chord * 0.38)
+        leading = center - chord_dir * (chord * 0.38)
         w = weights_at(length)
         t_row, b_row = [], []
-        for f in fracs:
+        for fj, f in enumerate(fracs):
             point = (leading + chord_dir * (chord * f)
                      + normal * 0.035)
             camber = math.sin(math.pi * f) * 0.022
+            # Relevo de faceta no painel (espelhado entre asas).
+            relief = 0.0 if lod else (
+                _noise(900 + si, fj) - 0.5) * 0.009
             t_row.append(p.vert(
-                point + normal * (thick / 2 + camber), w, 'wing', 1.0))
+                point + normal * (thick / 2 + camber + relief), w,
+                'wing', 1.0))
             b_row.append(p.vert(
                 point - normal * (thick / 2 * (1 - 0.5 * f)), w,
                 'wingUnder', 0.80))
         top.append(t_row)
         bottom.append(b_row)
 
-    def top_color(seg_i):
-        mid = (stations[seg_i][0] + stations[seg_i + 1][0]) / 2
-        if (0.60 <= mid <= 0.68) or (0.88 <= mid <= 0.96):
+    def top_color(seg_i, j=0):
+        # Build 85: cor por célula — borda de ataque clara,
+        # escurece pra ponta e as duas barras viram arcos
+        # atravessando a corda (como na ilustração por cima).
+        length = (stations[seg_i][0] + stations[seg_i + 1][0]) / 2
+        f = (fracs[j] + fracs[j + 1]) / 2 if j + 1 < len(fracs) else 1.0
+        if not lod and length < 0.82:
+            for arc in (0.54, 0.78):
+                center_f = arc - 0.06 * (length / 1.14)
+                if abs(f - center_f) < 0.045:
+                    return 'bar'
+        if lod and ((0.60 <= length <= 0.68)
+                    or (0.88 <= length <= 0.96)):
             return 'bar'
-        return 'wing'
+        c = _mix('side', 'wing', min(1.0, 0.35 + f * 2.2))
+        c = _mix(c, 'covert', 0.20 + max(0.0, (f - 0.35) / 0.65) * 0.75)
+        c = _mix(c, 'primary', max(0.0, (length - 0.72) / 0.42) * 0.55)
+        return c
 
     for seg_i in range(len(stations) - 1):
         ctop = top_color(seg_i)
         for j in range(len(fracs) - 1):
+            ctop = top_color(seg_i, j)
             if side > 0:
                 p.quad(top[seg_i][j + 1], top[seg_i][j],
                        top[seg_i + 1][j], top[seg_i + 1][j + 1], ctop)
@@ -779,91 +945,109 @@ def build_wing(p, side, lod=False):
                     bottom[seg_i + 1][j], top[seg_i + 1][j]]
             if (side > 0) != flip:
                 quad = quad[::-1]
-            p.quad(*quad, ctop if j == 0 else 'wing')
+            p.quad(*quad, top_color(seg_i, 0) if j == 0 else 'wing')
     tip = [top[-1][0], top[-1][-1], bottom[-1][-1], bottom[-1][0]]
     if side < 0:
         tip = tip[::-1]
     p.quad(*tip, 'primaryTip')
 
     # Primárias individuais em leque na borda de fuga externa.
-    n_prim = 3 if lod else 8
+    # Build 85: 10 penas mais longas e estreitas, pontas
+    # separadas como dedos (ilustração por cima).
+    n_prim = 3 if lod else 10
     for i in range(n_prim):
         t_i = i / max(1, n_prim - 1)
-        length = 0.60 + t_i * 0.42
-        chord = 0.46 - t_i * 0.20
+        length = 0.56 + t_i * 0.46
+        chord = 0.47 - t_i * 0.21
         center = center_at(length)
-        base = (center + SPINE * (chord * 0.38)
-                + chord_dir * (chord * 0.80) + normal * 0.035)
-        angle = 58 - t_i * 44
-        direction = _rot(normal, side * angle)(chord_dir)
+        base = (center - chord_dir * (chord * 0.38)
+                + chord_dir * (chord * 0.78) + normal * 0.035)
+        angle = 12 + t_i * 36
+        direction = _rot(normal, -side * angle)(chord_dir)
         width_axis = _n(np.cross(normal, direction))
-        wf = (({inner: 0.35, outer: 0.65} if i == 0
-               else {outer: 1.0}) if lod or i > 0
-              else {inner: 0.35, outer: 0.65})
+        wf = ({inner: 0.35, outer: 0.65} if i == 0
+              else {outer: 1.0})
         _feather(
             p, base, direction, width_axis,
-            0.38 - t_i * 0.03, 0.105, 0.016,
-            ['primary', 'primary', 'primaryTip'],
-            ['primaryUnder', 'primaryUnder', 'primaryTip'],
+            0.35 + t_i * 0.13, 0.088, 0.016,
+            ['covert', 'primary', 'primary', 'primaryTip',
+             'primaryTip'],
+            ['primaryUnder', 'primaryUnder', 'primary',
+             'primaryTip'],
             lambda f, wf=wf: {outer: wf.get(outer, 0.0),
-                              inner: wf.get(inner, 0.0)}
-            if wf else {outer: 1.0},
+                              inner: wf.get(inner, 0.0)},
             ao=0.98, lod=lod, curve=0.018,
             tip_color='primaryTip')
 
-    # Secundárias no segmento interno.
-    n_sec = 2 if lod else 5
+    # Secundárias no segmento interno (build 85: 7 em leque).
+    n_sec = 2 if lod else 7
     for i in range(n_sec):
         t_i = i / max(1, n_sec - 1)
-        length = 0.18 + t_i * 0.36
-        chord = 0.58 - t_i * 0.04
+        length = 0.14 + t_i * 0.40
+        chord = 0.59 - t_i * 0.05
         center = center_at(length)
-        base = (center + SPINE * (chord * 0.38)
-                + chord_dir * (chord * 0.86) + normal * 0.035)
-        direction = _rot(normal, side * 40)(chord_dir)
+        base = (center - chord_dir * (chord * 0.38)
+                + chord_dir * (chord * 0.84) + normal * 0.035)
+        direction = _rot(normal, -side * (8 + t_i * 14))(chord_dir)
         width_axis = _n(np.cross(normal, direction))
-        _feather(p, base, direction, width_axis, 0.25, 0.115, 0.016,
-                 ['covert', 'covert', 'primary'],
+        _feather(p, base, direction, width_axis,
+                 0.26 - t_i * 0.02, 0.102, 0.016,
+                 ['wing', 'covert', 'covert', 'primary'],
                  ['primaryUnder', 'primaryUnder', 'primaryUnder'],
                  lambda f: {inner: 1.0}, ao=0.98, lod=lod, curve=0.012,
                  tip_color='primary')
 
-    # Coberteiras pequenas sobre o dorso da asa.
-    n_cov = 1 if lod else 5
-    for i in range(n_cov):
-        t_i = i / max(1, n_cov - 1)
-        length = 0.14 + t_i * 0.42
-        chord = 0.50 - t_i * 0.06
-        center = center_at(length)
-        base = (center + SPINE * (chord * 0.42)
-                + chord_dir * (chord * 0.25) + normal * 0.055)
-        direction = _rot(normal, side * 28)(chord_dir)
-        width_axis = _n(np.cross(normal, direction))
-        _feather(p, base, direction, width_axis, 0.20, 0.095, 0.010,
-                 ['covert', 'covert', 'wing'],
-                 ['covert', 'covert', 'wingUnder'],
-                 lambda f: {inner: 1.0}, ao=1.0, lod=lod, curve=0.010,
-                 tip_color='wing')
+    # Coberteiras sobre o dorso da asa. Build 85: duas fileiras
+    # escalonadas (maiores e médias) com ponta mais escura —
+    # o efeito de escama da ilustração.
+    cov_rows = [(1, 0.25, 0.20, 0.095, 0.055)] if lod else [
+        (6, 0.50, 0.24, 0.105, 0.060),   # maiores, sobre as penas de voo
+        (6, 0.27, 0.19, 0.100, 0.070),   # médias, perto da borda de ataque
+    ]
+    for row, (n_cov, chord_f, cov_len, cov_w, lift) in enumerate(cov_rows):
+        for i in range(n_cov):
+            t_i = i / max(1, n_cov - 1)
+            length = 0.12 + row * 0.045 + t_i * 0.46
+            chord = 0.52 - t_i * 0.08
+            center = center_at(length)
+            base = (center - chord_dir * (chord * 0.38)
+                    + chord_dir * (chord * chord_f) + normal * lift)
+            direction = _rot(normal, -side * (6 + t_i * 10))(chord_dir)
+            width_axis = _n(np.cross(normal, direction))
+            _feather(p, base, direction, width_axis, cov_len, cov_w,
+                     0.010,
+                     ['wing', 'covert', 'primary', 'bar'],
+                     ['covert', 'covert', 'wingUnder'],
+                     lambda f: {inner: 1.0}, ao=1.0, lod=lod,
+                     curve=0.010, tip_color='primary')
 
 
 def build_tail(p, lod=False):
     base = np.array([0, -0.48, -0.28])
     tail_dir = _n([0, -0.70, -0.71])
-    n_feathers = 5 if lod else 7
+    # Build 85: 11 penas em leque largo, faixa escura perto da
+    # ponta e pontinha clara depois dela (ilustração por cima).
+    n_feathers = 5 if lod else 11
     half = n_feathers // 2
+    tip_light = _mix('tail', 'belly', 0.55)
     for i in range(-half, half + 1):
-        direction = _rot(DORSAL, i * (15 if n_feathers > 5 else 18))(tail_dir)
+        step = 18 if lod else 14.0
+        direction = _rot(DORSAL, i * step)(tail_dir)
         width_axis = _n(np.cross(direction, DORSAL))
-        length = 0.52 - abs(i) * 0.03
-        start = (base + LATERAL * (i * 0.060)
-                 + DORSAL * (-0.012 * abs(i)))
+        length = (0.52 if lod else 0.60) - abs(i) * (0.03 if lod else 0.016)
+        start = (base + LATERAL * (i * (0.060 if lod else 0.046))
+                 + DORSAL * (-0.008 * abs(i)))
+        stops = (['tail', 'tail', 'tailBand'] if lod else
+                 ['tail', 'tail', 'tail', 'tail', 'tail',
+                  'tailBand', 'tailBand', tip_light])
         _feather(
-            p, start, direction, width_axis, length, 0.135, 0.02,
-            ['tail', 'tail', 'tailBand'],
-            ['tail', 'tail', 'tailBand'],
+            p, start, direction, width_axis, length,
+            0.135 if lod else 0.13, 0.02,
+            stops, stops,
             lambda f: {'body': 0.35 * (1 - f),
                        'tail': 0.65 + 0.35 * f},
-            ao=0.95, lod=lod, curve=0.014, tip_color='tailBand')
+            ao=0.95, lod=lod, curve=0.014,
+            tip_color='tailBand' if lod else tip_light)
 
 
 def build_leg(p, side, lod=False):
@@ -922,18 +1106,21 @@ def build_mesh(lod=False, palette=None):
     build_tail(p, lod)
     build_leg(p, -1, lod)
     build_leg(p, 1, lod)
-    return p.finish()
+    # LOD: faceta mais suave e menos mosaico (distância/bots).
+    if lod:
+        return p.finish(crease_deg=30, facet_jitter=0.0)
+    return p.finish(crease_deg=10, facet_jitter=0.10)
 
 
 def export_glb(name, lod, out_path, refs_path, palette=None):
     positions, normals, colors, index, joints, weights = build_mesh(
         lod, palette or PALETTE_HEX)
     writer = ColorGlbWriter(
-        generator='voo-livre pombo procedural (build 84)',
+        generator='voo-livre pombo procedural (build 85)',
         material_name='pombo-procedural')
     extras = {
-        'build': 84,
-        'budget': 1200 if lod else 3500,
+        'build': 85,
+        'budget': 1200 if lod else 11000,
         'origem': 'procedural estilizado (loft de anéis, penas '
                   'individuais, cauda em leque) com cores por vértice, '
                   'sem textura/UV; rig de 9 ossos do pombo',
@@ -948,8 +1135,8 @@ def export_glb(name, lod, out_path, refs_path, palette=None):
     return {
         'tris': tris, 'verts': len(positions), 'drawCalls': 1,
         'variantBandRows': 0, 'bytes': size,
-        'budget': 1200 if lod else 3500,
-        'beforeTris': 10539,
+        'budget': 1200 if lod else 11000,
+        'beforeTris': 3362,
         'beforeChars': 190044,
         'uniqueTris': tris, 'uniquePrimitives': 1,
     }

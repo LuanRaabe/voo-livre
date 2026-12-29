@@ -12,6 +12,31 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.40.0] - 2026-12-29
+
+**Build 85 — definição dos polígonos no nível da ilustração
+(minor).** Pedido do Luan vendo a folha de asas abertas por
+cima: pombo e parceiro com o mesmo nível de definição da
+ilustração, nos polígonos do jogo. O gerador procedural
+(builds 81/84) sobe de 3.362 pra **10.126 triângulos** no
+modelo cheio: malha ~3x mais densa (anéis subdivididos com
+jitter espelhado, diagonal alternada), **faceta plana por
+triângulo com variação de tom por faceta** (o mosaico da
+ilustração, sem virar massinha), penas com **quilha central**
+separadas em leque — 10 primárias, 7 secundárias e 2 fileiras
+de coberteiras por asa —, cauda de **11 penas** com faixa
+escura e ponta clara, **barras de asa em arco** com fileira
+clara entre elas e **iridescência em manchas** rosa/teal/verde
+por faceta. A asa foi realinhada à convenção do rig (corda no
+plano frontal do repouso): no voo as penas serrilham a borda
+de fuga, não a de ataque. Normal quantizada int8
+(`KHR_mesh_quantization`, como corvo/gaivota) segura o arquivo
+em ~848 KB (~230 KB gzip). **LOD mantido** em 1.160 tri pros
+bots/distância, mesmo rig/pivôs/animações, cores por vértice,
+sem textura/UV. Folha de prova com asas abertas por cima dos
+dois em `referencias/preview-pombo-procedural.png.b64`.
+Testes em `tests/build85.test.ts`.
+
 ## [1.39.0] - 2026-12-29
 
 **Build 84 — pombo e parceiro nas cores da referência (minor).**
@@ -752,6 +777,7 @@ build 50 é a `v1.17.0`.
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
 | 81 | minor | v1.38.0 | Pombo procedural estilizado com cores por vértice, sem textura/UV, mesmo rig de 9 ossos |
 | 84 | minor | v1.39.0 | Pombo nas cores da referência + parceiro caramelo do mesmo gerador |
+| 85 | minor | v1.40.0 | Definição dos polígonos no nível da ilustração (pombo + parceiro) |
 
 ## [0.1.0] - 2026-12-27
 
@@ -828,7 +854,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
 [1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4

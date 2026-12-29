@@ -36,39 +36,56 @@ function parseGlb(name: string) {
 
 describe('pombo corrigido (build 76)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(84);
-    expect(VERSION).toBe('1.39.0');
+    expect(BUILD_NUMBER).toBe(85);
+    expect(VERSION).toBe('1.40.0');
   });
 
   test('sem a pena solta ao lado da cabeça', () => {
     // O fragmento solto do Hunyuan morava em x≈0,35, y 0,24–0,58,
-    // z 0,25–0,48, acima da linha do ombro da asa. A caixa agora olha
-    // só essa faixa alta (y>0,32): o pombo procedural (build 81) não
-    // tem nada solto ali — a asa passa abaixo do ombro.
+    // z 0,25–0,48. Desde a build 85 a asa procedural segue a
+    // convenção do rig (V frontal no repouso) e o trecho interno
+    // da asa passa legitimamente por essa caixa — o que não pode
+    // é haver vértice solto ali sem peso de osso da asa.
     for (const name of ['pombo', 'pombo-lod']) {
-      const { pos } = parseGlb(name);
-      let inBox = 0;
-      for (let i = 0; i < pos.length; i += 3) {
+      const { gltf, pos } = parseGlb(name);
+      const prim = gltf.meshes[0].primitives[0];
+      const joints = (() => {
+        const acc = gltf.accessors[prim.attributes.JOINTS_0];
+        const view = gltf.bufferViews[acc.bufferView];
+        const buf = readFileSync(`assets/${name}.glb`);
+        const start = 20 + buf.readUInt32LE(12) + 8 +
+          (view.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+        return buf.subarray(start, start + acc.count * 4);
+      })();
+      let loose = 0;
+      for (let i = 0, v = 0; i < pos.length; i += 3, v++) {
         const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
         if (x > 0.30 && x < 0.40 && y > 0.32 && y < 0.60 &&
-            z > 0.22 && z < 0.50) inBox++;
+            z > 0.22 && z < 0.50) {
+          const wingBone = [2, 3, 4, 5].some(
+            b => joints.subarray(v * 4, v * 4 + 4).includes(b));
+          if (!wingBone) loose++;
+        }
       }
-      expect(inBox).toBeLessThanOrEqual(4);
+      expect(loose).toBeLessThanOrEqual(4);
     }
   });
 
   test('primárias em leque: borda de trás recua mais que a frente avança', () => {
     const { pos } = parseGlb('pombo');
-    // ponta da asa (|x| > 0.8): frente lisa perto de z=0.33,
-    // trás com pontas de primária bem atrás do envelope antigo
-    let zMax = -Infinity, zMin = Infinity;
+    // Build 85: asa na convenção do rig (V frontal no repouso) —
+    // o leque das primárias se mede no eixo da corda (y no
+    // repouso, fuga no voo): ponta da asa (|x| > 0.8) com
+    // espalhamento largo em y e z contido no plano frontal.
+    let zMax = -Infinity, yMin = Infinity, yMax = -Infinity;
     for (let i = 0; i < pos.length; i += 3) {
       if (Math.abs(pos[i]) < 0.8) continue;
       zMax = Math.max(zMax, pos[i + 2]);
-      zMin = Math.min(zMin, pos[i + 2]);
+      yMin = Math.min(yMin, pos[i + 1]);
+      yMax = Math.max(yMax, pos[i + 1]);
     }
-    expect(zMax).toBeLessThan(0.36);
-    expect(zMin).toBeLessThan(0.17);
+    expect(zMax).toBeLessThan(0.38);
+    expect(yMax - yMin).toBeGreaterThan(0.5);
   });
 
   test('métricas dentro do orçamento e pipeline com as correções', () => {

@@ -89,7 +89,12 @@
 // no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
 // remove) como categoria 'pins' dos chips da build 73, contraste
 // escuro dos marcadores e seta de comida do radar sempre opaca.
-export const VERSION = '1.37.0';
-export const BUILD_NUMBER = 80;
+// A build 81 (v1.38.0, minor) troca o pombo do jogo por um modelo
+// procedural estilizado (loft de anéis, penas individuais, cauda em
+// leque, barras escuras, pescoço iridescente, olhos/bico/pernas)
+// com cores por vértice COLOR_0, sem textura/UV/atlas, 1 material
+// PBR e o mesmo rig de 9 ossos — mesmo asset no jogo, bots e debug.
+export const VERSION = '1.38.0';
+export const BUILD_NUMBER = 81;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

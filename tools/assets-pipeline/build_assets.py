@@ -28,6 +28,7 @@ from PIL import Image, ImageDraw
 import criaturas
 import organic
 import pedestre
+import pombo_procedural
 import props
 from glblib import GlbWriter, static_glb
 
@@ -253,7 +254,19 @@ def main():
 
 
     # aves (jogador/debug) + LOD pros bots
+    # Build 81: o pombo é procedural estilizado com cores por vértice
+    # (sem textura/UV) em pombo_procedural.py; corvo/gaivota seguem orgânicos.
     for name in ('pombo', 'corvo', 'gaivota'):
+        if name == 'pombo':
+            metrics['pombo'] = pombo_procedural.export_glb(
+                'pombo', False, ASSETS / 'pombo.glb',
+                ROOT / 'referencias' / 'pombo.glb.gz.b64')
+            print('pombo', metrics['pombo'])
+            metrics['pombo-lod'] = pombo_procedural.export_glb(
+                'pombo-lod', True, ASSETS / 'pombo-lod.glb',
+                ROOT / 'referencias' / 'pombo-lod.glb.gz.b64')
+            print('pombo-lod', metrics['pombo-lod'])
+            continue
         writer, node, info = organic.build_bird(name, target=2800)
         info['bytes'] = writer.write(ASSETS / f'{name}.glb', [node])
         info['budget'] = 3500

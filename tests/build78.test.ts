@@ -36,20 +36,21 @@ function parseGlb(name: string) {
 
 describe('pombo corrigido (build 76)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(80);
-    expect(VERSION).toBe('1.37.0');
+    expect(BUILD_NUMBER).toBe(81);
+    expect(VERSION).toBe('1.38.0');
   });
 
   test('sem a pena solta ao lado da cabeça', () => {
-    // O fragmento morava em x≈0,35, y 0,24–0,58, z 0,25–0,48
-    // (42 vértices do GLB ali; depois da correção sobram 2 do
-    // ombro da asa). No LOD eram 13, sobram 3.
+    // O fragmento solto do Hunyuan morava em x≈0,35, y 0,24–0,58,
+    // z 0,25–0,48, acima da linha do ombro da asa. A caixa agora olha
+    // só essa faixa alta (y>0,32): o pombo procedural (build 81) não
+    // tem nada solto ali — a asa passa abaixo do ombro.
     for (const name of ['pombo', 'pombo-lod']) {
       const { pos } = parseGlb(name);
       let inBox = 0;
       for (let i = 0; i < pos.length; i += 3) {
         const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
-        if (x > 0.30 && x < 0.40 && y > 0.22 && y < 0.60 &&
+        if (x > 0.30 && x < 0.40 && y > 0.32 && y < 0.60 &&
             z > 0.22 && z < 0.50) inBox++;
       }
       expect(inBox).toBeLessThanOrEqual(4);

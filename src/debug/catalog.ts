@@ -84,7 +84,9 @@ const birdModels: DebugModel[] = SPECIES
       id: 'ave-' + sp.id,
       name: sp.name,
       group: 'Personagens',
-      origin: 'GLB decimado do original (Hunyuan3D) + animação por código',
+      origin: sp.id === 'pombo'
+        ? 'Modelo procedural estilizado (build 81): geometria por código + cores por vértice, sem textura/UV, animação por código'
+        : 'GLB decimado do original (Hunyuan3D) + animação por código',
       kind: 'bird' as const,
       sourceId: sp.id,
       assetId: sp.id,
@@ -97,7 +99,9 @@ const birdModels: DebugModel[] = SPECIES
       id: 'ave-' + sp.id + '-lod',
       name: sp.name + ' (LOD dos bots)',
       group: 'LODs',
-      origin: 'GLB LOD decimado do original + animação por código',
+      origin: sp.id === 'pombo'
+        ? 'LOD do pombo procedural (build 81), mesmo rig e cores por vértice'
+        : 'GLB LOD decimado do original + animação por código',
       kind: 'bird' as const,
       sourceId: sp.id,
       assetId: sp.id + '-lod',

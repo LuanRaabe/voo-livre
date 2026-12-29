@@ -67,13 +67,19 @@ describe('relevo piloto (build 79)', () => {
 
   test('pouso segue o terreno (surfaceAt)', () => {
     setCityCells(2304);
-    const collision = new Collision(manifest);
-    const hillTop = collision.surfaceAt(cw(560), cw(1660));
-    expect(hillTop).toBeGreaterThan(11);
-    expect(hillTop).toBeCloseTo(
-      terrainHeightAt(manifest, cw(560), cw(1660)), 5);
-    // Nadando na costa do piloto: linha da água, não o fundo.
-    expect(collision.surfaceAt(cw(1620), cw(2280))).toBe(-0.35);
+    try {
+      const collision = new Collision(manifest);
+      const hillTop = collision.surfaceAt(cw(560), cw(1660));
+      expect(hillTop).toBeGreaterThan(11);
+      expect(hillTop).toBeCloseTo(
+        terrainHeightAt(manifest, cw(560), cw(1660)), 5);
+      // Nadando na costa do piloto: linha da água, não o fundo.
+      expect(collision.surfaceAt(cw(1620), cw(2280))).toBe(-0.35);
+    } finally {
+      // Sem reset, o global contamina os testes seguintes
+      // (ordem de arquivos varia: no CI build79 roda antes).
+      setCityCells(384);
+    }
   });
 
   test('alturas sobrevivem ao encode/decode do manifest', () => {

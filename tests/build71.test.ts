@@ -35,8 +35,8 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('cada grupo tem os modelos certos, na ordem certa', () => {
     expect(idsIn('Personagens')).toEqual([
-      // ave-pombo-novo entra na build 72, ao lado do pombo.
-      'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+      // ave-pombo-novo entra na build 72; ave-parceiro na 84.
+      'ave-pombo', 'ave-parceiro', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
       'galinha', 'dragao', 'pedestre', 'olhos',
     ]);
     // farol e construções dos distritos entram na build 75.
@@ -55,7 +55,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
     ]);
     expect(idsIn('Cena e efeitos')).toEqual(['nuvem', 'coco']);
     expect(idsIn('LODs')).toEqual([
-      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
+      'ave-pombo-lod', 'ave-parceiro-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
       'galinha-lod', 'dragao-lod', 'predio-lod', 'casa-lod',
       'sobrado-lod', 'loja-lod', 'mercado-lod', 'galpao-lod',
       'fabrica-lod', 'barraca-lod',
@@ -63,7 +63,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
       'palmeira-lod',
     ]);
     // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(57);
+    expect(DEBUG_MODELS.length).toBe(59);
   });
 
   test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
@@ -116,13 +116,13 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.38.0'");
-    expect(version).toContain('BUILD_NUMBER = 81');
-    expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
+    expect(version).toContain("VERSION = '1.39.0'");
+    expect(version).toContain('BUILD_NUMBER = 84');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.1] - 2026-12-28');
     expect(changelog).toContain('Build 71');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
   });
 });

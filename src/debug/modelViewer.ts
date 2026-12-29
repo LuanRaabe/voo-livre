@@ -356,6 +356,7 @@ export class ModelViewer {
           lod: !!m.lod,
           // Build 72: pombo construído, só aqui no debug.
           pomboNovo: m.assetId === 'pombo-novo',
+          parceiro: m.assetId === 'parceiro' || m.assetId === 'parceiro-lod',
         });
         this.obj = this.bird.group;
         this.driver = new BirdAnimationDriver(sp, this.animationId);

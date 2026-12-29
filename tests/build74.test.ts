@@ -92,9 +92,10 @@ describe('pombo construído por peças (build 72)', () => {
     expect(novo!.group).toBe('Personagens');
     expect(novo!.assetId).toBe('pombo-novo');
     expect(novo!.origin).toContain('peças');
-    // Logo depois do pombo atual, pra comparar lado a lado.
+    // Perto do pombo atual (parceiro caramelo entre os dois
+    // desde a build 84), pra comparar lado a lado.
     expect(ids.indexOf('ave-pombo-novo'))
-      .toBe(ids.indexOf('ave-pombo') + 1);
+      .toBe(ids.indexOf('ave-pombo') + 2);
     // Mesmas animações inspecionáveis do pombo.
     const atual = DEBUG_MODELS.find(d => d.id === 'ave-pombo')!;
     expect(novo!.animations.map(a => a.id))
@@ -109,13 +110,13 @@ describe('pombo construído por peças (build 72)', () => {
 
   test('versão build 72 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.38.0'");
-    expect(version).toContain('BUILD_NUMBER = 81');
-    expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
+    expect(version).toContain("VERSION = '1.39.0'");
+    expect(version).toContain('BUILD_NUMBER = 84');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.4] - 2026-12-28');
     expect(changelog).toContain('Build 74');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
   });
 });

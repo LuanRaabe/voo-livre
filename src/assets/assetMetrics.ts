@@ -308,23 +308,23 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniquePrimitives": 5
   },
   "pombo": {
-    "tris": 3322,
-    "verts": 3896,
+    "tris": 3362,
+    "verts": 4026,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 159572,
+    "bytes": 164368,
     "budget": 3500,
     "beforeTris": 10539,
     "beforeChars": 190044,
-    "uniqueTris": 3322,
+    "uniqueTris": 3362,
     "uniquePrimitives": 1
   },
   "pombo-lod": {
     "tris": 1160,
-    "verts": 1479,
+    "verts": 1511,
     "drawCalls": 1,
     "variantBandRows": 0,
-    "bytes": 62012,
+    "bytes": 63132,
     "budget": 1200,
     "beforeTris": 10539,
     "beforeChars": 190044,
@@ -675,6 +675,30 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "beforeChars": 0,
     "budget": 2450,
     "uniqueTris": 1953,
+    "uniquePrimitives": 1
+  },
+  "parceiro": {
+    "tris": 3362,
+    "verts": 4024,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "bytes": 164304,
+    "budget": 3500,
+    "beforeTris": 10539,
+    "beforeChars": 190044,
+    "uniqueTris": 3362,
+    "uniquePrimitives": 1
+  },
+  "parceiro-lod": {
+    "tris": 1160,
+    "verts": 1511,
+    "drawCalls": 1,
+    "variantBandRows": 0,
+    "bytes": 63144,
+    "budget": 1200,
+    "beforeTris": 10539,
+    "beforeChars": 190044,
+    "uniqueTris": 1160,
     "uniquePrimitives": 1
   }
 };

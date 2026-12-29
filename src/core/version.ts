@@ -89,12 +89,17 @@
 // no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
 // remove) como categoria 'pins' dos chips da build 73, contraste
 // escuro dos marcadores e seta de comida do radar sempre opaca.
-// A build 81 (v1.38.0, minor) troca o pombo do jogo por um modelo
-// procedural estilizado (loft de anéis, penas individuais, cauda em
-// leque, barras escuras, pescoço iridescente, olhos/bico/pernas)
-// com cores por vértice COLOR_0, sem textura/UV/atlas, 1 material
-// PBR e o mesmo rig de 9 ossos — mesmo asset no jogo, bots e debug.
-export const VERSION = '1.38.0';
-export const BUILD_NUMBER = 81;
+// A build 81 (v1.38.0, minor, Freebuff) troca o pombo do jogo por
+// um modelo procedural estilizado (loft de anéis, penas
+// individuais, cauda em leque, barras escuras, pescoço
+// iridescente, olhos/bico/pernas) com cores por vértice COLOR_0,
+// sem textura/UV/atlas, 1 material PBR e o mesmo rig de 9 ossos.
+// A build 84 (v1.39.0, minor) ajusta esse gerador pra referência
+// do Luan (azul-acinzentado claro, mancha rosa/teal no peito,
+// barras azul-marinho, corpo mais rechonchudo, cauda curta) e
+// gera o parceiro marrom/caramelo do mesmo código — asset
+// próprio no jogo e no debug, sem tint por cima do cinza.
+export const VERSION = '1.39.0';
+export const BUILD_NUMBER = 84;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

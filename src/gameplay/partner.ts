@@ -1,8 +1,9 @@
 // Parceiro do Modo História (build 67): o pombo que te conhece
 // de antes. Guia até o correio na abertura, depois voa junto
 // (segue atrás/do lado), pousa perto quando tu pousa e dorme
-// junto quando tu dorme. Mesmo modelo do pombo do jogador, com
-// pose de voo/pouso/idle dos bots — sem física própria de colisão
+// junto quando tu dorme. Modelo próprio marrom/caramelo (build
+// 84, mesmo gerador procedural do pombo), com pose de
+// voo/pouso/idle dos bots — sem física própria de colisão
 // (ele conhece a cidade de cor: voa por cima dos telhados).
 import type { BirdModel } from '../birds/birdModel';
 import { createBirdModel } from '../birds/birdModel';
@@ -29,7 +30,7 @@ export class Partner {
   private sleepBlend = 0;
 
   constructor(private scene: any) {
-    this.model = createBirdModel(speciesById('pombo'), { shadow: true });
+    this.model = createBirdModel(speciesById('pombo'), { shadow: true, parceiro: true });
     this.model.group.name = 'parceiro';
     this.model.group.visible = false;
     scene.add(this.model.group);

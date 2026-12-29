@@ -1,5 +1,5 @@
-"""Folha de prova do pombo procedural (build 81): pousado de asa
-fechada, frente, voando com batida, planeio, ciscando e dormindo,
+"""Folha de prova do pombo procedural + parceiro caramelo (build 84):
+pousado de asa fechada, frente e voando, dos dois,
 com as rotações de osso do generatedModel.ts replicadas. Lê o GLB
 sem textura, usando COLOR_0 direto (linear -> sRGB pra exibir).
 Uso: python3 tools/assets-pipeline/preview_pombo_procedural.py
@@ -189,7 +189,7 @@ def render(img, draw, box, model, rotations, yaw=-34, pitch=16,
 
 def main():
     model = parse_color_glb(ROOT / 'assets/pombo.glb')
-    lod_model = parse_color_glb(ROOT / 'assets/pombo-lod.glb')
+    parceiro = parse_color_glb(ROOT / 'assets/parceiro.glb')
     W, H = 1400, 1050
     img = Image.new('RGB', (W, H), SKY)
     draw = ImageDraw.Draw(img)
@@ -198,15 +198,14 @@ def main():
         f_small = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 18)
     except Exception:
         f_title = f_small = ImageFont.load_default()
-    draw.text((24, 16), 'Pombo procedural estilizado (build 81) — '
-              'cores por vértice, sem textura/UV', fill=INK, font=f_title)
+    draw.text((24, 16), 'Pombo + parceiro (build 84) — cores da referência', fill=INK, font=f_title)
     cells = []
     for r in range(2):
         for c in range(3):
             x0, y0 = 20 + c * 460, 64 + r * 480
             cells.append((x0, y0, x0 + 440, y0 + 450))
-    labels = ['pousado (asa fechada)', 'frente', 'voando (batida)',
-              'planeio', 'ciscando', 'dormindo']
+    labels = ['pombo pousado', 'pombo frente', 'pombo voando (batida)',
+              'parceiro pousado', 'parceiro frente', 'parceiro planeio']
     for cell, label in zip(cells, labels):
         draw.text((cell[0] + 14, cell[1] + 6), label, fill=INK, font=f_small)
     fold = pose('fold')
@@ -218,12 +217,11 @@ def main():
            body_pitch=39, lift=0.55, scale=205)
     glide = pose('flight', head_pitch=-0.16, leg_deg=120,
                  flap_deg=10, flex_deg=4)
-    render(img, draw, cells[3], model, glide, yaw=-90, pitch=10,
+    render(img, draw, cells[3], parceiro, fold, yaw=34, lift=0.55, scale=180)
+    render(img, draw, cells[4], parceiro, fold, yaw=0, pitch=6,
+           lift=0.55, scale=180)
+    render(img, draw, cells[5], parceiro, glide, yaw=-90, pitch=10,
            body_pitch=39, lift=0.55, scale=205)
-    peck = pose('fold', head_pitch=0.54)
-    render(img, draw, cells[4], model, peck, lift=0.55, scale=180)
-    sleep = pose('fold', head_pitch=0.32)
-    render(img, draw, cells[5], model, sleep, lift=0.55, scale=180)
     out = Path('/tmp/preview-pombo-procedural.png')
     img.save(out)
     import base64

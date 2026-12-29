@@ -6,7 +6,7 @@
 // transição alguma, jogador e bots inclusos.
 import type { Species } from './species';
 import type { BirdPose } from './animation';
-import { createPigeon, createPigeonNovo } from './pigeonModel';
+import { createPigeon, createPigeonNovo, createPartnerPigeon } from './pigeonModel';
 import { createGeneratedBird, GENERATED_CONFIGS } from './generatedModel';
 import { createCreatureBird } from './creatureModel';
 
@@ -22,6 +22,8 @@ export interface BirdModelOptions {
   // Build 72: pombo construído por peças, só no debug pra
   // aprovação — o jogo nunca passa isto (segue o Hunyuan).
   pomboNovo?: boolean;
+  // Build 84: parceiro caramelo da História (asset próprio).
+  parceiro?: boolean;
 }
 
 // Rota espécie -> modelo, testável sem navegador.
@@ -38,6 +40,7 @@ export function createBird(sp: Species, opts: BirdModelOptions = {}): BirdModel 
   if (sp.kind === 'criatura') return createCreatureBird(sp, opts);
   const cfg = GENERATED_CONFIGS[sp.id];
   if (cfg) return createGeneratedBird(sp, cfg, opts);
+  if (opts.parceiro) return createPartnerPigeon(sp, opts);
   if (opts.pomboNovo) return createPigeonNovo(sp, opts);
   return createPigeon(sp, opts);
 }

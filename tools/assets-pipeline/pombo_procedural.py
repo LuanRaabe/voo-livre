@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""Pombo urbano procedural estilizado (build 81).
+"""Pombo urbano procedural estilizado (build 81, Freebuff; build 84
+ajusta proporções/cores pra referência do Luan e gera o parceiro).
+
+Base declarada: gerador do Freebuff (PR freebuff/pombo-procedural).
+Build 84: paleta azul-acinzentada clara da referência, faixa
+iridescente rosa/teal no peito/pescoço (frente e lados, dorso
+limpo), barras de asa mais escuras, corpo mais rechonchudo,
+cauda curta em leque, olho maior — e a variante PARCEIRO
+marrom/caramelo do mesmo gerador (assets/parceiro.glb), pro
+parceiro da História não ser só o pombo cinza.
 
 Modelo 3D gerado por código para o Voo Livre:
 - corpo robusto e peito cheio em loft de anéis elípticos;
 - cabeça pequena com bochechas, olhos escuros e bico rosado com cere;
-- pescoço com faixa iridescente (verde, teal e roxo) em faixas
-  geométricas de cor por vértice;
+- pescoço/peito com faixa iridescente (rosa, teal e verde) na
+  frente e nos lados, dorso limpo, em cor por vértice;
 - asas em V no repouso (referencial do rig atual) com painel curvado,
   duas barras escuras, primárias, secundárias e coberteiras individuais;
 - cauda em leque de penas individuais com faixa escura na ponta;
@@ -59,18 +68,35 @@ LATERAL = np.array([1.0, 0, 0])
 
 # Paleta sRGB (direção de arte) -> convertida pra linear no COLOR_0.
 PALETTE_HEX = {
-    'body': 0x8fa2b8, 'back': 0x7d90a8, 'side': 0x9aacbf,
-    'belly': 0xd6dfe8, 'head': 0x8da2ba, 'cheek': 0xb8c6d4,
-    'neckGreen': 0x21a87a, 'neckTeal': 0x179b95, 'neckPurple': 0x6a4bb8,
-    'wing': 0x90a3b9, 'wingUnder': 0xc6d2dd,
-    'bar': 0x2f3f5c, 'primary': 0x526178, 'primaryTip': 0x303b4d,
-    'primaryUnder': 0x748398, 'covert': 0x7c90a9,
-    'tail': 0x8295ad, 'tailBand': 0x2f3b50,
-    'beak': 0xc9838f, 'beakLow': 0xb26f7c, 'cere': 0xf2ede4,
+    # Referência do Luan (build 84): azul-acinzentado claro e fofo,
+    # peito rosa/teal iridescente, barras de asa azul-marinho.
+    'body': 0xb8cbdd, 'back': 0xa5bad0, 'side': 0xc6d6e4,
+    'belly': 0xe6edf3, 'head': 0xb4c7da, 'cheek': 0xd8e4ee,
+    'neckGreen': 0x3d9db8, 'neckTeal': 0x4aa8b8, 'neckPurple': 0xe563a8,
+    'wing': 0xa4b8cc, 'wingUnder': 0xd3dee8,
+    'bar': 0x24344d, 'primary': 0x5d718c, 'primaryTip': 0x2c3a50,
+    'primaryUnder': 0x8496ad, 'covert': 0x8fa6bd,
+    'tail': 0x9db2c8, 'tailBand': 0x2c3a50,
+    'beak': 0xd79aa4, 'beakLow': 0xc4838f, 'cere': 0xf6eef0,
     'eye': 0x14161c, 'glint': 0xe8f4ff,
     'leg': 0xc93a3f, 'claw': 0x7c4a50,
 }
 
+# Parceiro da História (build 84): mesmo gerador, paleta
+# marrom/caramelo da referência — pescoço marrom escuro, barriga
+# creme, barras de asa marrom-escuras.
+PALETTE_PARCEIRO_HEX = {
+    'body': 0xc08a5e, 'back': 0xa87448, 'side': 0xcb9a6d,
+    'belly': 0xecd9bd, 'head': 0xbd875a, 'cheek': 0xdcb287,
+    'neckGreen': 0x7c4c2c, 'neckTeal': 0x9a6a3e, 'neckPurple': 0xb98356,
+    'wing': 0xb98356, 'wingUnder': 0xe3c9a4,
+    'bar': 0x6e4526, 'primary': 0x8a5f38, 'primaryTip': 0x5d3c22,
+    'primaryUnder': 0xc49a6e, 'covert': 0xa97648,
+    'tail': 0xb07a4c, 'tailBand': 0x654023,
+    'beak': 0xc98d84, 'beakLow': 0xb2766c, 'cere': 0xf2e4d4,
+    'eye': 0x1c1410, 'glint': 0xfff2e0,
+    'leg': 0xb84a42, 'claw': 0x6e4038,
+}
 
 def _srgb_to_linear_channel(c):
     c = c / 255.0
@@ -427,9 +453,9 @@ def build_body(p, lod=False):
         ((-0.46, -0.34), 0.10, 0.12),
         ((-0.44, -0.26), 0.26, 0.28),
         ((-0.38, -0.12), 0.38, 0.40),
-        ((-0.28, 0.04), 0.44, 0.47),
-        ((-0.14, 0.20), 0.44, 0.47),
-        ((0.02, 0.34), 0.41, 0.43),
+        ((-0.28, 0.04), 0.47, 0.50),
+        ((-0.14, 0.20), 0.47, 0.50),
+        ((0.02, 0.34), 0.44, 0.46),
         ((0.14, 0.42), 0.34, 0.36),
         ((0.24, 0.47), 0.27, 0.29),
         ((0.32, 0.50), 0.20, 0.22),
@@ -450,6 +476,9 @@ def build_body(p, lod=False):
 def build_neck_band(p, lod=False):
     seg = 10 if lod else 20
     profile = [
+        # Mancha desce pelo peito (build 84, referência): anel
+        # baixo abraçando o peito cheio, não só o pescoço.
+        ((0.00, 0.335), 0.445, 0.465, {'body': 1.0}),
         ((0.09, 0.385), 0.375, 0.395, {'body': 1.0}),
         ((0.155, 0.43), 0.335, 0.355, {'body': 0.75, 'head': 0.25}),
         ((0.215, 0.465), 0.30, 0.32, {'body': 0.45, 'head': 0.55}),
@@ -457,7 +486,7 @@ def build_neck_band(p, lod=False):
         ((0.335, 0.505), 0.248, 0.268, {'head': 1.0}),
     ]
     if lod:
-        profile = [profile[i] for i in (0, 2, 3, 4)]
+        profile = [profile[i] for i in (0, 2, 4, 5)]
     rings = [_ellipse_ring((0, y, z), LATERAL, rx, DORSAL, rp, w, seg,
                            ao_fn=_body_ao)
              for (y, z), rx, rp, w in profile]
@@ -465,18 +494,24 @@ def build_neck_band(p, lod=False):
 
     def color(seg_i, j):
         t = (j + 0.5) / seg * 2 * math.pi
-        # faixa iridescente: roxo embaixo, teal no meio, verde em cima,
-        # variando com o ângulo pra dar brilho geométrico.
+        # Referência (build 84): iridescência no peito/pescoço da
+        # frente e dos lados (rosa embaixo, teal/verde em cima),
+        # dorso limpo azul-acinzentado — sem anel de cachecol.
+        # sin(t) > 0 é dorso (DORSAL), < 0 é frente do peito.
         k = seg_i / max(1, nseg - 1)
-        if k < 0.34:
-            c = _mix('neckPurple', 'neckTeal', k / 0.34)
+        # Rosa domina o peito (referência), teal/verde só no
+        # alto do pescoço, tudo amaciado com a cor do corpo.
+        if k < 0.85:
+            c = _mix('neckPurple', 'neckTeal', (k / 0.85) ** 4)
         else:
-            c = _mix('neckTeal', 'neckGreen', (k - 0.34) / 0.66)
+            c = _mix('neckTeal', 'neckGreen', (k - 0.85) / 0.15)
+        c = _mix(c, 'side', 0.10)
         sheen = 0.5 + 0.5 * math.sin(t * 2 + seg_i * 1.7)
-        if sheen > 0.55:
-            c = _mix(c, 'neckGreen' if k > 0.5 else 'neckPurple',
-                     (sheen - 0.55) * 1.2)
-        return c
+        if sheen > 0.7:
+            c = _mix(c, 'neckGreen' if k > 0.6 else 'neckPurple',
+                     (sheen - 0.7) * 0.7)
+        front = max(0.0, min(1.0, (0.35 - math.sin(t)) / 0.9))
+        return _mix('back', c, 0.30 + 0.70 * front)
     p.loft(rings, color_fn=color)
 
 
@@ -610,7 +645,7 @@ def build_head(p, lod=False):
         eye_center = np.array([side * 0.235, 0.468, 0.612])
         glint = _n([
             side * 0.62 + side * 0.5, 0.45, 0.95 - side * 0.25])
-        _sphere(p, eye_center, 0.058, 'eye', {'head': 1.0},
+        _sphere(p, eye_center, 0.066, 'eye', {'head': 1.0},
                 seg=6 if lod else 8, rings=3 if lod else 5,
                 glint_dir=glint, ao=1.0)
 
@@ -817,13 +852,13 @@ def build_tail(p, lod=False):
     n_feathers = 5 if lod else 7
     half = n_feathers // 2
     for i in range(-half, half + 1):
-        direction = _rot(DORSAL, i * (13 if n_feathers > 5 else 16))(tail_dir)
+        direction = _rot(DORSAL, i * (15 if n_feathers > 5 else 18))(tail_dir)
         width_axis = _n(np.cross(direction, DORSAL))
-        length = 0.60 - abs(i) * 0.035
+        length = 0.52 - abs(i) * 0.03
         start = (base + LATERAL * (i * 0.060)
                  + DORSAL * (-0.012 * abs(i)))
         _feather(
-            p, start, direction, width_axis, length, 0.12, 0.02,
+            p, start, direction, width_axis, length, 0.135, 0.02,
             ['tail', 'tail', 'tailBand'],
             ['tail', 'tail', 'tailBand'],
             lambda f: {'body': 0.35 * (1 - f),
@@ -874,7 +909,10 @@ def build_leg(p, side, lod=False):
                      tip_color='claw')
 
 
-def build_mesh(lod=False):
+def build_mesh(lod=False, palette=None):
+    global PAL
+    if palette is not None:
+        PAL = {name: _hex_linear(h) for name, h in palette.items()}
     p = ColorPieces()
     build_body(p, lod)
     build_neck_band(p, lod)
@@ -887,13 +925,14 @@ def build_mesh(lod=False):
     return p.finish()
 
 
-def export_glb(name, lod, out_path, refs_path):
-    positions, normals, colors, index, joints, weights = build_mesh(lod)
+def export_glb(name, lod, out_path, refs_path, palette=None):
+    positions, normals, colors, index, joints, weights = build_mesh(
+        lod, palette or PALETTE_HEX)
     writer = ColorGlbWriter(
-        generator='voo-livre pombo procedural (build 81)',
+        generator='voo-livre pombo procedural (build 84)',
         material_name='pombo-procedural')
     extras = {
-        'build': 82 if lod else 81,
+        'build': 84,
         'budget': 1200 if lod else 3500,
         'origem': 'procedural estilizado (loft de anéis, penas '
                   'individuais, cauda em leque) com cores por vértice, '
@@ -926,6 +965,13 @@ def main():
     metrics['pombo-lod'] = export_glb(
         'pombo-lod', True, ASSETS / 'pombo-lod.glb',
         REFS / 'pombo-lod.glb.gz.b64')
+    # Parceiro caramelo (build 84): mesmo gerador, outra paleta.
+    metrics['parceiro'] = export_glb(
+        'parceiro', False, ASSETS / 'parceiro.glb',
+        REFS / 'parceiro.glb.gz.b64', PALETTE_PARCEIRO_HEX)
+    metrics['parceiro-lod'] = export_glb(
+        'parceiro-lod', True, ASSETS / 'parceiro-lod.glb',
+        REFS / 'parceiro-lod.glb.gz.b64', PALETTE_PARCEIRO_HEX)
     print(json.dumps(metrics, indent=2))
     from historia import update_metrics
     update_metrics(metrics)

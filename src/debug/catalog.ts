@@ -142,6 +142,39 @@ const pigeonNewModel: DebugModel = {
   variants: [{ id: 'pombo', name: 'Construído (novo)', color: 0xaebfd4 }],
 };
 
+// Build 84: parceiro da História — mesmo gerador procedural do
+// Freebuff que fez o pombo, paleta marrom/caramelo da referência
+// do Luan (asset próprio, não é tint por cima do cinza).
+const partnerModel: DebugModel = {
+  id: 'ave-parceiro',
+  name: 'Parceiro (caramelo)',
+  group: 'Personagens',
+  origin: 'Mesmo gerador procedural do pombo (Freebuff, build ' +
+    '81), paleta marrom/caramelo da referência (build 84), ' +
+    'cores por vértice, rig de 9 ossos nos mesmos pivôs',
+  kind: 'bird',
+  sourceId: 'pombo',
+  assetId: 'parceiro',
+  note: 'O parceiro que te guia na História: corpo caramelo ' +
+    'rechonchudo, pescoço marrom escuro, barriga creme, barras ' +
+    'de asa marrom-escuras. Mesmas animações do pombo. ' +
+    metricsNote('parceiro'),
+  animations: BIRD_ANIMATION_DEFS
+    .filter(a => !a.gullOnly)
+    .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description })),
+  variants: [{ id: 'parceiro', name: 'Caramelo', color: 0xc08a5e }],
+};
+const partnerLodModel: DebugModel = {
+  ...partnerModel,
+  id: 'ave-parceiro-lod',
+  name: 'Parceiro (LOD)',
+  group: 'LODs',
+  assetId: 'parceiro-lod',
+  lod: true,
+  note: 'Versão leve do parceiro caramelo, mesma skin e ' +
+    'animações. ' + metricsNote('parceiro-lod'),
+};
+
 // Galinha e dragãozinho — jogáveis desde a build 56 (escolha
 // de personagens), refeitos do começo na build 58 (SDF liso
 // fiel ao base, rig próprio, asa normal), com as animações
@@ -608,7 +641,7 @@ export const DEBUG_GROUPS = [
 ] as const;
 const DEBUG_ORDER: string[] = [
   // Personagens
-  'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+  'ave-pombo', 'ave-parceiro', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
   'galinha', 'dragao',
   'pedestre', 'olhos',
   // História
@@ -625,7 +658,7 @@ const DEBUG_ORDER: string[] = [
   // Cena e efeitos
   'nuvem', 'coco',
   // LODs
-  'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
+  'ave-pombo-lod', 'ave-parceiro-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
   'galinha-lod', 'dragao-lod',
   'predio-lod', 'casa-lod', 'sobrado-lod', 'loja-lod',
   'mercado-lod', 'galpao-lod', 'fabrica-lod',
@@ -633,7 +666,7 @@ const DEBUG_ORDER: string[] = [
   'poste-lod', 'arvore-lod', 'palmeira-lod',
 ];
 const allModels: DebugModel[] = [
-  ...birdModels, pigeonNewModel, ...creatureModels, ...glbModels,
+  ...birdModels, pigeonNewModel, partnerModel, partnerLodModel, ...creatureModels, ...glbModels,
   ...lodModels,
   ...extraGlbModels, farolModel, ...storyPeopleModels,
   ...foodModels, ...effectModels,

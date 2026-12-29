@@ -12,6 +12,21 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.39.0] - 2026-12-29
+
+**Build 84 — pombo e parceiro nas cores da referência (minor).**
+Base declarada: o gerador procedural do Freebuff (build 81).
+Ajustes pra imagem de referência do Luan: pombo
+azul-acinzentado claro e mais rechonchudo, mancha iridescente
+rosa/teal descendo pelo peito (dorso limpo, sem anel de
+cachecol verde/roxo), barras de asa azul-marinho, cauda curta
+em leque e olho maior. O **parceiro** da História ganha asset
+próprio do mesmo gerador, marrom/caramelo com pescoço marrom
+escuro e barriga creme (`parceiro.glb` + LOD, no jogo e no
+debug como 'Parceiro (caramelo)') — não é mais o pombo cinza
+nem tint por cima. Mesmos rig/pivôs/animações, cores por
+vértice, sem textura/UV. Testes em `tests/build84.test.ts`.
+
 ## [1.38.0] - 2026-12-29
 
 **Build 81 — pombo procedural estilizado (minor).** O pombo do jogo
@@ -736,6 +751,7 @@ build 50 é a `v1.17.0`.
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
 | 81 | minor | v1.38.0 | Pombo procedural estilizado com cores por vértice, sem textura/UV, mesmo rig de 9 ossos |
+| 84 | minor | v1.39.0 | Pombo nas cores da referência + parceiro caramelo do mesmo gerador |
 
 ## [0.1.0] - 2026-12-27
 
@@ -812,7 +828,7 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD
 [1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4

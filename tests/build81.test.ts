@@ -87,19 +87,20 @@ describe('pombo procedural estilizado (build 81)', () => {
       unique.add(`${colors[i]},${colors[i + 1]},${colors[i + 2]}`);
     expect(unique.size).toBeGreaterThan(40);
     // vermelho das pernas (R dominante), claro do cere e escuro do olho.
-    let red = 0, white = 0, darkEye = 0, neckGreen = 0;
+    let red = 0, white = 0, darkEye = 0, neckPink = 0;
     for (let i = 0, v = 0; i < colors.length; i += 3, v++) {
       const [r, g, b] = [colors[i] / 255, colors[i + 1] / 255, colors[i + 2] / 255];
       if (r > 0.35 && r > g * 2 && r > b * 1.8) red++;
       if (r > 0.8 && g > 0.75 && b > 0.65) white++;
       if (r < 0.03 && g < 0.03 && b < 0.04 &&
           pos[v * 3 + 1] > 0.35 && pos[v * 3 + 2] > 0.45) darkEye++;
-      if (g > 0.25 && g > r * 2 && g > b * 1.1) neckGreen++;
+      // Build 84: mancha rosa/teal da referência (não mais verde/roxo).
+      if (r > 0.2 && r > g * 1.35 && b > g * 1.05) neckPink++;
     }
     expect(red).toBeGreaterThan(20);
     expect(white).toBeGreaterThan(10);
     expect(darkEye).toBeGreaterThan(4);
-    expect(neckGreen).toBeGreaterThan(20);
+    expect(neckPink).toBeGreaterThan(20);
   });
 
   test('rig de 9 ossos nos mesmos pivôs e simetria das asas', () => {
@@ -140,7 +141,7 @@ describe('pombo procedural estilizado (build 81)', () => {
     // main e parceiro usam a fábrica por espécie -> asset 'pombo'.
     expect(src('src/main.ts')).not.toContain('pombo-procedural');
     expect(src('src/gameplay/partner.ts'))
-      .toContain("createBirdModel(speciesById('pombo'), { shadow: true })");
+      .toContain("createBirdModel(speciesById('pombo'), { shadow: true, parceiro: true })");
   });
 
   test('pipeline procedural: gerador por código, sem atlas/UV, e cópia versionada', () => {
@@ -163,13 +164,13 @@ describe('pombo procedural estilizado (build 81)', () => {
   });
 
   test('versão build 81 / v1.38.0', () => {
-    expect(BUILD_NUMBER).toBe(81);
-    expect(VERSION).toBe('1.38.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
+    expect(BUILD_NUMBER).toBe(84);
+    expect(VERSION).toBe('1.39.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.39.0');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.38.0] - 2026-12-29');
-    expect(changelog).toContain('| 81 | minor | v1.38.0 |');
+    expect(changelog).toContain('## [1.39.0] - 2026-12-29');
+    expect(changelog).toContain('| 84 | minor | v1.39.0 |');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.38.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.39.0...HEAD');
   });
 });

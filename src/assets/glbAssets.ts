@@ -27,6 +27,9 @@ export const ASSET_NAMES = [
   // Build 72: pombo construído por peças, SÓ no debug pra
   // comparar com o atual (jogo segue com 'pombo' até aprovação).
   'pombo-novo',
+  // Build 84: parceiro caramelo da História (mesmo gerador
+  // procedural do pombo, paleta marrom da referência).
+  'parceiro', 'parceiro-lod',
   // Build 75: construções dos distritos da ilha, construídas por
   // peças como o correio (tools/assets-pipeline/construcoes.py):
   // casas/sobrados do residencial, lojas/mercado do comercial,

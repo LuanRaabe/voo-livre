@@ -64,7 +64,7 @@ describe('GLBs das builds 30-31', () => {
       expect(gltf.materials.length, name).toBe(1);
       // Build 81: pombo procedural usa só cores por vértice (sem atlas,
       // textura, imagem, sampler ou UV).
-      const vertexColorOnly = name === 'pombo' || name === 'pombo-lod';
+      const vertexColorOnly = ['pombo', 'pombo-lod', 'parceiro', 'parceiro-lod'].includes(name);
       if (vertexColorOnly) {
         expect(gltf.images, name).toBeUndefined();
         expect(gltf.textures, name).toBeUndefined();
@@ -121,7 +121,7 @@ describe('GLBs das builds 30-31', () => {
     for (const name of ASSET_NAMES) {
       const { gltf } = parseGlb(name);
       // Build 81: pombo procedural não tem textura nem sampler.
-      if (name === 'pombo' || name === 'pombo-lod') {
+      if (['pombo', 'pombo-lod', 'parceiro', 'parceiro-lod'].includes(name)) {
         expect(gltf.samplers, name).toBeUndefined();
         continue;
       }

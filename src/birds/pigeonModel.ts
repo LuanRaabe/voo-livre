@@ -47,6 +47,18 @@ export function createPigeon(sp: Species, opts: BirdModelOptions = {}): BirdMode
   return createGeneratedBird(sp, PIGEON_CONFIG, opts);
 }
 
+// Parceiro da História (build 84): mesmo gerador procedural do
+// Freebuff, paleta marrom/caramelo da referência do Luan —
+// asset próprio (parceiro.glb), mesmo rig/pivôs/animações.
+export const PARTNER_CONFIG: GeneratedBirdConfig = {
+  ...PIGEON_CONFIG,
+  kind: 'parceiro-procedural', asset: 'parceiro',
+};
+
+export function createPartnerPigeon(sp: Species, opts: BirdModelOptions = {}): BirdModel {
+  return createGeneratedBird(sp, PARTNER_CONFIG, opts);
+}
+
 // Pombo construído por peças (build 72, tools/assets-pipeline/
 // pombo.py) — SÓ no debug, pra comparar com o atual lado a lado
 // antes de qualquer troca no jogo. Mesmo referencial de malha,

@@ -39,11 +39,13 @@ describe('catálogo do debug por assunto (build 69)', () => {
       'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
       'galinha', 'dragao', 'pedestre', 'olhos',
     ]);
+    // farol e construções dos distritos entram na build 75.
     expect(idsIn('História')).toEqual([
-      'correio', 'carta', 'dona-cida', 'neto',
+      'correio', 'carta', 'farol', 'dona-cida', 'neto',
     ]);
     expect(idsIn('Cidade e props')).toEqual([
-      'predio', 'barraca', 'guarda-sol', 'banco', 'poste',
+      'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
+      'fabrica', 'barraca', 'guarda-sol', 'banco', 'poste',
       'lixeira', 'pier', 'guarda-corpo', 'carro',
     ]);
     expect(idsIn('Natureza')).toEqual(['arvore', 'palmeira', 'arbusto']);
@@ -54,12 +56,14 @@ describe('catálogo do debug por assunto (build 69)', () => {
     expect(idsIn('Cena e efeitos')).toEqual(['nuvem', 'coco']);
     expect(idsIn('LODs')).toEqual([
       'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
-      'galinha-lod', 'dragao-lod', 'predio-lod', 'barraca-lod',
+      'galinha-lod', 'dragao-lod', 'predio-lod', 'casa-lod',
+      'sobrado-lod', 'loja-lod', 'mercado-lod', 'galpao-lod',
+      'fabrica-lod', 'barraca-lod',
       'guarda-sol-lod', 'banco-lod', 'poste-lod', 'arvore-lod',
       'palmeira-lod',
     ]);
     // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(44);
+    expect(DEBUG_MODELS.length).toBe(57);
   });
 
   test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
@@ -112,9 +116,9 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.32.0'");
-    expect(version).toContain('BUILD_NUMBER = 74');
-    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
+    expect(version).toContain("VERSION = '1.33.1'");
+    expect(version).toContain('BUILD_NUMBER = 76');
+    expect(JSON.parse(src('package.json')).version).toBe('1.33.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.30.4] - 2026-12-28');
     expect(changelog).toContain('Build 69');

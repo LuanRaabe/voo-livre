@@ -1,6 +1,7 @@
 // Assets da história no mundo (build 68): o correio dos pombos
 // (build 71: construído por peças retas como os prédios,
-// pousável no terraço), a
+// pousável no terraço), o farol da Ilha do Farol (build 75:
+// torre listrada com galeria pousável e casinha do faroleiro), a
 // carta/envelope (GLB da referência: na mão da Dona Cida, na pata
 // do jogador e na mão do neto depois da entrega) e os personagens
 // nomeados da primeira carta. Dona Cida e neto usam o modelo do
@@ -38,6 +39,42 @@ export function correioBoxes(): Box[] {
   ];
 }
 
+// Farol na Ilha do Farol (build 75), no cruzamento dos caminhos
+// do centro da ilha (célula 1620,2090): porta virada pro sul
+// (mar), casinha do faroleiro a leste. Medidas do GLB
+// (construcoes.py): torre r≈2,75→1,9 até a galeria a 18,8 m,
+// sala da lâmpada e cúpula até 24,9 m, casinha em x +3,5..+9,8.
+export const FAROL = {
+  x: 1874, z: 3754, heading: 0, // cellToWorld(1620/2090)
+  galleryY: 18.8, lampY: 21.9, height: 24.9,
+};
+
+export function farolBoxes(): Box[] {
+  const { x, z, galleryY, lampY, height } = FAROL;
+  const box = (cx: number, cz: number, hw: number, hd: number,
+    baseY: number, surfaceY: number, kind: string): Box => ({
+    minX: x + cx - hw, maxX: x + cx + hw,
+    minZ: z + cz - hd, maxZ: z + cz + hd,
+    baseY, h: surfaceY, surfaceY, kind,
+  });
+  return [
+    box(0, 0, 4.3, 4.3, 0, 1.2, 'farol-base'),
+    // Torre em degraus (afunila): bate voando, pousa na galeria.
+    box(0, 0, 2.75, 2.75, 0, 8, 'farol'),
+    box(0, 0, 2.35, 2.35, 8, 14, 'farol'),
+    box(0, 0, 2.05, 2.05, 14, galleryY, 'farol'),
+    // Galeria: disco pousável em volta da sala da lâmpada.
+    box(0, 0, 3.05, 3.05, galleryY - 0.6, galleryY, 'farol-galeria'),
+    // Sala da lâmpada + cúpula: sólida, pouso no topo.
+    box(0, 0, 1.95, 1.95, galleryY, lampY, 'farol-lampada'),
+    box(0, 0, 1.35, 1.35, lampY, height, 'farol-cupula'),
+    // Casinha do faroleiro: corpo + cumeeira do telhado.
+    box(6.4, 0.6, 3.4, 3.1, 0, 3.65, 'farol-casinha'),
+    box(6.4, 0.6, 3.4, 1.55, 3.65, 4.65, 'farol-casinha-telhado'),
+    box(6.4, 0.6, 3.4, 0.55, 4.65, 5.65, 'farol-casinha-telhado'),
+  ];
+}
+
 interface StoryPerson {
   model: PedestrianModel;
   x: number; z: number; name: string;
@@ -71,6 +108,17 @@ export class StoryAssets {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
     });
     this.group.add(correio);
+
+    // Farol autoral na Ilha do Farol (build 75): sempre na cena
+    // (1 malha, a névoa esconde de longe), galeria pousável.
+    const farol = cloneAsset('farol');
+    farol.name = 'farol';
+    farol.position.set(FAROL.x, surfaceY(FAROL.x, FAROL.z), FAROL.z);
+    farol.rotation.y = FAROL.heading;
+    farol.traverse((o: any) => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+    this.group.add(farol);
 
     // Dona Cida na calçada do sobrado azul, de frente pra rua
     // (sul, +z), carta na mão até o jogador pegar. Roupa 4

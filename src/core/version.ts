@@ -3,7 +3,7 @@
 // O hash vem do build (tools/build.ts injeta via define, calculado do
 // conteúdo-fonte); fora do build (testes/dev) cai pra 'dev'.
 // BUILD_NUMBER sobe a cada publicação que muda comportamento.
-// VERSION é o SemVer derivado da contabilidade das builds 1–74
+// VERSION é o SemVer derivado da contabilidade das builds 1–76
 // (tabela no CHANGELOG.md); manter igual ao package.json. As builds
 // 52–58 da galinha/dragão correram em branch paralela às builds
 // 52–56 da main (v1.19.0–v1.22.0) e entram como o minor seguinte.
@@ -63,7 +63,20 @@
 // gato, orla/píer) e três ilhas adjacentes maiores — Descanso,
 // Ninho final e Farol. Lugares reservados e a fatia jogável
 // reposicionados; Modo Livre intacto.
-export const VERSION = '1.32.0';
-export const BUILD_NUMBER = 74;
+// A build 75 (v1.33.0, minor) foca nas construções dos
+// distritos da ilha, construídas por peças como o correio:
+// casas/sobrados do residencial (variantes de cor/telhado),
+// lojas/mercado do comercial/feira, galpões/fábricas do
+// industrial e o farol da Ilha do Farol (galeria pousável).
+// Substituem o prédio genérico onde faz sentido (orla e torres
+// do comercial seguem o kit), frente pra calçada, telhado
+// pousável em degraus; dragão segue placeholder como está.
+// A build 76 (v1.33.1, patch) corrige o pombo: sai a pena
+// solta ao lado da cabeça, a borda da frente da asa fica lisa
+// e arredondada e a de trás ganha primárias em leque; soma a
+// simetria de geometria/skin da PR #36 (Copilot), renumerada
+// pra não colidir com a pilha da História.
+export const VERSION = '1.33.1';
+export const BUILD_NUMBER = 76;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

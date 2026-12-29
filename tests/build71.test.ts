@@ -80,9 +80,9 @@ describe('correio construído por peças (build 71)', () => {
 
   test('versão build 71 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.32.0'");
-    expect(version).toContain('BUILD_NUMBER = 74');
-    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
+    expect(version).toContain("VERSION = '1.33.1'");
+    expect(version).toContain('BUILD_NUMBER = 76');
+    expect(JSON.parse(src('package.json')).version).toBe('1.33.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.30.4] - 2026-12-28');
     expect(changelog).toContain('Build 71');

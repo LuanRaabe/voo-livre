@@ -17,7 +17,7 @@ import {
   type StoryStage,
 } from './gameplay/story';
 import { Partner } from './gameplay/partner';
-import { StoryAssets, correioBoxes } from './gameplay/storyAssets';
+import { StoryAssets, correioBoxes, farolBoxes } from './gameplay/storyAssets';
 import { StoryCard } from './ui/storyCard';
 import { SpeechBubble } from './ui/speechBubble';
 import { createFoodModel } from './gameplay/food';
@@ -700,7 +700,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   clearStoryMilho();
   // Build 68: correio pousável + Dona Cida/neto + cartas no mundo.
   if (sel.mode === 'historia') {
-    collision.setExtraBoxes(correioBoxes());
+    collision.setExtraBoxes([...correioBoxes(), ...farolBoxes()]);
     storyAssets.spawn((x, z) => collision!.surfaceAt(x, z),
       storyProgress.delivered.length > 0);
     storyAssets.setLetterState(storyProgress.stage);

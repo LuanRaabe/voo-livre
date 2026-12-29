@@ -27,6 +27,14 @@ export const ASSET_NAMES = [
   // Build 72: pombo construído por peças, SÓ no debug pra
   // comparar com o atual (jogo segue com 'pombo' até aprovação).
   'pombo-novo',
+  // Build 75: construções dos distritos da ilha, construídas por
+  // peças como o correio (tools/assets-pipeline/construcoes.py):
+  // casas/sobrados do residencial, lojas/mercado do comercial,
+  // galpões/fábricas do industrial e o farol da Ilha do Farol.
+  // LOD do mesmo builder pros anéis externos; farol é único.
+  'casa', 'sobrado', 'loja', 'mercado', 'galpao', 'fabrica',
+  'casa-lod', 'sobrado-lod', 'loja-lod', 'mercado-lod',
+  'galpao-lod', 'fabrica-lod', 'farol',
 ] as const;
 export type AssetName = typeof ASSET_NAMES[number];
 
@@ -64,6 +72,9 @@ export const LAMBERT_ASSETS = new Set([
   'palmeira-lod', 'guarda-sol', 'guarda-sol-lod', 'barraca',
   'barraca-lod', 'banco', 'banco-lod', 'poste', 'poste-lod',
   'lixeira', 'arbusto', 'pier', 'nuvem',
+  'casa', 'sobrado', 'loja', 'mercado', 'galpao', 'fabrica',
+  'casa-lod', 'sobrado-lod', 'loja-lod', 'mercado-lod',
+  'galpao-lod', 'fabrica-lod',
 ]);
 
 function loadOne(name: string): Promise<void> {

@@ -225,6 +225,180 @@ export function roofAccessBoxes(
   return out;
 }
 
+// ---------- construções dos distritos (build 75) ----------
+// Casas/sobrados, lojas/mercado, galpões/fábricas construídos
+// por peças (tools/assets-pipeline/construcoes.py), instanciados
+// por chunk como o kit de prédio. Medidas nominais do GLB
+// (largura × profundidade × altura total, frente +z): a instância
+// escala pra footprint do lote (recuo de 1,2 m, mesma conta da
+// colisão) e pra altura h do JSON. `eave`/`ridge` são o beiral e
+// a cumeeira nominais: o corpo é sólido até o beiral e o telhado
+// sobe em degraus de AABB até a cumeeira (pouso coerente com a
+// inclinação, degrau ≤ STEP_UP pra andar telhado acima).
+// `perch` é a faixa pousável da frente (varanda/toldo) em
+// coordenadas nominais locais; `chimney` idem (fábrica).
+export interface ConstructionDims {
+  w: number; d: number; h: number; eave: number; ridge: number;
+  perch?: { y: number; x0: number; x1: number; z0: number; z1: number };
+  chimney?: { x: number; z: number; half: number };
+}
+export const CONSTRUCTION_DIMS: Record<string, ConstructionDims> = {
+  casa: {
+    w: 11.5, d: 10.5, h: 6.0, eave: 3.95, ridge: 6.0,
+    perch: { y: 3.78, x0: -5.05, x1: 5.05, z0: 4.15, z1: 5.5 },
+  },
+  sobrado: {
+    w: 11.5, d: 10.5, h: 9.4, eave: 7.15, ridge: 9.4,
+    perch: { y: 4.02, x0: -4.2, x1: 0.4, z0: 4.38, z1: 5.38 },
+  },
+  loja: {
+    w: 12.5, d: 10.5, h: 8.2, eave: 7.0, ridge: 8.2,
+    perch: { y: 3.62, x0: -4.9, x1: 5.7, z0: 4.6, z1: 5.5 },
+  },
+  mercado: {
+    w: 17.0, d: 13.0, h: 9.6, eave: 6.6, ridge: 9.6,
+    perch: { y: 4.55, x0: -7.8, x1: 7.8, z0: 5.9, z1: 6.95 },
+  },
+  galpao: { w: 17.0, d: 13.5, h: 9.8, eave: 6.7, ridge: 9.8 },
+  fabrica: {
+    w: 17.0, d: 13.5, h: 16.8, eave: 7.4, ridge: 10.0,
+    chimney: { x: 6.7, z: -4.4, half: 0.9 },
+  },
+};
+export const isConstruction = (type: string): boolean =>
+  type in CONSTRUCTION_DIMS;
+
+export interface ConstructionLayout {
+  face: number;          // 0:+z 1:+x 2:-z 3:-x (frente da construção)
+  ry: number;
+  fx: number; fz: number;
+  width: number; depth: number;   // footprint no mundo (m)
+  sx: number; sy: number; sz: number;
+  variant: number;                // coluna do atlas (0-5)
+  eaveY: number; ridgeY: number;  // beiral/cumeeira no mundo (m)
+  dims: ConstructionDims;
+}
+// Frente virada pra calçada: a face cuja fileira vizinha tem
+// mais calçada (S) — casa de costas pra rua lê errado. Sem
+// calçada em volta (miolo de quarteirão), o hash decide, como
+// no kit de prédio. gx/gz = origem global do prédio em células;
+// cellAt lê o grid global do manifest.
+export function constructionFace(
+  b: { x: number; z: number; w: number; d: number },
+  gx: number, gz: number,
+  cellAt?: (x: number, z: number) => string,
+): number {
+  if (!cellAt) return Math.floor(hash2(gx, gz, 31) * 4);
+  const score = (cells: string[]) =>
+    cells.reduce((a, c) => a + (c === 'S' ? 2 : 'VXE'.includes(c) ? 1 : 0), 0);
+  const row = (z: number) =>
+    Array.from({ length: b.w }, (_, i) => cellAt(gx + i, z));
+  const col = (x: number) =>
+    Array.from({ length: b.d }, (_, i) => cellAt(x, gz + i));
+  const scores = [
+    score(row(gz + b.d)),       // frente +z
+    score(col(gx + b.w)),       // +x
+    score(row(gz - 1)),         // -z
+    score(col(gx - 1)),         // -x
+  ];
+  const best = Math.max(...scores);
+  if (best === 0) return Math.floor(hash2(gx, gz, 31) * 4);
+  // Empate: desempata pelo hash pra rua dos dois lados variar.
+  const tied = scores.map((s, i) => s === best ? i : -1)
+    .filter(i => i >= 0);
+  return tied[Math.floor(hash2(gx, gz, 37) * tied.length)];
+}
+export function constructionLayout(
+  b: { x: number; z: number; w: number; d: number; h: number;
+       type: string; palette: number },
+  gx: number, gz: number,
+  cellAt?: (x: number, z: number) => string,
+): ConstructionLayout {
+  const dims = CONSTRUCTION_DIMS[b.type];
+  const face = constructionFace(b, gx, gz, cellAt);
+  const ry = face * Math.PI / 2;
+  const fx = Math.round(Math.sin(ry)), fz = Math.round(Math.cos(ry));
+  const footW = b.w * CS - 2.4, footD = b.d * CS - 2.4;
+  // Eixo local x (largura do modelo) deita no mundo conforme a face.
+  const alongX = face % 2 === 0 ? footW : footD;
+  const alongZ = face % 2 === 0 ? footD : footW;
+  const sy = b.h / dims.h;
+  return {
+    face, ry, fx, fz,
+    width: footW, depth: footD,
+    sx: alongX / dims.w, sy, sz: alongZ / dims.d,
+    variant: ((b.palette % 6) + 6) % 6,
+    eaveY: dims.eave * sy, ridgeY: dims.ridge * sy,
+    dims,
+  };
+}
+// Caixas de colisão de uma construção (centro cx/cz no mundo):
+// corpo até o beiral, degraus aninhados do telhado até a
+// cumeeira, faixa pousável da frente (varanda/toldo), platibanda
+// da loja (kind parapeito: barra andando, pousa vindo do voo) e
+// chaminé da fábrica. Mesma conta do desenho (chunkBuilder).
+export function constructionBoxes(
+  b: { x: number; z: number; w: number; d: number; h: number;
+       type: string; palette: number },
+  cx: number, cz: number, gx: number, gz: number,
+  cellAt?: (x: number, z: number) => string,
+): SolidBox[] {
+  const lay = constructionLayout(b, gx, gz, cellAt);
+  const { dims } = lay;
+  const out: SolidBox[] = [];
+  // Retângulo local (x0..x1, z0..z1 nominais) -> AABB no mundo.
+  const localBox = (
+    x0: number, x1: number, z0: number, z1: number,
+    baseY: number, surfaceY: number, kind: string,
+  ) => {
+    const lx0 = x0 * lay.sx, lx1 = x1 * lay.sx;
+    const lz0 = z0 * lay.sz, lz1 = z1 * lay.sz;
+    const cos = Math.cos(lay.ry), sin = Math.sin(lay.ry);
+    const pts = [[lx0, lz0], [lx0, lz1], [lx1, lz0], [lx1, lz1]]
+      .map(([lx, lz]) => [cx + lx * cos + lz * sin,
+                          cz - lx * sin + lz * cos]);
+    out.push({
+      minX: Math.min(...pts.map(p => p[0])),
+      maxX: Math.max(...pts.map(p => p[0])),
+      minZ: Math.min(...pts.map(p => p[1])),
+      maxZ: Math.max(...pts.map(p => p[1])),
+      baseY, h: surfaceY, surfaceY, kind,
+    });
+  };
+  // Corpo: footprint inteira, pouso no beiral (borda do telhado).
+  out.push({
+    minX: cx - lay.width / 2, maxX: cx + lay.width / 2,
+    minZ: cz - lay.depth / 2, maxZ: cz + lay.depth / 2,
+    baseY: 0, h: lay.eaveY, surfaceY: lay.eaveY, kind: b.type,
+  });
+  // Degraus do telhado: caixas aninhadas estreitando até a
+  // cumeeira (surfaceAt pega a mais alta = escada da inclinação).
+  const rise = lay.ridgeY - lay.eaveY;
+  const steps = Math.max(1, Math.ceil(rise / 0.55));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const halfD = (dims.d / 2) * (1 - t);
+    localBox(-dims.w / 2, dims.w / 2, -halfD, halfD,
+      lay.eaveY, lay.eaveY + rise * t, b.type + '-telhado');
+  }
+  if (dims.perch) {
+    const p = dims.perch;
+    localBox(p.x0, p.x1, p.z0, p.z1,
+      (p.y - 0.65) * lay.sy, p.y * lay.sy, b.type + '-varanda');
+  }
+  if (b.type === 'loja') {
+    // Platibanda da frente: topo em h, laje/telhado atrás dela.
+    localBox(-dims.w / 2, dims.w / 2, dims.d / 2 - 0.55, dims.d / 2,
+      lay.eaveY, b.h, 'parapeito');
+  }
+  if (dims.chimney) {
+    const c = dims.chimney;
+    localBox(c.x - c.half, c.x + c.half, c.z - c.half, c.z + c.half,
+      lay.ridgeY, b.h, 'fabrica-chamine');
+  }
+  return out;
+}
+
 // Caixas sólidas de um chunk, em coordenadas de mundo.
 export function propBoxesForChunk(data: ChunkData): SolidBox[] {
   const ox = (data.chunk[0] * CH - N() / 2) * CS;

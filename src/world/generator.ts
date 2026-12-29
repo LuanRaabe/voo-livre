@@ -432,7 +432,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     pois.push({ kind: 'historia-missao', name: 'Ilha do Descanso (reservado)', x: cellToWorld(2010), z: cellToWorld(990) });
     pois.push({ kind: 'parque', name: 'Ilha do Ninho', x: cellToWorld(2020), z: cellToWorld(1580) });
     pois.push({ kind: 'historia-ninho', name: 'Ninho final (reservado)', x: cellToWorld(2020), z: cellToWorld(1540) });
-    pois.push({ kind: 'historia-missao', name: 'Farol (reservado)', x: cellToWorld(1620), z: cellToWorld(2090) });
+    pois.push({ kind: 'historia-missao', name: 'Farol', x: cellToWorld(1620), z: cellToWorld(2090) });
   } else if (patternId === 'orla') {
     // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
     for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
@@ -594,9 +594,36 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       ? { residencial: 0.82, comercial: 0.92, industrial: 0.95, orla: 0.88, parque: 0, ilha: 0 }[district]
       : pat.buildingChance;
     if (!rng.chance(buildingChance)) continue;
-    // Galpão industrial ocupa o lote quase inteiro.
-    const w = district === 'industrial' ? rng.int(4, 5) : rng.int(3, 5);
-    const d = district === 'industrial' ? rng.int(4, 5) : rng.int(3, 5);
+    // Construções por distrito (build 75): o tipo manda no
+    // modelo GLB, na footprint e na altura — residencial é casa/
+    // sobrado baixo de telha, comercial mistura loja/mercado no
+    // térreo com torre do kit de prédio, industrial é galpão/
+    // fábrica largo. Orla segue o kit de prédio (é o kit dela) e
+    // o Modo Livre não muda. palette vira a variante do atlas
+    // (0-5: parede + telhado + detalhe) nas construções.
+    let kind: { type: string; w: [number, number];
+      d: [number, number]; h: [number, number]; roof: string } | null = null;
+    if (district === 'residencial') {
+      kind = rng.chance(0.55)
+        ? { type: 'casa', w: [3, 4], d: [3, 4], h: [5.2, 6.8], roof: 'telhado' }
+        : { type: 'sobrado', w: [3, 4], d: [3, 4], h: [8.4, 10.4], roof: 'telhado' };
+    } else if (district === 'comercial') {
+      const r = rng.next();
+      if (r < 0.48)
+        kind = { type: 'loja', w: [3, 4], d: [3, 4], h: [6.8, 8.6], roof: 'laje' };
+      else if (r < 0.62)
+        kind = { type: 'mercado', w: [4, 5], d: [4, 5], h: [8.5, 10.5], roof: 'telhado' };
+      // resto: torre do kit de prédio (skyline do comercial)
+    } else if (district === 'industrial') {
+      kind = rng.chance(0.68)
+        ? { type: 'galpao', w: [4, 5], d: [4, 5], h: [8.5, 11], roof: 'telhado' }
+        : { type: 'fabrica', w: [4, 5], d: [4, 5], h: [14, 18], roof: 'telhado' };
+    }
+    // Galpão/fábrica/mercado ocupam o lote quase inteiro.
+    const w = kind ? rng.int(kind.w[0], kind.w[1])
+      : district === 'industrial' ? rng.int(4, 5) : rng.int(3, 5);
+    const d = kind ? rng.int(kind.d[0], kind.d[1])
+      : district === 'industrial' ? rng.int(4, 5) : rng.int(3, 5);
     const bx = lx + rng.int(0, 6 - w), bz = lz + rng.int(0, 6 - d);
     // Prédio inteiro dentro de um chunk (streaming/colisão simples).
     if (Math.floor(bx / CH) !== Math.floor((bx + w - 1) / CH) ||
@@ -606,15 +633,19 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       for (let x = bx; x < bx + w; x++)
         if (cells[idx(x, z)] !== 'C') { allC = false; break; }
     if (!allC) continue;
-    const h = heightAt(bx + w / 2, bz + d / 2);
+    const h = kind
+      ? Math.round(rng.range(kind.h[0], kind.h[1]) * 10) / 10
+      : heightAt(bx + w / 2, bz + d / 2);
     buildings.push({
       x: bx, z: bz, w, d, h,
-      type: h > 45 ? 'torre' : h > 22 ? 'residencial' : 'baixo',
-      // Industrial pinta nos cinzas do fim da paleta da História.
-      palette: district === 'industrial'
-        ? rng.int(pat.palette.length - 3, pat.palette.length - 1)
-        : rng.int(0, pat.palette.length - 1),
-      roof: rng.pick(['caixa-dagua', 'laje', 'laje', 'antena']),
+      type: kind ? kind.type
+        : h > 45 ? 'torre' : h > 22 ? 'residencial' : 'baixo',
+      palette: kind ? rng.int(0, 5)
+        : district === 'industrial'
+          ? rng.int(pat.palette.length - 3, pat.palette.length - 1)
+          : rng.int(0, pat.palette.length - 1),
+      roof: kind ? kind.roof
+        : rng.pick(['caixa-dagua', 'laje', 'laje', 'antena']),
     });
     if (rng.chance(0.3)) perches.push({ x: bx + w / 2, z: bz + d / 2, y: h });
   }
@@ -852,10 +883,11 @@ const HISTORIA_POI_RECTS: [number, number, number, number][] = [
   [0, 1100, 1150, 1100], // Parque do Ninho inteiro
 ];
 
-// Clareiras sem prop nos lugares da fatia jogável (células):
-// correio, ninho, Dona Cida e neto.
+// Clareiras sem prop nos lugares autorais (células):
+// correio, ninho, Dona Cida, neto e farol (build 75).
 const HISTORIA_CLEARINGS: [number, number, number][] = [
   [639, 1292, 5], [560, 1360, 4], [750, 1091, 3], [951, 990, 3],
+  [1620, 2090, 6], // farol da Ilha do Farol (build 75)
 ];
 
 // ---------- forma da ilha (build 74) ----------

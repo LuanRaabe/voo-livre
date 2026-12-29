@@ -269,6 +269,85 @@ const glbModels: DebugModel[] = [
       [0xf6d9c3, 0xcfe3dd, 0xf3e5b8, 0xd8e2f0, 0xf6cdd3, 0xe2d8f0],
       ['Pêssego', 'Verde-água', 'Areia', 'Azul-claro', 'Rosa', 'Lavanda']),
   },
+  // Build 75: construções dos distritos da ilha, por peças como
+  // o correio — variante troca parede + telhado + detalhe.
+  {
+    id: 'casa', name: 'Casa', group: 'Cidade e props',
+    origin: 'Construída por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'casa',
+    note: 'Casa térrea do bairro residencial: varanda com rede, ' +
+      'venezianas, telha de duas águas, caixa-d\'água e antena. ' +
+      'Frente virada pra calçada, telhado pousável em degraus. ' +
+      metricsNote('casa'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0x5b9bd5, 0xf2c14e, 0xf0a6b8, 0x7fc9b4, 0xf6e3c0, 0xb8a6dd],
+      ['Azul', 'Amarela', 'Rosa', 'Verde-água', 'Creme', 'Lavanda']),
+  },
+  {
+    id: 'sobrado', name: 'Sobrado', group: 'Cidade e props',
+    origin: 'Construído por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'sobrado',
+    note: 'Sobrado de dois andares do residencial: garagem, ' +
+      'varanda no andar de cima e telha. O azul é o da Dona Cida. ' +
+      metricsNote('sobrado'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0x5b9bd5, 0xf2c14e, 0xf0a6b8, 0x7fc9b4, 0xf6e3c0, 0xb8a6dd],
+      ['Azul (Dona Cida)', 'Amarelo', 'Rosa', 'Verde-água',
+       'Creme', 'Lavanda']),
+  },
+  {
+    id: 'loja', name: 'Loja', group: 'Cidade e props',
+    origin: 'Construída por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'loja',
+    note: 'Loja do comercial: vitrine com mercadoria, toldo ' +
+      'listrado pousável, placa com sacola e andar de cima. ' +
+      metricsNote('loja'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xd64541, 0x128291, 0xe08a2e, 0x2a6f9e, 0xc94f7c, 0x4e9e57],
+      ['Vermelha', 'Verde-azulada', 'Laranja', 'Azul', 'Rosa',
+       'Verde']),
+  },
+  {
+    id: 'mercado', name: 'Mercado', group: 'Cidade e props',
+    origin: 'Construído por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'mercado',
+    note: 'Mercado do comercial/feira: entrada larga, bancas de ' +
+      'fruta, placa com peixe, toldo comprido e lanternim. ' +
+      metricsNote('mercado'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xf2c14e, 0xf6e3c0, 0xdff0e8, 0xfbe3e8, 0xeaf3d8, 0xfdeec9],
+      ['Amarelo', 'Creme', 'Verde-água', 'Rosa', 'Verde', 'Areia']),
+  },
+  {
+    id: 'galpao', name: 'Galpão', group: 'Cidade e props',
+    origin: 'Construído por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'galpao',
+    note: 'Galpão do industrial: portão de enrolar, janelas ' +
+      'altas, ventiladores no telhado — onde o gato mora. ' +
+      metricsNote('galpao'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xb8c4c9, 0xc9bfa8, 0xaebfb4, 0xc4b8c9, 0xbcc9d4, 0xd0c4b0],
+      ['Cinza-azulado', 'Areia', 'Verde-cinza', 'Lilás-cinza',
+       'Azul-cinza', 'Bege']),
+  },
+  {
+    id: 'fabrica', name: 'Fábrica', group: 'Cidade e props',
+    origin: 'Construída por peças + atlas de paleta (build 75)',
+    kind: 'glb', sourceId: 'fabrica',
+    note: 'Fábrica do industrial: janelas em arco, relógio na ' +
+      'fachada, chaminé com fumacinha e silo nos fundos. ' +
+      metricsNote('fabrica'),
+    animations: staticAnim,
+    variants: colorVariants(
+      [0xc46a4a, 0xd8cdbc, 0xb85c48, 0xe0d0b0, 0xc98a6a, 0xa8b0b4],
+      ['Tijolo', 'Concreto', 'Tijolo escuro', 'Areia',
+       'Terracota claro', 'Cinza industrial']),
+  },
   {
     id: 'pier', name: 'Píer (módulo)', group: 'Cidade e props',
     origin: 'GLB limpo da referência + atlas de paleta (build 30)',
@@ -323,6 +402,8 @@ const glbModels: DebugModel[] = [
 const lodModels: DebugModel[] = [
   'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
   'predio',
+  // Build 75: LODs das construções dos distritos.
+  'casa', 'sobrado', 'loja', 'mercado', 'galpao', 'fabrica',
 ].map(baseId => {
   const base = glbModels.find(m => m.id === baseId)!;
   return {
@@ -402,6 +483,18 @@ const extraGlbModels: DebugModel[] = [
     variants: [{ id: '0', name: 'Padrão' }],
   },
 ];
+
+// Build 75: farol autoral da Ilha do Farol (grupo História).
+const farolModel: DebugModel = {
+  id: 'farol', name: 'Farol', group: 'História',
+  origin: 'Construído por peças + atlas de paleta (build 75)',
+  kind: 'glb', sourceId: 'farol',
+  note: 'Torre listrada vermelho/branco na Ilha do Farol: ' +
+    'galeria pousável em volta da sala da lâmpada acesa, cúpula ' +
+    'e casinha do faroleiro ao lado. ' + metricsNote('farol'),
+  animations: staticAnim,
+  variants: [{ id: '0', name: 'Vermelho e branco' }],
+};
 
 const foodModels: DebugModel[] = Object.keys(FOOD_LABEL).map(kind => ({
   id: 'comida-' + kind,
@@ -515,9 +608,10 @@ const DEBUG_ORDER: string[] = [
   'galinha', 'dragao',
   'pedestre', 'olhos',
   // História
-  'correio', 'carta', 'dona-cida', 'neto',
+  'correio', 'carta', 'farol', 'dona-cida', 'neto',
   // Cidade e props
-  'predio', 'barraca', 'guarda-sol', 'banco', 'poste', 'lixeira',
+  'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
+  'fabrica', 'barraca', 'guarda-sol', 'banco', 'poste', 'lixeira',
   'pier', 'guarda-corpo', 'carro',
   // Natureza
   'arvore', 'palmeira', 'arbusto',
@@ -529,13 +623,15 @@ const DEBUG_ORDER: string[] = [
   // LODs
   'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
   'galinha-lod', 'dragao-lod',
-  'predio-lod', 'barraca-lod', 'guarda-sol-lod', 'banco-lod',
+  'predio-lod', 'casa-lod', 'sobrado-lod', 'loja-lod',
+  'mercado-lod', 'galpao-lod', 'fabrica-lod',
+  'barraca-lod', 'guarda-sol-lod', 'banco-lod',
   'poste-lod', 'arvore-lod', 'palmeira-lod',
 ];
 const allModels: DebugModel[] = [
   ...birdModels, pigeonNewModel, ...creatureModels, ...glbModels,
   ...lodModels,
-  ...extraGlbModels, ...storyPeopleModels,
+  ...extraGlbModels, farolModel, ...storyPeopleModels,
   ...foodModels, ...effectModels,
 ];
 export const DEBUG_MODELS: DebugModel[] = [

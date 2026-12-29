@@ -6,7 +6,7 @@
 // baldes de 32 m pra surfaceAt/resolve não varrerem a cidade toda.
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
-import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes } from './props';
+import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
@@ -44,6 +44,20 @@ export class Collision {
       for (const b of data.buildings) {
         // Retângulo de células C com recuo de 1,2 m da borda do lote.
         const cx = ox + (b.x + b.w / 2) * CS, cz = oz + (b.z + b.d / 2) * CS;
+        // Construção de distrito (build 75): corpo até o beiral +
+        // degraus do telhado + varanda/toldo pousáveis, mesma
+        // conta do desenho. O corpo entra em buildingBoxes (susto
+        // pré-parede), o resto em propBoxes.
+        if (isConstruction(b.type)) {
+          const gx = data.chunk[0] * CH + b.x;
+          const gz = data.chunk[1] * CH + b.z;
+          const boxes = constructionBoxes(b, cx, cz, gx, gz,
+            (x, z) => x < 0 || z < 0 || x >= N() || z >= N()
+              ? '' : this.manifest.cells[z * N() + x]);
+          this.buildingBoxes.push(boxes[0]);
+          this.propBoxes.push(...boxes.slice(1));
+          continue;
+        }
         const hw = (b.w * CS) / 2 - 1.2, hd = (b.d * CS) / 2 - 1.2;
         this.buildingBoxes.push({
           minX: cx - hw, maxX: cx + hw,

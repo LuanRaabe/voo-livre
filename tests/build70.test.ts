@@ -22,9 +22,9 @@ describe('textura do correio lisinha (build 70, substituída na 71)', () => {
 
   test('versão atual build 71 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.32.0'");
-    expect(version).toContain('BUILD_NUMBER = 74');
-    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
+    expect(version).toContain("VERSION = '1.33.1'");
+    expect(version).toContain('BUILD_NUMBER = 76');
+    expect(JSON.parse(src('package.json')).version).toBe('1.33.1');
     expect(src('CHANGELOG.md')).toContain(
       '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.32.0...HEAD');
   });

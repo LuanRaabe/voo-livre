@@ -65,7 +65,7 @@ describe('ilha da História (build 74)', () => {
     expect(cellAt(2020, 1247)).toBe("M"); // entre Descanso e Ninho
     const names = historia.manifest.pois.map(p => p.name);
     expect(names).toContain('Ninho final (reservado)');
-    expect(names).toContain('Farol (reservado)');
+    expect(names).toContain('Farol'); // build 75: farol construído
     expect(names).toContain('Ilha do Descanso (reservado)');
   });
 

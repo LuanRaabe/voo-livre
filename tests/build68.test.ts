@@ -63,7 +63,7 @@ describe('assets da história (build 68)', () => {
     expect(main).toContain('speechBubble.show');
     expect(main).toContain('speechBubble.update(camera)');
     expect(main).toContain('storyAssets.attachLegLetter(bird.group)');
-    expect(main).toContain('collision.setExtraBoxes(correioBoxes())');
+    expect(main).toContain('collision.setExtraBoxes([...correioBoxes(), ...farolBoxes()])'); // farol entra na build 75
     const bubble = src('src/ui/speechBubble.ts');
     expect(bubble).toContain('project(camera)');
     expect(src('src/ui/styles.css')).toContain('#speech-bubble');
@@ -71,9 +71,9 @@ describe('assets da história (build 68)', () => {
 
   test('versão build 68 / v1.30.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.32.0'");
-    expect(version).toContain('BUILD_NUMBER = 74');
-    expect(JSON.parse(src('package.json')).version).toBe('1.32.0');
+    expect(version).toContain("VERSION = '1.33.1'");
+    expect(version).toContain('BUILD_NUMBER = 76');
+    expect(JSON.parse(src('package.json')).version).toBe('1.33.1');
     expect(src('CHANGELOG.md')).toContain('Build 68');
   });
 });

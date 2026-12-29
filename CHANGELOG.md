@@ -12,6 +12,46 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.33.1] - 2026-12-28
+
+**Build 76 — pombo corrigido (patch).** Sai a pena/fragmento
+solto ao lado da cabeça (componente desconectado do modelo
+original), a borda da frente da asa fica lisa e arredondada
+e a de trás ganha as primárias separadas em leque, como
+pássaro de verdade — antes era o contrário. Incorpora a
+correção de simetria de geometria e skin da PR #36
+(Copilot: bochecha direita rotulada como asa interna),
+renumerada pra não colidir com a pilha da História
+(ilha/filtros/construções). Pombo e LOD regenerados pelo
+mesmo pipeline (`organic.py`); dragão segue placeholder.
+
+## [1.33.0] - 2026-12-28
+
+**Build 75 — construções dos distritos (minor).** Foco nas
+construções da ilha, construídas por peças retas com canto
+vivo do mesmo jeito que o correio/prédios (atlas de paleta +
+AO assado, GLB, debug e jogo da mesma fonte —
+`tools/assets-pipeline/construcoes.py`): **casas e sobrados**
+do residencial (varanda com rede, garagem, venezianas,
+caixa-d'água e antena; 6 variantes de parede/telhado/detalhe,
+o sobrado azul é o da Dona Cida), **lojas e mercado** do
+comercial/feira (vitrine com mercadoria, toldo listrado,
+placa, bancas de fruta, lanternim), **galpões e fábricas**
+do industrial (portão de enrolar, ventiladores, janelas em
+arco, relógio, chaminé com fumacinha e silo — o gato mora
+nos galpões) e o **farol** da Ilha do Farol (torre listrada,
+galeria pousável, lâmpada acesa, casinha do faroleiro).
+Integração por distrito substituindo o prédio genérico onde
+faz sentido: residencial vira bairro baixo de telha,
+comercial mistura loja/mercado no térreo com as torres do
+kit, industrial vira galpão/fábrica largo; orla segue o kit
+de prédio e o Modo Livre não muda. Frente virada pra
+calçada, instanciado por chunk com LOD do mesmo builder nos
+anéis externos, colisão coerente (corpo até o beiral,
+telhado pousável em degraus, varanda/toldo e galeria do
+farol pousáveis). Dragão segue placeholder como está, sem
+mexer. Testes em `tests/build75.test.ts`.
+
 ## [1.32.0] - 2026-12-28
 
 **Build 74 — a Cidade Grande vira ilha (minor).** O mapa do

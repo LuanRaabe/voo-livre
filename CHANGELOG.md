@@ -12,6 +12,26 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.36.0] - 2026-12-28
+
+**Build 79 — relevo piloto: Parque do Ninho e Ilha do Farol
+(minor).** O jogo era uma folha plana; agora a Cidade Grande
+guarda altura por célula no grid (nível de 0,25 m no manifest,
+gerado fora do runtime igual à ilha — `computeHistoriaHeights`
+em `src/world/generator.ts`, leitura em `src/world/terrain.ts`).
+Piloto em dois lugares pro Luan julgar antes de espalhar: morro
+largo no Parque do Ninho (~14,5 m no miolo, ninho e correio em
+platô na encosta norte) e subida na Ilha do Farol (farol num
+platô a ~20,5 m, galeria a ~39 m). Distrito construído achata:
+pista/zebra/lote/especial/píer ficam em 0 e a encosta desce
+suave até a rua; trilha do parque acompanha o morro; areia sobe
+da água pro calçadão e o fundo do mar desce na costa do piloto.
+Chão do chunk desloca por célula, prédio/prop/correio/farol
+assentam na altura do ponto, pouso e andar seguem o terreno
+(`Collision.surfaceAt`), pedestre sobe a trilha, silhueta
+distante e mapa ganham o morro (sombra de relevo no mapa).
+Modo Livre segue plano. Testes em `tests/build79.test.ts`.
+
 ## [1.35.1] - 2026-12-28
 
 **Build 78 — pombo corrigido (patch).** Sai a pena/fragmento
@@ -669,6 +689,7 @@ build 50 é a `v1.17.0`.
 | 76 | minor | v1.34.0 | Cidade Grande vira ilha: costa irregular, distritos e três ilhas adjacentes |
 | 77 | minor | v1.35.0 | Construções dos distritos só com polígonos: casas, lojas, galpões e farol |
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
+| 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 
 ## [0.1.0] - 2026-12-27
 
@@ -745,7 +766,7 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.35.1...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.36.0...HEAD
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3
@@ -753,6 +774,7 @@ descrições das PRs.
 [1.30.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.1
 [1.30.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.0
 [1.29.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.29.0
+[1.36.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.36.0
 [1.35.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.35.1
 [1.35.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.35.0
 [1.34.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.34.0

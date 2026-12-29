@@ -17,7 +17,7 @@ import {
   type StoryStage,
 } from './gameplay/story';
 import { Partner } from './gameplay/partner';
-import { StoryAssets, correioBoxes, farolBoxes } from './gameplay/storyAssets';
+import { StoryAssets, correioBoxes, farolBoxes, CORREIO, FAROL } from './gameplay/storyAssets';
 import { StoryCard } from './ui/storyCard';
 import { SpeechBubble } from './ui/speechBubble';
 import { createFoodModel } from './gameplay/food';
@@ -700,8 +700,13 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   clearStoryMilho();
   // Build 68: correio pousável + Dona Cida/neto + cartas no mundo.
   if (sel.mode === 'historia') {
-    collision.setExtraBoxes([...correioBoxes(), ...farolBoxes()]);
-    storyAssets.spawn((x, z) => collision!.surfaceAt(x, z),
+    // Relevo (build 79): correio/farol assentam no platô do
+    // terreno — modelo e caixas na mesma altura.
+    collision.setExtraBoxes([
+      ...correioBoxes(collision.terrainAt(CORREIO.x, CORREIO.z)),
+      ...farolBoxes(collision.terrainAt(FAROL.x, FAROL.z)),
+    ]);
+    storyAssets.spawn((x, z) => collision!.terrainAt(x, z),
       storyProgress.delivered.length > 0);
     storyAssets.setLetterState(storyProgress.stage);
   } else {

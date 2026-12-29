@@ -10,6 +10,7 @@
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { paintCellGrid } from './minimap';
+import { terrainHeightAt } from './terrain';
 
 // Cores do chão distante (sem textura de célula, só a mancha do tipo de
 // quadra): cinzas neutros, sem verde de grama nem areia berrante, pra
@@ -85,10 +86,20 @@ export class FarCity {
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
-    const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(N * CONFIG.cellSize, N * CONFIG.cellSize),
+    // Relevo (build 79): chão distante com segmentos grossos
+    // (72 m/vértice) seguindo o morro, pra silhueta do Parque do
+    // Ninho/Farol ler de longe; sem alturas segue plano.
+    const segs = manifest.heights ? 128 : 1;
+    const planeGeo = new THREE.PlaneGeometry(
+      N * CONFIG.cellSize, N * CONFIG.cellSize, segs, segs);
+    planeGeo.rotateX(-Math.PI / 2);
+    if (manifest.heights) {
+      const pos = planeGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++)
+        pos.setY(i, terrainHeightAt(manifest, pos.getX(i), pos.getZ(i)));
+    }
+    const plane = new THREE.Mesh(planeGeo,
       new THREE.MeshBasicMaterial({ map: tex, fog: true }));
-    plane.rotation.x = -Math.PI / 2;
     plane.position.set(0, -0.08, 0);
     plane.name = 'chao-distante';
     this.group = new THREE.Group();

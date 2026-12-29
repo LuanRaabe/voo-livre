@@ -21,20 +21,20 @@ export const CORREIO = {
   halfW: 3.86, halfD: 3.76, roofY: 7.9, height: 9.61,
 };
 
-export function correioBoxes(): Box[] {
+export function correioBoxes(groundY = 0): Box[] {
   const { x, z, halfW, halfD, roofY, height } = CORREIO;
   return [
     { // corpo + laje: bate voando, pousa no telhado
       minX: x - halfW, maxX: x + halfW,
       minZ: z - halfD, maxZ: z + halfD,
-      baseY: 0, h: roofY, surfaceY: roofY, kind: 'correio',
+      baseY: groundY, h: groundY + roofY, surfaceY: groundY + roofY, kind: 'correio',
     },
     { // pombal de madeira no terraço: no GLB ele fica nos fundos
       // à esquerda (x -3,1..-1,0, z -2,8..-1,1); com a rotação de
       // 180° isso cai no canto sudeste do mundo (build 71 corrigiu
       // a caixa, que apontava pro canto espelhado).
       minX: x + 1.0, maxX: x + 3.1, minZ: z + 1.1, maxZ: z + 2.8,
-      baseY: roofY, h: height, surfaceY: height, kind: 'correio-pombal',
+      baseY: groundY + roofY, h: groundY + height, surfaceY: groundY + height, kind: 'correio-pombal',
     },
   ];
 }
@@ -49,13 +49,14 @@ export const FAROL = {
   galleryY: 18.8, lampY: 21.9, height: 24.9,
 };
 
-export function farolBoxes(): Box[] {
+export function farolBoxes(groundY = 0): Box[] {
   const { x, z, galleryY, lampY, height } = FAROL;
   const box = (cx: number, cz: number, hw: number, hd: number,
     baseY: number, surfaceY: number, kind: string): Box => ({
     minX: x + cx - hw, maxX: x + cx + hw,
     minZ: z + cz - hd, maxZ: z + cz + hd,
-    baseY, h: surfaceY, surfaceY, kind,
+    baseY: groundY + baseY, h: groundY + surfaceY,
+    surfaceY: groundY + surfaceY, kind,
   });
   return [
     box(0, 0, 4.3, 4.3, 0, 1.2, 'farol-base'),
@@ -88,6 +89,7 @@ export class StoryAssets {
   private netoLetter: any = null;
   private legLetter: any = null;
   private time = 0;
+  private correioGroundY = 0;
 
   constructor(private scene: any) {}
 
@@ -101,8 +103,8 @@ export class StoryAssets {
 
     const correio = cloneAsset('correio');
     correio.name = 'correio-dos-pombos';
-    correio.position.set(CORREIO.x, surfaceY(CORREIO.x, CORREIO.z),
-                         CORREIO.z);
+    this.correioGroundY = surfaceY(CORREIO.x, CORREIO.z);
+    correio.position.set(CORREIO.x, this.correioGroundY, CORREIO.z);
     correio.rotation.y = CORREIO.heading;
     correio.traverse((o: any) => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
@@ -205,7 +207,7 @@ export class StoryAssets {
       x: this.neto.x, y: this.neto.model.group.position.y + 1.55,
       z: this.neto.z,
     };
-    out.correio = { x: CORREIO.x, y: CORREIO.height + 0.6, z: CORREIO.z };
+    out.correio = { x: CORREIO.x, y: this.correioGroundY + CORREIO.height + 0.6, z: CORREIO.z };
     return out;
   }
 

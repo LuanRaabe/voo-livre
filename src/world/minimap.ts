@@ -43,17 +43,33 @@ export function paintCellGrid(
   };
   const byCode = new Map<number, [number, number, number]>();
   const cells = manifest.cells;
+  const heights = manifest.heights;
   for (let y = 0; y < dim; y++) {
     const rowBase = Math.min(N - 1, y * step) * N;
     for (let x = 0; x < dim; x++) {
-      const code = cells.charCodeAt(rowBase + Math.min(N - 1, x * step));
+      const cx = Math.min(N - 1, x * step);
+      const code = cells.charCodeAt(rowBase + cx);
       let c = byCode.get(code);
       if (!c) {
         c = parse(colors[String.fromCharCode(code)] || fallback);
         byCode.set(code, c);
       }
+      // Sombra de relevo (build 79): encosta virada pro sol
+      // clareia, a oposta escurece — morro lê no mapa.
+      let shade = 1;
+      if (heights) {
+        const hl = heights[rowBase + Math.max(0, cx - step)];
+        const hr = heights[rowBase + Math.min(N - 1, cx + step)];
+        const hu = heights[Math.max(0, Math.min(N - 1, y * step) - step) * N + cx];
+        const hd = heights[Math.min(N - 1, (y + 1) * step) * N + cx];
+        shade = Math.max(0.72, Math.min(1.22,
+          1 + ((hl - hr) + (hu - hd)) * 0.045));
+      }
       const o = (y * dim + x) * 4;
-      data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+      data[o] = Math.min(255, c[0] * shade);
+      data[o + 1] = Math.min(255, c[1] * shade);
+      data[o + 2] = Math.min(255, c[2] * shade);
+      data[o + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);

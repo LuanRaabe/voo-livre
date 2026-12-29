@@ -118,8 +118,9 @@ describe('Cidade Grande gerada (build 63)', () => {
     const raw = JSON.parse(src('data/cities/historia/manifest.json'));
     // Em disco a grade vai compactada (build 63): manifest bem
     // menor que os 5,3 MB da grade crua, e expande idêntico.
+    // Build 79: as alturas do relevo (RLE) somam ~0,2 MB.
     expect(raw.cells).toBeUndefined();
-    expect(JSON.stringify(raw).length).toBeLessThan(1024 * 1024);
+    expect(JSON.stringify(raw).length).toBeLessThan(1536 * 1024);
     const onDisk = decodeManifest(raw)!;
     expect(onDisk.cells).toBe(historia.manifest.cells);
     expect(encodeManifest(historia.manifest)).toEqual(raw);
@@ -379,7 +380,10 @@ describe('mapa maior sem travar (build 63)', () => {
     (globalThis as any).THREE = {
       CanvasTexture: class { colorSpace = ''; magFilter = 0; minFilter = 0; generateMipmaps = true; dispose() {} },
       SRGBColorSpace: 'srgb', LinearFilter: 1,
-      PlaneGeometry: class { dispose() {} },
+      PlaneGeometry: class {
+        attributes = { position: { count: 0, getX: () => 0, getZ: () => 0, setY() {} } };
+        rotateX() {} dispose() {}
+      },
       BoxGeometry: class { translate() {} dispose() {} },
       MeshBasicMaterial: class { map: any; constructor(o: any) { this.map = o?.map; } dispose() {} },
       Color: class { constructor(public hex: string) {} },

@@ -63,7 +63,8 @@ describe('assets da história (build 68)', () => {
     expect(main).toContain('speechBubble.show');
     expect(main).toContain('speechBubble.update(camera)');
     expect(main).toContain('storyAssets.attachLegLetter(bird.group)');
-    expect(main).toContain('collision.setExtraBoxes([...correioBoxes(), ...farolBoxes()])'); // farol entra na build 75
+    expect(main).toContain('...correioBoxes(collision.terrainAt(CORREIO.x, CORREIO.z))');
+    expect(main).toContain('...farolBoxes(collision.terrainAt(FAROL.x, FAROL.z))'); // farol entra na build 75, platô na 79
     const bubble = src('src/ui/speechBubble.ts');
     expect(bubble).toContain('project(camera)');
     expect(src('src/ui/styles.css')).toContain('#speech-bubble');

@@ -79,7 +79,12 @@
 // e arredondada e a de trás ganha primárias em leque; soma a
 // simetria de geometria/skin da PR #36 (Copilot), renumerada
 // pra não colidir com a pilha da História.
-export const VERSION = '1.35.1';
-export const BUILD_NUMBER = 78;
+// A build 79 (v1.36.0, minor) é o piloto de relevo: altura por
+// célula no grid da História (gerada fora do runtime), morro no
+// Parque do Ninho (~14,5 m) e na Ilha do Farol (farol num platô
+// a ~20,5 m), distrito construído achatado, costa descendo pra
+// praia e pouso/andar seguindo o terreno. Modo Livre segue plano.
+export const VERSION = '1.36.0';
+export const BUILD_NUMBER = 79;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

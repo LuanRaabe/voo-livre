@@ -99,7 +99,9 @@ export class Pedestrians {
         this.group.remove(p.group); this.peds = this.peds.filter(o => o !== p); continue;
       }
       const result = w.step(dt, t);
-      const deckY = this.collision.cellAt(w.x, w.z) === 'I' ? 1.2 : 0;
+      // Deck do píer ou terreno (trilha do parque sobe o morro).
+      const deckY = this.collision.cellAt(w.x, w.z) === 'I'
+        ? 1.2 : this.collision.terrainAt(w.x, w.z);
       const mode = result === 'splat' ? 'splat'
         : t < w.scareUntil ? 'scared' : 'walk';
       if (mode !== p.mode) {

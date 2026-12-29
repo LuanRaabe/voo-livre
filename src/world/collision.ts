@@ -9,6 +9,7 @@ import type { ChunkData, CityManifest } from './cityTypes';
 import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
+import { terrainHeightAt } from './terrain';
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 export type Box = SolidBox;
 const BUCKET = 32;
@@ -110,7 +111,22 @@ export class Collision {
       }
       this.propBoxes.push(...propBoxesForChunk(data));
     }
+    // Relevo (build 79): caixa assenta na altura do terreno do
+    // centro dela, igual ao desenho (chunkBuilder). Guarda-corpo
+    // do píer é deck sobre a água: altura absoluta.
+    if (this.manifest.heights) {
+      for (const b of [...this.buildingBoxes, ...this.propBoxes,
+                       ...this.parapetBoxes]) {
+        if (b.kind === 'guarda-corpo') continue;
+        const dy = this.terrainAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
+        if (dy !== 0) { b.baseY += dy; b.h += dy; b.surfaceY += dy; }
+      }
+    }
     this.reindex();
+  }
+  // Altura do terreno (sem prédio/prop por cima).
+  terrainAt(x: number, z: number): number {
+    return terrainHeightAt(this.manifest, x, z);
   }
   setExtraBoxes(boxes: Box[]) {
     this.extraBoxes = boxes;
@@ -142,7 +158,12 @@ export class Collision {
   // a superfície é o chão. Sem refY, devolve o topo mais alto (cocô).
   surfaceAt(x: number, z: number, refY = Infinity): number {
     const cell = this.cellAt(x, z);
-    let best = cell === 'M' ? -0.35 : cell === 'I' ? 1.2 : 0; // mar / deck do píer / chão
+    // Mar / deck do píer / terreno (relevo build 79: pouso e
+    // andar seguem o morro; nadando fica na linha da água).
+    const terrain = this.terrainAt(x, z);
+    let best = cell === 'M'
+      ? (this.manifest.heights && terrain > 0 ? terrain : -0.35)
+      : cell === 'I' ? Math.max(1.2, terrain) : terrain;
     for (const b of this.near(x, z))
       if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ &&
           b.baseY <= refY + 0.6 && b.surfaceY > best)

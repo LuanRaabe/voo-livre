@@ -118,8 +118,9 @@ describe('Cidade Grande gerada (build 63)', () => {
     const raw = JSON.parse(src('data/cities/historia/manifest.json'));
     // Em disco a grade vai compactada (build 63): manifest bem
     // menor que os 5,3 MB da grade crua, e expande idêntico.
+    // Build 79: as alturas do relevo (RLE) somam ~0,2 MB.
     expect(raw.cells).toBeUndefined();
-    expect(JSON.stringify(raw).length).toBeLessThan(1024 * 1024);
+    expect(JSON.stringify(raw).length).toBeLessThan(1536 * 1024);
     const onDisk = decodeManifest(raw)!;
     expect(onDisk.cells).toBe(historia.manifest.cells);
     expect(encodeManifest(historia.manifest)).toEqual(raw);
@@ -244,9 +245,9 @@ describe('ligação menu/main (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.35.1'");
-    expect(version).toContain('BUILD_NUMBER = 78');
-    expect(JSON.parse(src('package.json')).version).toBe('1.35.1');
+    expect(version).toContain("VERSION = '1.36.0'");
+    expect(version).toContain('BUILD_NUMBER = 79');
+    expect(JSON.parse(src('package.json')).version).toBe('1.36.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 63 — dois modos');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');
@@ -379,7 +380,10 @@ describe('mapa maior sem travar (build 63)', () => {
     (globalThis as any).THREE = {
       CanvasTexture: class { colorSpace = ''; magFilter = 0; minFilter = 0; generateMipmaps = true; dispose() {} },
       SRGBColorSpace: 'srgb', LinearFilter: 1,
-      PlaneGeometry: class { dispose() {} },
+      PlaneGeometry: class {
+        attributes = { position: { count: 0, getX: () => 0, getZ: () => 0, setY() {} } };
+        rotateX() {} dispose() {}
+      },
       BoxGeometry: class { translate() {} dispose() {} },
       MeshBasicMaterial: class { map: any; constructor(o: any) { this.map = o?.map; } dispose() {} },
       Color: class { constructor(public hex: string) {} },
@@ -468,9 +472,9 @@ describe('cor do prédio e varanda encostada (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.35.1'");
-    expect(version).toContain('BUILD_NUMBER = 78');
-    expect(JSON.parse(src('package.json')).version).toBe('1.35.1');
+    expect(version).toContain("VERSION = '1.36.0'");
+    expect(version).toContain('BUILD_NUMBER = 79');
+    expect(JSON.parse(src('package.json')).version).toBe('1.36.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('prédios com cor de verdade na sombra e varandas');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');

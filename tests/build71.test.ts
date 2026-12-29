@@ -116,13 +116,13 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.35.1'");
-    expect(version).toContain('BUILD_NUMBER = 78');
-    expect(JSON.parse(src('package.json')).version).toBe('1.35.1');
+    expect(version).toContain("VERSION = '1.36.0'");
+    expect(version).toContain('BUILD_NUMBER = 79');
+    expect(JSON.parse(src('package.json')).version).toBe('1.36.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.1] - 2026-12-28');
     expect(changelog).toContain('Build 71');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.35.1...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.36.0...HEAD');
   });
 });

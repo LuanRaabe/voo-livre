@@ -1,131 +1,121 @@
-// Build 74: o mapa da História vira ilha — Cidade Grande
-// gordinha de costa irregular assimétrica (contorno v5 aprovado
-// pelo Luan em 2026-12-28), praia e calçadão em volta, mar como
-// fronteira, distritos (Parque do Ninho+Correio, residencial,
-// comercial/feira, industrial do gato, orla/píer) e três ilhas
-// adjacentes maiores (Descanso, Ninho final, Farol). Lugares
-// reservados e a fatia jogável reposicionados; Livre intacto.
+// Build 72: pombo bonitinho regerado construído por peças, do
+// mesmo jeito limpo do correio/prédios (build 71) — loft liso,
+// atlas de paleta + AO, rig próprio de 9 ossos nos mesmos pivôs
+// do pombo atual (animações intactas), cabeça reta e olhos
+// simétricos. SÓ no menu de debug pra comparar lado a lado: o
+// jogo segue com o pombo do Hunyuan até aprovação do Luan.
 import { describe, expect, test } from 'bun:test';
+import { readFileSync, existsSync } from 'fs';
+import { ASSET_METRICS, ASSET_NAMES } from '../src/assets/glbAssets';
+import { DEBUG_MODELS } from '../src/debug/catalog';
 import {
-  generateCity, validateCity, historiaLandAt, historiaDistrictAt,
-  HISTORIA_ISLAND_CENTERS,
-} from '../src/world/generator';
-import { STORY_POINTS } from '../src/gameplay/story';
-import { CORREIO } from '../src/gameplay/storyAssets';
+  PIGEON_CONFIG, PIGEON_NEW_CONFIG,
+} from '../src/birds/pigeonModel';
 
-// Gera uma vez pra suíte (mapa grande).
-const historia = generateCity('historia', 'historia-01');
-const N = historia.manifest.size;
-const cellAt = (x: number, z: number) => historia.manifest.cells[z * N + x];
-const worldToCell = (w: number) => Math.floor(w / 4 + N / 2);
+const src = (f: string) => readFileSync(f, 'utf8');
 
-describe('ilha da História (build 74)', () => {
-  test('contorno: mar nos cantos/bordas, terra é minoria gordinha', () => {
-    for (const [x, z] of [[0, 0], [N - 1, 0], [0, N - 1], [N - 1, N - 1],
-      [1152, 10], [10, 1152], [2290, 1152], [1152, 2290]] as const)
-      expect(cellAt(x, z)).toBe('M');
-    let land = 0;
-    for (const c of historia.manifest.cells) if (c !== 'M') land++;
-    const frac = land / (N * N);
-    // Ilha + adjacentes ocupam bem menos que o quadrado antigo,
-    // mas continuam cidade grande (não é ilhotinha).
-    expect(frac).toBeGreaterThan(0.3);
-    expect(frac).toBeLessThan(0.55);
-    // Máscara autoral determinística bate com o grid gerado.
-    expect(historiaLandAt(880, 1150)).toBe(true);
-    expect(historiaLandAt(100, 100)).toBe(false);
+function glbJson(path: string) {
+  const data = readFileSync(path);
+  const len = data.readUInt32LE(12);
+  return JSON.parse(data.subarray(20, 20 + len).toString('utf8'));
+}
+
+describe('pombo construído por peças (build 72)', () => {
+  test('pipeline constrói por peças no atlas de paleta, sem Hunyuan', () => {
+    const pipe = src('tools/assets-pipeline/pombo.py');
+    expect(pipe).toContain('def build_pombo_novo():');
+    expect(pipe).toContain('Atlas([])');
+    expect(pipe).toContain('class Pieces:');
+    // Nada de remesh/decimação de malha gerada: forma autoral.
+    expect(pipe).not.toContain('clean_and_simplify');
+    expect(pipe).not.toContain('cluster_decimate');
+    expect(pipe).not.toContain('load_original');
   });
 
-  test('praia em volta: terra encostada no mar é areia, pista nunca encosta', () => {
-    let beach = 0;
-    for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
-      const c = cellAt(x, z);
-      if (c === 'A') beach++;
-      const nearSea = cellAt(x - 1, z) === 'M' || cellAt(x + 1, z) === 'M' ||
-        cellAt(x, z - 1) === 'M' || cellAt(x, z + 1) === 'M';
-      if (nearSea && c !== 'M') expect('AI').toContain(c); // areia ou deck do píer
-      if (c === 'V') {
-        const nearSand = cellAt(x - 1, z) === 'A' || cellAt(x + 1, z) === 'A' ||
-          cellAt(x, z - 1) === 'A' || cellAt(x, z + 1) === 'A';
-        expect(nearSand).toBe(false);
-      }
-    }
-    expect(beach).toBeGreaterThan(30000); // costa longa de verdade
+  test('GLB: paleta 256², 1 material, skin de 9 ossos, orçamento', () => {
+    const gltf = glbJson('assets/pombo-novo.glb');
+    expect(gltf.materials.length).toBe(1);
+    expect(gltf.images.length).toBe(1);
+    expect(gltf.extras.build).toBe(72);
+    expect(gltf.extras.origem).toContain('construído por peças');
+    expect(gltf.samplers[0].minFilter).toBe(9729); // ponto de paleta
+    const prim = gltf.meshes[0].primitives[0];
+    expect(prim.attributes.TEXCOORD_0).toBeDefined();
+    expect(prim.attributes.COLOR_0).toBeDefined();
+    expect(prim.attributes.JOINTS_0).toBeDefined();
+    expect(prim.attributes.WEIGHTS_0).toBeDefined();
+    // Rig próprio, mesmos ossos/pivôs do pombo atual.
+    const bones = gltf.skins[0].joints.map(
+      (i: number) => gltf.nodes[i].name);
+    expect(bones).toEqual([
+      'body', 'head', 'wingRInner', 'wingROuter', 'wingLInner',
+      'wingLOuter', 'tail', 'legR', 'legL',
+    ]);
+    const head = gltf.nodes.find((n: any) => n.name === 'head');
+    expect(head.translation).toEqual([0, 0.23, 0.46]);
+    expect(ASSET_METRICS['pombo-novo'].tris).toBeLessThanOrEqual(3500);
+    expect(ASSET_METRICS['pombo-novo'].beforeTris).toBe(2824);
+    expect(ASSET_NAMES as readonly string[]).toContain('pombo-novo');
+    // Clone limpo restaura o novo; folha de prova versionada.
+    expect(existsSync('referencias/pombo-novo.glb.gz.b64')).toBe(true);
+    expect(existsSync('referencias/preview-pombo-construido.png.b64'))
+      .toBe(true);
+    // O pombo atual segue intacto (jogo não muda sem aprovação).
+    expect(existsSync('referencias/pombo.glb.gz.b64')).toBe(true);
+    expect(PIGEON_CONFIG.asset).toBe('pombo');
   });
 
-  test('três ilhas adjacentes maiores, separadas pelo mar', () => {
-    expect(HISTORIA_ISLAND_CENTERS).toHaveLength(3);
-    for (const [cx, cz] of HISTORIA_ISLAND_CENTERS) {
-      expect(historiaLandAt(cx, cz)).toBe(true);
-      expect(historiaDistrictAt(cx, cz)).toBe('ilha');
-      expect('SP').toContain(cellAt(cx, cz)); // caminho/verde, sem rua
-    }
-    // Entre a ilha principal e a Ilha do Ninho só tem mar.
-    expect(cellAt(1700, 1500)).toBe("M");
-    expect(cellAt(2020, 1247)).toBe("M"); // entre Descanso e Ninho
-    const names = historia.manifest.pois.map(p => p.name);
-    expect(names).toContain('Ninho final (reservado)');
-    expect(names).toContain('Farol'); // build 75: farol construído
-    expect(names).toContain('Ilha do Descanso (reservado)');
+  test('config nova: cabeça reta, olhos simétricos, mesma animação', () => {
+    expect(PIGEON_NEW_CONFIG.asset).toBe('pombo-novo');
+    expect(PIGEON_NEW_CONFIG.headStraighten).toBe(0);
+    expect(PIGEON_NEW_CONFIG.headBaseX).toBe(0);
+    expect(PIGEON_NEW_CONFIG.headRoll).toBe(0);
+    const [r, l] = PIGEON_NEW_CONFIG.eyePlacements;
+    expect(r[0]).toBeCloseTo(-l[0]);
+    expect(r[1]).toBeCloseTo(l[1]); // mesma altura
+    expect(r[2]).toBeCloseTo(l[2]);
+    // Pivôs/escala/pose de repouso idênticos aos do atual:
+    // bater asas, fechar no chão, andar, ciscar e dormir são
+    // as animações de sempre, sem ajuste.
+    expect(PIGEON_NEW_CONFIG.pivots).toEqual(PIGEON_CONFIG.pivots);
+    expect(PIGEON_NEW_CONFIG.meshScale).toBe(PIGEON_CONFIG.meshScale);
+    expect(PIGEON_NEW_CONFIG.meshOffset)
+      .toEqual(PIGEON_CONFIG.meshOffset);
+    expect(PIGEON_NEW_CONFIG.wingRestU).toEqual(PIGEON_CONFIG.wingRestU);
+    expect(PIGEON_NEW_CONFIG.legPivotY).toBe(PIGEON_CONFIG.legPivotY);
   });
 
-  test('distritos nos lugares da proposta v5', () => {
-    expect(historiaDistrictAt(560, 1650)).toBe('parque');
-    expect(historiaDistrictAt(500, 700)).toBe('residencial');
-    expect(historiaDistrictAt(1250, 1250)).toBe('comercial');
-    expect(historiaDistrictAt(1400, 500)).toBe('industrial');
-    expect(historiaDistrictAt(1300, 1850)).toBe('orla');
-    // O gato mora no industrial da ilha principal, não numa ilha.
-    const gato = historia.manifest.pois.find(p => p.name.includes('gato'))!;
-    expect(historiaDistrictAt(worldToCell(gato.x), worldToCell(gato.z)))
-      .toBe('industrial');
-    // Parque e ilhas não têm pista nem prédio.
-    for (let z = 0; z < N; z += 7) for (let x = 0; x < N; x += 7) {
-      const d = historiaDistrictAt(x, z);
-      if (d === 'parque' || d === 'ilha') expect(cellAt(x, z)).not.toBe('V');
-    }
-    for (const chunk of historia.chunks)
-      for (const b of chunk.buildings) {
-        const gx = chunk.chunk[0] * 32 + b.x + b.w / 2;
-        const gz = chunk.chunk[1] * 32 + b.z + b.d / 2;
-        expect(['parque', 'ilha']).not.toContain(
-          historiaDistrictAt(Math.floor(gx), Math.floor(gz)));
-      }
+  test('só no debug: entrada ao lado do pombo, jogo sem o novo', () => {
+    const ids = DEBUG_MODELS.map(m => m.id);
+    const novo = DEBUG_MODELS.find(d => d.id === 'ave-pombo-novo');
+    expect(novo).toBeDefined();
+    expect(novo!.group).toBe('Personagens');
+    expect(novo!.assetId).toBe('pombo-novo');
+    expect(novo!.origin).toContain('peças');
+    // Logo depois do pombo atual, pra comparar lado a lado.
+    expect(ids.indexOf('ave-pombo-novo'))
+      .toBe(ids.indexOf('ave-pombo') + 1);
+    // Mesmas animações inspecionáveis do pombo.
+    const atual = DEBUG_MODELS.find(d => d.id === 'ave-pombo')!;
+    expect(novo!.animations.map(a => a.id))
+      .toEqual(atual.animations.map(a => a.id));
+    // Nenhum caminho do jogo pede o modelo novo: só o viewer,
+    // pela opção explícita pomboNovo.
+    expect(src('src/main.ts')).not.toContain('pombo-novo');
+    expect(src('src/main.ts')).not.toContain('pomboNovo');
+    expect(src('src/debug/modelViewer.ts'))
+      .toContain("pomboNovo: m.assetId === 'pombo-novo'");
   });
 
-  test('fatia jogável reposicionada em célula andável do distrito certo', () => {
-    const at = (p: { x: number; z: number }) =>
-      cellAt(worldToCell(p.x), worldToCell(p.z));
-    expect(at(STORY_POINTS.ninho)).toBe('P');
-    expect(historiaDistrictAt(worldToCell(STORY_POINTS.ninho.x),
-      worldToCell(STORY_POINTS.ninho.z))).toBe('parque');
-    expect(at(CORREIO)).toBe('P');
-    expect(at(STORY_POINTS.donaCida)).toBe('S');
-    expect(historiaDistrictAt(worldToCell(STORY_POINTS.donaCida.x),
-      worldToCell(STORY_POINTS.donaCida.z))).toBe('residencial');
-    expect(at(STORY_POINTS.neto)).toBe('S');
-    // Rota curta de primeira missão: nenhum voo passa de 1,2 km.
-    const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =>
-      Math.hypot(a.x - b.x, a.z - b.z);
-    expect(dist(STORY_POINTS.ninho, STORY_POINTS.correio)).toBeLessThan(700);
-    expect(dist(STORY_POINTS.correio, STORY_POINTS.donaCida)).toBeLessThan(1200);
-    expect(dist(STORY_POINTS.donaCida, STORY_POINTS.neto)).toBeLessThan(1200);
-    // Spawn do manifest é o ninho (pré-leitura ao redor dele).
-    expect(historia.manifest.spawn.x).toBe(STORY_POINTS.ninho.x);
-    expect(historia.manifest.spawn.z).toBe(STORY_POINTS.ninho.z);
-  });
-
-  test('cidade válida no schema v2 e píer na orla sul', () => {
-    expect(validateCity(historia.manifest, historia.chunks)).toEqual([]);
-    const pier = historia.manifest.pois.find(p => p.kind === 'pier')!;
-    expect(pier.z).toBeGreaterThan(2500); // sul da ilha, sobre o mar
-    expect(cellAt(worldToCell(pier.x), worldToCell(pier.z))).toBe('I');
-  });
-
-  test('Modo Livre intacto: Orla continua com mar reto ao norte', () => {
-    const orla = generateCity('orla', 'fortaleza-01');
-    const n = orla.manifest.size;
-    expect(orla.manifest.cells.slice(0, n)).toBe('M'.repeat(n));
-    expect(validateCity(orla.manifest, orla.chunks)).toEqual([]);
+  test('versão build 72 / v1.30.4', () => {
+    const version = src('src/core/version.ts');
+    expect(version).toContain("VERSION = '1.35.1'");
+    expect(version).toContain('BUILD_NUMBER = 78');
+    expect(JSON.parse(src('package.json')).version).toBe('1.35.1');
+    const changelog = src('CHANGELOG.md');
+    expect(changelog).toContain('## [1.32.4] - 2026-12-28');
+    expect(changelog).toContain('Build 74');
+    expect(changelog).toContain(
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.35.1...HEAD');
   });
 });

@@ -1,84 +1,131 @@
-// Build 76: pombo corrigido — sem a pena solta ao lado da
-// cabeça, borda da frente da asa lisa e primárias em leque
-// atrás, com a simetria de geometria/skin da PR #36 incorporada
-// e renumerada (a PR chamava build 71, que colidia com a pilha
-// da História). Dragão segue placeholder como está.
+// Build 74: o mapa da História vira ilha — Cidade Grande
+// gordinha de costa irregular assimétrica (contorno v5 aprovado
+// pelo Luan em 2026-12-28), praia e calçadão em volta, mar como
+// fronteira, distritos (Parque do Ninho+Correio, residencial,
+// comercial/feira, industrial do gato, orla/píer) e três ilhas
+// adjacentes maiores (Descanso, Ninho final, Farol). Lugares
+// reservados e a fatia jogável reposicionados; Livre intacto.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
-import { ASSET_METRICS } from '../src/assets/assetMetrics';
-import { BUILD_NUMBER, VERSION } from '../src/core/version';
+import {
+  generateCity, validateCity, historiaLandAt, historiaDistrictAt,
+  HISTORIA_ISLAND_CENTERS,
+} from '../src/world/generator';
+import { STORY_POINTS } from '../src/gameplay/story';
+import { CORREIO } from '../src/gameplay/storyAssets';
 
-function parseGlb(name: string) {
-  const buf = readFileSync(`assets/${name}.glb`);
-  const jsonLen = buf.readUInt32LE(12);
-  const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
-  const bin = 20 + jsonLen + 8;
-  const accessor = (idx: number) => {
-    const acc = gltf.accessors[idx];
-    const view = gltf.bufferViews[acc.bufferView];
-    const start = bin + (view.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-    const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type as string] ?? 1;
-    const size = { 5126: 4, 5125: 4, 5123: 2, 5121: 1 }[acc.componentType as number] ?? 4;
-    const out = new Float64Array(acc.count * comps);
-    for (let i = 0; i < acc.count * comps; i++) {
-      const o = start + i * size;
-      out[i] = acc.componentType === 5126 ? buf.readFloatLE(o)
-        : acc.componentType === 5125 ? buf.readUInt32LE(o)
-        : acc.componentType === 5123 ? buf.readUInt16LE(o)
-        : buf.readUInt8(o);
-    }
-    return out;
-  };
-  const prim = gltf.meshes[0].primitives[0];
-  return { gltf, pos: accessor(prim.attributes.POSITION),
-           index: accessor(prim.indices) };
-}
+// Gera uma vez pra suíte (mapa grande).
+const historia = generateCity('historia', 'historia-01');
+const N = historia.manifest.size;
+const cellAt = (x: number, z: number) => historia.manifest.cells[z * N + x];
+const worldToCell = (w: number) => Math.floor(w / 4 + N / 2);
 
-describe('pombo corrigido (build 76)', () => {
-  test('versão', () => {
-    expect(BUILD_NUMBER).toBe(76);
-    expect(VERSION).toBe('1.33.1');
+describe('ilha da História (build 74)', () => {
+  test('contorno: mar nos cantos/bordas, terra é minoria gordinha', () => {
+    for (const [x, z] of [[0, 0], [N - 1, 0], [0, N - 1], [N - 1, N - 1],
+      [1152, 10], [10, 1152], [2290, 1152], [1152, 2290]] as const)
+      expect(cellAt(x, z)).toBe('M');
+    let land = 0;
+    for (const c of historia.manifest.cells) if (c !== 'M') land++;
+    const frac = land / (N * N);
+    // Ilha + adjacentes ocupam bem menos que o quadrado antigo,
+    // mas continuam cidade grande (não é ilhotinha).
+    expect(frac).toBeGreaterThan(0.3);
+    expect(frac).toBeLessThan(0.55);
+    // Máscara autoral determinística bate com o grid gerado.
+    expect(historiaLandAt(880, 1150)).toBe(true);
+    expect(historiaLandAt(100, 100)).toBe(false);
   });
 
-  test('sem a pena solta ao lado da cabeça', () => {
-    // O fragmento morava em x≈0,35, y 0,24–0,58, z 0,25–0,48
-    // (42 vértices do GLB ali; depois da correção sobram 2 do
-    // ombro da asa). No LOD eram 13, sobram 3.
-    for (const name of ['pombo', 'pombo-lod']) {
-      const { pos } = parseGlb(name);
-      let inBox = 0;
-      for (let i = 0; i < pos.length; i += 3) {
-        const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
-        if (x > 0.30 && x < 0.40 && y > 0.22 && y < 0.60 &&
-            z > 0.22 && z < 0.50) inBox++;
+  test('praia em volta: terra encostada no mar é areia, pista nunca encosta', () => {
+    let beach = 0;
+    for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+      const c = cellAt(x, z);
+      if (c === 'A') beach++;
+      const nearSea = cellAt(x - 1, z) === 'M' || cellAt(x + 1, z) === 'M' ||
+        cellAt(x, z - 1) === 'M' || cellAt(x, z + 1) === 'M';
+      if (nearSea && c !== 'M') expect('AI').toContain(c); // areia ou deck do píer
+      if (c === 'V') {
+        const nearSand = cellAt(x - 1, z) === 'A' || cellAt(x + 1, z) === 'A' ||
+          cellAt(x, z - 1) === 'A' || cellAt(x, z + 1) === 'A';
+        expect(nearSand).toBe(false);
       }
-      expect(inBox).toBeLessThanOrEqual(4);
     }
+    expect(beach).toBeGreaterThan(30000); // costa longa de verdade
   });
 
-  test('primárias em leque: borda de trás recua mais que a frente avança', () => {
-    const { pos } = parseGlb('pombo');
-    // ponta da asa (|x| > 0.8): frente lisa perto de z=0.33,
-    // trás com pontas de primária bem atrás do envelope antigo
-    let zMax = -Infinity, zMin = Infinity;
-    for (let i = 0; i < pos.length; i += 3) {
-      if (Math.abs(pos[i]) < 0.8) continue;
-      zMax = Math.max(zMax, pos[i + 2]);
-      zMin = Math.min(zMin, pos[i + 2]);
+  test('três ilhas adjacentes maiores, separadas pelo mar', () => {
+    expect(HISTORIA_ISLAND_CENTERS).toHaveLength(3);
+    for (const [cx, cz] of HISTORIA_ISLAND_CENTERS) {
+      expect(historiaLandAt(cx, cz)).toBe(true);
+      expect(historiaDistrictAt(cx, cz)).toBe('ilha');
+      expect('SP').toContain(cellAt(cx, cz)); // caminho/verde, sem rua
     }
-    expect(zMax).toBeLessThan(0.36);
-    expect(zMin).toBeLessThan(0.17);
+    // Entre a ilha principal e a Ilha do Ninho só tem mar.
+    expect(cellAt(1700, 1500)).toBe("M");
+    expect(cellAt(2020, 1247)).toBe("M"); // entre Descanso e Ninho
+    const names = historia.manifest.pois.map(p => p.name);
+    expect(names).toContain('Ninho final (reservado)');
+    expect(names).toContain('Farol'); // build 75: farol construído
+    expect(names).toContain('Ilha do Descanso (reservado)');
   });
 
-  test('métricas dentro do orçamento e pipeline com as correções', () => {
-    for (const name of ['pombo', 'pombo-lod'] as const) {
-      const m = ASSET_METRICS[name];
-      expect(m.tris).toBeLessThanOrEqual(m.budget ?? 0);
-      expect(m.drawCalls).toBe(1);
+  test('distritos nos lugares da proposta v5', () => {
+    expect(historiaDistrictAt(560, 1650)).toBe('parque');
+    expect(historiaDistrictAt(500, 700)).toBe('residencial');
+    expect(historiaDistrictAt(1250, 1250)).toBe('comercial');
+    expect(historiaDistrictAt(1400, 500)).toBe('industrial');
+    expect(historiaDistrictAt(1300, 1850)).toBe('orla');
+    // O gato mora no industrial da ilha principal, não numa ilha.
+    const gato = historia.manifest.pois.find(p => p.name.includes('gato'))!;
+    expect(historiaDistrictAt(worldToCell(gato.x), worldToCell(gato.z)))
+      .toBe('industrial');
+    // Parque e ilhas não têm pista nem prédio.
+    for (let z = 0; z < N; z += 7) for (let x = 0; x < N; x += 7) {
+      const d = historiaDistrictAt(x, z);
+      if (d === 'parque' || d === 'ilha') expect(cellAt(x, z)).not.toBe('V');
     }
-    const organic = readFileSync(
-      'tools/assets-pipeline/organic.py', 'utf8');
-    expect(organic).toContain('def symmetrize_pigeon');
-    expect(organic).toContain('def fix_pigeon_geometry');
+    for (const chunk of historia.chunks)
+      for (const b of chunk.buildings) {
+        const gx = chunk.chunk[0] * 32 + b.x + b.w / 2;
+        const gz = chunk.chunk[1] * 32 + b.z + b.d / 2;
+        expect(['parque', 'ilha']).not.toContain(
+          historiaDistrictAt(Math.floor(gx), Math.floor(gz)));
+      }
+  });
+
+  test('fatia jogável reposicionada em célula andável do distrito certo', () => {
+    const at = (p: { x: number; z: number }) =>
+      cellAt(worldToCell(p.x), worldToCell(p.z));
+    expect(at(STORY_POINTS.ninho)).toBe('P');
+    expect(historiaDistrictAt(worldToCell(STORY_POINTS.ninho.x),
+      worldToCell(STORY_POINTS.ninho.z))).toBe('parque');
+    expect(at(CORREIO)).toBe('P');
+    expect(at(STORY_POINTS.donaCida)).toBe('S');
+    expect(historiaDistrictAt(worldToCell(STORY_POINTS.donaCida.x),
+      worldToCell(STORY_POINTS.donaCida.z))).toBe('residencial');
+    expect(at(STORY_POINTS.neto)).toBe('S');
+    // Rota curta de primeira missão: nenhum voo passa de 1,2 km.
+    const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =>
+      Math.hypot(a.x - b.x, a.z - b.z);
+    expect(dist(STORY_POINTS.ninho, STORY_POINTS.correio)).toBeLessThan(700);
+    expect(dist(STORY_POINTS.correio, STORY_POINTS.donaCida)).toBeLessThan(1200);
+    expect(dist(STORY_POINTS.donaCida, STORY_POINTS.neto)).toBeLessThan(1200);
+    // Spawn do manifest é o ninho (pré-leitura ao redor dele).
+    expect(historia.manifest.spawn.x).toBe(STORY_POINTS.ninho.x);
+    expect(historia.manifest.spawn.z).toBe(STORY_POINTS.ninho.z);
+  });
+
+  test('cidade válida no schema v2 e píer na orla sul', () => {
+    expect(validateCity(historia.manifest, historia.chunks)).toEqual([]);
+    const pier = historia.manifest.pois.find(p => p.kind === 'pier')!;
+    expect(pier.z).toBeGreaterThan(2500); // sul da ilha, sobre o mar
+    expect(cellAt(worldToCell(pier.x), worldToCell(pier.z))).toBe('I');
+  });
+
+  test('Modo Livre intacto: Orla continua com mar reto ao norte', () => {
+    const orla = generateCity('orla', 'fortaleza-01');
+    const n = orla.manifest.size;
+    expect(orla.manifest.cells.slice(0, n)).toBe('M'.repeat(n));
+    expect(validateCity(orla.manifest, orla.chunks)).toEqual([]);
   });
 });

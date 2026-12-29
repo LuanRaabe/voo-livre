@@ -1,128 +1,147 @@
-// Build 69: catálogo do debug reorganizado em grupos por
-// assunto (Personagens, História, Cidade e props, Natureza,
-// Comidas, Cena e efeitos, LODs por último), Dona Cida e neto
-// com entrada própria e busca sem acento casando nome/grupo/id.
+// Build 67: primeira fatia jogável da história "A carta pra
+// casa" — acordar no Parque do Ninho, parceiro guiando ao
+// correio, primeira carta (Dona Cida -> neto), memória e cor do
+// bairro. Regras do Luan: História sem escolha de personagem (só
+// pombo), sem fome/comida (energia fica) e mudo na pausa.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import {
-  DEBUG_GROUPS, DEBUG_MODELS, modelMatchesSearch, normalizeSearch,
-} from '../src/debug/catalog';
+  STORY_POINTS, STORY_CARDS, defaultStoryProgress, storyObjective,
+  storyOnLanded, storySaturation, STORY_LAND_RADIUS,
+} from '../src/gameplay/story';
+import { parseSaveData, exportSaveJson, defaultSaveData } from '../src/core/save';
 
 const src = (f: string) => readFileSync(f, 'utf8');
-const byId = (id: string) => DEBUG_MODELS.find(m => m.id === id)!;
-const idsIn = (group: string) =>
-  DEBUG_MODELS.filter(m => m.group === group).map(m => m.id);
 
-describe('catálogo do debug por assunto (build 69)', () => {
-  test('grupos na ordem combinada, contíguos, LODs por último', () => {
-    expect([...DEBUG_GROUPS]).toEqual([
-      'Personagens', 'História', 'Cidade e props', 'Natureza',
-      'Comidas', 'Cena e efeitos', 'LODs',
-    ]);
-    // A sequência de grupos da lista é exatamente a ordem acima,
-    // sem grupo repetido depois de sair dele (cabeçalho único).
-    const seen: string[] = [];
-    for (const m of DEBUG_MODELS)
-      if (seen[seen.length - 1] !== m.group) seen.push(m.group);
-    expect(seen).toEqual([...DEBUG_GROUPS]);
-    // Todo modelo está num grupo conhecido e todo LOD mora no
-    // grupo final (nenhum LOD escondido no meio da lista).
-    for (const m of DEBUG_MODELS) {
-      expect(DEBUG_GROUPS).toContain(m.group as never);
-      expect(!!m.lod, m.id).toBe(m.group === 'LODs');
+describe('missão da primeira carta (build 67)', () => {
+  test('fluxo completo: acordar -> correio -> pegar -> entregar -> memória e cor', () => {
+    let p = defaultStoryProgress();
+    expect(p.stage).toBe('acorda');
+    expect(storyObjective(p.stage)?.point).toEqual(STORY_POINTS.correio);
+    // Pousar longe não avança.
+    expect(storyOnLanded(p, 0, 0).event).toBeNull();
+    let r = storyOnLanded(p, STORY_POINTS.correio.x, STORY_POINTS.correio.z);
+    expect(r.event).toBe('chegou-correio');
+    p = r.progress;
+    expect(p.stage).toBe('pegar-carta');
+    expect(storyObjective(p.stage)?.point).toEqual(STORY_POINTS.donaCida);
+    r = storyOnLanded(p, STORY_POINTS.donaCida.x + STORY_LAND_RADIUS - 1,
+      STORY_POINTS.donaCida.z);
+    expect(r.event).toBe('pegou-carta');
+    p = r.progress;
+    expect(storyObjective(p.stage)?.point).toEqual(STORY_POINTS.neto);
+    r = storyOnLanded(p, STORY_POINTS.neto.x, STORY_POINTS.neto.z);
+    expect(r.event).toBe('entregou-carta');
+    p = r.progress;
+    expect(p.stage).toBe('primeira-entregue');
+    expect(p.memories).toContain('primeira-carta');
+    expect(p.delivered).toContain('dona-cida-neto');
+    expect(p.colorLevel).toBeGreaterThan(0);
+    expect(storyObjective(p.stage)).toBeNull();
+    // Entregar de novo não duplica memória nem entrega.
+    expect(storyOnLanded(p, STORY_POINTS.neto.x, STORY_POINTS.neto.z).event).toBeNull();
+  });
+
+  test('pontos da fatia ficam no bairro do parque (voo curto)', () => {
+    const d = (a: any, b: any) => Math.hypot(a.x - b.x, a.z - b.z);
+    // Build 74 (ilha): voos um pouco maiores, ainda curtos.
+    expect(d(STORY_POINTS.ninho, STORY_POINTS.correio)).toBeLessThan(700);
+    expect(d(STORY_POINTS.correio, STORY_POINTS.donaCida)).toBeLessThan(1200);
+    expect(d(STORY_POINTS.donaCida, STORY_POINTS.neto)).toBeLessThan(1200);
+  });
+
+  test('cor: mundo lavado no começo, saturando com o progresso', () => {
+    expect(storySaturation(0)).toBeLessThan(0.7);
+    expect(storySaturation(0.45)).toBeGreaterThan(storySaturation(0));
+    expect(storySaturation(1)).toBeGreaterThan(1);
+    expect(storySaturation(99)).toBe(storySaturation(1));
+  });
+
+  test('cartões da história existem pra abertura e cada evento', () => {
+    for (const id of ['abertura', 'chegou-correio', 'pegou-carta', 'entregou-carta']) {
+      expect(STORY_CARDS[id].title.length).toBeGreaterThan(3);
+      expect(STORY_CARDS[id].text.length).toBeGreaterThan(40);
     }
+    expect(STORY_CARDS.abertura.text).toContain('pra casa');
+  });
+});
+
+describe('save da história (build 67)', () => {
+  test('progresso da missão persiste no compartimento História', () => {
+    const data = defaultSaveData();
+    data.historia.story = {
+      stage: 'entregar-carta', memories: [], colorLevel: 0, delivered: [],
+    };
+    const back = parseSaveData(exportSaveJson(data));
+    expect(back.historia.story?.stage).toBe('entregar-carta');
+    expect(back.livre.story).toBeUndefined();
   });
 
-  test('cada grupo tem os modelos certos, na ordem certa', () => {
-    expect(idsIn('Personagens')).toEqual([
-      // ave-pombo-novo entra na build 72, ao lado do pombo.
-      'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
-      'galinha', 'dragao', 'pedestre', 'olhos',
-    ]);
-    // farol e construções dos distritos entram na build 75.
-    expect(idsIn('História')).toEqual([
-      'correio', 'carta', 'farol', 'dona-cida', 'neto',
-    ]);
-    expect(idsIn('Cidade e props')).toEqual([
-      'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
-      'fabrica', 'barraca', 'guarda-sol', 'banco', 'poste',
-      'lixeira', 'pier', 'guarda-corpo', 'carro',
-    ]);
-    expect(idsIn('Natureza')).toEqual(['arvore', 'palmeira', 'arbusto']);
-    expect(idsIn('Comidas')).toEqual([
-      'comida-pizza', 'comida-fritas', 'comida-fruta',
-      'comida-peixe', 'comida-resto', 'comida-pipoca',
-    ]);
-    expect(idsIn('Cena e efeitos')).toEqual(['nuvem', 'coco']);
-    expect(idsIn('LODs')).toEqual([
-      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
-      'galinha-lod', 'dragao-lod', 'predio-lod', 'casa-lod',
-      'sobrado-lod', 'loja-lod', 'mercado-lod', 'galpao-lod',
-      'fabrica-lod', 'barraca-lod',
-      'guarda-sol-lod', 'banco-lod', 'poste-lod', 'arvore-lod',
-      'palmeira-lod',
-    ]);
-    // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(57);
+  test('save antigo sem story nasce em "acorda"; lixo cai no padrão', () => {
+    const old = parseSaveData(JSON.stringify({
+      version: 2, mode: 'historia',
+      livre: { birdId: 'corvo', cityKey: 'orla:x', progress: {} },
+      historia: { birdId: 'gaivota', cityKey: 'historia:historia-01', progress: {} },
+    }));
+    expect(old.historia.story?.stage).toBe('acorda');
+    const junk = parseSaveData(JSON.stringify({
+      version: 2, mode: 'historia', livre: {},
+      historia: { story: { stage: 42, memories: 'x', colorLevel: 7, delivered: [1, 'a'] } },
+    }));
+    expect(junk.historia.story).toEqual({
+      stage: 'acorda', memories: [], colorLevel: 1, delivered: ['a'],
+    });
+  });
+});
+
+describe('regras do Luan na fatia (build 67)', () => {
+  test('História sem escolha de personagem: seção some e pombo é forçado', () => {
+    const menu = src('src/ui/menu.ts');
+    expect(menu).toContain("birdSection.style.display = historia ? 'none' : 'block'");
+    expect(menu).toContain("mode === 'historia' ? 'pombo'");
+    const main = src('src/main.ts');
+    expect(main).toContain("if (sel.mode === 'historia') sel = { ...sel, birdId: 'pombo' }");
   });
 
-  test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
-    const cida = byId('dona-cida');
-    expect(cida.kind).toBe('pedestrian');
-    expect(cida.sourceId).toBe('pedestre');
-    expect(cida.stageScale).toBe(0.94);
-    expect(cida.variants.map(v => v.id)).toEqual(['4']);
-    expect(cida.animations.map(a => a.id)).toContain('Idle_Subtle');
-    const neto = byId('neto');
-    expect(neto.kind).toBe('pedestrian');
-    expect(neto.sourceId).toBe('pedestre');
-    expect(neto.stageScale).toBe(0.68);
-    expect(neto.variants.map(v => v.id)).toEqual(['3']);
-    expect(neto.animations.map(a => a.id)).toContain('Idle_A');
-    // A fonte é a mesma do mundo (storyAssets), sem divergir.
-    const world = src('src/gameplay/storyAssets.ts');
-    expect(world).toContain('4, 0.94');
-    expect(world).toContain('3, 0.68');
+  test('História sem fome: barra some, comida não sincroniza, sem aviso', () => {
+    const hud = src('src/ui/hud.ts');
+    expect(hud).toContain('setHungerVisible');
+    const main = src('src/main.ts');
+    expect(main).toContain("hud.setHungerVisible(sel.mode === 'livre')");
+    expect(main).toContain("if (sel.mode === 'livre') food.sync(streamer.dataMap)");
+    expect(main).toContain("if (isStory()) hunger.hunger = 100");
+    expect(main).toContain("!isStory() && hunger.hunger < 18");
+    // Energia fica: barra de energia continua no HUD.
+    expect(hud).toContain('bar-energy');
   });
 
-  test('busca casa nome, grupo e id, ignorando acento', () => {
-    expect(normalizeSearch('História Árvore')).toBe('historia arvore');
-    const hits = (q: string) => DEBUG_MODELS
-      .filter(m => modelMatchesSearch(m, q)).map(m => m.id);
-    // Grupo inteiro pelo nome do grupo, sem acento.
-    expect(hits('historia')).toEqual(idsIn('História'));
-    expect(hits('HISTÓRIA')).toEqual(idsIn('História'));
-    expect(hits('natureza')).toEqual(idsIn('Natureza'));
-    expect(hits('lods')).toEqual(idsIn('LODs'));
-    // Nome sem acento acha o modelo acentuado (e o LOD dele).
-    expect(hits('arvore')).toEqual(['arvore', 'arvore-lod']);
-    expect(hits('predio')).toEqual(['predio', 'predio-lod']);
-    // Id exato também casa.
-    expect(hits('ave-pombo-lod')).toEqual(['ave-pombo-lod']);
-    expect(hits('dona-cida')).toEqual(['dona-cida']);
-    // Busca vazia mostra tudo; sem casamento, nada.
-    expect(hits('').length).toBe(DEBUG_MODELS.length);
-    expect(hits('xyzzy')).toEqual([]);
+  test('mudo saiu do HUD e mora na pausa, nos dois modos', () => {
+    expect(src('src/ui/hud.ts')).not.toContain('btn-mute');
+    expect(src('src/ui/index.template.html')).toContain('btn-mute-pause');
+    const main = src('src/main.ts');
+    expect(main).toContain("$('btn-mute-pause').addEventListener('click'");
+    expect(main).toContain('Som: desligado');
   });
 
-  test('viewer esconde cabeçalho de grupo vazio (lista e select)', () => {
-    const viewer = src('src/debug/modelViewer.ts');
-    expect(viewer).toContain("h.dataset.group = group");
-    expect(viewer).toContain("optgroup.dataset.group = group");
-    expect(viewer).toContain('visibleGroups');
-    expect(viewer).toContain('modelMatchesSearch');
-    expect(viewer).toContain('m.stageScale');
+  test('acorda pousado no ninho com parceiro do lado e objetivo no HUD', () => {
+    const main = src('src/main.ts');
+    expect(main).toContain('partner.place(nest.x + 3.2');
+    expect(main).toContain("mode = 'landed'");
+    expect(main).toContain('storyCard.showCard(card.title, card.text, card.button)');
+    expect(main).toContain('radar.updateTargets');
+    expect(main).toContain('spawnStoryMilho');
+    expect(src('src/gameplay/partner.ts')).toContain('dorme junto');
   });
 
-  test('versão build 69 / v1.30.4', () => {
+  test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.33.1'");
-    expect(version).toContain('BUILD_NUMBER = 76');
-    expect(JSON.parse(src('package.json')).version).toBe('1.33.1');
+    expect(version).toContain("VERSION = '1.35.1'");
+    expect(version).toContain('BUILD_NUMBER = 78');
+    expect(JSON.parse(src('package.json')).version).toBe('1.35.1');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.30.4] - 2026-12-28');
-    expect(changelog).toContain('Build 69');
-    expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.32.0...HEAD');
+    expect(changelog).toContain('## [1.31.0] - 2026-12-28');
+    expect(changelog).toContain('Build 69 — A carta pra casa');
+    expect(changelog).toContain('| 69 | minor | v1.31.0 |');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.35.1...HEAD');
   });
 });

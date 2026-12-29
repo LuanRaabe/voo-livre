@@ -1,100 +1,92 @@
-// Build 73: filtrar tudo no mapa — chips por categoria no mapa
-// completo, minimapa com o essencial do filtro ativo e a missão
-// atual sempre (nome + distância no mapa completo). Base do
-// Freebuff: categorias da PR #35 e comida no mapa da PR #31,
-// adaptadas pra História (missão atual, correio, parceiro ao vivo).
+// Build 71: correio dos pombos refeito do mesmo jeito que os
+// prédios — geometria construída por peças retas com canto vivo
+// (sobrado, telhado, terraço pousável com mureta, pombal, placa
+// com envelope, toldo listrado, porta, vitrine, caixas azuis,
+// faixa de buraquinhos), atlas de paleta + AO assado, GLB fora
+// do bundle e fonte única no jogo/debug. Sai a superfície
+// ondulada de massinha do GLB Hunyuan (builds 68/70); o original
+// cru segue em referencias/.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
-import {
-  MAP_FILTER_LABELS, defaultMapFilters, filtersForMode, formatMapDistance,
-  poiFilterId, toggleMapFilter, visibleMarkers, type MapMarker,
-} from '../src/world/mapFilters';
-import { clampToMinimapCircle } from '../src/world/minimap';
+import { readFileSync, existsSync } from 'fs';
+import { CORREIO, correioBoxes } from '../src/gameplay/storyAssets';
+import { ASSET_METRICS } from '../src/assets/glbAssets';
+import { DEBUG_MODELS } from '../src/debug/catalog';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
-describe('filtros do mapa (build 73)', () => {
-  test('cada modo mostra só os filtros que fazem sentido', () => {
-    // História sem fome: nada de comida; tem missão/ninho/parceiro.
-    expect(filtersForMode('historia')).toEqual(
-      ['mission', 'places', 'partner', 'poi']);
-    expect(filtersForMode('livre')).toEqual(['food', 'poi']);
-    for (const id of filtersForMode('historia'))
-      expect(MAP_FILTER_LABELS[id].length).toBeGreaterThan(0);
+function glbJson(path: string) {
+  const data = readFileSync(path);
+  const len = data.readUInt32LE(12);
+  return JSON.parse(data.subarray(20, 20 + len).toString('utf8'));
+}
+
+describe('correio construído por peças (build 71)', () => {
+  test('pipeline constrói por peças no atlas de paleta, sem Hunyuan', () => {
+    const pipe = src('tools/assets-pipeline/historia.py');
+    expect(pipe).toContain('def build_correio():');
+    expect(pipe).toContain('static_glb(');
+    expect(pipe).toContain('Atlas([])');
+    // O caminho do Hunyuan (classificar região/assar textura
+    // contínua sobre a malha ondulada) saiu do pipeline.
+    expect(pipe).not.toContain('def classify_correio');
+    expect(pipe).not.toContain('def bake_correio_texture');
+    expect(pipe).not.toContain('clean_and_simplify');
+    // A carta segue com a textura assada dela.
+    expect(pipe).toContain('def build_carta():');
   });
 
-  test('padrão tudo ligado; toggle não muta o original', () => {
-    const f = defaultMapFilters();
-    expect(Object.values(f).every(Boolean)).toBe(true);
-    const g = toggleMapFilter(f, 'poi');
-    expect(g.poi).toBe(false);
-    expect(f.poi).toBe(true);
-    expect(toggleMapFilter(g, 'poi').poi).toBe(true);
+  test('GLB do correio: paleta 256², 1 material, dentro do orçamento', () => {
+    const gltf = glbJson('assets/correio.glb');
+    expect(gltf.materials.length).toBe(1);
+    expect(gltf.images.length).toBe(1);
+    expect(gltf.extras.build).toBe(71);
+    expect(gltf.extras.origem).toContain('construído por peças');
+    // Ponto de paleta: sem mipmaps, igual a prédio/barraca.
+    expect(gltf.samplers[0].minFilter).toBe(9729);
+    const prim = gltf.meshes[0].primitives[0];
+    expect(prim.attributes.TEXCOORD_0).toBeDefined();
+    expect(prim.attributes.COLOR_0).toBeDefined();
+    expect(ASSET_METRICS.correio.tris).toBeLessThanOrEqual(4500);
+    expect(ASSET_METRICS.correio.beforeTris).toBe(10000);
+    // Clone limpo restaura o correio novo; o cru do Hunyuan fica.
+    expect(existsSync('referencias/correio.glb.gz.b64')).toBe(true);
+    expect(existsSync('referencias/correio-hunyuan.glb.gz.b64'))
+      .toBe(true);
+    expect(existsSync('referencias/preview-correio-construido.png.b64'))
+      .toBe(true);
   });
 
-  test('POI cai na categoria certa', () => {
-    expect(poiFilterId('historia-missao')).toBe('mission');
-    expect(poiFilterId('historia-ninho')).toBe('places');
-    expect(poiFilterId('historia-parceiro')).toBe('places');
-    expect(poiFilterId('mercado')).toBe('poi');
-    expect(poiFilterId('parque')).toBe('poi');
+  test('medidas e colisão: terraço pousável e pombal no canto certo', () => {
+    const boxes = correioBoxes();
+    expect(boxes[0].surfaceY).toBe(CORREIO.roofY);
+    expect(CORREIO.roofY).toBe(7.9);
+    expect(CORREIO.height).toBe(9.61);
+    // Pombal nos fundos à esquerda do GLB (x -3,1..-1,0,
+    // z -2,8..-1,1) com rotação de 180°: canto sudeste do mundo.
+    const pombal = boxes[1];
+    expect(pombal.surfaceY).toBe(CORREIO.height);
+    expect(pombal.minX).toBeCloseTo(CORREIO.x + 1.0);
+    expect(pombal.maxX).toBeCloseTo(CORREIO.x + 3.1);
+    expect(pombal.minZ).toBeCloseTo(CORREIO.z + 1.1);
+    expect(pombal.maxZ).toBeCloseTo(CORREIO.z + 2.8);
   });
 
-  test('missão atual passa mesmo com filtro de missões desligado no minimapa', () => {
-    const markers: MapMarker[] = [
-      { x: 0, z: 0, category: 'mission', name: 'Correio', current: true },
-      { x: 10, z: 0, category: 'mission', name: 'Missões da feira' },
-      { x: 20, z: 0, category: 'poi', name: 'Mercado' },
-      { x: 30, z: 0, category: 'food', name: 'pizza' },
-    ];
-    const off = { ...defaultMapFilters(), mission: false, food: false };
-    // Mapa completo respeita o filtro à risca.
-    expect(visibleMarkers(markers, off).map(m => m.name)).toEqual(['Mercado']);
-    // Minimapa: missão atual sempre, resto pelo filtro.
-    expect(visibleMarkers(markers, off, { missionAlways: true })
-      .map(m => m.name)).toEqual(['Correio', 'Mercado']);
+  test('debug mostra o correio construído no grupo História', () => {
+    const m = DEBUG_MODELS.find(d => d.id === 'correio');
+    expect(m).toBeDefined();
+    expect(m!.group).toBe('História');
+    expect(m!.origin).toContain('peças retas');
   });
 
-  test('missão fora do círculo prende na borda, na direção certa', () => {
-    const inside = clampToMinimapCircle(120, 90, 96, 88);
-    expect(inside).toEqual({ x: 120, y: 90, clamped: false });
-    const far = clampToMinimapCircle(96, -400, 96, 88); // bem à frente
-    expect(far.clamped).toBe(true);
-    expect(far.x).toBeCloseTo(96);
-    expect(far.y).toBeCloseTo(96 - 88);
-    const diag = clampToMinimapCircle(496, 496, 96, 88);
-    expect(Math.hypot(diag.x - 96, diag.y - 96)).toBeCloseTo(88);
-  });
-
-  test('distância legível em m e km', () => {
-    expect(formatMapDistance(0)).toBe('0 m');
-    expect(formatMapDistance(342.6)).toBe('343 m');
-    expect(formatMapDistance(999)).toBe('999 m');
-    expect(formatMapDistance(1234)).toBe('1,2 km');
-    expect(formatMapDistance(9216)).toBe('9,2 km');
-  });
-
-  test('mapa completo tem chips e missão com nome/distância; minimapa filtra', () => {
-    const mapView = src('src/ui/mapView.ts');
-    expect(mapView).toContain('renderFilterMenu');
-    expect(mapView).toContain('formatMapDistance');
-    expect(src('src/ui/index.template.html')).toContain('id="map-filters"');
-    expect(src('src/ui/styles.css')).toContain('.map-filter.off');
-    const main = src('src/main.ts');
-    expect(main).toContain('buildMapMarkers');
-    expect(main).toContain('missionAlways: true');
-    // Comida só no Livre; parceiro e objetivo só na História.
-    expect(main).toContain("category: 'partner'");
-    expect(main).toContain('current: true');
-  });
-
-  test('versão build 73 / v1.31.0', () => {
+  test('versão build 71 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.33.1'");
-    expect(version).toContain('BUILD_NUMBER = 76');
-    expect(JSON.parse(src('package.json')).version).toBe('1.33.1');
+    expect(version).toContain("VERSION = '1.35.1'");
+    expect(version).toContain('BUILD_NUMBER = 78');
+    expect(JSON.parse(src('package.json')).version).toBe('1.35.1');
     const changelog = src('CHANGELOG.md');
-    expect(changelog).toContain('## [1.31.0] - 2026-12-28');
+    expect(changelog).toContain('## [1.32.3] - 2026-12-28');
     expect(changelog).toContain('Build 73');
+    expect(changelog).toContain(
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.35.1...HEAD');
   });
 });

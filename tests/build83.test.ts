@@ -1,0 +1,141 @@
+// Build 83: morros e ladeiras de verdade no Modo Livre —
+// amplitude de 30-40 m, rua em ladeira com declive limitado,
+// platô por lote (prédio não flutua nem enterra) e carro
+// inclinando nos dois eixos. Mesma v1.38.0 da build 82 (PR
+// aberta, escala aumentada a pedido do Luan).
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'fs';
+import { generateCity, validateCity } from '../src/world/generator';
+import { levelToHeight } from '../src/world/terrain';
+import { RELIEF_TYPES, planRelief, computeFreeHeights, MAX_SLOPE_PER_CELL } from '../src/world/relief';
+import { Collision } from '../src/world/collision';
+import { BUILD_NUMBER, VERSION } from '../src/core/version';
+
+const src = (f: string) => readFileSync(f, 'utf8');
+const orla = generateCity('orla', 'fortaleza-01');
+const centro = generateCity('centro', 'centro-01');
+
+function stats(city: ReturnType<typeof generateCity>) {
+  const { cells, heights } = city.manifest;
+  let roadMax = 0, lotMax = 0, steepRoadPairs = 0, maxRoadSlope = 0;
+  for (let z = 0; z < 384; z++) for (let x = 0; x < 384; x++) {
+    const i = z * 384 + x;
+    const h = levelToHeight(heights![i]);
+    if (cells[i] === 'V') roadMax = Math.max(roadMax, h);
+    if (cells[i] === 'C') lotMax = Math.max(lotMax, h);
+    for (const j of [x + 1 < 384 ? i + 1 : -1, z + 1 < 384 ? i + 384 : -1]) {
+      if (j < 0 || cells[i] !== 'V' || cells[j] !== 'V') continue;
+      const d = Math.abs(heights![i] - heights![j]);
+      maxRoadSlope = Math.max(maxRoadSlope, d);
+      if (d >= 2) steepRoadPairs++; // >= 0,5 m por célula = ladeira
+    }
+  }
+  return { roadMax, lotMax, steepRoadPairs, maxRoadSlope };
+}
+
+describe('morros e ladeiras (build 83)', () => {
+  test('versão', () => {
+    expect(BUILD_NUMBER).toBe(83);
+    expect(VERSION).toBe('1.38.0');
+    const changelog = src('CHANGELOG.md');
+    expect(changelog).toContain('Build 83 — morros e ladeiras');
+    expect(src('docs/RELEVO-LIVRE.md')).toContain('30-40 m');
+  });
+
+  test('tipos de morro com amplitude de verdade', () => {
+    expect(RELIEF_TYPES['colinas-suaves'].amplitude).toBeGreaterThanOrEqual(36);
+    expect(RELIEF_TYPES['encosta'].amplitude).toBeGreaterThanOrEqual(36);
+    expect(RELIEF_TYPES['vale'].amplitude).toBeGreaterThanOrEqual(36);
+    expect(RELIEF_TYPES['morro-parque'].parkBonus).toBeGreaterThanOrEqual(48);
+    // Plano costeiro segue sendo o contraste baixo.
+    expect(RELIEF_TYPES['plano-costeiro'].amplitude).toBeLessThanOrEqual(8);
+    expect(MAX_SLOPE_PER_CELL).toBeLessThanOrEqual(0.9);
+  });
+
+  test('cidades oficiais: morro de 30 m e rua em ladeira', () => {
+    for (const city of [orla, centro]) {
+      expect(validateCity(city.manifest, city.chunks)).toEqual([]);
+      expect(city.manifest.relief!.maxHeight).toBeGreaterThanOrEqual(29);
+      const s = stats(city);
+      // Bairro no topo: rua e lote acima de 25 m.
+      expect(s.roadMax).toBeGreaterThan(25);
+      expect(s.lotMax).toBeGreaterThan(25);
+      // Ladeira visível em muita rua, sem penhasco.
+      expect(s.steepRoadPairs).toBeGreaterThan(800);
+      expect(s.maxRoadSlope).toBeLessThanOrEqual(4);
+    }
+  });
+
+  test('platô por lote: footprint plano, prédio num Y só', () => {
+    for (const city of [orla, centro]) {
+      const { heights } = city.manifest;
+      let lots = 0;
+      for (const ch of city.chunks) for (const b of ch.buildings) {
+        lots++;
+        const gx = ch.chunk[0] * 32 + b.x, gz = ch.chunk[1] * 32 + b.z;
+        const level = heights![gz * 384 + gx];
+        for (let z = gz; z < gz + b.d; z++)
+          for (let x = gx; x < gx + b.w; x++)
+            expect(heights![z * 384 + x]).toBe(level);
+      }
+      expect(lots).toBeGreaterThan(1000);
+    }
+  });
+
+  test('qualquer seed: declive limitado e teto de altura', () => {
+    for (const pat of ['orla', 'centro']) {
+      const city = pat === 'orla' ? orla : centro;
+      const cells = city.manifest.cells.split('');
+      const lots = city.chunks.flatMap(ch => ch.buildings.map(b => ({
+        x: ch.chunk[0] * 32 + b.x, z: ch.chunk[1] * 32 + b.z, w: b.w, d: b.d,
+      })));
+      for (let i = 0; i < 4; i++) {
+        const plan = planRelief(pat, 'seed-' + i);
+        const { heights, maxHeight } =
+          computeFreeHeights(cells, 384, pat, plan, lots);
+        expect(maxHeight).toBeLessThanOrEqual(47.5);
+        if (plan.type.id !== 'plano-costeiro')
+          expect(maxHeight).toBeGreaterThan(18);
+        let worst = 0;
+        for (let z = 0; z < 384; z++) for (let x = 0; x < 384; x++) {
+          const a = z * 384 + x;
+          for (const b of [x + 1 < 384 ? a + 1 : -1, z + 1 < 384 ? a + 384 : -1]) {
+            if (b < 0 || 'MA'.includes(cells[a]) || 'MA'.includes(cells[b]))
+              continue;
+            const cap = cells[a] === 'C' || cells[b] === 'C' ? 12 : 10;
+            worst = Math.max(worst,
+              Math.abs(heights[a] - heights[b]) - cap);
+          }
+        }
+        expect(worst).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
+  test('pouso no topo do morro segue o terreno', () => {
+    const collision = new Collision(centro.manifest);
+    let bestI = 0;
+    centro.manifest.heights!.forEach((l, i) => {
+      if (l > centro.manifest.heights![bestI]) bestI = i;
+    });
+    const wx = (bestI % 384 - 192 + 0.5) * 4;
+    const wz = (Math.floor(bestI / 384) - 192 + 0.5) * 4;
+    expect(collision.terrainAt(wx, wz)).toBeGreaterThan(28);
+    expect(collision.surfaceAt(wx, wz))
+      .toBeGreaterThanOrEqual(collision.terrainAt(wx, wz));
+  });
+
+  test('carro inclina nos dois eixos e roda segue a ladeira', () => {
+    const cars = src('src/gameplay/cars.ts');
+    expect(cars).toContain('slopeF');
+    expect(cars).toContain('slopeS');
+    expect(cars).toContain('Math.atan(slopeS)');
+    expect(cars).toContain('c.slopeF * oz + c.slopeS * ox');
+  });
+
+  test('História intacta', () => {
+    const disk = JSON.parse(
+      readFileSync('data/cities/historia/manifest.json', 'utf8'));
+    expect(disk.relief).toBeUndefined();
+  });
+});

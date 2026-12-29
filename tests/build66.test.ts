@@ -38,7 +38,7 @@ describe('vento, environment e boot das skills (build 66)', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.38.0'");
-    expect(version).toContain('BUILD_NUMBER = 82');
+    expect(version).toContain('BUILD_NUMBER = 83');
     expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 66 — vento nas copas, environment leve e progresso de boot');

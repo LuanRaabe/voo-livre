@@ -1,4 +1,4 @@
-# Relevo no Modo Livre — plano e MVP (build 82)
+# Relevo no Modo Livre — plano, MVP (build 82) e morros/ladeiras (build 83)
 
 O Modo Livre era uma folha plana: a seed sorteava rua, prédio e
 prop nos eixos X/Z, e o Y era sempre 0. Este documento é o plano
@@ -20,13 +20,20 @@ célula).
 
 ## Tipos de relevo
 
+Escala da build 83 (a build 82 era suave demais — colina de
+6,5 m numa cidade de 1,5 km quase não se sente voando; o Luan
+pediu morros e ladeiras de verdade): tipos de morro com
+**30-40 m** de amplitude, rua em ladeira de 10-20% de grade e
+bairro inteiro no topo. Plano costeiro segue baixo de propósito,
+como contraste.
+
 | Tipo | Onde sorteia | Amplitude base | Onda | Bônus de parque | Leitura |
 |---|---|---:|---:|---:|---|
-| Plano costeiro | Orla | 2,5 m | 760 m | +1,5 m | Cidade baixa, sobe devagar pra dentro; relevo mora na praia |
-| Colinas suaves | Orla, Centro | 7 m | 600 m | +3 m | Ondulação larga de bairro pra bairro |
-| Morro no parque | Orla, Centro | 4 m | 680 m | +10 m | Cidade mansa, parque vira morro pra pousar em cima |
-| Encosta | Orla, Centro | 12 m | 840 m | +3 m | Um lado alto, outro baixo; voo de descida entre bairros |
-| Vale | Centro | 10 m | 680 m | +3 m | Vale corta a cidade, bairros sobem dos dois lados |
+| Plano costeiro | Orla | 6 m | 800 m | +4 m | Cidade baixa, sobe devagar pra dentro; relevo mora na praia |
+| Colinas | Orla, Centro | 44 m | 660 m | +10 m | Morros de ~30 m de bairro pra bairro, rua em ladeira |
+| Morro no parque | Orla, Centro | 34 m | 600 m | +64 m (máscara larga) | Bairro sobe pro parque no topo, a 30-40 m |
+| Encosta | Orla, Centro | 38 m | 800 m | +8 m | Um lado no alto (~40 m), outro embaixo; ladeira atravessando bairros |
+| Vale fundo | Centro | 38 m | 720 m | +8 m | Vale fundo corta a cidade, bairros sobem 30 m+ dos lados |
 
 Parâmetros vivos em `RELIEF_TYPES` (`src/world/relief.ts`):
 amplitude do campo base, comprimento de onda do ruído e bônus
@@ -38,8 +45,8 @@ do mapa completo — trocar a seed troca o relevo, e dá pra saber
 qual caiu antes de voar.
 
 Seeds oficiais de hoje: Orla `fortaleza-01` = **Morro no
-parque** (até ~10 m, rua até ~5,8 m); Centro `centro-01` =
-**Colinas suaves** (até ~6,5 m).
+parque** (até ~30 m, rua até ~28 m); Centro `centro-01` =
+**Colinas** (até ~33 m, rua até ~32 m).
 
 ## Como a altura é gerada (por célula)
 
@@ -51,21 +58,33 @@ parque** (até ~10 m, rua até ~5,8 m); Centro `centro-01` =
    prédio não flutua nem enterra — ele assenta na altura do
    centro, como já fazia no piloto da História.
 2. **Morro de parque** — máscara das células `P` borrada
-   (raio de 28 m, duas passadas) × bônus do tipo. O morro nasce
-   dentro do parque e a encosta desce até a calçada sem degrau.
-3. **Costa (Orla)** — perfil próprio, fora do campo base:
+   (raio por tipo, até 64 m, duas passadas) × bônus do tipo.
+   Parque tem até ~48 m de lado: morro de 30 m só dentro dele
+   seria penhasco, então o morro é do bairro e o parque é o
+   topo; a encosta desce pelas ruas ao redor sem degrau.
+3. **Platô por lote (terraço, build 83)** — o footprint de cada
+   prédio achata na altura média do campo e fica fixo; rua e
+   calçada seguem a ladeira e o entorno rampa até o platô.
+   Platôs vizinhos são relaxados pra no máximo ~1,1 m de
+   talude entre lotes. Prédio inteiro (tiles, colisão,
+   silhueta) assenta num Y só — não flutua nem enterra.
+4. **Costa (Orla)** — perfil próprio, fora do campo base:
    fundo do mar desce a partir da linha da água, areia sobe da
    água pro calçadão, avenida beira-mar fica baixa (o campo só
    entra pra dentro dela) e píer fica em 0 (deck é altura
    absoluta sobre a água).
-4. **Borda do mapa** desce pra perto de 0, sem penhasco no
+5. **Borda do mapa** desce pra perto de 0, sem penhasco no
    limite do mundo.
-5. **Borra leve final + quantização** em níveis de 0,25 m.
+6. **Limitador de declive + quantização** em níveis de 0,25 m:
+   relaxação que aproxima vizinhos acima de 0,85 m por célula
+   (~21% de grade), com costa/píer/platô fixos e o entorno
+   rampando até eles. Garante o teto em qualquer seed.
 
 Declive é regra de validação (`validateCity`): célula vizinha
-de terra não pode diferir mais de 1 m (4 níveis) — rua de
-bairro, nunca penhasco. Na História a regra antiga continua
-(construído/pista exatamente em 0).
+de terra não pode diferir mais de 1,5 m (6 níveis) — ladeira
+forte de bairro de morro, nunca penhasco; encostado em lote o
+degrau é talude de terraço (teto de 2 m). Na História a regra
+antiga continua (construído/pista exatamente em 0).
 
 RNG próprio (`padrão:seed:relevo`): ligar o relevo **não
 desloca nenhum sorteio existente** — mesma seed, mesma cidade,
@@ -78,9 +97,11 @@ terreno (comida de telhado sobe junto com o prédio).
   pouso, andar, ciscar e queda seguem o morro.
 - Caixa de prédio/prop assenta na altura do centro dela (build
   79); telhado/parapeito/varanda sobem junto.
-- **Carro** (novo): assenta na rua, inclina com a ladeira
-  (amostra o terreno na frente/atrás) e o teto dele é altura
-  absoluta — pousar no teto em rua de morro funciona.
+- **Carro**: assenta na rua e inclina com a ladeira nos dois
+  eixos (pitch na subida/descida, roll no declive lateral;
+  build 83), rodas e setas acompanham o declive no ponto
+  delas, e o teto dele é altura absoluta — pousar no teto em
+  rua de morro funciona.
 - **Pedestre** já subia trilha de parque; corpo/alvo de cocô
   agora também leem o terreno.
 - Silhueta distante assenta no terreno (prédio longe não
@@ -105,10 +126,9 @@ terreno (comida de telhado sobe junto com o prédio).
 
 ## O que o MVP não faz (próximos passos, se aprovar)
 
-- **Terraço por quarteirão**: hoje o lote acompanha a encosta
-  suave; um passo além é achatar cada quarteirão num platô com
-  muro de arrimo entre níveis (leitura mais "cidade de morro",
-  custo em desenho de muro/escada).
+- **Muro de arrimo desenhado**: o platô por lote já existe
+  (build 83) e o talude entre lotes é o chão rampando; desenhar
+  muro/escada de verdade no degrau é o passo seguinte.
 - **Rua em zigue-zague / escadaria** em encosta forte e
   **rio/córrego** no fundo do vale (água correndo pede célula
   nova no schema).

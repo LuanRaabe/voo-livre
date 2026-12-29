@@ -90,11 +90,15 @@
 // remove) como categoria 'pins' dos chips da build 73, contraste
 // escuro dos marcadores e seta de comida do radar sempre opaca.
 // A build 82 (v1.38.0, minor) leva o relevo pro Modo Livre:
-// a seed sorteia o tipo (plano costeiro, colinas suaves, morro
-// no parque, encosta, vale), o bairro inteiro acompanha um
-// campo de altura suave e parque/costa têm perfil próprio.
+// a seed sorteia o tipo (plano costeiro, colinas, morro no
+// parque, encosta, vale), o bairro inteiro acompanha um campo
+// de altura e parque/costa têm perfil próprio. A build 83
+// (mesma v1.38.0, PR ainda aberta) aumenta a escala pro que o
+// Luan pediu — morros e ladeiras de verdade: amplitude de
+// 30-40 m, rua em ladeira com declive limitado, platô por lote
+// (terraço) e carro inclinando nos dois eixos na ladeira.
 // Plano e parâmetros em docs/RELEVO-LIVRE.md. História intacta.
 export const VERSION = '1.38.0';
-export const BUILD_NUMBER = 82;
+export const BUILD_NUMBER = 83;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

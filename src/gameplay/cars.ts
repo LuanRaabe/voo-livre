@@ -16,6 +16,7 @@ interface Car {
   group: any; state: CarState; splatUntil: number; brakeUntil: number;
   spin: number; px: number; pz: number; // giro acumulado das rodas
   variant: number;
+  gy: number; slopeF: number; slopeS: number; // terreno/ladeira do frame
 }
 // Rodas do GLB: centros locais e raio (tools/car-pilot).
 export const WHEEL_X = 0.86, WHEEL_Y = 0.355, WHEEL_Z = 1.34, WHEEL_R = 0.34;
@@ -139,7 +140,7 @@ export class Cars {
       group.rotation.order = 'YXZ';
       group.position.set(state.x, this.collision.terrainAt(state.x, state.z), state.z);
       group.rotation.y = state.heading;
-      this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0, spin: 0, px: state.x, pz: state.z, variant });
+      this.cars.push({ group, state, splatUntil: 0, brakeUntil: 0, spin: 0, px: state.x, pz: state.z, variant, gy: 0, slopeF: 0, slopeS: 0 });
     }
     // Freio para carro à frente, calculado com as posições do começo
     // do frame (ordem de atualização não muda o resultado).
@@ -173,14 +174,20 @@ export class Cars {
       if (result === 'despawn') {
         this.group.remove(c.group); this.cars = this.cars.filter(o => o !== c); continue;
       }
-      // Relevo (build 82): carro assenta na rua e inclina com a
-      // ladeira (amostra o terreno na frente e atrás).
+      // Relevo (builds 82-83): carro assenta na rua e inclina
+      // com a ladeira nos dois eixos — pitch na subida/descida e
+      // roll no declive lateral da rua (amostra o terreno na
+      // frente/atrás e dos lados, na distância das rodas).
       const gy = this.collision.terrainAt(s.x, s.z);
       const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
-      const slope = (this.collision.terrainAt(s.x + fx * 2, s.z + fz * 2) -
-        this.collision.terrainAt(s.x - fx * 2, s.z - fz * 2)) / 4;
+      const rx = Math.cos(s.heading), rz = -Math.sin(s.heading);
+      const slopeF = (this.collision.terrainAt(s.x + fx * WHEEL_Z, s.z + fz * WHEEL_Z) -
+        this.collision.terrainAt(s.x - fx * WHEEL_Z, s.z - fz * WHEEL_Z)) / (2 * WHEEL_Z);
+      const slopeS = (this.collision.terrainAt(s.x + rx * WHEEL_X, s.z + rz * WHEEL_X) -
+        this.collision.terrainAt(s.x - rx * WHEEL_X, s.z - rz * WHEEL_X)) / (2 * WHEEL_X);
+      c.gy = gy; c.slopeF = slopeF; c.slopeS = slopeS;
       c.group.position.set(s.x, gy, s.z);
-      c.group.rotation.set(-Math.atan(slope), s.heading, 0);
+      c.group.rotation.set(-Math.atan(slopeF), s.heading, Math.atan(slopeS));
       const moved = Math.hypot(s.x - c.px, s.z - c.pz);
       c.spin += moved / WHEEL_R;
       s.blockedT = moved > 1e-4 ? 0 : s.blockedT + dt;
@@ -192,9 +199,12 @@ export class Cars {
     for (const c of this.cars) {
       const s = c.state, cos = Math.cos(s.heading), sin = Math.sin(s.heading);
       for (const ox of [-WHEEL_X, WHEEL_X]) for (const oz of [-WHEEL_Z, WHEEL_Z]) {
+        // Roda acompanha a ladeira: Y sobe/desce com o declive
+        // no ponto dela (sem isto a roda de cima enterra e a de
+        // baixo flutua em rua de morro).
         this.dummy.position.set(
           s.x + ox * cos + oz * sin,
-          this.collision.terrainAt(s.x, s.z) + WHEEL_Y,
+          c.gy + WHEEL_Y + c.slopeF * oz + c.slopeS * ox,
           s.z - ox * sin + oz * cos);
         this.dummy.rotation.set(ox > 0 ? c.spin : -c.spin,
           s.heading + (ox > 0 ? 0 : Math.PI), 0);
@@ -212,7 +222,9 @@ export class Cars {
         if (!side) continue;
         const s = c.state, cos = Math.cos(s.heading), sin = Math.sin(s.heading);
         const lx = side === 'left' ? 0.82 : -0.82, lz = CAR_LENGTH / 2 - 0.2;
-        this.dummy.position.set(s.x + lx * cos + lz * sin, this.collision.terrainAt(s.x, s.z) + 0.68, s.z - lx * sin + lz * cos);
+        this.dummy.position.set(s.x + lx * cos + lz * sin,
+          c.gy + 0.68 + c.slopeF * lz + c.slopeS * lx,
+          s.z - lx * sin + lz * cos);
         this.dummy.rotation.set(0, s.heading, 0);
         this.dummy.updateMatrix();
         this.blinkers.setMatrixAt(bi++, this.dummy.matrix);
@@ -226,6 +238,7 @@ export class Cars {
     return this.cars.map(c => ({
       x: c.state.x, z: c.state.z, heading: c.state.heading,
       speed: c.state.speed, spin: c.spin, variant: c.variant,
+      gy: c.gy, slopeF: c.slopeF, slopeS: c.slopeS,
     }));
   }
   // Corpos dinâmicos pro pássaro bater / pousar no teto.

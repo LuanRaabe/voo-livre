@@ -896,7 +896,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const reliefPlan = patternId === 'historia'
     ? null : planRelief(patternId, seed);
   const freeRelief = reliefPlan
-    ? computeFreeHeights(cells, N, patternId, reliefPlan) : null;
+    ? computeFreeHeights(cells, N, patternId, reliefPlan, buildings) : null;
   const heights = patternId === 'historia' && islandDist
     ? computeHistoriaHeights(cells, islandDist, N)
     : freeRelief?.heights;
@@ -950,10 +950,10 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   }
 
   const spawn = patternId === 'orla'
-    ? { x: cellToWorld(190), y: 44, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade
+    ? { x: cellToWorld(190), y: 56, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade (build 83: morro atrás da orla)
     : patternId === 'historia'
       ? { x: cellToWorld(560), y: 64, z: cellToWorld(1360), heading: Math.PI } // ninho no Parque do Ninho; o main acorda pousado nele
-      : { x: cellToWorld(190), y: 58, z: cellToWorld(240), heading: Math.PI };
+      : { x: cellToWorld(190), y: 92, z: cellToWorld(240), heading: Math.PI }; // build 83: acima dos morros
   const manifest: CityManifest = {
     schemaVersion: CITY_SCHEMA_VERSION,
     legend: { ...CELL_LEGEND },
@@ -1230,7 +1230,7 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
   if (manifest.cells.length !== N * N) errors.push('grid com tamanho errado');
   // Relevo: nível por célula e morro dentro do orçamento.
   // História (build 79): construído/pista exatamente em 0.
-  // Livre (build 82): bairro inteiro acompanha o campo base,
+  // Livre (builds 82-83): bairro inteiro acompanha o campo base,
   // então a regra vira declive limitado entre células vizinhas
   // de terra (rua/prédio não podem virar penhasco) e píer em 0.
   if (manifest.heights) {
@@ -1255,7 +1255,11 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
             // Costa (mar/areia) tem perfil próprio, fora da regra.
             if ('MA'.includes(manifest.cells[i]) ||
                 'MA'.includes(manifest.cells[j])) continue;
-            if (Math.abs(level - manifest.heights[j]) > 4 &&
+            // Encostado em lote o degrau é talude de terraço
+            // (build 83): teto maior, mas ainda sem paredão.
+            const slopeCap = manifest.cells[i] === 'C' ||
+              manifest.cells[j] === 'C' ? 8 : 6;
+            if (Math.abs(level - manifest.heights[j]) > slopeCap &&
                 slopeErrors++ < 8)
               errors.push(
                 `declive forte demais em ${x},${z}: ` +
@@ -1263,7 +1267,7 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
           }
         }
       }
-      if (maxLevel > HEIGHT_FLAT_LEVEL + 120)
+      if (maxLevel > HEIGHT_FLAT_LEVEL + 190) // teto 47,5 m (build 83)
         errors.push(`morro alto demais: nível ${maxLevel}`);
     }
   }

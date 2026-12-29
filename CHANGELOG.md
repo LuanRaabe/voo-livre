@@ -14,6 +14,21 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [1.38.0] - 2026-12-29
 
+**Build 83 — morros e ladeiras de verdade (mesma versão, PR
+aberta).** A escala da build 82 era suave demais (colina de
+6,5 m quase não se sente voando numa cidade de 1,5 km): tipos
+de morro agora têm amplitude de 30-40 m — Orla oficial sobe a
+~30 m (rua até ~28 m), Centro a ~33 m —, rua em ladeira de
+10-20% com teto de declive garantido por limitador em qualquer
+seed, bairro inteiro no topo, vale fundo e encosta com platô
+no alto. Cada lote de prédio vira platô (terraço) na altura
+média, com talude rampando até a calçada e platôs vizinhos
+relaxados: prédio não flutua nem enterra na ladeira. Carro
+inclina nos dois eixos (pitch + roll) e rodas/setas seguem o
+declive; spawn nasce acima dos morros. Plano costeiro segue
+baixo como contraste. História intacta. Testes em
+`tests/build83.test.ts`.
+
 **Build 82 — relevo no Modo Livre (minor).** MVP do plano em
 `docs/RELEVO-LIVRE.md`: a geração randômica passa a levar os 3
 eixos em conta. A seed sorteia um **tipo de relevo** — plano

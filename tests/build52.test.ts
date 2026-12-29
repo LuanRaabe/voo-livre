@@ -105,7 +105,7 @@ describe('ligação no menu e no main (build 52)', () => {
   });
 
   test('build 52 entra no build 63 e versão 1.27.0 no package e no version', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 82');
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 83');
     expect(src('src/core/version.ts')).toContain("VERSION = '1.38.0'");
     expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
     expect(src('CHANGELOG.md')).toContain('## [1.22.0]');

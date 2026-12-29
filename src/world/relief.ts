@@ -1,16 +1,20 @@
-// Relevo do Modo Livre (build 82, MVP): a seed sorteia um TIPO
+// Relevo do Modo Livre (builds 82-83): a seed sorteia um TIPO
 // de relevo e os parâmetros dele; o gerador transforma isso num
 // campo de altura por célula (X/Z do grid + Y quantizado de
 // 0,25 m, mesmo formato do piloto da História em terrain.ts).
 // Plano completo e parâmetros em docs/RELEVO-LIVRE.md.
 //
 // Regras que mantêm a cidade jogável em 3 eixos:
-// - distrito construído não é plano em 0: rua, calçada e lote
-//   acompanham um campo base SUAVE (comprimento de onda de
-//   centenas de metros, declive de rua limitado), então o
-//   bairro inteiro sobe/desce junto e prédio não flutua;
+// - morro de verdade (build 83): amplitude de 30-40 m nos tipos
+//   de morro, rua em ladeira visível (declive típico de 10-20%,
+//   teto de ~21% por célula no limitador de declive) e bairro
+//   inteiro no topo — distrito construído não é plano em 0: rua
+//   e calçada acompanham o campo base e cada lote de prédio vira
+//   um platô (terraço) na altura média dele, com o entorno
+//   rampando até a calçada, então prédio não flutua nem enterra;
 // - parque/praça (P) ganha bônus de morro por cima do campo
-//   base, com máscara borrada pra encosta não virar degrau;
+//   base, com máscara borrada larga pra encosta descer pelo
+//   bairro sem virar degrau (parque é pequeno, morro é do bairro);
 // - costa (Orla) tem perfil próprio: fundo do mar desce, areia
 //   sobe da linha da água e a avenida beira-mar fica baixa;
 // - píer (I) fica em 0: deck é altura absoluta sobre a água.
@@ -30,35 +34,40 @@ export interface ReliefType {
   // de 4 m): amplitude/onda manda no declive máximo da rua.
   amplitude: number;
   wavelength: number;
-  // Bônus de morro em parque/praça (m), por cima do campo base.
+  // Bônus de morro em parque/praça (m), por cima do campo base,
+  // e raio (células) da máscara borrada que espalha esse morro
+  // pelo bairro: parque tem até ~48 m de lado, morro de 30 m
+  // dentro dele seria penhasco — o morro é do bairro, o parque
+  // é o topo.
   parkBonus: number;
+  parkRadius: number;
 }
 
 export const RELIEF_TYPES: Record<ReliefTypeId, ReliefType> = {
   'plano-costeiro': {
     id: 'plano-costeiro', label: 'Plano costeiro',
     description: 'Cidade baixa e quase plana, subindo devagar pra dentro; o relevo mora na praia.',
-    amplitude: 2.5, wavelength: 190, parkBonus: 1.5,
+    amplitude: 6, wavelength: 200, parkBonus: 4, parkRadius: 12,
   },
   'colinas-suaves': {
-    id: 'colinas-suaves', label: 'Colinas suaves',
-    description: 'Ondulação larga de bairro pra bairro, rua subindo e descendo sem pressa.',
-    amplitude: 7, wavelength: 150, parkBonus: 3,
+    id: 'colinas-suaves', label: 'Colinas',
+    description: 'Morros de 30 m de bairro pra bairro, rua em ladeira subindo e descendo.',
+    amplitude: 42, wavelength: 180, parkBonus: 10, parkRadius: 12,
   },
   'morro-parque': {
     id: 'morro-parque', label: 'Morro no parque',
-    description: 'Cidade mansa e o parque vira morro de verdade, pra pousar lá em cima.',
-    amplitude: 4, wavelength: 170, parkBonus: 10,
+    description: 'O bairro sobe pro parque no topo do morro, a 30-40 m, pra pousar lá em cima.',
+    amplitude: 34, wavelength: 165, parkBonus: 64, parkRadius: 16,
   },
   'encosta': {
     id: 'encosta', label: 'Encosta',
-    description: 'Um lado da cidade no alto, o outro embaixo: voo de descida atravessando os bairros.',
-    amplitude: 12, wavelength: 210, parkBonus: 3,
+    description: 'Um lado da cidade no alto (bairro no topo, ~40 m), o outro embaixo: ladeira atravessando os bairros.',
+    amplitude: 38, wavelength: 200, parkBonus: 8, parkRadius: 12,
   },
   'vale': {
-    id: 'vale', label: 'Vale',
-    description: 'Um vale corta a cidade e os bairros sobem dos dois lados dele.',
-    amplitude: 10, wavelength: 170, parkBonus: 3,
+    id: 'vale', label: 'Vale fundo',
+    description: 'Um vale fundo corta a cidade e os bairros sobem 30 m ou mais dos dois lados dele.',
+    amplitude: 38, wavelength: 180, parkBonus: 8, parkRadius: 12,
   },
 };
 
@@ -108,9 +117,12 @@ function valueNoise(x: number, y: number, seed: number): number {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 function fbm(x: number, y: number, seed: number): number {
-  return valueNoise(x, y, seed) * 0.6 +
-    valueNoise(x * 2.3, y * 2.3, seed + 1) * 0.28 +
-    valueNoise(x * 5.1, y * 5.1, seed + 2) * 0.12;
+  // Oitavas altas fracas (build 83): com amplitude de morro, a
+  // oitava fina viraria lombada em toda rua; quem manda no
+  // declive é a onda larga.
+  return valueNoise(x, y, seed) * 0.7 +
+    valueNoise(x * 2.2, y * 2.2, seed + 1) * 0.21 +
+    valueNoise(x * 4.6, y * 4.6, seed + 2) * 0.09;
 }
 const smooth = (t: number) => {
   const c = Math.max(0, Math.min(1, t));
@@ -155,15 +167,16 @@ function baseHeight(plan: ReliefPlan, patternId: string,
   let h: number;
   switch (type.id) {
     case 'encosta':
-      // Rampa larga na direção sorteada + ondulação por cima.
-      h = type.amplitude * smooth(along / (n * 0.72) + 0.5) +
-        type.amplitude * 0.22 * noise;
+      // Rampa concentrada na direção sorteada (ladeira de
+      // verdade no meio, platô no topo) + ondulação por cima.
+      h = type.amplitude * smooth(along / (n * 0.6) + 0.5) +
+        type.amplitude * 0.14 * noise;
       break;
     case 'vale': {
       // Fundo do vale perto do eixo, bairros subindo pros lados.
       const dist = Math.abs(along - plan.offset);
-      h = type.amplitude * Math.pow(smooth(dist / (n * 0.46)), 1.35) +
-        type.amplitude * 0.18 * noise;
+      h = type.amplitude * Math.pow(smooth(dist / (n * 0.42)), 1.3) +
+        type.amplitude * 0.12 * noise;
       break;
     }
     default:
@@ -172,30 +185,78 @@ function baseHeight(plan: ReliefPlan, patternId: string,
   if (patternId === 'orla') {
     // Beira-mar baixa sempre: o campo só entra pra dentro da
     // avenida (z >= 64 é a avenida; cidade de verdade z > 72).
-    h *= smooth((z - 66) / 90);
+    // Rampa larga (150 células): com morro de 35 m atrás, rampa
+    // curta viraria paredão logo depois do calçadão.
+    h *= smooth((z - 60) / 150);
     if (type.id === 'plano-costeiro')
-      h += 1.6 * smooth((z - 72) / (n - 72)); // sobe devagar pra dentro
+      h += 3 * smooth((z - 72) / (n - 72)); // sobe devagar pra dentro
   }
   // Borda do mapa desce pra perto de 0: sem penhasco no limite
   // do mundo (o chão base fora da cidade é plano).
   const edge = Math.min(x, z, n - 1 - x, n - 1 - z);
-  h *= 0.25 + 0.75 * smooth(edge / 26);
+  h *= 0.2 + 0.8 * smooth(edge / 64);
   return h;
 }
 
+// Lote de prédio (células) que vira platô: o gerador passa os
+// prédios colocados e cada footprint achata na altura média.
+export interface ReliefLot { x: number; z: number; w: number; d: number }
+
+// Teto de declive entre células vizinhas (m por célula de 4 m):
+// ~18% de grade, ladeira forte de bairro de morro sem virar
+// penhasco. O limitador abaixo garante o teto em qualquer seed;
+// a validação (validateCity) cobra o mesmo em níveis.
+export const MAX_SLOPE_PER_CELL = 0.85;
+
+// Limitador de declive: relaxação que aproxima vizinhos acima
+// do teto (sobe o vale, desce o pico, meio a meio), com células
+// fixas (costa, píer e platô de lote) imóveis — o entorno rampa
+// até elas. Varreduras alternando o sentido propagam o ajuste;
+// para quando nenhum par passa do teto.
+function limitSlope(field: Float32Array, pinned: Uint8Array, n: number) {
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let worst = 0;
+    const fwd = sweep % 2 === 0;
+    for (let zi = 0; zi < n; zi++) {
+      const z = fwd ? zi : n - 1 - zi;
+      for (let xi = 0; xi < n; xi++) {
+        const x = fwd ? xi : n - 1 - xi;
+        const i = z * n + x;
+        for (const j of [x + 1 < n ? i + 1 : -1, z + 1 < n ? i + n : -1]) {
+          if (j < 0) continue;
+          const diff = field[i] - field[j];
+          const excess = Math.abs(diff) - MAX_SLOPE_PER_CELL;
+          if (excess <= 0) continue;
+          if (excess > worst) worst = excess;
+          const move = excess / 2 * Math.sign(diff);
+          if (!pinned[i] && !pinned[j]) {
+            field[i] -= move; field[j] += move;
+          } else if (!pinned[i]) field[i] -= move * 2;
+          else if (!pinned[j]) field[j] += move * 2;
+        }
+      }
+    }
+    if (worst <= 0.001) break;
+  }
+}
+
 // Altura por célula do Modo Livre: campo base + morro de parque
-// + perfil de costa, quantizado no nível de 0,25 m do manifest.
+// + perfil de costa + platô por lote, com declive limitado,
+// quantizado no nível de 0,25 m do manifest.
 export function computeFreeHeights(
   cells: string[], n: number, patternId: string, plan: ReliefPlan,
+  lots: ReliefLot[] = [],
 ): { heights: Uint8Array; maxHeight: number } {
-  // Máscara de parque borrada (raio 7 células = 28 m): o morro
-  // nasce dentro do parque e a encosta desce até a calçada.
+  // Máscara de parque borrada no raio do tipo: o morro nasce no
+  // parque e a encosta desce pelo bairro até a calçada.
   const parkMask = new Float32Array(n * n);
   for (let i = 0; i < n * n; i++)
     parkMask[i] = cells[i] === 'P' ? 1 : 0;
-  const parkBlur = boxBlur(boxBlur(parkMask, n, 7), n, 7);
+  const parkBlur = boxBlur(boxBlur(parkMask, n, plan.type.parkRadius),
+    n, plan.type.parkRadius);
 
   const field = new Float32Array(n * n);
+  const pinned = new Uint8Array(n * n);
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
     const i = z * n + x;
     const cell = cells[i];
@@ -203,30 +264,101 @@ export function computeFreeHeights(
     if (cell === 'M') {
       // Fundo do mar: desce a partir da linha da água (z=48).
       h = Math.max(-2, -0.35 - Math.max(0, 47 - z) * 0.055);
+      pinned[i] = 1;
     } else if (cell === 'A') {
       // Areia: sobe da água (z=48) pro calçadão (z=63).
       h = -0.2 + Math.max(0, z - 47) * 0.085;
+      pinned[i] = 1;
     } else if (cell === 'I') {
       h = 0; // píer: deck em altura absoluta
+      pinned[i] = 1;
     } else {
       h += plan.type.parkBonus * parkBlur[i] *
-        (patternId === 'orla' ? smooth((z - 60) / 40) : 1);
+        (patternId === 'orla' ? smooth((z - 56) / 60) : 1);
     }
     field[i] = h;
   }
-  // Borra leve final (raio 2): tira degrau de quantização sem
-  // achatar o morro. Costa/píer reaplicados depois pra praia
-  // não herdar altura da avenida.
-  const soft = boxBlur(field, n, 2);
+  // Borra leve (raio 1): tira degrau de quantização sem achatar
+  // o morro. Costa/píer reaplicados depois pra praia não herdar
+  // altura da avenida.
+  const soft = boxBlur(field, n, 1);
+  for (let i = 0; i < n * n; i++)
+    if (!pinned[i]) field[i] = soft[i];
+
+  // Platô por lote (terraço, build 83): footprint do prédio
+  // achata na altura média do campo e fica fixo; rua/calçada
+  // seguem a ladeira e o limitador rampa o entorno até o platô.
+  // Prédio inteiro (tiles, colisão, silhueta) assenta num Y só.
+  const plateauOf = lots.map(lot => {
+    let sum = 0, count = 0;
+    for (let z = lot.z; z < lot.z + lot.d; z++)
+      for (let x = lot.x; x < lot.x + lot.w; x++) {
+        if (x < 0 || z < 0 || x >= n || z >= n) continue;
+        sum += field[z * n + x]; count++;
+      }
+    return count ? sum / count : 0;
+  });
+  // Platôs vizinhos não podem diferir demais: entre dois lotes
+  // encostados o degrau viraria paredão; relaxa as alturas dos
+  // platôs vizinhos (encostado: até 1,1 m de talude; com uma
+  // célula no meio, ela rampa pros dois lados: até 1,7 m).
+  const lotAt = new Int32Array(n * n).fill(-1);
+  lots.forEach((lot, li) => {
+    for (let z = lot.z; z < lot.z + lot.d; z++)
+      for (let x = lot.x; x < lot.x + lot.w; x++)
+        if (x >= 0 && z >= 0 && x < n && z < n) lotAt[z * n + x] = li;
+  });
+  const lotPairs = new Map<string, number>();
+  // Pares de lotes a até 6 células um do outro: o teto entre
+  // platôs é o declive máximo vezes a distância (mais uma
+  // folga de talude), senão as células vazias entre eles não
+  // têm como rampar e o degrau vira paredão.
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const a = lotAt[z * n + x];
+    if (a < 0) continue;
+    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+      if (!dx && !dz) continue;
+      const nx = x + dx, nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue;
+      const b = lotAt[nz * n + nx];
+      if (b < 0 || b === a) continue;
+      const cap = MAX_SLOPE_PER_CELL * (Math.abs(dx) + Math.abs(dz));
+      const key = Math.min(a, b) + ':' + Math.max(a, b);
+      lotPairs.set(key, Math.min(lotPairs.get(key) ?? cap, cap));
+    }
+  }
+  const pairs = [...lotPairs].map(([k, cap]) => {
+    const [a, b] = k.split(':').map(Number);
+    return { a, b, cap };
+  });
+  for (let iter = 0; iter < 80; iter++) {
+    let worst = 0;
+    for (const { a, b, cap } of pairs) {
+      const diff = plateauOf[a] - plateauOf[b];
+      const excess = Math.abs(diff) - cap;
+      if (excess <= 0) continue;
+      worst = Math.max(worst, excess);
+      const move = excess / 2 * Math.sign(diff);
+      plateauOf[a] -= move; plateauOf[b] += move;
+    }
+    if (worst <= 0.001) break;
+  }
+  lots.forEach((lot, li) => {
+    for (let z = lot.z; z < lot.z + lot.d; z++)
+      for (let x = lot.x; x < lot.x + lot.w; x++) {
+        if (x < 0 || z < 0 || x >= n || z >= n) continue;
+        field[z * n + x] = plateauOf[li];
+        pinned[z * n + x] = 1;
+      }
+  });
+
+  limitSlope(field, pinned, n);
+
   const heights = new Uint8Array(n * n);
   let maxHeight = 0;
-  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-    const i = z * n + x;
-    const cell = cells[i];
-    const h = cell === 'M' || cell === 'A' || cell === 'I'
-      ? field[i] : soft[i];
-    heights[i] = heightToLevel(h);
-    if (h > maxHeight) maxHeight = h;
+  for (let i = 0; i < n * n; i++) {
+    heights[i] = heightToLevel(field[i]);
+    if (field[i] > maxHeight) maxHeight = field[i];
   }
   return { heights, maxHeight: Math.round(maxHeight * 10) / 10 };
 }

@@ -172,7 +172,7 @@ describe('alfinete no mapa completo (build 80)', () => {
   test('versão build 80 / v1.37.0', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.38.0'");
-    expect(version).toContain('BUILD_NUMBER = 82');
+    expect(version).toContain('BUILD_NUMBER = 83');
     expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.37.0] - 2026-12-29');

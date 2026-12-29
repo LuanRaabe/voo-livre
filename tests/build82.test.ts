@@ -18,7 +18,7 @@ const centro = generateCity('centro', 'centro-01');
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(82);
+    expect(BUILD_NUMBER).toBe(83);
     expect(VERSION).toBe('1.38.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.38.0');
     const changelog = src('CHANGELOG.md');
@@ -78,13 +78,16 @@ describe('relevo no Modo Livre (build 82)', () => {
         const h = levelToHeight(heights![i]);
         if (cells[i] === 'V') roadHigh = Math.max(roadHigh, h);
         if (cells[i] === 'C') lotHigh = Math.max(lotHigh, h);
-        // Declive entre vizinhos de terra <= 1 m por célula.
+        // Declive entre vizinhos de terra <= 1,5 m por célula;
+        // entre dois lotes o degrau é talude de terraço (build
+        // 83), teto de 2 m.
         const x = i % 384, z = Math.floor(i / 384);
         for (const j of [x + 1 < 384 ? i + 1 : -1, z + 1 < 384 ? i + 384 : -1]) {
           if (j < 0 || 'MA'.includes(cells[i]) || 'MA'.includes(cells[j]))
             continue;
+          const cap = cells[i] === 'C' || cells[j] === 'C' ? 8 : 6;
           expect(Math.abs(heights![i] - heights![j]))
-            .toBeLessThanOrEqual(4);
+            .toBeLessThanOrEqual(cap);
         }
       }
       expect(roadHigh).toBeGreaterThan(3);

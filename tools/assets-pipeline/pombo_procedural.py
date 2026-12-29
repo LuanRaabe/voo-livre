@@ -74,12 +74,12 @@ PALETTE_HEX = {
     'breastBlue': 0x8fb6f2, 'breastTeal': 0x7fdedf,
     'breastMint': 0x8eeac4,
     # Asas.
-    'wing': 0xaec7e5, 'wingLight': 0xd5e1f1, 'wingUnder': 0xe8eef6,
-    'bar': 0x536c8f, 'secondary': 0x8aa5c9,
-    'primary': 0x7994b9, 'primaryTip': 0x516688,
-    'primaryUnder': 0x9bb2d0, 'covert': 0xc1d3e7,
+    'wing': 0x9cb6d8, 'wingLight': 0xcddcee, 'wingUnder': 0xdfe8f3,
+    'bar': 0x4d6389, 'secondary': 0x7f9ac0,
+    'primary': 0x6f8ab0, 'primaryTip': 0x4a5f80,
+    'primaryUnder': 0x92aacb, 'covert': 0xb4c9e2,
     # Cauda.
-    'tail': 0x9db8d7, 'tailLight': 0xc0d2e7, 'tailBand': 0x506686,
+    'tail': 0x8da9cc, 'tailLight': 0xb0c4de, 'tailBand': 0x465b7d,
     # Bico, olhos e pés.
     'beak': 0xf0b3ba, 'beakLow': 0xd9949e, 'cere': 0xfaf0ec,
     'eye': 0x343a4a,
@@ -453,18 +453,21 @@ def _body_color(t, k=0.0):
             w *= _clamp((s + 1.0) / 0.20)
         if w > 0.0:
             shard = 0.5 + 0.5 * math.sin(t * 2.3 + k * 5.4)
-            if kk < 0.42:
-                ir = _mix('breastBlue', 'breastTeal', shard * 0.65)
-            elif kk < 0.78:
-                ir = _mix('breastLilac', 'breastPink',
-                          (kk - 0.42) / 0.36 * (0.55 + 0.45 * shard))
+            # Rosa na parte de baixo do peito, lilás no meio e
+            # verde-água/menta subindo pro pescoço (ordem da referência).
+            if kk < 0.34:
+                ir = _mix('breastRose', 'breastPink', shard * 0.60)
+            elif kk < 0.62:
+                ir = _mix('breastPink', 'breastLilac',
+                          (kk - 0.34) / 0.28 * (0.6 + 0.4 * shard))
             else:
-                ir = _mix('breastPink', 'breastRose', shard * 0.65)
+                ir = _mix('breastLilac', 'breastTeal',
+                          (kk - 0.62) / 0.38 * (0.7 + 0.3 * shard))
             center_front = _clamp((-s - 0.05) / 0.55)
-            ir = _mix(ir, 'breastPink' if kk > 0.55 else 'breastLilac',
-                      center_front * 0.35)
-            if shard > 0.84 and kk < 0.72:
-                ir = _mix(ir, 'breastMint', (shard - 0.84) * 2.4)
+            ir = _mix(ir, 'breastTeal' if kk > 0.78 else 'breastPink',
+                      center_front * 0.22)
+            if shard > 0.80 and kk > 0.66:
+                ir = _mix(ir, 'breastMint', (shard - 0.80) * 2.2)
             base = _mix(base, ir, _clamp(w * 1.12))
     return base
 
@@ -476,18 +479,19 @@ def _body_ao(t):
 def build_body(p, lod=False):
     seg = 8 if lod else 14
     # (centro y,z), raio lateral, raio dorso-ventre: pombo gordinho,
-    # barriga redonda, peito cheio e traseiro curto.
+    # barriga redonda e peito cheio, mas menor que a cabeça somada
+    # ao pescoço: ombros estreitos no alto, barriga funda embaixo.
     profile = [
-        ((-0.43, -0.36), 0.08, 0.09),
-        ((-0.45, -0.27), 0.23, 0.25),
-        ((-0.41, -0.13), 0.36, 0.39),
-        ((-0.32, 0.03), 0.45, 0.48),
-        ((-0.19, 0.18), 0.49, 0.52),
-        ((-0.04, 0.31), 0.48, 0.50),
-        ((0.09, 0.40), 0.43, 0.45),
-        ((0.20, 0.46), 0.36, 0.38),
-        ((0.29, 0.49), 0.29, 0.31),
-        ((0.35, 0.50), 0.23, 0.24),
+        ((-0.24, -0.28), 0.06, 0.07),
+        ((-0.26, -0.19), 0.19, 0.20),
+        ((-0.25, -0.06), 0.31, 0.33),
+        ((-0.19, 0.08), 0.385, 0.41),
+        ((-0.10, 0.20), 0.415, 0.435),
+        ((0.02, 0.29), 0.40, 0.42),
+        ((0.13, 0.33), 0.335, 0.355),
+        ((0.21, 0.34), 0.245, 0.265),
+        ((0.27, 0.33), 0.15, 0.16),
+        ((0.31, 0.31), 0.05, 0.05),
     ]
     if lod:
         profile = [profile[i] for i in (0, 2, 4, 5, 7, 9)]
@@ -512,16 +516,18 @@ def _neck_color(t, k):
     ventral = _clamp((0.34 - s) / 0.95)
     if ventral > 0.12:
         shard = 0.5 + 0.5 * math.sin(t * 2.6 + k * 7.0)
-        if k < 0.30:
-            ir = _mix('breastMint', 'breastTeal', shard * 0.7)
-        elif k < 0.55:
-            ir = _mix('breastTeal', 'breastLilac', (k - 0.30) / 0.25)
-        elif k < 0.82:
-            ir = _mix('breastLilac', 'breastPink', (k - 0.55) / 0.27)
+        # k=0 na base do pescoço (peito rosa), k=1 embaixo da cabeça
+        # (verde-água/menta), como na referência.
+        if k < 0.22:
+            ir = _mix('breastRose', 'breastPink', shard * 0.60)
+        elif k < 0.48:
+            ir = _mix('breastPink', 'breastLilac', (k - 0.22) / 0.26)
+        elif k < 0.74:
+            ir = _mix('breastLilac', 'breastTeal', (k - 0.48) / 0.26)
         else:
-            ir = _mix('breastPink', 'breastRose', shard * 0.55)
-        if shard > 0.85 and k < 0.72:
-            ir = _mix(ir, 'breastMint', (shard - 0.85) * 2.8)
+            ir = _mix('breastTeal', 'breastMint', shard * 0.60)
+        if shard > 0.82 and k > 0.40:
+            ir = _mix(ir, 'breastMint', (shard - 0.82) * 2.4)
         base = _mix(base, ir, _clamp(ventral * 1.12))
     return base
 
@@ -530,11 +536,11 @@ def build_neck_band(p, lod=False):
     seg = 8 if lod else 14
     # Pescoço curto e gordinho, quase engolido pela cabeça grande.
     profile = [
-        ((0.12, 0.395), 0.385, 0.405, {'body': 0.9, 'head': 0.1}),
-        ((0.18, 0.435), 0.345, 0.365, {'body': 0.65, 'head': 0.35}),
-        ((0.24, 0.465), 0.315, 0.330, {'body': 0.3, 'head': 0.7}),
-        ((0.29, 0.485), 0.290, 0.300, {'body': 0.1, 'head': 0.9}),
-        ((0.33, 0.495), 0.270, 0.275, {'head': 1.0}),
+        ((0.14, 0.31), 0.300, 0.320, {'body': 0.85, 'head': 0.15}),
+        ((0.20, 0.34), 0.255, 0.265, {'body': 0.6, 'head': 0.4}),
+        ((0.26, 0.36), 0.218, 0.228, {'body': 0.3, 'head': 0.7}),
+        ((0.31, 0.37), 0.190, 0.195, {'body': 0.1, 'head': 0.9}),
+        ((0.35, 0.37), 0.172, 0.172, {'head': 1.0}),
     ]
     if lod:
         profile = [profile[i] for i in (0, 2, 4)]
@@ -552,7 +558,7 @@ def build_neck_band(p, lod=False):
 
 HEAD_AXIS = _n([0, 0.88, 0.47])
 HEAD_FACE = _n([0, -0.47, 0.88])
-HEAD_CENTER = np.array([0, 0.41, 0.48])
+HEAD_CENTER = np.array([0, 0.46, 0.33])
 
 
 def _head_color(t, k):
@@ -572,16 +578,17 @@ def _head_color(t, k):
 
 def build_head(p, lod=False):
     seg = 10 if lod else 16
+    # Cabeça em bola: frente arredondada (sem focinho pontudo),
+    # base mais larga para encaixar no pescoço.
     profile = [
-        (-0.24, 0.10, 0.10), (-0.18, 0.21, 0.20),
-        (-0.10, 0.285, 0.265), (-0.01, 0.315, 0.295),
-        (0.08, 0.315, 0.290), (0.16, 0.290, 0.265),
-        (0.23, 0.245, 0.220), (0.29, 0.180, 0.160),
-        (0.335, 0.100, 0.090), (0.36, 0.040, 0.035),
-        (0.37, 0.004, 0.004),
+        (-0.24, 0.060, 0.060), (-0.20, 0.150, 0.155),
+        (-0.13, 0.220, 0.228), (-0.05, 0.262, 0.270),
+        (0.03, 0.272, 0.278), (0.11, 0.258, 0.263),
+        (0.175, 0.215, 0.218), (0.225, 0.160, 0.158),
+        (0.255, 0.095, 0.090), (0.273, 0.025, 0.022),
     ]
     if lod:
-        profile = [profile[i] for i in (0, 2, 4, 6, 8, 10)]
+        profile = [profile[i] for i in (0, 2, 4, 6, 8, 9)]
     rings = []
     for i, (h, rx, rf) in enumerate(profile):
         k = i / max(1, len(profile) - 1)
@@ -618,22 +625,22 @@ def build_head(p, lod=False):
         p.loft(rings_b, cap_start=name)
 
     if lod:
-        beak((0, 0.402, 0.755), (0, 0.378, 0.875), 0.060, 'beak', 6,
+        beak((0, 0.330, 0.565), (0, 0.305, 0.680), 0.056, 'beak', 6,
              (0.0, 0.55, 0.85, 1.0))
-        beak((0, 0.356, 0.745), (0, 0.346, 0.825), 0.038, 'beakLow', 4,
+        beak((0, 0.292, 0.552), (0, 0.282, 0.632), 0.036, 'beakLow', 4,
              (0.0, 0.6, 1.0))
     else:
-        beak((0, 0.402, 0.755), (0, 0.378, 0.878), 0.062, 'beak', 10,
+        beak((0, 0.330, 0.565), (0, 0.305, 0.683), 0.058, 'beak', 10,
              (0.0, 0.32, 0.62, 0.85, 1.0))
-        beak((0, 0.356, 0.745), (0, 0.346, 0.828), 0.040, 'beakLow', 8,
+        beak((0, 0.292, 0.552), (0, 0.282, 0.635), 0.038, 'beakLow', 8,
              (0.0, 0.5, 0.85, 1.0))
 
     # Cere pequena, clara, na base do bico superior.
-    cere_center = np.array([0, 0.437, 0.772])
+    cere_center = np.array([0, 0.362, 0.580])
     c_axis = _n([0, 0.30, 0.95])
     c_side = _n([0, 0.95, -0.30])
-    cere_prof = [(-0.040, 0.015), (-0.015, 0.048), (0.015, 0.052),
-                 (0.040, 0.032), (0.055, 0.006)]
+    cere_prof = [(-0.036, 0.014), (-0.014, 0.044), (0.014, 0.047),
+                 (0.036, 0.029), (0.050, 0.006)]
     if lod:
         cere_prof = [cere_prof[i] for i in (0, 2, 4)]
     rings_c = [_ellipse_ring(cere_center + c_axis * h, LATERAL,
@@ -650,8 +657,8 @@ def build_head(p, lod=False):
 
 
 def build_closed_eye(p, side, lod=False):
-    n = _n([side * 0.78, 0.28, 0.56])
-    center = np.array([side * 0.279, 0.446, 0.638]) + n * 0.016
+    n = _n([side * 0.62, 0.33, 0.71])
+    center = np.array([side * 0.173, 0.552, 0.528]) + n * 0.016
     up = np.array([0.0, 1.0, 0.0])
     u = _n(np.cross(n, up))
     v = _n(np.cross(u, n))
@@ -741,81 +748,113 @@ def _feather(p, base, direction, width_axis, length, width, thickness,
 def build_wing(p, side, lod=False):
     inner = 'wingRInner' if side > 0 else 'wingLInner'
     outer = 'wingROuter' if side > 0 else 'wingLOuter'
-    span_dir = _n([side * 0.62, 0.78, 0.02])
-    shoulder = np.array([side * 0.26, -0.02, 0.26])
-    chord_dir = -SPINE
-    normal = _n(np.cross(span_dir, chord_dir))
-    if normal @ DORSAL < 0:
-        normal = -normal
+    # Eixos da asa no repouso, iguais aos do wing_matrix do jogo:
+    # U (envergadura) e B (borda de fuga) deitam a asa na lateral do
+    # corpo na dobra (fold) e abrem a asa no voo; N e o lado de cima.
+    U = _n([side * 0.62, 0.78, 0.02])
+    B = _n([-side * 0.78, 0.62, 0.0])
+    N = _n(np.cross(B, U))
+    if N[2] < 0:
+        N = -N
+    phi = math.radians(8)
+    L = math.cos(phi) * U + math.sin(phi) * B
+    C = -math.sin(phi) * U + math.cos(phi) * B
+    shoulder = np.array([side * 0.24, -0.13, 0.17])
+
+    # Afastamento da asa ao longo do comprimento (s): acompanha a
+    # lateral do corpo na raiz, recolhe na ponta sobre a cauda.
+    LIFT_S = [(0.0, 0.17), (0.2, 0.17), (0.4, 0.04),
+              (0.6, -0.05), (0.8, -0.11), (1.1, -0.18)]
+
+    def base_lift(s):
+        for k in range(len(LIFT_S) - 1):
+            a, b = LIFT_S[k], LIFT_S[k + 1]
+            if a[0] <= s <= b[0]:
+                f = (s - a[0]) / (b[0] - a[0])
+                return a[1] + (b[1] - a[1]) * f
+        return LIFT_S[-1][1]
+
+    def lift(s, t):
+        # Borda de ataque (t<0) um pouco pra dentro; borda de fuga
+        # (t>0) curva pra dentro acompanhando o dorso.
+        if t > 0.0:
+            return base_lift(s) - 1.05 * t
+        return base_lift(s) + 0.20 * t
+
+    def surface(s, t, out=0.0):
+        return shoulder + L * s + C * t + N * (lift(s, t) + out)
+
     if lod:
         stations = [
-            (0.0, 0.68, 0.060), (0.28, 0.64, 0.052),
-            (0.53, 0.55, 0.044), (0.80, 0.43, 0.034),
-            (1.0, 0.30, 0.024), (1.14, 0.14, 0.015),
+            (0.00, 0.54, 0.055), (0.22, 0.52, 0.050),
+            (0.46, 0.44, 0.044), (0.68, 0.32, 0.036),
+            (0.87, 0.19, 0.026), (1.02, 0.05, 0.014),
         ]
         fracs = [0.0, 0.5, 1.0]
     else:
         stations = [
-            (0.0, 0.68, 0.060), (0.14, 0.67, 0.058),
-            (0.28, 0.64, 0.055), (0.42, 0.60, 0.052),
-            (0.53, 0.56, 0.048), (0.64, 0.52, 0.044),
-            (0.74, 0.47, 0.040), (0.85, 0.41, 0.035),
-            (0.94, 0.34, 0.030), (1.02, 0.27, 0.024),
-            (1.09, 0.20, 0.019), (1.15, 0.12, 0.014),
+            (0.00, 0.54, 0.055), (0.09, 0.54, 0.054),
+            (0.20, 0.52, 0.052), (0.31, 0.49, 0.049),
+            (0.42, 0.45, 0.046), (0.53, 0.40, 0.042),
+            (0.64, 0.34, 0.038), (0.74, 0.28, 0.033),
+            (0.83, 0.21, 0.027), (0.91, 0.14, 0.021),
+            (0.98, 0.07, 0.015), (1.03, 0.02, 0.010),
         ]
         fracs = [0.0, 0.22, 0.46, 0.72, 1.0]
 
-    def weights_at(length):
-        if length < 0.14:
-            k = length / 0.14
+    def weights_at(s):
+        if s < 0.14:
+            k = s / 0.14
             return {'body': 0.5 - 0.35 * k, inner: 0.5 + 0.35 * k}
-        if length < 0.42:
+        if s < 0.42:
             return {inner: 1.0}
-        if length < 0.68:
-            k = (length - 0.42) / 0.26
+        if s < 0.68:
+            k = (s - 0.42) / 0.26
             return {inner: 1 - k, outer: k}
         return {outer: 1.0}
 
-    def center_at(length):
-        sweep = 0.09 * (length / 1.15) ** 2
-        return shoulder + span_dir * length + np.array([0, 0, -sweep])
+    def chord_at(s):
+        for k in range(len(stations) - 1):
+            a = stations[k]
+            b = stations[k + 1]
+            if a[0] <= s <= b[0]:
+                f = (s - a[0]) / max(1e-6, b[0] - a[0])
+                return a[1] + (b[1] - a[1]) * f
+        return stations[-1][1]
 
     top, bottom = [], []
-    for length, chord, thick in stations:
-        center = center_at(length)
-        leading = center + SPINE * (chord * 0.38)
-        w = weights_at(length)
+    for s, chord, thick in stations:
+        w = weights_at(s)
         t_row, b_row = [], []
         for f in fracs:
-            point = (leading + chord_dir * (chord * f)
-                     + normal * 0.035)
-            camber = math.sin(math.pi * f) * 0.024
+            t = -0.42 * chord + chord * f
+            camber = math.sin(math.pi * f) * 0.020
             col_top = ('wingLight' if f < 0.20 else
                        'secondary' if f > 0.78 else 'wing')
-            t_row.append(p.vert(
-                point + normal * (thick / 2 + camber), w, col_top, 1.0))
+            t_row.append(p.vert(surface(s, t, thick / 2 + camber),
+                                w, col_top, 1.0))
             b_row.append(p.vert(
-                point - normal * (thick / 2 * (1 - 0.5 * f)), w,
-                'wingUnder', 0.80))
+                surface(s, t, -thick / 2 * (1 - 0.5 * f) + camber * 0.5),
+                w, 'wingUnder', 0.80))
         top.append(t_row)
         bottom.append(b_row)
 
-    def panel_color(l0, l1, f_mid):
-        lm = (l0 + l1) / 2.0
-        if (0.42 <= lm <= 0.53) or (0.74 <= lm <= 0.85):
-            if 0.04 < f_mid < 0.94:
+    def panel_color(s0, s1, f_mid):
+        sm = (s0 + s1) / 2.0
+        if (0.36 <= sm <= 0.47) or (0.63 <= sm <= 0.74):
+            if 0.08 < f_mid < 0.92:
                 return 'bar'
         if f_mid < 0.18:
             return 'wingLight'
         if f_mid > 0.78:
-            return 'primary' if side > 0 else 'secondary'
+            return 'primary'
         return 'wing'
 
     for seg_i in range(len(stations) - 1):
-        l0, l1 = stations[seg_i][0], stations[seg_i + 1][0]
+        s0, s1 = stations[seg_i][0], stations[seg_i + 1][0]
         for j in range(len(fracs) - 1):
             f_mid = (fracs[j] + fracs[j + 1]) / 2.0
-            ctop = panel_color(l0, l1, f_mid)
+            ctop = panel_color(s0, s1, f_mid)
             if side > 0:
                 p.quad(top[seg_i][j + 1], top[seg_i][j],
                        top[seg_i + 1][j], top[seg_i + 1][j + 1], ctop)
@@ -839,77 +878,83 @@ def build_wing(p, side, lod=False):
         tip = tip[::-1]
     p.quad(*tip, 'primaryTip')
 
-    # Primárias individuais em leque na borda de fuga externa.
-    n_prim = 3 if lod else 8
+    # Faixas escuras (as duas barras da asa) atravessam painel e penas.
+    BAR_RANGES = ((0.36, 0.47), (0.63, 0.74))
+
+    def banded(s0, length, cols):
+        out = []
+        for (f0, f1), base_col in zip(
+                ((0.0, 0.32), (0.32, 0.70), (0.70, 1.0)), cols):
+            sm = s0 + 0.5 * (f0 + f1) * length
+            hit = any(a <= sm <= b for a, b in BAR_RANGES)
+            out.append('bar' if hit else base_col)
+        return out
+
+    # Primárias: prolongam a ponta da asa (no voo abrem em leque; na
+    # dobra seguem deitadas por cima da cauda, como na referência).
+    n_prim = 3 if lod else 7
     for i in range(n_prim):
         t_i = i / max(1, n_prim - 1)
-        length = 0.58 + t_i * 0.56
-        chord = 0.62 - t_i * 0.30
-        center = center_at(length)
-        base = (center + SPINE * (chord * 0.36)
-                + chord_dir * (chord * 0.80) + normal * 0.035)
-        angle = 62 - t_i * 50
-        direction = _rot(normal, side * angle)(chord_dir)
-        width_axis = _n(np.cross(normal, direction))
-        wf = (({inner: 0.35, outer: 0.65} if i == 0
-               else {outer: 1.0}) if lod or i > 0
-              else {inner: 0.35, outer: 0.65})
+        s_base = 0.52 + t_i * 0.38
+        chord_i = chord_at(s_base)
+        base = surface(s_base, 0.30 * chord_i + 0.01, 0.006)
+        ang = 18 - t_i * 22
+        direction = _rot(N, side * ang)(L)
+        width_axis = _n(np.cross(N, direction))
+        length = 0.34 - t_i * 0.07
+        wf = ({inner: 0.30, outer: 0.70} if (t_i < 0.25 and not lod)
+              else {outer: 1.0})
+        top = banded(s_base, length, ['primary', 'primary', 'primaryTip'])
         _feather(
-            p, base, direction, width_axis,
-            0.40 - t_i * 0.05, 0.115, 0.016,
-            ['primary', 'primary', 'primaryTip'],
-            ['primaryUnder', 'primaryUnder', 'primaryTip'],
-            lambda f, wf=wf: {outer: wf.get(outer, 0.0),
-                              inner: wf.get(inner, 0.0)}
-            if wf else {outer: 1.0},
-            ao=0.98, lod=lod, curve=0.020,
+            p, base, direction, width_axis, length, 0.115, 0.016,
+            top, ['primaryUnder', 'primaryUnder', 'primaryTip'],
+            lambda f, wf=wf: wf, ao=0.98, lod=lod, curve=0.018,
             tip_color='primaryTip')
 
-    # Secundárias arredondadas no segmento interno.
-    n_sec = 2 if lod else 6
+    # Secundárias: fileira de penas na parte de trás da asa, apontando
+    # pra ponta (na dobra ficam sobrepostas como telhas até a cauda).
+    n_sec = 2 if lod else 5
     for i in range(n_sec):
         t_i = i / max(1, n_sec - 1)
-        length = 0.14 + t_i * 0.42
-        chord = 0.64 - t_i * 0.06
-        center = center_at(length)
-        base = (center + SPINE * (chord * 0.36)
-                + chord_dir * (chord * 0.84) + normal * 0.035)
-        direction = _rot(normal, side * 46)(chord_dir)
-        width_axis = _n(np.cross(normal, direction))
-        _feather(p, base, direction, width_axis, 0.27, 0.13, 0.016,
-                 ['covert', 'secondary', 'primary'],
-                 ['primaryUnder', 'primaryUnder', 'primaryUnder'],
+        s_base = 0.12 + t_i * 0.40
+        chord_i = chord_at(s_base)
+        base = surface(s_base, 0.40 * chord_i, 0.012)
+        direction = _rot(N, side * 14)(L)
+        width_axis = _n(np.cross(N, direction))
+        sec_len = 0.32
+        top = banded(s_base, sec_len, ['covert', 'secondary', 'primary'])
+        _feather(p, base, direction, width_axis, sec_len, 0.125, 0.016,
+                 top, ['primaryUnder', 'primaryUnder', 'primaryUnder'],
                  lambda f: {inner: 1.0}, ao=0.98, lod=lod, curve=0.014,
-                 tip_color='primary')
+                 tip_color='primary' if top[-1] != 'bar' else 'bar')
 
     # Coberteiras claras em camadas sobre o dorso da asa.
-    n_cov = 2 if lod else 6
+    n_cov = 2 if lod else 5
     for i in range(n_cov):
         t_i = i / max(1, n_cov - 1)
-        length = 0.10 + t_i * 0.54
-        chord = 0.56 - t_i * 0.08
-        center = center_at(length)
-        base = (center + SPINE * (chord * 0.40)
-                + chord_dir * (chord * 0.22) + normal * 0.060)
-        direction = _rot(normal, side * 30)(chord_dir)
-        width_axis = _n(np.cross(normal, direction))
-        _feather(p, base, direction, width_axis, 0.23, 0.115, 0.012,
-                 ['wingLight', 'covert', 'wing'],
-                 ['covert', 'covert', 'wingUnder'],
-                 lambda f: {inner: 1.0}, ao=1.0, lod=lod, curve=0.012,
-                 tip_color='wing')
+        s_base = 0.06 + t_i * 0.48
+        chord_i = chord_at(s_base)
+        base = surface(s_base, -0.05 * chord_i, 0.030)
+        direction = _rot(N, side * 10)(L)
+        width_axis = _n(np.cross(N, direction))
+        cov_len = 0.24
+        top = banded(s_base, cov_len, ['wingLight', 'covert', 'wing'])
+        _feather(p, base, direction, width_axis, cov_len, 0.105, 0.012,
+                 top, ['covert', 'covert', 'wingUnder'],
+                 lambda f: {inner: 1.0}, ao=1.0, lod=lod, curve=0.010,
+                 tip_color=top[-1])
 
 
 def build_tail(p, lod=False):
-    base = np.array([0, -0.47, -0.29])
-    tail_dir = _n([0, -0.70, -0.71])
+    base = np.array([0, -0.32, -0.31])
+    tail_dir = _n([0, -0.50, -0.87])
     n_feathers = 5 if lod else 7
     half = n_feathers // 2
     for i in range(-half, half + 1):
         direction = _rot(DORSAL, i * (13 if n_feathers > 5 else 16))(tail_dir)
         width_axis = _n(np.cross(direction, DORSAL))
-        length = 0.58 - abs(i) * 0.035
-        start = (base + LATERAL * (i * 0.062)
+        length = 0.56 - abs(i) * 0.034
+        start = (base + LATERAL * (i * 0.058)
                  + DORSAL * (-0.012 * abs(i)))
         _feather(
             p, start, direction, width_axis, length, 0.135, 0.021,
@@ -924,9 +969,9 @@ def build_leg(p, side, lod=False):
     leg = 'legR' if side > 0 else 'legL'
     x = side * 0.13
     seg_t = 6 if lod else 10
-    thigh_profile = [((-0.50, 0.18), 0.09, {'body': 0.7, leg: 0.3}),
-                     ((-0.60, 0.165), 0.075, {'body': 0.3, leg: 0.7}),
-                     ((-0.68, 0.16), 0.055, {leg: 1.0})]
+    thigh_profile = [((-0.42, 0.17), 0.085, {'body': 0.7, leg: 0.3}),
+                     ((-0.55, 0.16), 0.070, {'body': 0.3, leg: 0.7}),
+                     ((-0.64, 0.16), 0.050, {leg: 1.0})]
     if lod:
         thigh_profile = [thigh_profile[0], thigh_profile[2]]
     rings = [_ellipse_ring((x, y, z), LATERAL, r,

@@ -278,7 +278,9 @@ describe('cabeça/pescoço alinhados (medido na malha GLB)', () => {
   // cair no eixo do corpo (x≈0) — era o "pescoço torto" do aparelho.
   // Build 30: a malha vem do GLB decimado (float, skin por vértice).
   const configs = [
-    { name: 'pombo', cfg: PIGEON_CONFIG, center: [-0.065, 0.43, 0.43] },
+    // Build 81: cabeça redonda do pombo procedural, centrada em
+    // (0, 0.46, 0.33) — o bico continua sendo o vértice mais distante.
+    { name: 'pombo', cfg: PIGEON_CONFIG, center: [0, 0.46, 0.33] },
     { name: 'corvo', cfg: CROW_CONFIG, center: [-0.13, 0.46, 0.50] },
     { name: 'gaivota', cfg: GULL_CONFIG, center: [-0.11, 0.42, 0.48] },
   ];

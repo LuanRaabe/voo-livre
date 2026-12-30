@@ -213,6 +213,7 @@ describe('pré-leitura em janela no mapa grande (build 63)', () => {
     const orla = generateCity('orla', 'fortaleza-01').manifest;
     const city = { ...fakeCity(loaded), manifest: orla };
     const streamer = new ChunkStreamer(fakeScene, city as any, fakeBuilder as any);
+    streamer.prefetchWindowChunks = 0; // o main liga 0 no Modo Livre (build 97: padrão 5)
     let all = 0;
     streamer.onAllChunks = chunks => { all = chunks.length; };
     streamer.prefetchAll(orla.spawn.x, orla.spawn.z, orla.spawn.heading);
@@ -246,9 +247,9 @@ describe('ligação menu/main (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.45.1'");
-    expect(version).toContain('BUILD_NUMBER = 96');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
+    expect(version).toContain("VERSION = '1.45.2'");
+    expect(version).toContain('BUILD_NUMBER = 97');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.2');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 63 — dois modos');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');
@@ -480,9 +481,9 @@ describe('cor do prédio e varanda encostada (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.45.1'");
-    expect(version).toContain('BUILD_NUMBER = 96');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
+    expect(version).toContain("VERSION = '1.45.2'");
+    expect(version).toContain('BUILD_NUMBER = 97');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.2');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('prédios com cor de verdade na sombra e varandas');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');

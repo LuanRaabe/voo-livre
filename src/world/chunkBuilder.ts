@@ -63,8 +63,9 @@ interface Place {
 }
 
 export class ChunkBuilder {
+  private baseMats: Partial<Record<BaseMaterial, any>> = {};
   constructor(private mats: Materials) {}
-  build(data: ChunkData, manifest: CityManifest, level: ChunkDetail): BuiltChunk {
+  build(data: ChunkData, manifest: CityManifest, level: ChunkDetail, reuseGround?: any): BuiltChunk {
     const group = new THREE.Group();
     const ox = (data.chunk[0] * CH - N() / 2) * CS;
     const oz = (data.chunk[1] * CH - N() / 2) * CS;
@@ -99,6 +100,12 @@ export class ChunkBuilder {
     };
 
     // ---------- chão: textura desenhada célula a célula pelo tipo ----------
+    const groundY = (lx: number, lz: number) =>
+      terrainHeightAt(manifest, ox + lx, oz + lz);
+    if (reuseGround) {
+      reuseGround.receiveShadow = level === 2;
+      group.add(reuseGround);
+    } else {
     if (!tiles) tiles = makeTiles();
     // Build 63 (skill performance): anel externo com canvas de
     // 256² (8 px/célula) — a névoa já come o detalhe lá, e cai
@@ -333,9 +340,7 @@ export class ChunkBuilder {
       new THREE.MeshLambertMaterial({ map: tex, flatShading: hasRelief }));
     ground.receiveShadow = level === 2; ground.name = 'chunk-ground';
     group.add(ground);
-    // Altura do terreno em coordenadas locais do chunk.
-    const groundY = (lx: number, lz: number) =>
-      terrainHeightAt(manifest, ox + lx, oz + lz);
+    }
 
     // ---------- base de toda estrutura (build 85) ----------
     // Fundação/muro de arrimo fundido por material (1 malha por
@@ -397,8 +402,12 @@ export class ChunkBuilder {
       };
       for (const material of Object.keys(baseGeos) as BaseMaterial[]) {
         if (!baseGeos[material].length) continue;
-        const mesh = new THREE.Mesh(mergeGeos(baseGeos[material]),
-          new THREE.MeshLambertMaterial({ color: colors[material] }));
+        let bMat = this.baseMats[material];
+        if (!bMat) {
+          bMat = new THREE.MeshLambertMaterial({ color: colors[material] });
+          this.baseMats[material] = bMat;
+        }
+        const mesh = new THREE.Mesh(mergeGeos(baseGeos[material]), bMat);
         mesh.name = 'base-' + material;
         mesh.receiveShadow = level === 2;
         mesh.castShadow = level >= 1;
@@ -777,20 +786,29 @@ export class ChunkBuilder {
   }
 }
 function mergeGeos(geos: any[]): any {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [];
-  for (const geo of geos) {
+  const nonIdx = geos.map(geo => {
     const g = geo.index ? geo.toNonIndexed() : geo;
+    if (g !== geo) geo.dispose();
+    return g;
+  });
+  let total = 0;
+  for (const g of nonIdx) total += g.attributes.position.count;
+  const pos = new Float32Array(total * 3);
+  const nor = new Float32Array(total * 3);
+  const uv = new Float32Array(total * 2);
+  let off = 0;
+  for (const g of nonIdx) {
     const pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv;
-    for (let i = 0; i < pa.count; i++) {
-      pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
-      nor.push(na.getX(i), na.getY(i), na.getZ(i));
-      uv.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0);
-    }
-    geo.dispose();
+    const cnt = pa.count;
+    pos.set(pa.array, off * 3);
+    nor.set(na.array, off * 3);
+    if (ua) uv.set(ua.array, off * 2);
+    off += cnt;
+    g.dispose();
   }
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return out;
 }

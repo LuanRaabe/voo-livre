@@ -177,7 +177,13 @@
 // palmeira não nasce mais dentro da água nem na areia
 // molhada; e quem nada fica com metade do corpo fora da água
 // (superfície de nado a -0,12, dragão incluído).
-export const VERSION = '1.45.1';
-export const BUILD_NUMBER = 96;
+// A build 97 (v1.45.2, patch) traz o zip 2: galinha do Gemini
+// alinhada ao visualizador (pescoço articulado, bico com
+// mandíbula, olhos com arco ao fechar e patas travadas no chão)
+// e otimizações de chunk: chão reaproveitado ao subir de nível,
+// material base em cache, mergeGeos com BufferAttribute tipado,
+// prefetch de 5 chunks e orçamento de 1 chunk por frame.
+export const VERSION = '1.45.2';
+export const BUILD_NUMBER = 97;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

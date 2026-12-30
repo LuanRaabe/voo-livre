@@ -68,6 +68,9 @@ describe('silhueta distante (build 43)', () => {
     const builder = { build: () => ({ group: {}, foodMeshes: [] }), dispose: () => {} } as any;
     const scene = { add() {}, remove() {} } as any;
     const streamer = new ChunkStreamer(scene, city, builder);
+    // build 97: o padrão virou janela de 5 chunks; aqui testamos a
+    // pré-leitura do mapa inteiro (janela 0), como no Modo Livre.
+    streamer.prefetchWindowChunks = 0;
     let received: ChunkData[] | null = null;
     streamer.onAllChunks = (cs) => { received = cs; };
     streamer.prefetchAll(manifest.spawn.x, manifest.spawn.z);
@@ -264,6 +267,7 @@ describe('silhueta incremental + upload parcial (build 45)', () => {
     const builder = { build: () => ({ group: {}, foodMeshes: [] }), dispose: () => {} } as any;
     const scene = { add() {}, remove() {} } as any;
     const streamer = new ChunkStreamer(scene, city, builder);
+    streamer.prefetchWindowChunks = 0; // janela 0: pré-lê o mapa inteiro
     const events: string[] = [];
     streamer.onChunkData = (c) => events.push('data ' + c.chunk[0] + ',' + c.chunk[1]);
     streamer.onAllChunks = () => events.push('all');

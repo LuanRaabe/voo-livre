@@ -49,7 +49,7 @@ export class ChunkStreamer {
   // comportamento do Modo Livre). No mapa grande da História o main
   // liga a janela e ela rola junto com o jogador no update(): só
   // baixa o que está ao redor, nunca os 5.184 chunks de uma vez.
-  prefetchWindowChunks = 0;
+  prefetchWindowChunks = 5;
   private lastPrefetchChunk = '';
   lastError = '';
   updateCalls = 0; buildsAttempted = 0;
@@ -193,7 +193,7 @@ export class ChunkStreamer {
     }
     // Fila: prioridade perto e na direção do voo, orçamento por frame
     const fx = Math.sin(heading), fz = Math.cos(heading);
-    this.queue.sort((a, b) => {
+    if (this.queue.length > 1) this.queue.sort((a, b) => {
       const score = (e: Entry) => {
         const dx = e.cx - ccx, dz = e.cz - ccz;
         return Math.hypot(dx, dz) - (dx * fx + dz * fz) * 0.6;
@@ -202,17 +202,21 @@ export class ChunkStreamer {
     });
     const t0 = performance.now();
     let builtThisFrame = 0;
-    // Orçamento por frame, mas sempre monta pelo menos 2 pra fila nunca travar.
-    while (this.queue.length && (builtThisFrame < 2 || performance.now() - t0 < CONFIG.buildBudgetMs)) {
+    // Orçamento por frame: garante 1 chunk mínimo para a fila não travar,
+    // respeitando buildBudgetMs antes de montar o próximo.
+    while (this.queue.length && (builtThisFrame < 1 || performance.now() - t0 < CONFIG.buildBudgetMs)) {
       const e = this.queue.shift()!;
       this.queued.delete(e.key);
       builtThisFrame++; this.buildsAttempted++;
       if (!this.entries.has(e.key) || !e.data) continue;
       if (e.built && e.builtLevel === e.level) continue;
+      const reuseGround = e.built?.group?.getObjectByName?.('chunk-ground');
+      if (reuseGround && e.built) e.built.group.remove(reuseGround);
       let built: BuiltChunk;
       try {
-        built = this.builder.build(e.data, this.city.manifest, e.level);
+        built = this.builder.build(e.data, this.city.manifest, e.level, reuseGround);
       } catch (err: any) {
+        if (reuseGround && e.built) e.built.group.add(reuseGround);
         this.lastError = String(err && err.message || err);
         console.error('chunk build falhou', e.key, err);
         continue;

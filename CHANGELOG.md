@@ -12,6 +12,19 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 97 — galinha do Gemini alinhada ao visualizador e
+chunks mais leves (patch, v1.45.2).** Zip 2 do Luan: a galinha
+ganha corpo em ovo inclinado pra frente, pescoço articulado
+com esfera de junção, bico com mandíbula inferior, olhos com
+arco escuro ao piscar/dormir, cauda empinada e patas travadas
+no chão por FK; as animações do Canvas cobrem também run,
+glide, call, preen e hop, e o peck inclina o corpo sem afundar
+pés nem peito. Nos chunks: o chão é reaproveitado ao subir de
+nível em vez de recriado, o material base vira cache por
+material, mergeGeos usa BufferAttribute tipado (sem arrays
+intermediários), o prefetch sobe pra 5 chunks e o orçamento
+por frame garante 1 chunk mínimo. Sem merge: PR pra teste.
+
 **Build 96 — orla plana, areia larga e nado com metade do corpo
 fora (patch, v1.45.1).** Prints do Luan: árvore nascendo dentro
 da água, dragão embaixo da água e barranco colado na praia. A

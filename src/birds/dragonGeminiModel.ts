@@ -11,12 +11,16 @@
 // tempos dele). O jogo só diz o estado (pose.animState).
 //
 // Asa em 3 segmentos articulados dobrando em Z, como o Luan
-// desenhou (a asa do HTML tinha 2 dobras; ele pediu 3): a parte
-// azul vira segmento 1 (0,40) + segmento 2 (0,48) e a amarela
-// é o segmento 3 (1,12). Aberta, a ponta dobra +15° extras no
-// ponto mais baixo da batida (6° no cotovelo + 9° no pulso) e
-// 0° no mais alto, como no original; fechada, dobra em Z sobre
-// o flanco (1,37 + 1,37 = 2,74 rad, o total do HTML).
+// desenhou: a primeira versão do HTML tinha 2 dobras e a nossa
+// adaptação dividiu a parte azul (builds 90–92); na build 93 o
+// Luan trouxe o HTML novo do Gemini já com as 3 juntas dele —
+// segmento 1 estreito (0,36), segmento 2 alargando (0,52) e a
+// ponta amarela recortada (1,12) — e a asa passou a ser a dele
+// sem adaptação: aberta, a ponta dobra +15° extras no ponto
+// mais baixo da batida e 0° no mais alto; fechada, dobra em Z
+// sanfona (ombro varre pra trás, cotovelo −2,18, ponta +2,52).
+// O HTML antigo ficou em referencias/dragao-gemini-2segmentos-
+// original.html; o resto do modelo/animações não mudou.
 import type { Species } from './species';
 import type { BirdPose, GeminiAnimState } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
@@ -34,7 +38,7 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 
 // Envergadura da asa: 3 segmentos por lado (unidades do Canvas).
-export const DRAGON_WING_SEGMENTS = [0.40, 0.48, 1.12];
+export const DRAGON_WING_SEGMENTS = [0.36, 0.52, 1.12];
 export const DRAGON_SPAN_UNITS =
   2 * (0.16 + DRAGON_WING_SEGMENTS[0] + DRAGON_WING_SEGMENTS[1]
     + DRAGON_WING_SEGMENTS[2]);
@@ -275,23 +279,24 @@ export function createDragonGemini(sp: Species,
   tipBump.rotation.x = -0.25;
   parentTail.add(tipBump);
 
-  // Asa de membrana em 3 segmentos (ver cabeçalho). Shape:
-  // x = envergadura pra fora, y = z (0 borda de ataque,
+  // Asa de membrana em 3 juntas (HTML novo do Gemini, build 93).
+  // Shape: x = envergadura pra fora, y = z (0 borda de ataque,
   // negativo borda de fuga); rotation.x = pi/2 deita no plano.
-  const bone = (a: any, b: any, r0: number, r1: number): any => {
+  const bone = (a: any, b: any, r0: number, r1: number,
+                seg = 6): any => {
     const dir = new THREE.Vector3().subVectors(b, a);
-    const m = mesh(new THREE.CylinderGeometry(r1, r0, dir.length(), 6),
+    const m = mesh(new THREE.CylinderGeometry(r1, r0, dir.length(), seg),
       matGreenDark);
     m.position.copy(a).add(b).multiplyScalar(0.5);
     m.quaternion.setFromUnitVectors(
       new THREE.Vector3(0, 1, 0), dir.normalize());
     return m;
   };
-  const membrane = (shape: any, depth: number): any => {
+  const membrane = (shape: any, depth: number, y: number): any => {
     const m = mesh(new THREE.ExtrudeGeometry(shape,
       { depth, bevelEnabled: false }), matWingMem);
     m.rotation.x = Math.PI / 2;
-    m.position.y = depth / 2;
+    m.position.y = y;
     return m;
   };
   const [SEG1, SEG2] = DRAGON_WING_SEGMENTS;
@@ -299,56 +304,56 @@ export function createDragonGemini(sp: Species,
     const shoulder = new THREE.Group();
     shoulder.position.set(s * 0.16, 0.15, 0.16);
     bodyPivot.add(shoulder);
-    // Segmento 1 (azul, metade de dentro).
+    // Junta 1 (ombro): segmento 1 estreito, colado no torso.
     const shape1 = new THREE.Shape();
     shape1.moveTo(0, 0.02);
-    shape1.quadraticCurveTo(s * 0.20, 0.02, s * SEG1, 0.06);
-    shape1.lineTo(s * SEG1, -0.52);
-    shape1.quadraticCurveTo(s * 0.20, -0.36, 0, -0.34);
+    shape1.lineTo(s * SEG1, 0.02);
+    shape1.lineTo(s * SEG1, -0.28);
+    shape1.quadraticCurveTo(s * (SEG1 * 0.5), -0.30, 0, -0.34);
     shape1.closePath();
-    shoulder.add(membrane(shape1, 0.016));
+    shoulder.add(membrane(shape1, 0.010, 0.005));
     shoulder.add(bone(new THREE.Vector3(0, 0, 0.02),
-      new THREE.Vector3(s * SEG1, 0, 0.06), 0.044, 0.036));
-    const spar1 = mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.58, 5)
-      .rotateX(Math.PI / 2), matGreenDark);
-    spar1.position.set(s * SEG1, 0, -0.23);
-    shoulder.add(spar1);
-    // Segmento 2 (azul, metade de fora) — a junta que faltava.
+      new THREE.Vector3(s * SEG1, 0, 0.02), 0.046, 0.036));
+    // Junta 2 (cotovelo): segmento 2 alargando até a dobradiça.
     const elbow = new THREE.Group();
     elbow.position.set(s * SEG1, 0, 0);
     shoulder.add(elbow);
-    const shape2 = new THREE.Shape();
-    shape2.moveTo(0, 0.06);
-    shape2.quadraticCurveTo(s * 0.24, 0.08, s * SEG2, 0.10);
-    shape2.lineTo(s * SEG2, -0.78);
-    shape2.quadraticCurveTo(s * 0.24, -0.68, 0, -0.52);
-    shape2.closePath();
-    elbow.add(membrane(shape2, 0.016));
-    elbow.add(bone(new THREE.Vector3(0, 0, 0.06),
-      new THREE.Vector3(s * SEG2, 0, 0.10), 0.036, 0.032));
-    const spar2 = mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.88, 5)
+    const elbowSpar = mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.30, 5)
       .rotateX(Math.PI / 2), matGreenDark);
-    spar2.position.set(s * SEG2, 0, -0.34);
-    elbow.add(spar2);
+    elbowSpar.position.set(0, 0, -0.13);
+    elbow.add(elbowSpar);
+    const shape2 = new THREE.Shape();
+    shape2.moveTo(s * 0.01, 0.012);
+    shape2.quadraticCurveTo(s * (SEG2 * 0.45), 0.032, s * (SEG2 - 0.01), 0.088);
+    shape2.lineTo(s * (SEG2 - 0.01), -0.76);
+    shape2.quadraticCurveTo(s * (SEG2 * 0.52), -0.43, s * 0.01, -0.27);
+    shape2.closePath();
+    elbow.add(membrane(shape2, 0.010, 0.004));
+    elbow.add(bone(new THREE.Vector3(0, 0, 0.02),
+      new THREE.Vector3(s * SEG2, 0, 0.10), 0.036, 0.030));
+    const hingeSpar = mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.88, 5)
+      .rotateX(Math.PI / 2), matGreenDark);
+    hingeSpar.position.set(s * SEG2, 0, -0.34);
+    elbow.add(hingeSpar);
     const thumbClaw = mesh(new THREE.ConeGeometry(0.024, 0.09, 4), matCream);
     thumbClaw.rotation.x = Math.PI / 2 - 0.35;
     thumbClaw.position.set(s * SEG2, 0.02, 0.14);
     elbow.add(thumbClaw);
-    // Segmento 3 (amarelo, ponta recortada de morcego).
+    // Junta 3 (ponta): segmento 3 amarelo recortado de morcego.
     const outerPivot = new THREE.Group();
     outerPivot.position.set(s * SEG2, 0, 0);
     elbow.add(outerPivot);
     const shape3 = new THREE.Shape();
-    shape3.moveTo(0, 0.10);
-    shape3.quadraticCurveTo(s * 0.56, 0.04, s * 1.12, -0.46);
-    shape3.quadraticCurveTo(s * 0.84, -0.68, s * 0.62, -0.92);
-    shape3.quadraticCurveTo(s * 0.30, -0.78, 0, -0.78);
+    shape3.moveTo(s * 0.008, 0.088);
+    shape3.quadraticCurveTo(s * 0.55, 0.01, s * 1.09, -0.45);
+    shape3.quadraticCurveTo(s * 0.82, -0.67, s * 0.61, -0.90);
+    shape3.quadraticCurveTo(s * 0.30, -0.77, s * 0.008, -0.76);
     shape3.closePath();
-    outerPivot.add(membrane(shape3, 0.014));
+    outerPivot.add(membrane(shape3, 0.009, 0.003));
     outerPivot.add(bone(new THREE.Vector3(0, 0, 0.10),
-      new THREE.Vector3(s * 0.62, 0, -0.92), 0.026, 0.016));
+      new THREE.Vector3(s * 0.62, 0, -0.92), 0.026, 0.016, 5));
     outerPivot.add(bone(new THREE.Vector3(0, 0, 0.10),
-      new THREE.Vector3(s * 1.12, 0, -0.46), 0.028, 0.014));
+      new THREE.Vector3(s * 1.12, 0, -0.46), 0.028, 0.014, 5));
     return { shoulder, elbow, outerPivot, side: s };
   };
   const wingL = makeDragonWing(1);
@@ -360,35 +365,33 @@ export function createDragonGemini(sp: Species,
                            bankTilt = 0) => {
     const o = clamp(wingOpen, 0, 1);
     // 0 no ponto mais alto da batida, 1 no mais baixo: a ponta
-    // dobra +15° extras em relação ao ombro (6° + 9°).
+    // dobra +15° extras em relação à parte interna.
     const lowMask = clamp((-stroke.shoulderFlap + 0.14) / 0.86, 0, 1);
-    const elbowExtra = EXTRA_LOW_DEG * 0.4 * lowMask;
-    const outerExtra = EXTRA_LOW_DEG * 0.6 * lowMask;
+    const yellowExtra = EXTRA_LOW_DEG * lowMask;
     for (const w of wings) {
       const s = w.side;
+      // Dobra em Z sanfona mantendo a orientação de planeio.
+      // Junta 1 (ombro): varre pra trás no plano do Z.
       w.shoulder.position.set(
-        s * lerp(0.22, 0.16, o), lerp(0.16, 0.15, o), lerp(0.22, 0.16, o));
+        s * lerp(0.18, 0.16, o), 0.15, lerp(0.18, 0.16, o));
       w.shoulder.rotation.order = 'YXZ';
-      w.shoulder.rotation.y = s * lerp(1.58, stroke.shoulderSweep, o);
-      w.shoulder.rotation.z = s * lerp(0.24, stroke.shoulderFlap, o) + bankTilt;
-      w.shoulder.rotation.x = lerp(-Math.PI / 2, stroke.shoulderTwist, o);
-      w.shoulder.scale.set(lerp(0.58, 1.0, o), lerp(0.95, 1.0, o),
-        lerp(0.72, 1.0, o));
-      // Cotovelo: fechado dobra em Z sobre o segmento 1.
-      w.elbow.position.set(s * SEG1, lerp(0.02, 0, o), 0);
+      w.shoulder.rotation.y = s * lerp(1.28, stroke.shoulderSweep, o);
+      w.shoulder.rotation.z = s * lerp(0.24, stroke.shoulderFlap, o)
+        + bankTilt;
+      w.shoulder.rotation.x = lerp(-0.20, stroke.shoulderTwist, o);
+      w.shoulder.scale.set(lerp(0.80, 1.0, o), 1.0, lerp(0.68, 1.0, o));
+      // Junta 2 (cotovelo): 1ª dobra do Z, puxa a dobradiça pro corpo.
       w.elbow.rotation.order = 'YXZ';
-      w.elbow.rotation.y = s * lerp(0, stroke.elbowFlex * 0.6, o);
-      w.elbow.rotation.z = s * lerp(1.37, elbowExtra, o);
+      w.elbow.rotation.y = s * lerp(-2.18, stroke.elbowFlex * 0.45, o);
+      w.elbow.rotation.z = 0;
       w.elbow.rotation.x = 0;
-      w.elbow.scale.set(lerp(0.78, 1.0, o), 1.0, lerp(0.88, 1.0, o));
-      // Pulso/ponta: fechado completa o Z (total 2,74 do HTML).
-      w.outerPivot.position.set(s * SEG2, lerp(0.025, 0, o), 0);
+      // Junta 3 (ponta): 2ª dobra do Z, recolhe a ponta junto à cauda.
+      w.outerPivot.position.set(s * SEG2, lerp(0.018, 0, o), 0);
       w.outerPivot.rotation.order = 'YXZ';
-      w.outerPivot.rotation.y = s * lerp(0, stroke.wristSweep, o);
-      w.outerPivot.rotation.z = s * lerp(1.37,
-        outerExtra + stroke.wristFlap * 0.25, o);
-      w.outerPivot.rotation.x = lerp(0, stroke.wristTwist, o);
-      w.outerPivot.scale.set(lerp(0.62, 1.0, o), 1.0, lerp(0.84, 1.0, o));
+      w.outerPivot.rotation.y = s * lerp(2.52, 0, o);
+      w.outerPivot.rotation.z = s * lerp(0, yellowExtra, o);
+      w.outerPivot.rotation.x = 0;
+      w.outerPivot.scale.set(lerp(0.74, 1.0, o), 1.0, lerp(0.64, 1.0, o));
     }
   };
 

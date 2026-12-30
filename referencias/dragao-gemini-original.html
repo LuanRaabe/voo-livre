@@ -603,89 +603,122 @@
         tipBump.rotation.x = -0.25;
         parentTail.add(tipBump);
 
-        // 4) Exact 2-Part Dragon Wing matching user sketch (102190.jpg):
-        //    - BLUE part (shoulder pivot): narrow at torso, flares outward to hinge line, moves like the birds
-        //    - YELLOW part (outerPivot at hinge line): scalloped curved bat-wing tip with diagonal rib
-        //      -> at highest point of flap: rotates IDENTICALLY to blue part (0° extra)
-        //      -> at lowest point of flap: bends +15° extra relative to blue part!
+        // 4) Exact 3-Joint Dragon Wing matching user sketch (102196.jpg):
+        //    - Joint 1 (shoulder): narrow root segment attached to torso (BLUE part 1)
+        //    - Joint 2 (elbow):    flaring mid-wing segment to main hinge spar (BLUE part 2)
+        //    - Joint 3 (outerPivot): scalloped curved bat-wing tip with diagonal rib (YELLOW part 3)
+        //      -> at highest point of flap: rotates IDENTICALLY to inner wing (0° extra)
+        //      -> at lowest point of flap: bends +15° extra relative to inner wing!
         function makeDragonWing(s) {
           const shoulder = new THREE.Group();
           shoulder.position.set(s * 0.16, 0.15, 0.16);
           bodyPivot.add(shoulder);
 
-          const innerSpan = 0.88;
-          // Shape coords: x = outward span (s * [0..innerSpan]), y = Z (0 = leading edge, negative = trailing edge)
-          // rotation.x = +Math.PI/2 maps (x, y, 0) -> (x, 0, y) so 1:1 exact alignment!
-          const blueShape = new THREE.Shape();
-          blueShape.moveTo(0, 0.02);
-          // Leading edge curving gently forward/out
-          blueShape.quadraticCurveTo(s * 0.42, 0.02, s * innerSpan, 0.10);
-          // Straight hinge seam where yellow section attaches
-          blueShape.lineTo(s * innerSpan, -0.78);
-          // Sweeping concave trailing edge narrowing back toward torso
-          blueShape.quadraticCurveTo(s * 0.46, -0.44, 0, -0.34);
-          blueShape.closePath();
+          // ---- SEGMENT 1 (BLUE 1: narrow root segment) ----
+          const span1 = 0.36;
+          const shape1 = new THREE.Shape();
+          shape1.moveTo(0, 0.02);
+          shape1.lineTo(s * span1, 0.02);
+          shape1.lineTo(s * span1, -0.28);
+          shape1.quadraticCurveTo(s * (span1 * 0.5), -0.30, 0, -0.34);
+          shape1.closePath();
 
-          const blueMem = new THREE.Mesh(
-            new THREE.ExtrudeGeometry(blueShape, { depth: 0.016, bevelEnabled: false }),
+          const mem1 = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(shape1, { depth: 0.010, bevelEnabled: false }),
             matWingMem
           );
-          blueMem.rotation.x = Math.PI / 2;
-          blueMem.position.y = 0.008;
-          blueMem.castShadow = true;
-          shoulder.add(blueMem);
+          mem1.rotation.x = Math.PI / 2;
+          mem1.position.y = 0.005;
+          mem1.castShadow = true;
+          shoulder.add(mem1);
 
-          // Leading-edge arm bone along top of blue part
-          const leadPts = [new THREE.Vector3(0, 0, 0.02), new THREE.Vector3(s * innerSpan, 0, 0.10)];
-          const leadDir = new THREE.Vector3().subVectors(leadPts[1], leadPts[0]);
-          const leadBone = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.044, leadDir.length(), 6), matGreenDark);
-          leadBone.position.copy(leadPts[0]).add(leadPts[1]).multiplyScalar(0.5);
-          leadBone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), leadDir.normalize());
-          leadBone.castShadow = true;
-          shoulder.add(leadBone);
-
-          // Hinge spar separating BLUE and YELLOW parts
-          const sparLen = 0.88;
-          const hingeSpar = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.024, 0.028, sparLen, 5).rotateX(Math.PI / 2),
+          // Leading-edge bone 1
+          const bone1 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.036, 0.046, span1, 6).rotateZ(s * -Math.PI / 2),
             matGreenDark
           );
-          hingeSpar.position.set(s * innerSpan, 0, -0.34);
+          bone1.position.set(s * span1 / 2, 0, 0.02);
+          bone1.castShadow = true;
+          shoulder.add(bone1);
+
+          // ---- JOINT 2 (ELBOW): Flaring mid-wing segment (BLUE 2) ----
+          const elbow = new THREE.Group();
+          elbow.position.set(s * span1, 0, 0);
+          shoulder.add(elbow);
+
+          // Subtle elbow seam rib between segments 1 and 2
+          const elbowSpar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.022, 0.026, 0.30, 5).rotateX(Math.PI / 2),
+            matGreenDark
+          );
+          elbowSpar.position.set(0, 0, -0.13);
+          elbowSpar.castShadow = true;
+          elbow.add(elbowSpar);
+
+          const span2 = 0.52;
+          const shape2 = new THREE.Shape();
+          shape2.moveTo(s * 0.01, 0.012);
+          shape2.quadraticCurveTo(s * (span2 * 0.45), 0.032, s * (span2 - 0.01), 0.088);
+          shape2.lineTo(s * (span2 - 0.01), -0.76);
+          shape2.quadraticCurveTo(s * (span2 * 0.52), -0.43, s * 0.01, -0.27);
+          shape2.closePath();
+
+          const mem2 = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(shape2, { depth: 0.010, bevelEnabled: false }),
+            matWingMem
+          );
+          mem2.rotation.x = Math.PI / 2;
+          mem2.position.y = 0.004;
+          mem2.castShadow = true;
+          elbow.add(mem2);
+
+          // Leading-edge bone 2
+          const lp0 = new THREE.Vector3(0, 0, 0.02);
+          const lp1 = new THREE.Vector3(s * span2, 0, 0.10);
+          const lDir = new THREE.Vector3().subVectors(lp1, lp0);
+          const bone2 = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, lDir.length(), 6), matGreenDark);
+          bone2.position.copy(lp0).add(lp1).multiplyScalar(0.5);
+          bone2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lDir.normalize());
+          bone2.castShadow = true;
+          elbow.add(bone2);
+
+          // Hinge spar separating BLUE 2 and YELLOW 3
+          const hingeSpar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.024, 0.028, 0.88, 5).rotateX(Math.PI / 2),
+            matGreenDark
+          );
+          hingeSpar.position.set(s * span2, 0, -0.34);
           hingeSpar.castShadow = true;
-          shoulder.add(hingeSpar);
+          elbow.add(hingeSpar);
 
           // Small thumb claw at front peak of hinge
           const thumbClaw = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.09, 4), matCream);
           thumbClaw.rotation.x = Math.PI / 2 - 0.35;
-          thumbClaw.position.set(s * innerSpan, 0.02, 0.14);
-          shoulder.add(thumbClaw);
+          thumbClaw.position.set(s * span2, 0.02, 0.14);
+          elbow.add(thumbClaw);
 
-          // ---- YELLOW PART: Outer wing pivoting strictly at the hinge seam! ----
+          // ---- JOINT 3 (OUTER PIVOT): Scalloped curved bat-wing tip (YELLOW 3) ----
           const outerPivot = new THREE.Group();
-          outerPivot.position.set(s * innerSpan, 0, 0);
-          shoulder.add(outerPivot);
+          outerPivot.position.set(s * span2, 0, 0);
+          elbow.add(outerPivot);
 
           const yellowShape = new THREE.Shape();
-          // Starts along exact same hinge seam (x=0, z=+0.10 down to z=-0.78)
-          yellowShape.moveTo(0, 0.10);
-          // Graceful sweeping leading edge out to main wingtip
-          yellowShape.quadraticCurveTo(s * 0.56, 0.04, s * 1.12, -0.46);
-          // Concave scallop down to secondary middle point
-          yellowShape.quadraticCurveTo(s * 0.84, -0.68, s * 0.62, -0.92);
-          // Concave scallop back to inner trailing edge corner
-          yellowShape.quadraticCurveTo(s * 0.30, -0.78, 0, -0.78);
+          yellowShape.moveTo(s * 0.008, 0.088);
+          yellowShape.quadraticCurveTo(s * 0.55, 0.01, s * 1.09, -0.45);
+          yellowShape.quadraticCurveTo(s * 0.82, -0.67, s * 0.61, -0.90);
+          yellowShape.quadraticCurveTo(s * 0.30, -0.77, s * 0.008, -0.76);
           yellowShape.closePath();
 
           const yellowMem = new THREE.Mesh(
-            new THREE.ExtrudeGeometry(yellowShape, { depth: 0.014, bevelEnabled: false }),
+            new THREE.ExtrudeGeometry(yellowShape, { depth: 0.009, bevelEnabled: false }),
             matWingMem
           );
           yellowMem.rotation.x = Math.PI / 2;
-          yellowMem.position.y = 0.007;
+          yellowMem.position.y = 0.003;
           yellowMem.castShadow = true;
           outerPivot.add(yellowMem);
 
-          // Diagonal finger rib matching the red line in sketch (from front hinge peak to middle scallop point)
+          // Diagonal finger rib across yellow panel
           const rib0 = new THREE.Vector3(0, 0, 0.10);
           const rib1 = new THREE.Vector3(s * 0.62, 0, -0.92);
           const ribDir = new THREE.Vector3().subVectors(rib1, rib0);
@@ -695,7 +728,7 @@
           diagRib.castShadow = true;
           outerPivot.add(diagRib);
 
-          // Outer leading edge bone curving out to wingtip
+          // Outer leading-edge bone curving out to wingtip
           const tip0 = new THREE.Vector3(0, 0, 0.10);
           const tip1 = new THREE.Vector3(s * 1.12, 0, -0.46);
           const tipDir = new THREE.Vector3().subVectors(tip1, tip0);
@@ -705,7 +738,7 @@
           outerBone.castShadow = true;
           outerPivot.add(outerBone);
 
-          return { shoulder, outerPivot, side: s };
+          return { shoulder, elbow, outerPivot, span2, side: s };
         }
         const wingL = makeDragonWing(1);
         const wingR = makeDragonWing(-1);
@@ -713,45 +746,47 @@
         const EXTRA_LOW_DEG = 15 * Math.PI / 180; // exact 15° extra bend at lowest point!
         function applyDragonWing(wingOpen, stroke, bankTilt = 0) {
           const o = clamp(wingOpen, 0, 1);
-          // 0 at highest point of flap (yellow rotates SAME as blue),
-          // 1 at lowest point of flap (yellow rotates +15° extra relative to blue!)
           const lowMask = clamp((-stroke.shoulderFlap + 0.14) / 0.86, 0, 1);
           const yellowExtra = EXTRA_LOW_DEG * lowMask;
 
           [wingL, wingR].forEach((w) => {
             const s = w.side;
-            // EXACT same side-of-body folding orientation as the birds (aves_voo_livre.html)!
-            // When o = 0: rotation.x = -Math.PI/2 flips the flat wing plane VERTICAL along the flank
-            // (leading bone on top, scalloped membrane hanging smoothly DOWN the side of the body!),
-            // and rotation.y = s * 1.58 sweeps it straight backward hugging the ribcage!
+
+            // Pure Z-accordion fold keeping the glide orientation!
+            // Joint 1 (shoulder): sweeps back in Z-plane
             w.shoulder.position.set(
-              s * lerp(0.22, 0.16, o),
-              lerp(0.16, 0.15, o),
-              lerp(0.22, 0.16, o)
+              s * lerp(0.18, 0.16, o),
+              lerp(0.15, 0.15, o),
+              lerp(0.18, 0.16, o)
             );
             w.shoulder.rotation.order = 'YXZ';
-            w.shoulder.rotation.y = s * lerp(1.58, stroke.shoulderSweep, o);
+            w.shoulder.rotation.y = s * lerp(1.28, stroke.shoulderSweep, o);
             w.shoulder.rotation.z = s * lerp(0.24, stroke.shoulderFlap, o) + bankTilt;
-            w.shoulder.rotation.x = lerp(-Math.PI / 2, stroke.shoulderTwist, o);
+            w.shoulder.rotation.x = lerp(-0.20, stroke.shoulderTwist, o);
 
-            // Yellow part (outerPivot) matching folded sketch (102194.jpg):
-            //   open (o=1): +15° extra at lowest point, 0° extra at highest point!
-            //   folded (o=0): folds back sharply over the vertical blue wing into a compact tucked blade!
-            w.outerPivot.position.set(s * 0.88, lerp(0.025, 0.0, o), 0.0);
+            // Joint 2 (elbow): tighter 1st Z-fold crease pulling hinge closer to body
+            w.elbow.rotation.order = 'YXZ';
+            w.elbow.rotation.y = s * lerp(-2.18, stroke.elbowFlex * 0.45, o);
+            w.elbow.rotation.z = 0.0;
+            w.elbow.rotation.x = 0.0;
+
+            // Joint 3 (outerPivot): tighter 2nd Z-fold crease tucking tips snugly beside tail
+            // In flight (o=1): +15° extra at lowest point, 0° extra at highest point!
+            w.outerPivot.position.set(s * w.span2, lerp(0.018, 0.0, o), 0.0);
             w.outerPivot.rotation.order = 'YXZ';
-            w.outerPivot.rotation.y = 0.0;
-            w.outerPivot.rotation.z = s * lerp(2.74, yellowExtra, o);
+            w.outerPivot.rotation.y = s * lerp(2.52, 0.0, o);
+            w.outerPivot.rotation.z = s * lerp(0.0, yellowExtra, o);
             w.outerPivot.rotation.x = 0.0;
             w.outerPivot.scale.set(
-              lerp(0.62, 1.0, o),
+              lerp(0.74, 1.0, o),
               1.0,
-              lerp(0.84, 1.0, o)
+              lerp(0.64, 1.0, o)
             );
 
             w.shoulder.scale.set(
-              lerp(0.58, 1.0, o),
-              lerp(0.95, 1.0, o),
-              lerp(0.72, 1.0, o)
+              lerp(0.80, 1.0, o),
+              1.0,
+              lerp(0.68, 1.0, o)
             );
           });
         }

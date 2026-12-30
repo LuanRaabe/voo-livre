@@ -18,9 +18,9 @@ const centro = generateCity('centro', 'centro-01');
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(92);
-    expect(VERSION).toBe('1.44.1');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
+    expect(BUILD_NUMBER).toBe(93);
+    expect(VERSION).toBe('1.44.2');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.2');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.38.0] - 2026-12-29');
     expect(changelog).toContain('Build 82 — relevo no Modo Livre');

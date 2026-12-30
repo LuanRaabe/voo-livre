@@ -136,9 +136,9 @@ describe('regras do Luan na fatia (build 67)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.1'");
-    expect(version).toContain('BUILD_NUMBER = 92');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
+    expect(version).toContain("VERSION = '1.44.2'");
+    expect(version).toContain('BUILD_NUMBER = 93');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.2');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.31.0] - 2026-12-28');
     expect(changelog).toContain('Build 69 — A carta pra casa');

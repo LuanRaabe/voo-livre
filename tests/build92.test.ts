@@ -1,4 +1,4 @@
-// Build 92 (v1.44.1): só as animações/modelos do Gemini.
+// Build 92 (v1.44.2): só as animações/modelos do Gemini.
 // Pedido do Luan: "O bicar se eu não me engano era o nosso
 // ciscar, mantenha apenas as animações dele, e remova as que
 // não forem dele, incluindo os modelos que não são mais
@@ -78,11 +78,11 @@ describe('só animações/modelos do Gemini (build 92)', () => {
     expect(step.pose.peck).toBeGreaterThan(0.5);
   });
 
-  test('versão build 92 / v1.44.1', () => {
+  test('versão build 92 / v1.44.2', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.1'");
-    expect(version).toContain('BUILD_NUMBER = 92');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
+    expect(version).toContain("VERSION = '1.44.2'");
+    expect(version).toContain('BUILD_NUMBER = 93');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.2');
     expect(src('CHANGELOG.md')).toContain('Build 92');
   });
 });

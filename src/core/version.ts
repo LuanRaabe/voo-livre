@@ -151,7 +151,12 @@
 // uma animação só — e o gesto idle de bicar, que caía num
 // default vazio, agora toca). Galinha segue no modelo
 // principal dela até a versão do Gemini chegar.
-export const VERSION = '1.44.1';
-export const BUILD_NUMBER = 92;
+// A build 93 (v1.44.2, patch) troca a asa do dragãozinho pela
+// do HTML novo do Gemini que o Luan trouxe: as 3 juntas já vêm
+// dele (0,36 + 0,52 + 1,12, dobra em Z sanfona), sem a nossa
+// adaptação da parte azul das builds 90–92. Modelo e animações
+// seguem só os dele; bots no modelo principal.
+export const VERSION = '1.44.2';
+export const BUILD_NUMBER = 93;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

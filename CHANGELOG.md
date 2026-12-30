@@ -12,6 +12,19 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 93 — dragãozinho do HTML novo do Gemini (patch, v1.44.2).**
+O Luan trouxe o arquivo novo do dragãozinho: a asa já vem com
+as 3 juntas que ele desenhou (segmento estreito 0,36, segmento
+alargando 0,52 e ponta recortada 1,12), dobrando em Z sanfona
+— ombro varre pra trás, cotovelo −2,18 rad, ponta +2,52 rad
+fechada; aberta, a ponta dobra +15° extras no ponto mais baixo
+da batida e 0° no mais alto. A nossa adaptação da parte azul
+(builds 90–92) sai; modelo e animações são os dele, sem retoque
+(o resto do arquivo é idêntico ao anterior). HTML novo em
+`referencias/dragao-gemini-original.html`, o de 2 segmentos
+preservado em `referencias/dragao-gemini-2segmentos-original.html`.
+Bots seguem no modelo principal. Sem merge: PR #45 pra teste.
+
 **Build 92 — só as animações e modelos do Gemini (patch, v1.44.1).**
 Pedido do Luan: o bicar era o nosso ciscar — manter apenas as
 animações dele, remover as que não forem dele e os modelos que

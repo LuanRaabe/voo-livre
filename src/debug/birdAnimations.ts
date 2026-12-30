@@ -15,7 +15,6 @@ import {
   createFlapGlide, stepFlapGlide, FlapGlideState,
   createTakeoffState, startTakeoff, stepTakeoff, TakeoffState,
   createStartleState, triggerStartle, stepStartle, StartleState,
-  createBonkState, triggerBonk, stepBonk, BonkState,
   touchdownSettle,
 } from '../birds/animation';
 import {
@@ -49,8 +48,6 @@ export const BIRD_ANIMATION_DEFS: BirdAnimationDef[] = [
     description: 'Flare do Canvas: batida ampla 1,55x no sentido original, corpo bem empinado, pernas pra frente, cauda em leque levantada.' },
   { id: 'susto', name: 'Susto (startle)', duration: 2.6,
     description: 'Startle do Canvas: recua empinado batendo 1,85x, bico abrindo e penas voando.' },
-  { id: 'bonk', name: 'Bonk (impacto)', duration: 2.6,
-    description: 'Bateu mesmo assim: mesma reação do susto, recupera batendo asa.' },
   { id: 'queda-resgate', name: 'Queda / resgate', duration: 2.4,
     description: 'Cai de asas abertas (land) e se salva na rajada da decolagem.' },
   { id: 'mergulho', name: 'Mergulho (dive)', duration: 3,
@@ -103,7 +100,6 @@ export class BirdAnimationDriver {
   private flapCycle: FlapGlideState;
   private takeoff: TakeoffState = createTakeoffState();
   private startle: StartleState = createStartleState();
-  private bonk: BonkState = createBonkState();
   private idle: IdleState;
   private walkPhase = 0;
   private y = STAND_HEIGHT;
@@ -127,7 +123,6 @@ export class BirdAnimationDriver {
     this.flapCycle = createFlapGlide(7);
     this.takeoff = createTakeoffState();
     this.startle = createStartleState();
-    this.bonk = createBonkState();
     this.idle = createIdleState(() => 0.42);
     this.walkPhase = 0;
     this.heading = 0;
@@ -144,7 +139,7 @@ export class BirdAnimationDriver {
         id === 'bicar' || id === 'coco-chao'
         ? STAND_HEIGHT
         : id === 'nado' ? 0.16 : 0.9;
-    this.z = id === 'susto' || id === 'bonk' ? -0.7 : 0;
+    this.z = id === 'susto' ? -0.7 : 0;
     if (this.def.gesture) {
       // Força o gesto já no começo do loop (sem esperar o idle).
       this.idle.idleTime = 10;
@@ -302,26 +297,6 @@ export class BirdAnimationDriver {
           if (t > 1.9) this.z = lerp(this.z, -0.7, smooth((t - 1.9) / 0.7) * dt * 4);
           out.pose = flying({ flapAmount: 1, startle: step.factor });
           out.y = 0.9 + step.factor * 0.18;
-        }
-        out.z = this.z;
-        break;
-      }
-      case 'bonk': {
-        if (t < 0.7) {
-          this.z = lerp(-0.7, 0.25, smooth(t / 0.7));
-          out.pose = flying({ flapAmount: 0.4 });
-          out.y = 0.9;
-        } else {
-          if (!this.triggered) {
-            const dummy = dummyFlight();
-            triggerBonk(this.bonk, 18, 0, -1, dummy);
-            this.triggered = true;
-          }
-          const step = stepBonk(this.bonk, dt);
-          this.z += this.bonk.recoilZ * dt * 0.12;
-          if (t > 1.9) this.z = lerp(this.z, -0.7, smooth((t - 1.9) / 0.7) * dt * 4);
-          out.pose = flying({ flapAmount: 1, bonk: step.factor });
-          out.y = 0.9 - step.factor * 0.1;
         }
         out.z = this.z;
         break;

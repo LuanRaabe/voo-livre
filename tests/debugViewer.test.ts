@@ -67,7 +67,7 @@ describe('catálogo do menu de debug (build 17)', () => {
     // antigos; bicar/ciscar é uma animação só, o peck dele).
     const required = ['parado', 'caminhada', 'bicar', 'decolagem',
       'voo-batendo', 'planeio', 'ciclo-automatico', 'pousar',
-      'flare-pouso', 'susto', 'bonk', 'queda-resgate', 'mergulho',
+      'flare-pouso', 'susto', 'queda-resgate', 'mergulho',
       'curva', 'coco-chao', 'coco-voo', 'idle-olhar', 'idle-canto',
       'idle-banho', 'sono', 'piscar'];
     for (const sp of SPECIES.filter(s => s.kind === 'ave')) {
@@ -108,7 +108,7 @@ describe('animações do palco tocam em loop sem erro', () => {
         }
         // Build 91: penas do susto e Zzz são partículas do
         // modelo (Canvas), não eventos do driver.
-        if (anim.id === 'susto' || anim.id === 'bonk')
+        if (anim.id === 'susto')
           expect(feathers, `${sp.id}/${anim.id}`).toBe(0);
         if (anim.id === 'sono') expect(zzz).toBe(0);
         if (anim.id === 'nado') expect(ripples).toBeGreaterThanOrEqual(6);

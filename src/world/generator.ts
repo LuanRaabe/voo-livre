@@ -107,9 +107,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // norte — a Cidade Grande vira uma ilha gordinha de costa
   // irregular (máscara de ruído aplicada depois das ruas, seção
   // "ilha da História" abaixo), com praia em volta de tudo.
-  const beach = patternId === 'orla'
-    ? { sea: 48, sand: 64, avenue: 64, verticalFrom: 71, restFrom: 72, wideFrom: 136, pierX: 190 }
-    : null;
+  // Modo Livre unificado como ilha cercada de mar em 360° (máscara BFS aplicada abaixo,
+  // junto das 1–3 ilhotas satélites e do píer aleatório pela seed).
+  const beach = null as { sea: number; sand: number; avenue: number; verticalFrom: number; restFrom: number; wideFrom: number; pierX: number } | null;
   if (beach) {
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       if (z < beach.sea) cells[idx(x, z)] = 'M';
@@ -476,10 +476,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     pois.push({ kind: 'historia-ninho', name: 'Ninho final (reservado)', x: cellToWorld(2020), z: cellToWorld(1540) });
     pois.push({ kind: 'historia-missao', name: 'Farol', x: cellToWorld(1620), z: cellToWorld(2090) });
   } else if (patternId === 'orla') {
-    // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
-    for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
-    for (let z = 16; z < 24; z++) for (let x = 188; x <= 192; x++) cells[idx(x, z)] = 'I';
-    pois.push({ kind: 'pier', name: 'Píer', x: cellToWorld(190), z: cellToWorld(22) });
+    // Píer agora é posicionado aleatoriamente na costa da ilha pela seed (ver bloco da ilha abaixo).
     stamp(164, 72, 20, 8, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(174), z: cellToWorld(76) });
     stampPark(68, 100, 16, 16, { kind: 'praca', name: 'Praça do bairro', x: cellToWorld(76), z: cellToWorld(108) });
     stamp(224, 72, 20, 12, 'E', { kind: 'feira', name: 'Feirinha da orla', x: cellToWorld(234), z: cellToWorld(78) });
@@ -490,6 +487,128 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     stamp(264, 264, 20, 16, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(274), z: cellToWorld(272) });
     stampPark(264, 72, 24, 20, { kind: 'parque', name: 'Parque do centro', x: cellToWorld(276), z: cellToWorld(82) });
     stamp(96, 288, 16, 12, 'E', { kind: 'feira', name: 'Feira livre', x: cellToWorld(104), z: cellToWorld(294) });
+  }
+
+  // ---------- ilha única do Modo Livre + ilhotas satélites + píer aleatório ----------
+  if (patternId !== 'historia') {
+    const islRng = new Rng('island:' + patternId + ':' + seed);
+    const a1 = islRng.range(0, Math.PI * 2);
+    const a2 = islRng.range(0, Math.PI * 2);
+    const a3 = islRng.range(0, Math.PI * 2);
+    const rx = N * islRng.range(0.30, 0.34);
+    const rz = N * islRng.range(0.29, 0.33);
+    const cx0 = N / 2, cz0 = N / 2;
+
+    const land = new Uint8Array(N * N);
+    const isMain = new Uint8Array(N * N);
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const dx = (x - cx0) / rx, dz = (z - cz0) / rz;
+      const ang = Math.atan2(dz, dx);
+      const wobble = 0.12 * Math.sin(ang * 2 + a1) + 0.08 * Math.cos(ang * 3 + a2) + 0.04 * Math.sin(ang * 5 + a3);
+      if (x > 8 && x < N - 9 && z > 8 && z < N - 9 && Math.hypot(dx, dz) < 0.92 + wobble) {
+        const i = idx(x, z);
+        land[i] = 1;
+        isMain[i] = 1;
+      }
+    }
+
+    // 1 a 3 ilhotas satélites de parque dentro do mapa limitado (mesmo esquema da História)
+    const isletCount = 1 + Math.floor(islRng.next() * 3);
+    const baseAngle = islRng.range(0, Math.PI * 2);
+    const islets: { ix: number; iz: number; ir: number }[] = [];
+    for (let k = 0; k < isletCount; k++) {
+      const ang = baseAngle + k * ((Math.PI * 2) / isletCount) + islRng.range(-0.28, 0.28);
+      const rPlace = N * islRng.range(0.39, 0.43);
+      const ix = Math.round(cx0 + Math.cos(ang) * rPlace);
+      const iz = Math.round(cz0 + Math.sin(ang) * rPlace);
+      const ir = N * islRng.range(0.055, 0.082);
+      if (ix < 10 || ix >= N - 10 || iz < 10 || iz >= N - 10) continue;
+      const phase = islRng.range(0, Math.PI * 2);
+      islets.push({ ix, iz, ir });
+      for (let z = Math.max(4, Math.floor(iz - ir - 6)); z <= Math.min(N - 5, Math.ceil(iz + ir + 6)); z++) {
+        for (let x = Math.max(4, Math.floor(ix - ir - 6)); x <= Math.min(N - 5, Math.ceil(ix + ir + 6)); x++) {
+          const d = Math.hypot(x - ix, z - iz);
+          const w = ir * 0.14 * Math.sin(Math.atan2(z - iz, x - ix) * 3 + phase);
+          const i = idx(x, z);
+          if (d < ir + w && !isMain[i]) {
+            const dMain = Math.hypot((x - cx0) / rx, (z - cz0) / rz);
+            if (dMain > 1.18) land[i] = 1;
+          }
+        }
+      }
+    }
+
+    // BFS único a partir do mar para praia (A) e calçadão (S) em volta de TODAS as ilhas
+    islandDist = new Int32Array(N * N).fill(-1);
+    const q: number[] = [];
+    for (let i = 0; i < N * N; i++) if (!land[i]) { islandDist[i] = 0; q.push(i); }
+    let head = 0;
+    while (head < q.length) {
+      const i = q[head++];
+      const x = i % N, z = (i / N) | 0;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const ni = nz * N + nx;
+        if (islandDist[ni] === -1) { islandDist[ni] = islandDist[i] + 1; q.push(ni); }
+      }
+    }
+
+    for (let i = 0; i < N * N; i++) {
+      const d = islandDist[i];
+      if (d === 0) { cells[i] = 'M'; continue; }
+      if (d <= 5) { cells[i] = 'A'; continue; }
+      if (isMain[i] && d === 6) { cells[i] = 'S'; continue; }
+      if (!isMain[i]) cells[i] = 'P';
+    }
+
+    // Caminhos em cruz nas ilhotas (igual à História)
+    for (const isl of islets) {
+      const span = Math.max(4, Math.floor(isl.ir * 0.8));
+      for (let d = -span; d <= span; d++) {
+        const x = isl.ix + d, z = isl.iz + d;
+        if (x >= 0 && x < N && islandDist[idx(x, isl.iz)] > 5) cells[idx(x, isl.iz)] = 'S';
+        if (z >= 0 && z < N && islandDist[idx(isl.ix, z)] > 5) cells[idx(isl.ix, z)] = 'S';
+      }
+      pois.push({ kind: 'parque', name: 'Ilhota', x: cellToWorld(isl.ix), z: cellToWorld(isl.iz) });
+    }
+
+    // Píer aleatório em N, S, L ou O partindo da costa real da ilha principal
+    const sides = ['N', 'S', 'L', 'O'] as const;
+    const side = sides[Math.floor(islRng.next() * sides.length)];
+    const pierLen = 28;
+    const jitter = Math.round(islRng.range(-N * 0.14, N * 0.14));
+    let px = Math.round(cx0), pz = Math.round(cz0);
+    if (side === 'N' || side === 'S') {
+      px = Math.max(16, Math.min(N - 17, Math.round(cx0 + jitter)));
+      const step = side === 'S' ? -1 : 1;
+      let startZ = side === 'S' ? N - 1 : 0;
+      while (startZ >= 0 && startZ < N && !isMain[idx(px, startZ)]) startZ += step;
+      for (let k = -6; k < pierLen; k++) {
+        const z = startZ - step * k;
+        if (z < 0 || z >= N) break;
+        const halfW = k >= pierLen - 8 ? 3 : 1;
+        for (let x = px - halfW; x <= px + halfW; x++) {
+          if (x >= 0 && x < N) cells[idx(x, z)] = 'I';
+        }
+      }
+      pz = Math.max(2, Math.min(N - 3, startZ - step * (pierLen - 6)));
+    } else {
+      pz = Math.max(16, Math.min(N - 17, Math.round(cz0 + jitter)));
+      const step = side === 'L' ? -1 : 1;
+      let startX = side === 'L' ? N - 1 : 0;
+      while (startX >= 0 && startX < N && !isMain[idx(startX, pz)]) startX += step;
+      for (let k = -6; k < pierLen; k++) {
+        const x = startX - step * k;
+        if (x < 0 || x >= N) break;
+        const halfW = k >= pierLen - 8 ? 3 : 1;
+        for (let z = pz - halfW; z <= pz + halfW; z++) {
+          if (z >= 0 && z < N) cells[idx(x, z)] = 'I';
+        }
+      }
+      px = Math.max(2, Math.min(N - 3, startX - step * (pierLen - 6)));
+    }
+    pois.push({ kind: 'pier', name: 'Píer', x: cellToWorld(px), z: cellToWorld(pz) });
   }
 
   // ---------- rotatórias (sorteadas pela seed) ----------

@@ -45,7 +45,7 @@ export const DRAGON_SPAN_UNITS =
 
 type DragonAnim = 'idle' | 'walk' | 'run' | 'jump' | 'look' | 'roar'
   | 'takeoff' | 'fly' | 'glide' | 'bank' | 'dive' | 'flare'
-  | 'startle' | 'land' | 'sleep';
+  | 'startle' | 'land' | 'sleep' | 'swim';
 // Frequência da batida por estado (rad/s, do Canvas do dragão).
 const FLAP_FREQ: Partial<Record<DragonAnim, number>> = {
   takeoff: 11.2, fly: 8.6, bank: 7.8, flare: 12.2,
@@ -765,6 +765,25 @@ export function createDragonGemini(sp: Species,
         f.wingOpen = lerp(0.80, 0.06, rec);
         f.stroke.shoulderFlap = lerp(0.32, 0, rec);
       }
+    } else if (anim === 'swim') {
+      // Nado overpower de peixe/jacaré: asas fechadas na dobra Z,
+      // pernas coladas para trás e cauda ondulando rápido!
+      f.y = 0.24 + Math.sin(t * 3.2) * 0.018;
+      f.refY = standY;
+      f.bPitch = 0.04;
+      f.bYaw = Math.sin(t * 6.8) * 0.14;
+      f.bRoll = Math.sin(t * 6.8 + 0.6) * 0.06;
+      f.nX = 0.48;
+      f.hX = -0.44;
+      f.hY = -Math.sin(t * 6.8) * 0.10;
+      f.wingOpen = 0.0;
+      fl[0] = 0.95; fl[1] = 0.55; fl[2] = 0.25;
+      fr[0] = 0.95; fr[1] = 0.55; fr[2] = 0.25;
+      bl[0] = 1.15; bl[1] = -0.25; bl[2] = 0.28;
+      br[0] = 1.15; br[1] = -0.25; br[2] = 0.28;
+      f.tailCurlBoost = -0.24;
+      f.tailWaveAmp = 0.52;
+      f.tailWaveFreq = 9.5;
     } else if (anim === 'sleep') {
       f.y = 0.31 + Math.sin(t * 1.3) * 0.008;
       f.refY = standY;
@@ -812,6 +831,7 @@ export function createDragonGemini(sp: Species,
 
   // Estado do jogo -> estado do Canvas do dragão.
   const mapState = (pose: BirdPose): DragonAnim => {
+    if (pose.swimming) return 'swim';
     const s: GeminiAnimState = pose.animState ?? 'idle';
     switch (s) {
       case 'walk': return pose.walkAmount > 0.85 ? 'run' : 'walk';
@@ -857,7 +877,7 @@ export function createDragonGemini(sp: Species,
     bodyPivot.rotation.z = lerp(bodyPivot.rotation.z, frame.bRoll, smooth);
     bodyPivot.rotation.y = lerp(bodyPivot.rotation.y, frame.bYaw, smooth);
     torsoMesh.scale.setScalar(lerp(torsoMesh.scale.x, frame.torsoScale, smooth));
-    const flightFwd = ['fly', 'glide', 'bank', 'dive', 'takeoff']
+    const flightFwd = ['fly', 'glide', 'bank', 'dive', 'takeoff', 'swim']
       .includes(anim) ? 1 : 0;
     neckPivot.position.set(0,
       lerp(neckPivot.position.y, neckBasePos.y - flightFwd * 0.04, smooth),

@@ -189,7 +189,7 @@ export class Collision {
   }
   cellAt(x: number, z: number): string {
     const cx = Math.floor(x / CS + N() / 2), cz = Math.floor(z / CS + N() / 2);
-    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return (this.manifest.pattern === 'orla' || this.manifest.pattern === 'historia') && z < 0 ? 'M' : 'P';
+    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return (this.manifest.pattern === 'orla' || this.manifest.pattern === 'historia') ? 'M' : 'P';
     return this.manifest.cells[cz * N() + cx];
   }
   // Altura da superfície embaixo do ponto (telhado, prop ou chão/água).

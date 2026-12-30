@@ -77,9 +77,9 @@ export const SPECIES: Species[] = [
     // asas fechadas junto ao corpo. Come de tudo. bodyRadius
     // segue o corpo (a asa não colide).
     id: 'dragao', name: 'Dragãozinho', kind: 'criatura', walkSpeed: 3.0, bodyRadius: 0.46,
-    tagline: 'Quadrúpede de asas bem largas. Voo forte, planeio longo, come de tudo.',
+    tagline: 'Overpower: voo forte, planeio longo e nada como um peixe na água.',
     cruise: 20, maxSpeed: 34, minSpeed: 8, turnRate: 1.0, flapPower: 10.5, sink: 0.55, staminaDrain: 5,
-    diet: ['pizza', 'fritas', 'pipoca', 'fruta', 'peixe', 'resto'], waterLanding: false, scale: 1, wingspan: 1.95,
+    diet: ['pizza', 'fritas', 'pipoca', 'fruta', 'peixe', 'resto'], waterLanding: true, scale: 1, wingspan: 1.95,
     flapHz: 1.4, burstBeats: [2.5, 3.5], glideTime: [2.2, 2.6], // dragão do Gemini: 8,6 rad/s no fly do Canvas dele
     colors: { body: 0x43b45e, wing: 0x63c96f, head: 0x43b45e, neck: 0xf3e5b8, beak: 0x2e8f4e, tail: 0x2a9d7a, tip: 0x2a9d7a,
       belly: 0xf3e5b8, covert: 0x63c96f, primary: 0x2a9d7a, accent: 0xf6ead2, eye: 0xf27a1a, leg: 0x2e8f4e },

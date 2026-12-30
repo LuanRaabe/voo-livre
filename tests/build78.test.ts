@@ -36,8 +36,8 @@ function parseGlb(name: string) {
 
 describe('pombo corrigido (build 76)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(80);
-    expect(VERSION).toBe('1.37.0');
+    expect(BUILD_NUMBER).toBe(86);
+    expect(VERSION).toBe('1.40.0');
   });
 
   test('sem a pena solta ao lado da cabeça', () => {

@@ -11,10 +11,10 @@
 import { CONFIG, CHUNK_SIZE } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { Materials } from './materials';
-import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacements, isConstruction, constructionLayout } from './props';
+import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacements, isConstruction, constructionLayout, seatFloor, propBaseHalfExtents, BUILDING_BASE_MARGIN, BUILDING_BASE_LIP, PROP_BASE_LIP, BaseMaterial } from './props';
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
-import { terrainHeightAt, terrainMaxInCells } from './terrain';
+import { terrainHeightAt, terrainVariesInCells } from './terrain';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 // Raio visual do canto da calçada no cruzamento (m). O carro faz a
@@ -44,7 +44,12 @@ function makeTiles(): Record<string, HTMLCanvasElement> {
   const water = tile('#3596bd', 'rgba(20,110,160,.4)', 'rgba(140,220,240,.35)', 60, 66);
   const lot = tile('#b7ab93', 'rgba(130,115,90,.35)', 'rgba(225,215,195,.45)', 70, 77);
   const deck = tile('#9c6b47', 'rgba(120,75,45,.45)', 'rgba(205,160,115,.4)', 50, 88);
-  return { C: lot, V: asphalt, S: sidewalk, X: asphalt, P: grass, A: sand, I: deck, M: water, E: plaza };
+  // Montanha (build 84): verde vira rocha e depois neve conforme
+  // a altura da célula — terraço alto lê como montanha, não
+  // como parque elevado.
+  const rock = tile('#8d8578', 'rgba(90,82,70,.5)', 'rgba(190,182,168,.4)', 110, 99);
+  const snow = tile('#f4f8fa', 'rgba(190,215,230,.45)', 'rgba(255,255,255,.6)', 60, 111);
+  return { C: lot, V: asphalt, S: sidewalk, X: asphalt, P: grass, A: sand, I: deck, M: water, E: plaza, rock, snow };
 }
 
 export interface BuiltChunk { group: any; foodMeshes: { kind: string; x: number; y: number; z: number; mesh: any }[]; }
@@ -113,10 +118,15 @@ export class ChunkBuilder {
       // dele (mar ou areia), não um tile marrom de "deck" a y=0 —
       // era esse tile que preenchia o vão entre estacas e fazia
       // o píer ler como massa sólida em escada.
-      const tile = cell === 'I'
+      let tile = cell === 'I'
         ? ('M' === n || 'M' === s2 || 'M' === w || 'M' === e
             ? tiles.M : tiles.A)
         : tiles[cell] || tiles.C;
+      if (cell === 'P' && manifest.heights) {
+        const h = (manifest.heights[gz * N() + gx] - 8) * 0.25;
+        if (h >= 52) tile = tiles.snow;
+        else if (h >= 38) tile = tiles.rock;
+      }
       g.drawImage(tile, px, pz, S, S);
       const v = hash2(gx, gz, 1);
       g.fillStyle = v < 0.5 ? `rgba(60,50,30,${(0.5 - v) * 0.10})` : `rgba(255,255,240,${(v - 0.5) * 0.09})`;
@@ -294,13 +304,14 @@ export class ChunkBuilder {
     }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
-    // Relevo (build 79): chunk com morro ganha segmentos por
-    // célula e vértice na altura do terreno (mesma conta bilinear
-    // do pouso); chunk plano segue 1 quad, custo zero.
-    const hasRelief = terrainMaxInCells(manifest,
-      data.chunk[0] * CH - 1, data.chunk[1] * CH - 1, CH + 2, CH + 2) > 0 ||
-      (manifest.heights !== undefined &&
-        terrainHeightAt(manifest, ox, oz) < -0.01);
+    // Relevo (build 79): chunk com altura fora do plano ganha
+    // segmentos por célula e vértice na altura do terreno (mesma
+    // conta bilinear do pouso); chunk plano segue 1 quad, custo
+    // zero. Build 81: vale também pra chunk que só desce (costa
+    // do piloto, areia/mar abaixo de 0) — pela maior altura ele
+    // lia plano e o quad a y=0 cortava a encosta do vizinho.
+    const hasRelief = terrainVariesInCells(manifest,
+      data.chunk[0] * CH - 1, data.chunk[1] * CH - 1, CH + 2, CH + 2);
     const groundGeo = hasRelief
       ? new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, CH, CH)
       : new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE);
@@ -313,14 +324,87 @@ export class ChunkBuilder {
           ox + pos.getX(i), oz + pos.getZ(i)));
       groundGeo.computeVertexNormals();
     }
+    // Relevo angular (build 84): faceta chapada por triângulo,
+    // sem normal suavizada — patamar, rampa reta e quina leem
+    // como polígono, igual ao resto do jogo. Sem isto o
+    // computeVertexNormals arredondava a luz e o morro voltava
+    // a ter cara de relevo real.
     const ground = new THREE.Mesh(groundGeo,
-      new THREE.MeshLambertMaterial({ map: tex }));
+      new THREE.MeshLambertMaterial({ map: tex, flatShading: hasRelief }));
     ground.receiveShadow = true; ground.name = 'chunk-ground';
     group.add(ground);
-    // Altura do terreno em coordenadas locais do chunk: tudo que
-    // assenta no chão (prédio, prop, comida) soma isto no Y.
+    // Altura do terreno em coordenadas locais do chunk.
     const groundY = (lx: number, lz: number) =>
       terrainHeightAt(manifest, ox + lx, oz + lz);
+
+    // ---------- base de toda estrutura (build 85) ----------
+    // Fundação/muro de arrimo fundido por material (1 malha por
+    // material/chunk): topo no piso da estrutura — acima do
+    // chão mais alto da pegada — e fundo abaixo do mais baixo.
+    // Prédio, construção, árvore, poste, barraca, banco,
+    // guarda-sol, lixeira e arbusto assentam no topo da base
+    // deles; a colisão lê a mesma conta (props.seatFloor).
+    const baseGeos: Record<BaseMaterial, any[]> = {
+      concreto: [], terra: [], madeira: [],
+    };
+    const addBaseBox = (
+      cx: number, cz: number, hw: number, hd: number,
+      floorY: number, bottomY: number, material: BaseMaterial,
+    ) => {
+      const box = new THREE.BoxGeometry(hw * 2, floorY - bottomY, hd * 2);
+      box.translate(cx, (floorY + bottomY) / 2, cz);
+      baseGeos[material].push(box);
+    };
+    // Base REDONDA (build 86): canteiro circular da árvore/
+    // palmeira — cilindro de terra com o mesmo topo/fundo da
+    // caixa que a colisão usa (pegada quadrada conservadora).
+    const addBaseRound = (
+      cx: number, cz: number, radius: number,
+      floorY: number, bottomY: number, material: BaseMaterial,
+    ) => {
+      const cyl = new THREE.CylinderGeometry(
+        radius, radius, floorY - bottomY, 14);
+      cyl.translate(cx, (floorY + bottomY) / 2, cz);
+      baseGeos[material].push(cyl);
+    };
+    // Assenta uma pegada (coords locais do chunk) e registra a
+    // base dela; devolve o Y do piso pra instância.
+    const seatStructure = (
+      cx: number, cz: number, hw: number, hd: number,
+      lip: number, material: BaseMaterial,
+      shape: 'box' | 'round' = 'box',
+    ): number => {
+      const seat = seatFloor(manifest, ox + cx, oz + cz, hw, hd, lip);
+      if (seat.hasBase) {
+        if (shape === 'round')
+          addBaseRound(cx, cz, hw, seat.floorY, seat.bottomY, material);
+        else
+          addBaseBox(cx, cz, hw, hd, seat.floorY, seat.bottomY, material);
+      }
+      return seat.floorY;
+    };
+    const seatProp = (
+      kind: string, cx: number, cz: number, swapped: boolean,
+    ): number => {
+      const ext = propBaseHalfExtents(kind, swapped);
+      if (!ext) return groundY(cx, cz);
+      return seatStructure(cx, cz, ext.hw, ext.hd,
+        PROP_BASE_LIP, ext.material, ext.shape);
+    };
+    const flushBases = () => {
+      const colors: Record<BaseMaterial, number> = {
+        concreto: 0xa89a84, terra: 0x8a6844, madeira: 0x9c6b47,
+      };
+      for (const material of Object.keys(baseGeos) as BaseMaterial[]) {
+        if (!baseGeos[material].length) continue;
+        const mesh = new THREE.Mesh(mergeGeos(baseGeos[material]),
+          new THREE.MeshLambertMaterial({ color: colors[material] }));
+        mesh.name = 'base-' + material;
+        mesh.receiveShadow = true;
+        mesh.castShadow = level >= 1;
+        group.add(mesh);
+      }
+    };
 
     // ---------- água animada + espuma (células M / areia encostada) ----------
     const waterCells: [number, number][] = [], foamCells: [number, number][] = [];
@@ -382,13 +466,13 @@ export class ChunkBuilder {
       group.add(mesh);
     };
     const addAsset = (name: string, places: Place[], shadow: boolean,
-                      nodeName = '', label = '', onTerrain = true) => {
+                      nodeName = '', label = '') => {
       if (!places.length) return;
-      // Relevo: instância assenta na altura do terreno do ponto
-      // dela (prédio inteiro sobe junto, parte a parte). Píer é
-      // deck sobre a água: fica na altura absoluta dele.
-      if (onTerrain && manifest.heights)
-        for (const p of places) p.y += groundY(p.x, p.z);
+      // Build 85: cada instância já vem assentada no piso da
+      // BASE dela (seatFloor, mesma conta da colisão) — nada de
+      // somar a altura do terreno ponto a ponto, que enterrava
+      // o lado de cima da ladeira e flutuava o de baixo. Píer é
+      // deck sobre a água: altura absoluta.
       const mesh = instancedAssetMesh(name, places.length, nodeName);
       if (label) mesh.name = label;
       mesh.castShadow = shadow;
@@ -399,7 +483,7 @@ export class ChunkBuilder {
     // sobre a água, pousável/andável (todos os anéis).
     addAsset('pier', pierCells.map(([x, z]) => ({
       x: (x + 0.5) * CS, y: 0, z: (z + 0.5) * CS, sx: 1, sy: 1, sz: 1,
-    })), level >= 1, 'deck', '', false);
+    })), level >= 1, 'deck');
     // Guarda-corpo do píer GLB em TODOS os anéis (build 35: no
     // anel externo o píer era só uma faixa de deck sem borda).
     // Trecho de 4 m nas bordas; seed 1 = ao longo de Z. O trilho
@@ -415,7 +499,7 @@ export class ChunkBuilder {
         return alongZ
           ? { x: x - 1.92, y: 0, z, sx: 1, sy: 1, sz: 1 }
           : { x, y: 0, z: z + 1.92, sx: 1, sy: 1, sz: 1, ry: Math.PI / 2 };
-      }), level === 2, 'guarda-corpo', '', false);
+      }), level === 2, 'guarda-corpo');
 
     // ---------- prédios: kit GLB (anel interno) / caixa LOD ----------
     // Footprint = retângulo de células C com recuo de 1,2 m do lote
@@ -424,6 +508,19 @@ export class ChunkBuilder {
       cx: (b.x + b.w / 2) * CS, cz: (b.z + b.d / 2) * CS,
       w: b.w * CS - 2.4, d: b.d * CS - 2.4,
     });
+    // Base de cada prédio/construção (build 85, o 90° da
+    // paleta): fundação de concreto com o topo acima do chão
+    // mais alto da footprint (+ margem) e o fundo abaixo do
+    // mais baixo — muro de arrimo dos dois lados da ladeira.
+    // O prédio inteiro (tiles, andares, topo, caixa-d'água)
+    // assenta nesse piso único; a colisão usa o mesmo Y.
+    const buildingFloor = new Map<object, number>();
+    for (const b of data.buildings) {
+      const f = footprint(b);
+      buildingFloor.set(b, seatStructure(f.cx, f.cz,
+        f.w / 2 + BUILDING_BASE_MARGIN, f.d / 2 + BUILDING_BASE_MARGIN,
+        BUILDING_BASE_LIP, 'concreto'));
+    }
     // Construções dos distritos (build 75): casa/sobrado/loja/
     // mercado/galpão/fábrica instanciados por tipo (1 draw call
     // por tipo/chunk), frente pra calçada, variante do atlas por
@@ -439,7 +536,7 @@ export class ChunkBuilder {
         const lay = constructionLayout(b, gx, gz, charAt);
         const list = byType.get(b.type) || [];
         list.push({
-          x: f.cx, y: 0, z: f.cz,
+          x: f.cx, y: buildingFloor.get(b)!, z: f.cz,
           sx: lay.sx, sy: lay.sy, sz: lay.sz,
           ry: lay.ry, variant: lay.variant,
         });
@@ -462,17 +559,18 @@ export class ChunkBuilder {
         andarAlto: Place[] = [], topo: Place[] = [], caixa: Place[] = [];
       for (const b of predios) {
         const f = footprint(b), lay = buildingLayout(b);
+        const floorY = buildingFloor.get(b)!;
         const cos = Math.cos(lay.ry), sin = Math.sin(lay.ry);
         for (let t = 0; t < lay.nx; t++) {
           const off = (t - (lay.nx - 1) / 2) * lay.tileW;
           const x = f.cx + off * cos, z = f.cz - off * sin;
           terreo.push({
-            x, y: 0, z, sx: lay.terreoSx, sy: lay.terreoSy, sz: lay.sz,
+            x, y: floorY, z, sx: lay.terreoSx, sy: lay.terreoSy, sz: lay.sz,
             ry: lay.ry, variant: lay.variant,
           });
           for (let i = 0; i < lay.floors; i++) {
             const place = {
-              x, y: 3.6 + i * 3.2 * lay.andarSy, z,
+              x, y: floorY + 3.6 + i * 3.2 * lay.andarSy, z,
               sx: lay.sx, sy: lay.andarSy, sz: lay.sz,
               ry: lay.ry, variant: lay.variant,
             };
@@ -480,7 +578,7 @@ export class ChunkBuilder {
             else andarAlto.push(place);
           }
           topo.push({
-            x, y: b.h - 0.145, z,
+            x, y: floorY + b.h - 0.145, z,
             sx: lay.tileW / 8.34, sy: 1, sz: lay.depth / 8.34,
             ry: lay.ry, variant: lay.variant,
           });
@@ -488,7 +586,7 @@ export class ChunkBuilder {
         // Build 60: caixa-d'água com escala uniforme (sempre redonda)
         // no mesmo ponto do tile em que ficava dentro do topo.
         for (const p of roofTankPlacements(b, f.cx, f.cz)) caixa.push({
-          x: p.x, y: p.y, z: p.z, sx: p.s, sy: 1, sz: p.s,
+          x: p.x, y: floorY + p.y, z: p.z, sx: p.s, sy: 1, sz: p.s,
           ry: p.ry, variant: lay.variant,
         });
       }
@@ -519,22 +617,29 @@ export class ChunkBuilder {
         hash2(data.chunk[0] * CH + Math.floor(p.x),
               data.chunk[1] * CH + Math.floor(p.z), 51) < 0.4)
         .map(p => {
-          const s2 = 2.0 + (p.seed % 10) / 7;
-          const k = 0.62 + 0.11 * s2;
+          // Porte variado (build 86): copa de 0,72× a 1,38× e
+          // altura desacoplada da largura — floresta de verdade
+          // não tem árvore clonada. Colisão do tronco segue a
+          // pegada da base; copa não colide (build 49).
+          const k = 0.72 + ((p.seed * 37) % 100) / 100 * 0.66;
+          const ky = k * (0.85 + ((p.seed * 53) % 100) / 100 * 0.45);
           return {
-            x: p.x * CS, y: 0, z: p.z * CS, sx: k, sy: k, sz: k,
+            x: p.x * CS, y: seatProp('arvore', p.x * CS, p.z * CS, false),
+            z: p.z * CS, sx: k, sy: ky, sz: k,
             ry: p.seed, variant: p.seed % 6,
           };
         }), propShadow);
     // Palmeira: rotação pelo seed casa com a colisão (props.ts);
     // verde varia pela coluna do atlas (build 34, sem tint).
     addAsset(assetFor('palmeira'), byKind('palmeira').map(p => ({
-      x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+      x: p.x * CS, y: seatProp('palmeira', p.x * CS, p.z * CS, false),
+      z: p.z * CS, sx: 1, sy: 1, sz: 1,
       ry: propRotation(p.seed), variant: p.seed % 4,
     })), propShadow);
     // Guarda-sol (copa+haste+cadeira+areia), listra por seed.
     addAsset(assetFor('guarda-sol'), byKind('guarda-sol').map(p => ({
-      x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+      x: p.x * CS, y: seatProp('guarda-sol', p.x * CS, p.z * CS, false),
+      z: p.z * CS, sx: 1, sy: 1, sz: 1,
       ry: propRotation(p.seed), variant: p.seed % 4,
     })), propShadow);
     // Barraca: balcão, banquinhos, mercadoria e telhado listrado.
@@ -544,15 +649,19 @@ export class ChunkBuilder {
       const gx = data.chunk[0] * CH + Math.floor(p.x);
       const gz = data.chunk[1] * CH + Math.floor(p.z);
       return {
-        x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+        x: p.x * CS,
+        y: seatProp('barraca', p.x * CS, p.z * CS, (p.seed % 4) % 2 === 1),
+        z: p.z * CS, sx: 1, sy: 1, sz: 1,
         ry: (p.seed % 4) * Math.PI / 2,
         variant: Math.floor(hash2(gx, gz, 17) * 4),
       };
     }), propShadow);
     if (level >= 1) {
-      // Poste de dois globos (no píer, sobre o deck).
+      // Poste de dois globos: base de concreto na calçada em
+      // ladeira; no píer, sobre o deck absoluto (sem base).
       const lampBase = (p: { x: number; z: number }) =>
-        localCell(Math.floor(p.x), Math.floor(p.z)) === 'I' ? 1.2 : 0;
+        localCell(Math.floor(p.x), Math.floor(p.z)) === 'I'
+          ? 1.2 : seatProp('poste', p.x * CS, p.z * CS, false);
       // Braços do poste (GLB ao longo do X local): na calçada, um globo
       // fica virado para a pista e o outro para dentro da calçada. No
       // píer os braços atravessam o deck.
@@ -574,17 +683,23 @@ export class ChunkBuilder {
       // texel do mapa; projetar é custo de shadow pass sem leitura.
       addAsset(assetFor('banco'), [
         ...byKind('banco').map(p => ({
-          x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+          x: p.x * CS,
+          y: seatProp('banco', p.x * CS, p.z * CS, (p.seed % 4) % 2 === 1),
+          z: p.z * CS, sx: 1, sy: 1, sz: 1,
           ry: (p.seed % 4) * Math.PI / 2, variant: p.seed % 4,
         })),
         ...benchPlacements(data).map(b => ({
-          x: b.x, y: 0, z: b.z, sx: 1, sy: 1, sz: 1,
+          x: b.x,
+          y: seatProp('banco', b.x, b.z,
+            Math.round(b.rotation / (Math.PI / 2)) % 2 === 1),
+          z: b.z, sx: 1, sy: 1, sz: 1,
           ry: b.rotation, variant: b.colorIndex % 4,
         })),
       ], false);
       // Lixeira GLB (build 34: era caixa+tampa procedural).
       addAsset('lixeira', byKind('lixeira').map(p => ({
-        x: p.x * CS, y: 0, z: p.z * CS, sx: 1, sy: 1, sz: 1,
+        x: p.x * CS, y: seatProp('lixeira', p.x * CS, p.z * CS, false),
+        z: p.z * CS, sx: 1, sy: 1, sz: 1,
       })), false);
       // (guarda-corpo do píer: fora deste bloco, todos os anéis)
       // Arbustos esparsos no parque (GLB, variante do atlas).
@@ -594,16 +709,24 @@ export class ChunkBuilder {
       const bushes: Place[] = [];
       for (const [x, z] of parkCells) {
         const gx = data.chunk[0] * CH + x, gz = data.chunk[1] * CH + z;
-        if (hash2(gx, gz, 14) > 0.18) continue;
-        const s = 0.7 + hash2(gx, gz, 16) * 0.7;
+        // Sub-bosque mais denso (build 86): arbusto preenche o
+        // chão entre as árvores, sem virar tapete uniforme.
+        if (hash2(gx, gz, 14) > 0.30) continue;
+        const s = 0.55 + hash2(gx, gz, 16) * 1.0;
         bushes.push({
-          x: (x + 0.5) * CS, y: 0, z: (z + 0.5) * CS,
+          x: (x + 0.5) * CS,
+          // Arbusto também assenta: canteiro de terra na ladeira
+          // do parque, sem metade enterrada morro acima.
+          y: seatStructure((x + 0.5) * CS, (z + 0.5) * CS,
+            0.8 * s, 0.8 * s, 0.05, 'terra'),
+          z: (z + 0.5) * CS,
           sx: s, sy: s, sz: s, ry: hash2(gx, gz, 22) * 6,
           variant: Math.floor(hash2(gx, gz, 24) * 6),
         });
       }
       addAsset('arbusto', bushes, false);
     }
+    flushBases();
     return { group, foodMeshes: [] };
   }
   dispose(group: any) {

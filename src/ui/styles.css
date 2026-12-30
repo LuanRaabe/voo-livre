@@ -161,16 +161,31 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   .map-filter { font-size: .78rem; padding: 5px 11px; min-height: 2.1rem; }
 }
 
-/* ---------- pausa ---------- */
+/* ---------- pausa só com ícones (build 86) ---------- */
 #pause { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
   background: rgba(13,38,56,.62); padding: 18px; }
-#pause-card { background: #fff; border-radius: 18px; padding: 22px; width: min(360px, 100%);
+#pause-card { background: #fff; border-radius: 22px; padding: 18px; width: min(320px, 100%);
   max-height: calc(100dvh - 36px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 10px; box-shadow: 0 18px 44px rgba(0,0,0,.35); }
-#pause-card h2 { margin: 0 0 4px; }
-#pause-card button { border: none; border-radius: 12px; padding: 13px; font-weight: 800; background: #eef4f8; color: #173042; }
-#pause-card #btn-resume { background: #ffd23f; }
-#pause-stats { font-size: .9rem; color: #40586b; line-height: 1.5; }
+  display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 44px rgba(0,0,0,.35); }
+#pause-card button { border: none; border-radius: 16px; background: #eef4f8; color: #173042;
+  display: flex; align-items: center; justify-content: center; }
+#pause-card button:active { transform: scale(.96); }
+#pause-card button svg { width: 30px; height: 30px; pointer-events: none; }
+#pause-card #btn-resume { background: #ffd23f; min-height: 84px; border-radius: 18px;
+  box-shadow: 0 5px 0 #d9a90f; }
+#pause-card #btn-resume svg { width: 44px; height: 44px; }
+#pause-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+#pause-grid button { min-height: 76px; }
+#pause-grid button[aria-pressed="true"] { background: #173042; color: #ffd23f; }
+#btn-mute-pause .icon-sound-off { display: none; }
+#btn-mute-pause[aria-pressed="true"] .icon-sound-on { display: none; }
+#btn-mute-pause[aria-pressed="true"] .icon-sound-off { display: block; }
+@media (orientation: landscape) and (pointer: coarse) {
+  #pause-card { width: min(420px, 100%); flex-direction: row; align-items: stretch; }
+  #pause-card #btn-resume { flex: 0 0 104px; min-height: 0; }
+  #pause-grid { flex: 1; }
+  #pause-grid button { min-height: 64px; }
+}
 #pause-help { font-size: .82rem; color: #5a7185; line-height: 1.45; margin: 0; }
 #pause-credits { font-size: .74rem; color: #7a8b99; line-height: 1.4; margin: 0; }
 
@@ -368,9 +383,8 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   #btn-models { flex: 1; }
   .bird-stage { min-height: 64px; }
 }
-/* pausa enxuta: CTAs diretos, sem textão */
-.pause-secondary { opacity: .75; font-size: .9rem; }
-#pause-stats { font-size: .92rem; }
+/* pausa só com ícones (build 86): modelos é o ícone discreto */
+.pause-secondary { opacity: .75; }
 /* cena de entrada: botão de pular */
 #intro-skip { position: fixed; z-index: 28; right: 16px;
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px); }

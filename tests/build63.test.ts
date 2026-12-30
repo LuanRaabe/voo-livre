@@ -245,9 +245,9 @@ describe('ligação menu/main (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.37.0'");
-    expect(version).toContain('BUILD_NUMBER = 80');
-    expect(JSON.parse(src('package.json')).version).toBe('1.37.0');
+    expect(version).toContain("VERSION = '1.40.0'");
+    expect(version).toContain('BUILD_NUMBER = 86');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 63 — dois modos');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');
@@ -355,7 +355,7 @@ describe('mapa maior sem travar (build 63)', () => {
       updateMatrix() {
         this.matrix.fill(0);
         this.matrix[0] = this.scale.x; this.matrix[5] = this.scale.y; this.matrix[10] = this.scale.z;
-        this.matrix[12] = this.position.x; this.matrix[14] = this.position.z;
+        this.matrix[12] = this.position.x; this.matrix[13] = this.position.y; this.matrix[14] = this.position.z;
       }
     }
     class InstancedMesh {
@@ -370,6 +370,13 @@ describe('mapa maior sem travar (build 63)', () => {
         };
       }
       setMatrixAt(i: number, m: Float32Array) { this.instanceMatrix.array.set(m, i * 16); }
+      // Cor por instância da silhueta (build 81).
+      instanceColor: any = null;
+      setColorAt(i: number, _c: any) {
+        if (!this.instanceColor)
+          this.instanceColor = { array: new Float32Array(4096 * 3), needsUpdate: false };
+        this.instanceColor.array.set([1, 1, 1], i * 3);
+      }
     }
     class Group {
       children: any[] = []; name = '';
@@ -472,9 +479,9 @@ describe('cor do prédio e varanda encostada (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.37.0'");
-    expect(version).toContain('BUILD_NUMBER = 80');
-    expect(JSON.parse(src('package.json')).version).toBe('1.37.0');
+    expect(version).toContain("VERSION = '1.40.0'");
+    expect(version).toContain('BUILD_NUMBER = 86');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('prédios com cor de verdade na sombra e varandas');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');

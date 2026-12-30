@@ -65,10 +65,25 @@ export function paintCellGrid(
         shade = Math.max(0.72, Math.min(1.22,
           1 + ((hl - hr) + (hu - hd)) * 0.045));
       }
+      // Montanha (build 84): acima de ~34 m a cor do solo
+      // mistura pra rocha e perto do topo pra neve, no mapa e
+      // no chão distante — a Ilha do Ninho lê como montanha
+      // de longe, não como parque alto.
+      let r = c[0], g2 = c[1], b = c[2];
+      if (heights) {
+        const h = (heights[rowBase + cx] - 8) * 0.25;
+        if (h > 34) {
+          const t = Math.min(0.8, (h - 34) / 28);
+          const target = h >= 52 ? [244, 248, 250] : [141, 133, 120];
+          r += (target[0] - r) * t;
+          g2 += (target[1] - g2) * t;
+          b += (target[2] - b) * t;
+        }
+      }
       const o = (y * dim + x) * 4;
-      data[o] = Math.min(255, c[0] * shade);
-      data[o + 1] = Math.min(255, c[1] * shade);
-      data[o + 2] = Math.min(255, c[2] * shade);
+      data[o] = Math.min(255, r * shade);
+      data[o + 1] = Math.min(255, g2 * shade);
+      data[o + 2] = Math.min(255, b * shade);
       data[o + 3] = 255;
     }
   }

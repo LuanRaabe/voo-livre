@@ -14,7 +14,12 @@ import {
   type ChunkData, type CityManifest, type PoiData,
 } from './cityTypes';
 import { StreetNetwork } from './street';
-import { heightToLevel, HEIGHT_FLAT_LEVEL } from './terrain';
+import { levelToHeight, HEIGHT_FLAT_LEVEL } from './terrain';
+import {
+  planRelief, computeFreeHeights, computeReliefHeights, risePerCell,
+  HISTORIA_MESAS, HISTORIA_PINS, HISTORIA_MOUNTAIN_BOX,
+  type ReliefLot,
+} from './relief';
 import { ORLA } from '../../tools/patterns/orla';
 import { CENTRO } from '../../tools/patterns/centro';
 import { HISTORIA } from '../../tools/patterns/historia';
@@ -771,14 +776,33 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         const along = verticalMedian ? cz : cx;
         if (along % 4 === 0 && !nearX) prop('palmeira', gx, gz);
       } else {
-        // Árvore do parque longe da calçada: a árvore de rua já ocupa
-        // a gola da calçada vizinha e as copas se sobreporiam. Na
-        // ilha o verde é enorme (Parque do Ninho + ilhas), então a
-        // grade espaça pra não explodir prop/chunk.
-        const treeStep = patternId === 'historia' ? 4 : 3;
+        // Floresta (build 86): grade regular de 16 m com jitter
+        // mínimo lia maquete (fileiras de árvore espaçada, print
+        // do Luan). Agora a candidata nasce a cada 3 células com
+        // jitter de quase meia célula, e um campo de bosques
+        // (fbm determinístico) decide onde adensa e onde abre
+        // clareira: trecho denso ganha árvore companheira
+        // deslocada, clareira fica rala. Árvore longe da calçada
+        // (a de rua já ocupa a gola vizinha).
+        const treeStep = 3;
         if (cx % treeStep === 0 && cz % treeStep === 0 &&
-            n !== 'S' && s !== 'S' && w !== 'S' && e !== 'S')
-          prop('arvore', gx + rng.range(-0.2, 0.2), gz + rng.range(-0.2, 0.2));
+            n !== 'S' && s !== 'S' && w !== 'S' && e !== 'S') {
+          const grove = fbm(cx / 55, cz / 55, 91);
+          const keep = patternId === 'historia'
+            ? 0.30 + 0.70 * grove
+            : 0.65 + 0.35 * grove;
+          if (hash2(cx, cz, 92) < keep) {
+            prop('arvore',
+              gx + (hash2(cx, cz, 93) - 0.5) * 0.9,
+              gz + (hash2(cx, cz, 94) - 0.5) * 0.9);
+            // Companheira no bosque denso, fora da grade.
+            if (grove > 0.62 && hash2(cx, cz, 95) < 0.55 &&
+                charAt(cx + 1, cz + 1) === 'P')
+              prop('arvore',
+                gx + 1.1 + (hash2(cx, cz, 96) - 0.5) * 0.7,
+                gz + 1.1 + (hash2(cx, cz, 97) - 0.5) * 0.7);
+          }
+        }
         // Banco só em célula livre de árvore (nem colado numa): a copa
         // da árvore ocupa quase uma célula inteira.
         let nearTree = false;
@@ -888,6 +912,31 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     b.seed = q;
   }
 
+  // Relevo (build 84; urbanização por bairro na 86): UM motor
+  // angular pros dois modos (world/relief.ts) e o resultado
+  // entra no JSON do mapa (heights no manifest) junto com o
+  // grid — não é pós-processamento. Livre sorteia as mesas
+  // pela seed; História usa as mesas autorais. Calculado
+  // antes dos chunks pra comida e poleiro nascerem na altura.
+  const reliefPlan = patternId === 'historia'
+    ? null : planRelief(patternId, seed);
+  // Build 86: casa/sobrado planifica o lote inteiro (quintal
+  // junto); prédio/construção grande, só a footprint.
+  const reliefLots: ReliefLot[] = buildings.map(b => ({
+    x: b.x, z: b.z, w: b.w, d: b.d,
+    yard: b.type === 'casa' || b.type === 'sobrado' ? 2 : 0,
+  }));
+  const freeRelief = reliefPlan
+    ? computeFreeHeights(cells, N, patternId, reliefPlan, reliefLots) : null;
+  const heights = patternId === 'historia' && islandDist
+    ? computeHistoriaHeights(cells, islandDist, N, reliefLots)
+    : freeRelief?.heights;
+  const terrainYAtCell = (gx: number, gz: number) => heights
+    ? levelToHeight(heights[
+        Math.max(0, Math.min(N - 1, Math.floor(gz))) * N +
+        Math.max(0, Math.min(N - 1, Math.floor(gx)))])
+    : 0;
+
   // ---------- monta os chunks ----------
   const chunks: ChunkData[] = [];
   for (let cz = 0; cz < N / CH; cz++) for (let cx = 0; cx < N / CH; cx++) {
@@ -916,32 +965,37 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     const chunk = chunkOf(f.gx, f.gz);
     chunk.food.push({
       kind: f.kind,
-      x: f.gx - chunk.chunk[0] * CH, z: f.gz - chunk.chunk[1] * CH, y: f.y,
+      x: f.gx - chunk.chunk[0] * CH, z: f.gz - chunk.chunk[1] * CH,
+      // y é altura absoluta no mundo: soma o terreno (comida de
+      // telhado sobe junto com o prédio, a de chão com o morro).
+      // Praia/mar/píer ficam no perfil deles (terreno <= 0,2 m).
+      y: f.y + Math.max(0, terrainYAtCell(f.gx, f.gz)),
     });
   }
   for (const p of perches) {
     const chunk = chunkOf(p.x, p.z);
-    chunk.perches.push({ x: p.x - chunk.chunk[0] * CH, z: p.z - chunk.chunk[1] * CH, y: p.y });
+    chunk.perches.push({
+      x: p.x - chunk.chunk[0] * CH, z: p.z - chunk.chunk[1] * CH,
+      y: p.y + Math.max(0, terrainYAtCell(p.x, p.z)),
+    });
   }
 
-  // Relevo piloto (build 79): altura por célula só na História,
-  // morro no Parque do Ninho e na Ilha do Farol. Fora do piloto
-  // fica plano até o Luan aprovar o piloto e a gente espalhar.
-  const heights = patternId === 'historia' && islandDist
-    ? computeHistoriaHeights(cells, islandDist, N)
-    : undefined;
-
   const spawn = patternId === 'orla'
-    ? { x: cellToWorld(190), y: 44, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade
+    ? { x: cellToWorld(190), y: 56, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade (build 83: morro atrás da orla)
     : patternId === 'historia'
       ? { x: cellToWorld(560), y: 64, z: cellToWorld(1360), heading: Math.PI } // ninho no Parque do Ninho; o main acorda pousado nele
-      : { x: cellToWorld(190), y: 58, z: cellToWorld(240), heading: Math.PI };
+      : { x: cellToWorld(190), y: 92, z: cellToWorld(240), heading: Math.PI }; // build 83: acima dos morros
   const manifest: CityManifest = {
     schemaVersion: CITY_SCHEMA_VERSION,
     legend: { ...CELL_LEGEND },
     id: patternId, pattern: patternId, name: pat.name, seed,
     cellSize: CS, size: N, chunkCells: CH, spawn,
-    cells: grid, heights, pois,
+    cells: grid, heights,
+    relief: reliefPlan && freeRelief ? {
+      type: reliefPlan.type.id, label: reliefPlan.type.label,
+      maxHeight: freeRelief.maxHeight,
+    } : undefined,
+    pois,
     sky: pat.sky, fog: pat.fog, sun: pat.sun, ground: pat.ground,
   };
   setCityCells(prevCells);
@@ -1047,134 +1101,65 @@ export function historiaDistrictAt(x: number, z: number): HistoriaDistrict {
 }
 
 
-// ---------- relevo piloto (build 79) ----------
-// Altura por célula gerada fora do runtime, igual à ilha: o jogo
-// só lê o nível do manifest. Piloto em dois lugares pro Luan
-// julgar antes de espalhar: Parque do Ninho (morro largo de
-// parque, ninho/correio na borda norte baixa) e Ilha do Farol
-// (subida até o farol num platô). Distrito construído achata:
-// pista/zebra/lote/especial/píer ficam em 0 e a máscara borrada
-// faz a encosta descer suave até a rua, sem degrau. Trilha de
-// calçada no parque/ilha acompanha o morro (pedestre lê o
-// terreno). Costa do piloto: areia sobe da água pro calçadão e
-// o fundo do mar desce, pra praia ler como praia.
-const RELEVO_HILLS: [number, number, number, number, number, number][] = [
-  // [cx, cz, rx, rz, amplitude m, seed do ruído] em células
-  [560, 1660, 430, 400, 15, 71],  // Parque do Ninho (miolo sul)
-  [360, 1480, 250, 230, 9, 73],   // ombro oeste do parque
-  [1620, 2090, 195, 155, 21, 79], // Ilha do Farol
-];
-// Caixas do piloto (x0, z0, x1, z1): fora delas, plano.
-const RELEVO_BOXES: [number, number, number, number][] = [
-  [0, 1020, 1180, 2304],    // Parque do Ninho + costa sudoeste
-  [1330, 1820, 1920, 2304], // Ilha do Farol + mar em volta
-];
-// Platôs achatados nos lugares autorais: [cx, cz, raio] — a
-// altura do centro vale pra clareira inteira (ninho, correio,
-// farol assentam planos, sem enterrar um lado).
-const RELEVO_PLATEAUS: [number, number, number][] = [
-  [560, 1360, 16],  // ninho
-  [639, 1292, 14],  // correio
-  [1620, 2090, 13], // farol + casinha
-];
-
-function boxBlurField(
-  src: Float32Array, w: number, d: number, radius: number,
-): Float32Array {
-  // Borra separável com janela deslizante (O(w*d) por passada):
-  // a caixa do piloto tem ~1,5M células e o gerador também roda
-  // no navegador quando o manifest oficial falta.
-  const tmp = new Float32Array(w * d);
-  const out = new Float32Array(w * d);
-  for (let z = 0; z < d; z++) {
-    let acc = 0;
-    for (let x = -radius; x <= radius; x++)
-      acc += src[z * w + Math.max(0, Math.min(w - 1, x))];
-    for (let x = 0; x < w; x++) {
-      tmp[z * w + x] = acc / (2 * radius + 1);
-      const xa = Math.max(0, Math.min(w - 1, x - radius));
-      const xb = Math.max(0, Math.min(w - 1, x + radius + 1));
-      acc += src[z * w + xb] - src[z * w + xa];
-    }
-  }
-  for (let x = 0; x < w; x++) {
-    let acc = 0;
-    for (let z = -radius; z <= radius; z++)
-      acc += tmp[Math.max(0, Math.min(d - 1, z)) * w + x];
-    for (let z = 0; z < d; z++) {
-      out[z * w + x] = acc / (2 * radius + 1);
-      const za = Math.max(0, Math.min(d - 1, z - radius));
-      const zb = Math.max(0, Math.min(d - 1, z + radius + 1));
-      acc += tmp[zb * w + x] - tmp[za * w + x];
-    }
-  }
-  return out;
-}
-
+// ---------- relevo da História (build 84; bairro na 86) ----------
+// Mesmas mesas/patamares do Modo Livre, só que autorais
+// (HISTORIA_MESAS em world/relief.ts): distrito urbanizado em
+// patamar por bairro (transição a 10°, industrial/periferia
+// a 20°), orla baixa, Parque do Ninho como praça da cidade,
+// Ilha do Farol em terraços e a Ilha do Ninho como montanha
+// de terraços a 45°/60° até ~58 m. O teto
+// da costa é um plano reto: a altura permitida sobe a 20°
+// conforme a célula se afasta do mar (60° na ilha montanhosa),
+// então perto da praia é baixo e longe é montanhoso, sem
+// easing. Lote de prédio vira patamar (terraço de 90°), píer
+// fica em 0 e ninho/correio/farol assentam em platô autoral.
 export function computeHistoriaHeights(
   cells: string[], islandDist: Int32Array, N: number,
+  lots: ReliefLot[] = [],
 ): Uint8Array {
-  const levels = new Uint8Array(N * N).fill(HEIGHT_FLAT_LEVEL);
-  for (const [bx0, bz0, bx1, bz1] of RELEVO_BOXES) {
-    const x0 = Math.max(0, bx0), z0 = Math.max(0, bz0);
-    const x1 = Math.min(N, bx1), z1 = Math.min(N, bz1);
-    const w = x1 - x0, d = z1 - z0;
-    const raw = new Float32Array(w * d);
-    const mask = new Float32Array(w * d);
-    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
-      const i = z * N + x, li = (z - z0) * w + (x - x0);
-      const cell = cells[i];
-      // Máscara do distrito achatado: construído/pista em 0,
-      // verde/areia/trilha livres pra subir.
-      mask[li] = 'VXCEI'.includes(cell) ? 0 : 1;
-      let h = 0;
-      for (const [cx, cz, rx, rz, amp, seed] of RELEVO_HILLS) {
-        const dist = Math.hypot((x - cx) / rx, (z - cz) / rz);
-        if (dist >= 1) continue;
-        const fall = 1 - dist * dist * (3 - 2 * dist); // smoothstep invertido
-        const rough = 0.72 + 0.5 * fbm(x / 85, z / 85, seed);
-        h = Math.max(h, amp * fall * rough);
-      }
-      // Borda da caixa do piloto: fundo/praia desvanecem pra não
-      // deixar linha de penhasco no mar onde o piloto termina.
-      const edge = Math.min(x - x0, x1 - 1 - x, z - z0, z1 - 1 - z, 60) / 60;
-      if (cell === 'A') {
-        // Praia: sobe da linha da água (dist 1) pro calçadão
-        // (dist 5), sem passar da encosta do morro.
-        h = Math.max(h, (0.15 + islandDist[i] * 0.22) * edge);
-      } else if (cell === 'M') {
-        h = -1.75 * edge; // fundo do mar da costa do piloto
-      }
-      raw[li] = h;
-    }
-    // Encosta desce até a rua: máscara borrada (40 m) multiplica
-    // o morro; depois o campo borra leve pra tirar o ruído fino.
-    const maskBlur = boxBlurField(boxBlurField(mask, w, d, 10), w, d, 10);
-    for (let li = 0; li < w * d; li++)
-      if (raw[li] > 0) raw[li] *= maskBlur[li];
-    let field = boxBlurField(boxBlurField(raw, w, d, 3), w, d, 3);
-    // Platôs autorais: altura do centro, com borda suave.
-    for (const [cx, cz, r] of RELEVO_PLATEAUS) {
-      if (cx < x0 || cx >= x1 || cz < z0 || cz >= z1) continue;
-      const centerH = field[(cz - z0) * w + (cx - x0)];
-      for (let z = Math.max(z0, cz - r * 2); z < Math.min(z1, cz + r * 2); z++)
-        for (let x = Math.max(x0, cx - r * 2); x < Math.min(x1, cx + r * 2); x++) {
-          const dist = Math.hypot(x - cx, z - cz);
-          if (dist >= r * 2) continue;
-          const t = dist <= r ? 1 : 1 - (dist - r) / r;
-          const li = (z - z0) * w + (x - x0);
-          field[li] = field[li] + (centerH - field[li]) * t * t * (3 - 2 * t);
-        }
-    }
-    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
-      const i = z * N + x;
-      // Construído/pista exatamente em 0, sempre.
-      const h = 'VXCEI'.includes(cells[i])
-        ? 0 : field[(z - z0) * w + (x - x0)];
-      levels[i] = heightToLevel(h);
-    }
-  }
-  return levels;
+  return computeReliefHeights(cells, N, HISTORIA_MESAS, {
+    lots,
+    pins: HISTORIA_PINS,
+    // Build 86: mesmo motor, mesma urbanização — bairro de
+    // 96 células em patamar, transição a 10° entre bairros e
+    // a 20° encostando na periferia (industrial nordeste e
+    // anel de fora da cidade). Ilha/montanha/parque sem
+    // urbanização não são planificados.
+    urban: {
+      blockCells: 96,
+      transitionCells: 8,
+      angle: 10,
+      peripheryAngle: 20,
+      isUrban: cell => 'CVXSE'.includes(cell),
+      isPeriphery: (cx, cz) =>
+        (cx > 1100 && cz < 850) ||
+        Math.hypot(cx - 1152, cz - 1152) > 950,
+      // Ilha adjacente não é bairro: Descanso, Farol e a
+      // montanha do Ninho mantêm os terraços autorais.
+      urbanBlockAt: (cx, cz) =>
+        cx < 1700 && !(cx > 1400 && cz > 1900),
+    },
+    capAt: (x, z) => {
+      const dist = islandDist[z * N + x];
+      const box = HISTORIA_MOUNTAIN_BOX;
+      const mountain = x >= box.x0 && x < box.x1 &&
+        z >= box.z0 && z < box.z1;
+      // Build 86: teto da costa a 10° (perto da praia é baixo
+      // e suave; 20° só na transição de periferia). Montanha
+      // segue podendo nascer perto da praia, a 60°.
+      return Math.max(0, dist - 6) *
+        risePerCell(mountain ? 60 : 10);
+    },
+    pinnedAt: (cell, x, z) => {
+      if (cell === 'I') return 0; // píer: deck em altura absoluta
+      if (cell === 'A')
+        // Areia sobe em reta da linha da água (dist 1) pro
+        // calçadão (dist 6, teto 0 logo atrás da praia).
+        return -0.2 + islandDist[z * N + x] * 0.22;
+      if (cell === 'M') return -1.5; // fundo do mar
+      return null;
+    },
+  }).heights;
 }
 
 // Prop sólido só no tipo permitido; nada sólido em V/X/M/C.
@@ -1205,21 +1190,48 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
   if (manifest.schemaVersion !== CITY_SCHEMA_VERSION)
     errors.push(`schemaVersion ${manifest.schemaVersion} != ${CITY_SCHEMA_VERSION}`);
   if (manifest.cells.length !== N * N) errors.push('grid com tamanho errado');
-  // Relevo (build 79): nível por célula, construído/pista em 0,
-  // morro dentro do orçamento do piloto.
+  // Relevo angular (build 84), mesma regra pros dois modos:
+  // altura por célula no manifest, píer em 0, rua nunca passa
+  // de 20° entre células vizinhas (carro sobe ladeira forte,
+  // não parede), terra nunca passa de 60° (face de montanha;
+  // degrau de terraço de lote fica abaixo disso) e teto de
+  // 60 m (topo da montanha da Ilha do Ninho a 58 m).
   if (manifest.heights) {
     if (manifest.heights.length !== N * N)
       errors.push('heights com tamanho errado');
     else {
-      let flatErrors = 0, maxLevel = 0;
+      let flatErrors = 0, slopeErrors = 0, maxLevel = 0;
       for (let i = 0; i < N * N; i++) {
         const level = manifest.heights[i];
         if (level > maxLevel) maxLevel = level;
-        if ('VXCEI'.includes(manifest.cells[i]) &&
+        if (manifest.cells[i] === 'I' &&
             level !== HEIGHT_FLAT_LEVEL && flatErrors++ < 8)
-          errors.push(`relevo em célula construída/pista ${i % N},${Math.floor(i / N)}`);
+          errors.push(`píer fora do nível 0 em ${i % N},${Math.floor(i / N)}`);
+        const x = i % N, z = Math.floor(i / N);
+        for (const j of [x + 1 < N ? i + 1 : -1, z + 1 < N ? i + N : -1]) {
+          if (j < 0) continue;
+          // Costa (mar/areia) e píer têm perfil próprio.
+          if ('MAI'.includes(manifest.cells[i]) ||
+              'MAI'.includes(manifest.cells[j])) continue;
+          const street = 'VX'.includes(manifest.cells[i]) &&
+            'VX'.includes(manifest.cells[j]);
+          // Níveis de 0,25 m por célula de 4 m: 20° = 5,8
+          // níveis, 60° = 27,7 (folga pra quantização). Lote
+          // (C) é o terraço de 90° da paleta: o degrau contra a
+          // rua em ladeira é a base/muro de arrimo do prédio
+          // (build 85, patamar no ponto alto do lote), então o
+          // teto é bem maior — só barra absurdo de geração.
+          const lot = manifest.cells[i] === 'C' ||
+            manifest.cells[j] === 'C';
+          const slopeCap = street ? 7 : lot ? 80 : 30;
+          if (Math.abs(level - manifest.heights[j]) > slopeCap &&
+              slopeErrors++ < 8)
+            errors.push(
+              `declive fora da paleta em ${x},${z}: ` +
+              `${level} -> ${manifest.heights[j]}`);
+        }
       }
-      if (maxLevel > HEIGHT_FLAT_LEVEL + 120)
+      if (maxLevel > HEIGHT_FLAT_LEVEL + 240) // teto 60 m
         errors.push(`morro alto demais: nível ${maxLevel}`);
     }
   }

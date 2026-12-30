@@ -12,6 +12,183 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.40.0] - 2026-12-29
+
+**Build 86 — relevo muda de bairro pra bairro, base de árvore
+redonda, pausa só ícones, sem prédio cinza, floresta
+densa, performance (minor).** O Luan aprovou a base de prédio e corrigiu
+a leitura do relevo: "na vida real, ele muda de bairro pra
+bairro, não tem uma montanha em uma praça no meio da cidade.
+As mudanças no meio da cidade foram atenuadas pela
+urbanização. E no campo, onde houver casa existe tbm
+planificação". E a base de árvore deveria ser redonda.
+
+Agora o mesmo motor (`world/relief.ts`, resultado no JSON do
+mapa, ângulos predefinidos mantidos) tem uma etapa de
+**urbanização**: a cidade é dividida em bairros e cada bairro
+urbanizado vira um **patamar plano** na altura que a terra
+pedia ali, quantizada em degraus de ~5,6 m. Dentro do bairro
+a rua é plana; a mudança de altura acontece só na
+**transição reta entre bairros vizinhos, a 10°**. Morro forte
+— bairro alto com transição a **20°** — só na **periferia**
+(fundo da Orla longe da praia, borda do Centro, industrial
+da História). Quando a terra pede mais que um degrau de
+diferença no miolo, a urbanização corta o excesso em vez de
+levantar o bairro de baixo. **Praça não tem montanha**: o
+parque acompanha o bairro, com o miolo no máximo 1,5 m acima
+a 10°. No **campo, casa planifica o lote inteiro**: casa e
+sobrado achatam footprint + quintal no mesmo patamar, sem
+encostar em rua, calçada ou no vizinho. Ilha adjacente e
+montanha não são bairro: Descanso, Farol e a Ilha do Ninho
+(58 m, terraços a 45°/60°) seguem autorais. E a **base da
+árvore (e da palmeira) vira redonda** — canteiro circular de
+terra com o mesmo topo/fundo da fundação; a de prédio,
+aprovada, segue quadrada. Manifestos/chunks das três cidades
+regerados.
+
+Na mesma build, os pedidos dos prints das 15:52. **Pausa só
+com ícones, sem texto**: botão grande de continuar no topo e
+grade 3×2 (som, tela cheia, mapa, resetar, menu, modelos),
+nome só no `aria-label`/`title`; em paisagem o cartão vira
+linha. **Prédios cinza**: a silhueta distante usava paleta
+pastel dessaturada e a névoa começava a 200 m — agora a
+silhueta usa as cores vivas do kit de fachadas, o chão
+distante saturou junto e a névoa começa a 240 m (quem
+dessatura com a distância é a névoa, não a cor base).
+**Floresta sem cara de maquete**: árvore a cada 3 células
+com jitter maior, campo de bosquete (grove denso e clareira,
+não grade uniforme), árvore companheira nos bosquetes
+fechados, copa de 0,72× a 1,38× com altura variando
+independente e mais arbusto no parque — 831 árvores só na
+janela do Parque do Ninho. **Performance medida**: o rebuild
+de colisão a cada chunk do streaming recalculava as ~8,7 mil
+caixas da janela (55,5 ms medidos em floresta = engasgo);
+com cache incremental por chunk cai pra **4,1 ms** com um
+chunk novo (13,5×). O `food.nearest` do radar, que rodava a
+cada frame alocando objeto por comida, virou passada única
+top-k: **0,26 → 0,037 ms** por frame (7×). E a silhueta
+distante não realoca cor nem reenvia o buffer de cores a
+cada liga/desliga de chunk.
+
+## [1.39.1] - 2026-12-29
+
+**Build 85 — base em toda estrutura e chão sem afundar (patch).**
+O Luan testou a build 84 no aparelho e apontou com prints:
+"Toda estrutura precisa ter uma base agora para poder ficar
+acima do relevo, outro ponto, estou entrando no chão". Eram
+três causas: o patamar do lote achatava na altura **média**
+(a ladeira do lado de cima entrava até ~3 m pelo térreo), cada
+caixa/peça assentava pela altura do **centro dela** (prédio,
+varanda e prop em Ys diferentes) e a colisão lia a altura
+**bilinear** entre centros de célula enquanto a malha do chão
+desenhada ficava até **2,4 m acima** dela na borda do patamar
+— andando na ladeira, o pássaro entrava no chão desenhado.
+
+Agora: patamar do lote no **ponto mais alto** do lote; **toda
+estrutura ganha uma base** — prédio, construção, árvore,
+palmeira, poste, barraca, banco, guarda-sol, lixeira e
+arbusto assentam numa fundação (concreto, terra do canteiro
+ou deck de madeira) com o topo acima do chão mais alto da
+pegada e descendo até abaixo do mais baixo, muro de arrimo
+dos dois lados da ladeira, pousável/andável na margem; a
+silhueta distante assenta igual. Desenho e colisão leem a
+mesma conta (`seatFloor`), então piso visual e pousável são o
+mesmo Y. E `terrainHeightAt` virou a **superfície exata da
+malha do chão** (triângulo a triângulo): pouso, andar, carro,
+pedestre, comida e desenho leem o mesmo chão. Andando, o
+pássaro acompanha a subida na hora (sem o atraso do lerp que
+afundava ~0,1–0,16 m) e inclina o corpo com a ladeira.
+Manifestos/chunks das três cidades regerados (patamar novo).
+
+## [1.39.0] - 2026-12-29
+
+**Build 84 — relevo angular nos dois modos (minor).** O Luan
+pediu pra deixar o pombo de lado e voltar pro relevo com a
+estética do jogo: ângulos retos e **predefinidos — 10, 20, 30,
+45, 60 e 90 graus** — sem o easing que deixava o morro com
+cara de relevo real. Sai o campo suave de ruído das builds
+79/82-83 e entra um **motor só pros dois modos**
+(`src/world/relief.ts`): a peça é a **mesa**, patamar
+retangular plano com rampas retas descendo nos quatro lados
+no ângulo da paleta, quina viva no encontro com o patamar e
+chão facetado sem normal suavizada. Rua em morro é 10°,
+ladeira forte é 20° (trechos de cidade com carro subindo e
+descendo inclinado), miolo de parque sobe a 30°, face de
+montanha é 45°/60° e o degrau do lote contra a rua é o
+terraço de 90°, agora com **muro de arrimo** desenhado.
+Longe da praia é mais montanhoso: teto reto a partir da
+avenida/costa limita a altura perto da areia e libera pra
+dentro — Orla oficial tem rua a 30 m no interior e avenida
+no plano, Centro a ~34 m. Na História, os distritos do
+interior ganham morro com rua em ladeira (residencial 20 m,
+comercial 18 m, industrial 28 m a 20°), a orla segue baixa
+(6 m), o Parque do Ninho vira patamares de 8/16 m com ninho
+e correio no plano, a Ilha do Farol terraços de 8/16/24 m e
+a **Ilha do Ninho vira montanha de terraços** até 58 m, com
+rocha e neve no alto. O relevo **faz parte do JSON do mapa**
+(altura por célula no manifest, gerada com a cidade — nada
+de pós-processamento de build) e as cidades oficiais foram
+regeneradas. Esta build também **junta as PRs #41 e #42**
+numa branch só (relevo sem placas, parceiro pombo e silhueta
+com cor da build 81 incorporados; a #41 fecha como
+incorporada). Testes em `tests/build84.test.ts`; plano e
+parâmetros em `docs/RELEVO-LIVRE.md`.
+
+## [1.38.0] - 2026-12-29
+
+**Build 83 — morros e ladeiras de verdade (mesma versão, PR
+aberta).** A escala da build 82 era suave demais (colina de
+6,5 m quase não se sente voando numa cidade de 1,5 km): tipos
+de morro agora têm amplitude de 30-40 m — Orla oficial sobe a
+~30 m (rua até ~28 m), Centro a ~33 m —, rua em ladeira de
+10-20% com teto de declive garantido por limitador em qualquer
+seed, bairro inteiro no topo, vale fundo e encosta com platô
+no alto. Cada lote de prédio vira platô (terraço) na altura
+média, com talude rampando até a calçada e platôs vizinhos
+relaxados: prédio não flutua nem enterra na ladeira. Carro
+inclina nos dois eixos (pitch + roll) e rodas/setas seguem o
+declive; spawn nasce acima dos morros. Plano costeiro segue
+baixo como contraste. História intacta. Testes em
+`tests/build83.test.ts`.
+
+**Build 82 — relevo no Modo Livre (minor).** MVP do plano em
+`docs/RELEVO-LIVRE.md`: a geração randômica passa a levar os 3
+eixos em conta. A seed sorteia um **tipo de relevo** — plano
+costeiro, colinas suaves, morro no parque, encosta ou vale
+(`src/world/relief.ts`, parâmetros por tipo) — e o gerador grava
+altura por célula no manifest, no mesmo formato do piloto da
+História. Diferente do piloto, o bairro inteiro acompanha um
+campo base suave (rua, calçada e lote sobem juntos, declive
+limitado por validação), parque ganha bônus de morro com
+encosta borrada e a costa da Orla tem perfil próprio (fundo do
+mar, areia subindo, avenida baixa, píer em 0). Orla oficial
+caiu em morro no parque (~10 m), Centro em colinas suaves
+(~6,5 m); o tipo aparece no cartão da cidade e no mapa. Carro
+assenta e inclina na ladeira, teto de carro/pedestre leem o
+terreno, silhueta distante assenta no morro, comida/poleiro
+nascem na altura. RNG próprio: mesma seed, mesma cidade, agora
+com altura. História intacta. Testes em `tests/build82.test.ts`.
+## [1.37.1] - 2026-12-29
+
+**Build 81 — relevo, parceiro e silhueta corrigidos (patch).**
+Prints do aparelho depois da build 80: (1) o plano de chão
+distante da silhueta (vértice a cada 72 m amostrado no ponto)
+atravessava o morro do Parque do Ninho como placas cinzas
+triangulares por cima do parque — agora o vértice é a cada
+32 m com a altura do **mínimo** do terreno na vizinhança
+(`farGroundHeightAt`), então o plano distante nunca fica acima
+do chão de verdade e some embaixo dos chunks 3D; chunk costeiro
+que só desce (areia/mar do piloto) também ganha segmentos em
+vez de 1 quad a y=0 cortando a encosta. (2) O parceiro voava
+como cubo: o modelo era montado no boot, antes do preload dos
+GLBs, e ficava com o placeholder da caixa — agora nasce
+preguiçoso quando o GLB do pombo chega, com tint quente próprio
+pra ler como outro pombo. (3) Prédios além do raio 3D liam como
+bloco cinza sem cor a ~300 m (névoa ainda fina): a silhueta
+ganha cor dessaturada por tipo de construção/variante e o chão
+distante ganha a cor do solo (grama, areia, asfalto) em vez de
+cinza neutro. Testes em `tests/build81.test.ts`.
+
 ## [1.37.0] - 2026-12-29
 
 **Build 80 — alfinete no mapa completo + contraste (minor).**
@@ -710,6 +887,10 @@ build 50 é a `v1.17.0`.
 | 78 | patch | v1.35.1 | Pombo corrigido: sem pena solta, frente da asa lisa, primárias em leque atrás |
 | 79 | minor | v1.36.0 | Relevo piloto: morro no Parque do Ninho e na Ilha do Farol, pouso seguindo o terreno |
 | 80 | minor | v1.37.0 | Alfinete no mapa completo (PR #35 renumerada) + contraste dos marcadores e radar opaco |
+| 81 | patch | v1.37.1 | Relevo sem placas, parceiro pombo de verdade, silhueta distante com cor |
+| 82 | minor | v1.38.0 | Relevo no Modo Livre: tipo sorteado pela seed (plano costeiro, colinas, morro no parque, encosta, vale), bairro acompanha o campo de altura |
+| 83 | minor | v1.38.0 | Morros e ladeiras de verdade no Livre: amplitude de 30-40 m, platô por lote, carro inclinando nos dois eixos |
+| 84 | minor | v1.39.0 | Relevo angular nos dois modos: mesas de patamar com rampa reta a 10/20/30/45/60/90°, sem easing; Ilha do Ninho montanhosa; PRs #41+#42 juntas |
 
 ## [0.1.0] - 2026-12-27
 
@@ -786,7 +967,12 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
+[1.39.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.1
+[1.39.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.0
+[1.38.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.38.0
+[1.37.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.37.1
 [1.31.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.31.0
 [1.30.4]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.4
 [1.30.3]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.30.3

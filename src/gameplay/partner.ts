@@ -4,9 +4,18 @@
 // junto quando tu dorme. Mesmo modelo do pombo do jogador, com
 // pose de voo/pouso/idle dos bots — sem física própria de colisão
 // (ele conhece a cidade de cor: voa por cima dos telhados).
+//
+// Build 81: o modelo nasce preguiçoso, só depois do preload dos
+// GLBs. O Partner é criado no boot, antes do preload terminar, e
+// a build 67 montava o modelo no construtor: cloneAsset sem o
+// pombo em cache devolve o placeholder (caixa) e o parceiro
+// voava como cubo a sessão inteira. Agora ensureModel() monta o
+// pombo de verdade na primeira vez que o GLB está pronto, com
+// tint quente próprio pra ler como outro pombo, não um clone.
 import type { BirdModel } from '../birds/birdModel';
 import { createBirdModel } from '../birds/birdModel';
 import { speciesById } from '../birds/species';
+import { assetLoaded } from '../assets/glbAssets';
 import { flightPose, playerPose, createFlapGlide, stepFlapGlide } from '../birds/animation';
 import { createIdleState, stepIdle } from '../birds/idle';
 
@@ -19,36 +28,64 @@ export interface PartnerTarget {
 const CRUISE = 15;      // m/s, um pouco acima do pombo pra acompanhar
 const TURN = 1.5;       // rad/s
 const STAND = 0.24;
+// Tint do parceiro: multiplica o atlas do pombo (cinza-azulado)
+// pra um tom quente de pombo marrom/creme, distinto do jogador.
+export const PARTNER_TINT = 0xf0c08a;
 
 export class Partner {
-  model: BirdModel;
+  model: BirdModel | null = null;
   x = 0; y = 0; z = 0; heading = 0; speed = 0;
   landed = true;
+  private placed = false;
   private flapCycle = createFlapGlide(31);
   private idle = createIdleState();
   private sleepBlend = 0;
 
-  constructor(private scene: any) {
+  constructor(private scene: any) {}
+
+  // Monta o modelo quando o GLB do pombo chegou (preload do
+  // boot). Antes disso o parceiro simplesmente não aparece —
+  // nunca como caixa placeholder.
+  private ensureModel(): boolean {
+    if (this.model) return true;
+    if (!assetLoaded('pombo')) return false;
     this.model = createBirdModel(speciesById('pombo'), { shadow: true });
     this.model.group.name = 'parceiro';
-    this.model.group.visible = false;
-    scene.add(this.model.group);
+    this.model.group.traverse((o: any) => {
+      if (!o.isMesh || !o.material || o.name === 'olhos') return;
+      // Material próprio: o clone divide o material do cache e
+      // tintir ele tintiria o jogador e os bots junto.
+      o.material = o.material.clone();
+      if (o.material.color) o.material.color.setHex(PARTNER_TINT);
+    });
+    this.model.group.visible = this.placed;
+    this.scene.add(this.model.group);
+    if (this.placed) this.sync(0);
+    return true;
   }
 
   place(x: number, y: number, z: number, heading: number) {
     this.x = x; this.y = y; this.z = z; this.heading = heading;
     this.speed = 0; this.landed = true;
-    this.model.group.visible = true;
-    this.sync(0);
+    this.placed = true;
+    if (this.ensureModel()) {
+      this.model!.group.visible = true;
+      this.sync(0);
+    }
   }
-  hide() { this.model.group.visible = false; }
-  get visible() { return this.model.group.visible; }
+  hide() {
+    this.placed = false;
+    if (this.model) this.model.group.visible = false;
+  }
+  get visible() { return this.placed; }
 
   // Um passo: voa até o alvo (guiando ou seguindo) ou pousa/dorme
   // perto. surfaceY resolve o chão do ponto de pouso.
   update(dt: number, t: number, target: PartnerTarget,
          surfaceY: (x: number, z: number) => number) {
-    if (!this.visible || dt <= 0) return;
+    if (!this.placed || dt <= 0) return;
+    if (!this.ensureModel()) return; // GLB ainda carregando
+    const model = this.model!;
     const dx = target.x - this.x, dz = target.z - this.z;
     const dist = Math.hypot(dx, dz);
     if (target.landed && dist < 7) {
@@ -65,7 +102,7 @@ export class Partner {
       this.sleepBlend += ((this.idle.sleeping ? 1 : 0) - this.sleepBlend) *
         Math.min(1, dt * 1.6);
       this.heading -= step.turnRate * dt;
-      this.model.animate(t, playerPose({
+      model.animate(t, playerPose({
         mode: 'landed', flapping: false, bank: 0, flare: 0, crouch: 0,
         burst: 0, burstProgress: 0, startle: 0, squash: 0, legStep: 0,
         peck: 0, swimming: false, idlePose: step.pose,
@@ -98,11 +135,12 @@ export class Partner {
       energy: 100,
     }, dt);
     const bank = Math.max(-0.7, Math.min(0.7, -turn / Math.max(dt, 0.001) * 0.32));
-    this.model.animate(t, flightPose(cycle.envelope, bank), dt);
+    model.animate(t, flightPose(cycle.envelope, bank), dt);
     this.sync(bank);
   }
 
   private sync(bank: number) {
+    if (!this.model) return;
     this.model.group.position.set(this.x, this.y, this.z);
     this.model.group.rotation.set(0, this.heading, bank, 'YXZ');
   }

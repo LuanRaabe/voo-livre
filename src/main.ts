@@ -62,7 +62,7 @@ import { PoopSystem } from './gameplay/poop';
 import { createComboState, registerPoopHit, comboLabel } from './gameplay/combo';
 import { Radar } from './gameplay/radar';
 import { Pedestrians } from './gameplay/pedestrians';
-import { Cars, CAR_HEIGHT } from './gameplay/cars';
+import { Cars } from './gameplay/cars';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/dynamicCollision';
 import { FollowCamera } from './camera/followCamera';
 import { Sound } from './audio/sound';
@@ -617,9 +617,8 @@ function pauseGame() {
   if (state.state !== 'flying') return;
   state.set('paused');
   saveCurrentBest(); // pausou: recorde já vai pro save
-  $('pause-stats').textContent = isStory()
-    ? `${MODE_INFO.historia.name} · ${species.name} · ${currentManifest?.name} · ${storyProgress.delivered.length} carta entregue · ${score} pts · ${BUILD_LABEL}`
-    : `${currentSel ? MODE_INFO[currentSel.mode].name + ' · ' : ''}${species.name} · ${currentManifest?.name} · ${score} pts · ${meals} comidas · ${poopHits} cocôs certeiros · ${BUILD_LABEL}`;
+  // Build 86: pausa só com ícones, sem texto (o resumo do voo
+  // mora na tela inicial ao sair; a etiqueta de build, no menu).
   syncMuteButton();
   pauseEl.style.display = 'flex';
 }
@@ -628,7 +627,8 @@ $('btn-resume').addEventListener('click', resumeGame);
 // Build 67: mudo mora na pausa (saiu do HUD), nos dois modos.
 function syncMuteButton() {
   const b = $('btn-mute-pause');
-  b.textContent = sound.muted ? 'Som: desligado' : 'Som: ligado';
+  // Ícone troca pelo aria-pressed (CSS); nome só no aria-label.
+  b.setAttribute('aria-label', sound.muted ? 'Som: desligado' : 'Som: ligado');
   b.setAttribute('aria-pressed', String(sound.muted));
 }
 $('btn-mute-pause').addEventListener('click', () => {
@@ -709,7 +709,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   streamer.onChange = () => { if (streamer && collision) {
     collision.rebuild(streamer.dataMap);
     // Sem comida no História (build 67): nada de sincronizar food.
-    if (sel.mode === 'livre') food.sync(streamer.dataMap);
+    if (sel.mode === 'livre')
+      food.sync(streamer.dataMap, (x, z) => collision!.terrainAt(x, z));
   } };
   // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
   // massa monta incremental conforme a pré-leitura (direcional, fundo
@@ -850,10 +851,11 @@ $('btn-skip-intro').addEventListener('click', finishIntro);
 // stepGround enxerga o carro como chão (e sair da borda cai).
 function surfaceWithCars(x: number, z: number, refY = Infinity): number {
   let best = collision ? collision.surfaceAt(x, z, refY) : 0;
-  if (cars && refY >= CAR_HEIGHT - 0.6)
+  if (cars)
     for (const b of cars.bodies(simTime))
-      if (Math.abs(x - b.x) <= b.halfX + 0.2 && Math.abs(z - b.z) <= b.halfZ + 0.2)
-        best = Math.max(best, CAR_HEIGHT);
+      if (refY >= b.h - 0.6 &&
+          Math.abs(x - b.x) <= b.halfX + 0.2 && Math.abs(z - b.z) <= b.halfZ + 0.2)
+        best = Math.max(best, b.h); // teto do carro, já com o relevo
   return best;
 }
 const groundSurface = {
@@ -906,7 +908,9 @@ function tryLandToggle() {
 function canPeckNow(): boolean {
   return state.state === 'flying' && mode === 'landed' && !!collision &&
     canPeckCell(collision.cellAt(flight.x, flight.z)) &&
-    surfaceWithCars(flight.x, flight.z, flight.y) <= 0.6 && !swimmingNow;
+    surfaceWithCars(flight.x, flight.z, flight.y) <=
+      (collision ? collision.terrainAt(flight.x, flight.z) : 0) + 0.6 &&
+    !swimmingNow;
 }
 function tryPeck() {
   if (!canPeckNow() || peckT >= 0 || peckCooldown > 0 || takeoff.phase === 'crouch') return;
@@ -1079,7 +1083,21 @@ function update(dt: number) {
         }
       }
       flight.speed = Math.max(0, flight.speed - 20 * dt);
-      flight.pitch *= 0.9; flight.bank *= 0.9;
+      // Build 85: pousado/andando na ladeira o corpo inclina
+      // com o chão (pitch pela inclinação do terreno no rumo),
+      // em vez de ficar horizontal com a cauda/peito enterrados
+      // morro acima. Em telhado/prop (superfície acima do
+      // terreno) volta pro plano. Caindo, decai como antes.
+      if (mode === 'landed' &&
+          Math.abs(surfaceWithCars(flight.x, flight.z, flight.y) -
+            collision.terrainAt(flight.x, flight.z)) < 0.05) {
+        const fx = Math.sin(flight.heading), fz = Math.cos(flight.heading);
+        const slope = (collision.terrainAt(flight.x + fx * 0.55, flight.z + fz * 0.55) -
+          collision.terrainAt(flight.x - fx * 0.55, flight.z - fz * 0.55)) / 1.1;
+        const targetPitch = Math.max(-0.62, Math.min(0.62, Math.atan(slope)));
+        flight.pitch += (targetPitch - flight.pitch) * Math.min(1, dt * 10);
+      } else flight.pitch *= 0.9;
+      flight.bank *= 0.9;
       flappingNow = false;
       flapEnvelope += (0 - flapEnvelope) * (1 - Math.exp(-6 * dt));
       flapPhysics = 0;
@@ -1247,13 +1265,13 @@ function update(dt: number) {
       if (cars) for (const b of cars.bodies(simTime)) {
         const overRoof = Math.abs(flight.x - b.x) <= b.halfX + 0.2 &&
           Math.abs(flight.z - b.z) <= b.halfZ + 0.2;
-        if (overRoof && prevY - STAND_HEIGHT >= CAR_HEIGHT - 0.4 &&
-            flight.y - STAND_HEIGHT <= CAR_HEIGHT + 0.12 &&
+        if (overRoof && prevY - STAND_HEIGHT >= b.h - 0.4 &&
+            flight.y - STAND_HEIGHT <= b.h + 0.12 &&
             (mode === 'landing' || (flight.vy > -8 && flight.speed < 25))) {
           settleDuration = 0.42; settleRemaining = settleDuration;
           settleSpeed = Math.min(flight.speed, 6);
           if (input.flap) flapTakeoffArmed = false;
-          mode = 'landed'; flight.y = CAR_HEIGHT + STAND_HEIGHT;
+          mode = 'landed'; flight.y = b.h + STAND_HEIGHT;
           flight.pitch = 0; flight.vy = 0; score += 5;
           hud.toast('Pousou no teto do carro (+5)', simTime);
           sound.chirp();

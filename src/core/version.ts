@@ -89,7 +89,38 @@
 // no mapa completo (até 8, um ativo no HUD/minimapa, toque duplo
 // remove) como categoria 'pins' dos chips da build 73, contraste
 // escuro dos marcadores e seta de comida do radar sempre opaca.
-export const VERSION = '1.37.0';
-export const BUILD_NUMBER = 80;
+// A build 81 (v1.37.1, patch) corrige os prints do aparelho:
+// plano distante da silhueta atravessando o morro do parque
+// (placas cinzas), parceiro como cubo placeholder (modelo
+// montado antes do preload) e prédios distantes sem cor.
+// A build 82 (v1.38.0, minor) leva o relevo pro Modo Livre:
+// a seed sorteia o tipo (plano costeiro, colinas, morro no
+// parque, encosta, vale), o bairro inteiro acompanha um campo
+// de altura e parque/costa têm perfil próprio. A build 83
+// (mesma v1.38.0, PR ainda aberta) aumenta a escala pro que o
+// Luan pediu — morros e ladeiras de verdade: amplitude de
+// 30-40 m, rua em ladeira com declive limitado, platô por lote
+// (terraço) e carro inclinando nos dois eixos na ladeira.
+// Plano e parâmetros em docs/RELEVO-LIVRE.md. História intacta.
+// A build 84 (v1.39.0, minor) junta as PRs #41 e #42 numa
+// branch só e troca o relevo suave por relevo ANGULAR: um
+// motor só pros dois modos (world/relief.ts), mesas de patamar
+// plano com rampa reta nos ângulos predefinidos 10/20/30/45/
+// 60/90 graus, sem easing — rua em ladeira de 10°/20° com
+// carro subindo e descendo, mais montanhoso longe da praia,
+// distritos da História em morro e a Ilha do Ninho como
+// montanha de terraços até ~58 m. O relevo faz parte do JSON
+// do mapa (heights no manifest), gerado com a cidade.
+// A build 85 (v1.39.1, patch) põe base em toda estrutura e
+// faz a colisão ler a superfície exata da malha do chão.
+// A build 86 (v1.40.0, minor) corrige a leitura do relevo:
+// ele muda de bairro pra bairro — urbanização atenua (bairro
+// em patamar plano, transição reta a 10° na divisa, morro
+// forte a 20° só na periferia), praça sem montanha (miolo no
+// máximo 1,5 m acima do bairro), casa no campo planifica o
+// lote inteiro (quintal junto) e a base da árvore/palmeira
+// vira redonda (a de prédio, aprovada, segue quadrada).
+export const VERSION = '1.40.0';
+export const BUILD_NUMBER = 86;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

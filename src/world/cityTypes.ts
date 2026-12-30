@@ -41,8 +41,11 @@ export interface CityManifest {
   spawn: { x: number; y: number; z: number; heading: number };
   cells: string; // grid completo (size x size) p/ minimapa, colisão e NPC
   // Relevo (build 79): nível de altura por célula (world/terrain.ts),
-  // mesmo tamanho do grid. Ausente = mundo plano (Modo Livre).
+  // mesmo tamanho do grid. Ausente = mundo plano.
   heights?: Uint8Array;
+  // Tipo de relevo sorteado pela seed no Modo Livre (build 82,
+  // world/relief.ts): menu/mapa mostram o nome e a altura máxima.
+  relief?: { type: string; label: string; maxHeight: number };
   pois: PoiData[];
   sky: string; fog: string; sun: string; ground: string;
 }

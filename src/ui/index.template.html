@@ -25,16 +25,34 @@
 <div id="radar"></div>
 <canvas id="minimap" width="192" height="192"></canvas>
 <div id="loading">Carregando a cidade…</div>
-<div id="pause"><div id="pause-card">
-  <h2>Pausa</h2>
-  <div id="pause-stats"></div>
-  <button id="btn-resume">Continuar voando</button>
-  <button id="btn-mute-pause" aria-pressed="false">Som: ligado</button>
-  <button id="btn-fullscreen-pause" class="btn-fullscreen" type="button" aria-pressed="false">⛶ Tela cheia</button>
-  <button id="btn-pause-map">Minimapa</button>
-  <button id="btn-restart">Resetar mapa</button>
-  <button id="btn-menu">Menu inicial</button>
-  <button id="btn-debug-pause" class="pause-secondary">Modelos e animações</button>
+<!-- Pausa só com ícones (build 86): play grande no topo e
+     grade de ícones embaixo, sem texto visível. O nome de
+     cada ação mora no aria-label/title. -->
+<div id="pause"><div id="pause-card" role="dialog" aria-label="Pausa">
+  <button id="btn-resume" title="Continuar voando" aria-label="Continuar voando">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+  </button>
+  <div id="pause-grid">
+    <button id="btn-mute-pause" aria-pressed="false" title="Som" aria-label="Som: ligado">
+      <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+      <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 6 6M22 9l-6 6"/></svg>
+    </button>
+    <button id="btn-fullscreen-pause" class="btn-fullscreen" type="button" data-icon-only="1" aria-pressed="false" title="Tela cheia" aria-label="Tela cheia">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/></svg>
+    </button>
+    <button id="btn-pause-map" title="Mapa" aria-label="Mapa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
+    </button>
+    <button id="btn-restart" title="Resetar mapa" aria-label="Resetar mapa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg>
+    </button>
+    <button id="btn-menu" title="Menu inicial" aria-label="Menu inicial">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+    </button>
+    <button id="btn-debug-pause" class="pause-secondary" title="Modelos e animações" aria-label="Modelos e animações">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
+    </button>
+  </div>
 </div></div>
 <div id="intro-skip" style="display:none"><button id="btn-skip-intro">Pular cena ▸</button></div>
 <div id="map-view" aria-hidden="true">

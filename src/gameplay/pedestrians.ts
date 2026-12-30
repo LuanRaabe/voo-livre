@@ -161,13 +161,14 @@ export class Pedestrians {
   bodies(t: number) {
     return this.peds.map(p => ({
       kind: 'ped' as const, x: p.walker.x, z: p.walker.z,
-      r: PEDESTRIAN_RADIUS, h: PEDESTRIAN_HEIGHT,
+      r: PEDESTRIAN_RADIUS,
+      h: this.collision.terrainAt(p.walker.x, p.walker.z) + PEDESTRIAN_HEIGHT,
       scare: (fromX: number, fromZ: number) => p.walker.scare(fromX, fromZ, t),
     }));
   }
   targets(t: number) {
     return this.peds.map(p => ({
-      x: p.walker.x, y: PEDESTRIAN_HEIGHT, z: p.walker.z, r: 1.1, points: 50, label: 'pedestre',
+      x: p.walker.x, y: this.collision.terrainAt(p.walker.x, p.walker.z) + PEDESTRIAN_HEIGHT, z: p.walker.z, r: 1.1, points: 50, label: 'pedestre',
       onHit: () => p.walker.splat(t),
     }));
   }

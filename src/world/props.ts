@@ -6,7 +6,8 @@
 // colisão (build 49, pedido do Luan): voa através das folhas; só o
 // tronco continua sólido (e pousável no topo dele).
 import { CONFIG } from '../config';
-import type { ChunkData } from './cityTypes';
+import type { ChunkData, CityManifest } from './cityTypes';
+import { seatRectHeight } from './terrain';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 
@@ -399,34 +400,98 @@ export function constructionBoxes(
   return out;
 }
 
-// Caixas sólidas de um chunk, em coordenadas de mundo.
-export function propBoxesForChunk(data: ChunkData): SolidBox[] {
+// ---------- base de estrutura no relevo (build 85) ----------
+// Toda estrutura assenta numa BASE: caixa de fundação (concreto,
+// terra do canteiro ou deck de madeira) com o topo acima do
+// ponto mais alto do chão na pegada e descendo até abaixo do
+// mais baixo — nada enterrado morro acima, nada flutuando
+// morro abaixo. O piso da estrutura é o topo da base (+ o
+// lábio), e desenho (chunkBuilder) e colisão leem daqui a
+// mesma pegada e o mesmo Y. Prédio/construção usam a mesma
+// ideia com a pegada da footprint + margem (collision.ts).
+export const BUILDING_BASE_MARGIN = 0.35;
+export const BUILDING_BASE_LIP = 0.18;
+export const PROP_BASE_LIP = 0.12;
+export type BaseMaterial = 'concreto' | 'terra' | 'madeira';
+// Build 86: base de prédio quadrada tá aprovada; base de
+// ÁRVORE é redonda (canteiro circular de terra, raio = hw).
+// Palmeira acompanha a árvore. O resto segue caixa.
+export type BaseShape = 'box' | 'round';
+export interface PropBase {
+  hw: number; hd: number; material: BaseMaterial; shape: BaseShape;
+}
+// Pegada da base por tipo de prop (meia-largura/profundidade,
+// m). Banco e barraca giram em múltiplos de 90°: seed ímpar
+// troca os eixos, igual à caixa de colisão.
+export const PROP_BASES: Record<string, PropBase> = {
+  'arvore': { hw: 1.05, hd: 1.05, material: 'terra', shape: 'round' },
+  'palmeira': { hw: 1.05, hd: 1.05, material: 'terra', shape: 'round' },
+  'poste': { hw: 0.62, hd: 0.62, material: 'concreto', shape: 'box' },
+  'banco': { hw: 1.25, hd: 0.75, material: 'concreto', shape: 'box' },
+  'lixeira': { hw: 0.55, hd: 0.55, material: 'concreto', shape: 'box' },
+  'barraca': { hw: 2.45, hd: 2.15, material: 'madeira', shape: 'box' },
+  'guarda-sol': { hw: 1.7, hd: 1.7, material: 'madeira', shape: 'box' },
+};
+export function propBaseHalfExtents(
+  kind: string, swapped: boolean,
+): { hw: number; hd: number; material: BaseMaterial; shape: BaseShape } | null {
+  const base = PROP_BASES[kind];
+  if (!base) return null;
+  return swapped
+    ? { hw: base.hd, hd: base.hw, material: base.material, shape: base.shape }
+    : { ...base };
+}
+// Piso (topo da base) e fundo da fundação de uma pegada
+// retangular no mundo. Sem alturas no manifest (mundo plano
+// antigo) o piso é 0 e não há base pra desenhar.
+export function seatFloor(
+  manifest: CityManifest | undefined,
+  cx: number, cz: number, hw: number, hd: number, lip: number,
+): { floorY: number; bottomY: number; hasBase: boolean } {
+  if (!manifest?.heights)
+    return { floorY: 0, bottomY: 0, hasBase: false };
+  const seat = seatRectHeight(manifest, cx - hw, cx + hw, cz - hd, cz + hd);
+  return {
+    floorY: seat.top + lip,
+    bottomY: seat.bottom - 0.8,
+    hasBase: true,
+  };
+}
+
+// Caixas sólidas de um chunk, em coordenadas de mundo. Com o
+// manifest, cada prop assenta na base dele (build 85): todas
+// as caixas do prop sobem juntas pro piso da base e a própria
+// base entra como caixa pousável/andável (kind 'base').
+export function propBoxesForChunk(
+  data: ChunkData, manifest?: CityManifest,
+): SolidBox[] {
   const ox = (data.chunk[0] * CH - N() / 2) * CS;
   const oz = (data.chunk[1] * CH - N() / 2) * CS;
   const out: SolidBox[] = [];
   for (const p of data.props) {
     const x = ox + p.x * CS, z = oz + p.z * CS;
+    const mine: SolidBox[] = [];
     switch (p.kind) {
       case 'barraca': {
         // Modelo gerado 4,03x3,58 m, altura 3,40 m (banquinhos na
         // frente inclusos); caixa com margem pequena, rotação em
         // múltiplos de 90° troca os eixos.
         const swapped = (p.seed % 4) % 2 === 1;
-        out.push(box(x, z, swapped ? 3.7 : 4.3, swapped ? 4.3 : 3.7, 0, 3.5, 'barraca'));
+        mine.push(box(x, z, swapped ? 3.7 : 4.3, swapped ? 4.3 : 3.7, 0, 3.5, 'barraca'));
         break;
       }
       case 'banco': {
         const swapped = (p.seed % 4) % 2 === 1;
-        out.push(box(x, z, swapped ? 0.8 : 2.0, swapped ? 2.0 : 0.8, 0, 1.05, 'banco'));
+        mine.push(box(x, z, swapped ? 0.8 : 2.0, swapped ? 2.0 : 0.8, 0, 1.05, 'banco'));
         break;
       }
       case 'lixeira':
-        out.push(box(x, z, 0.7, 0.7, 0, 0.9, 'lixeira'));
+        mine.push(box(x, z, 0.7, 0.7, 0, 0.9, 'lixeira'));
         break;
       case 'guarda-corpo': {
         // seed 1 = trecho ao longo de Z (borda leste/oeste do píer).
         const alongZ = p.seed % 2 === 1;
-        out.push(box(x, z, alongZ ? 0.25 : 4.0, alongZ ? 4.0 : 0.25, 1.2, 2.3, 'guarda-corpo'));
+        mine.push(box(x, z, alongZ ? 0.25 : 4.0, alongZ ? 4.0 : 0.25, 1.2, 2.3, 'guarda-corpo'));
         break;
       }
       case 'guarda-sol': {
@@ -435,15 +500,15 @@ export function propBoxesForChunk(data: ChunkData): SolidBox[] {
         // e cadeira ao lado (offsets locais girados pelo seed).
         const [px, pz] = rotatedOffset(p.seed, 0.25, 0.14);
         const [cx, cz] = rotatedOffset(p.seed, 1.35, 0.74);
-        out.push(box(x + px, z + pz, 0.45, 0.45, 0, 2.4, 'guarda-sol-haste'));
-        out.push(box(x, z, 3.4, 3.4, 1.45, 2.15, 'guarda-sol'));
-        out.push(box(x, z, 1.9, 1.9, 2.15, 3.11, 'guarda-sol-topo'));
-        out.push(box(x + cx, z + cz, 1.3, 1.2, 0, 0.85, 'guarda-sol-cadeira'));
+        mine.push(box(x + px, z + pz, 0.45, 0.45, 0, 2.4, 'guarda-sol-haste'));
+        mine.push(box(x, z, 3.4, 3.4, 1.45, 2.15, 'guarda-sol'));
+        mine.push(box(x, z, 1.9, 1.9, 2.15, 3.11, 'guarda-sol-topo'));
+        mine.push(box(x + cx, z + cz, 1.3, 1.2, 0, 0.85, 'guarda-sol-cadeira'));
         break;
       }
       case 'arvore': {
         // Só o tronco (build 49): a copa é atravessável voando.
-        out.push(box(x, z, 0.6, 0.6, 0, 3.8, 'arvore-tronco'));
+        mine.push(box(x, z, 0.6, 0.6, 0, 3.8, 'arvore-tronco'));
         break;
       }
       case 'palmeira': {
@@ -451,19 +516,51 @@ export function propBoxesForChunk(data: ChunkData): SolidBox[] {
         // grosso curvo, copa Ø~5 m a 4,55 m, topo ~6,2 m. Duas caixas
         // de tronco seguem a curva; a copa não colide (build 49).
         const [lx, lz] = palmLeanDir(p.seed);
-        out.push(box(x, z, 1.0, 1.0, 0, 2.0, 'palmeira-tronco'));
-        out.push(box(x + lx * 0.5, z + lz * 0.5, 0.8, 0.8, 1.7, 4.5, 'palmeira-tronco'));
+        mine.push(box(x, z, 1.0, 1.0, 0, 2.0, 'palmeira-tronco'));
+        mine.push(box(x + lx * 0.5, z + lz * 0.5, 0.8, 0.8, 1.7, 4.5, 'palmeira-tronco'));
         break;
       }
       case 'poste': {
         const onPier = data.cells[Math.floor(p.z) * CH + Math.floor(p.x)] === 'I';
         const base = onPier ? 1.2 : 0;
-        out.push(box(x, z, 0.5, 0.5, base, base + 6.4, 'poste'));
+        mine.push(box(x, z, 0.5, 0.5, base, base + 6.4, 'poste'));
         break;
       }
     }
+    // Assenta na base (build 85): piso acima do chão mais alto
+    // da pegada, fundação até abaixo do mais baixo. Poste do
+    // píer fica no deck absoluto, sem base; guarda-corpo idem.
+    const onPier = p.kind === 'poste' &&
+      data.cells[Math.floor(p.z) * CH + Math.floor(p.x)] === 'I';
+    const ext = onPier ? null
+      : propBaseHalfExtents(p.kind, (p.seed % 4) % 2 === 1);
+    if (ext && manifest?.heights) {
+      const seat = seatFloor(manifest, x, z, ext.hw, ext.hd, PROP_BASE_LIP);
+      for (const b of mine) {
+        b.baseY += seat.floorY; b.h += seat.floorY; b.surfaceY += seat.floorY;
+      }
+      mine.push({
+        minX: x - ext.hw, maxX: x + ext.hw,
+        minZ: z - ext.hd, maxZ: z + ext.hd,
+        baseY: seat.bottomY, h: seat.floorY, surfaceY: seat.floorY,
+        kind: 'base',
+      });
+    }
+    out.push(...mine);
   }
-  for (const b of benchPlacements(data))
-    out.push(box(ox + b.x, oz + b.z, 2.0, 2.0, 0, 1.05, 'banco'));
+  for (const b of benchPlacements(data)) {
+    const bx = ox + b.x, bz = oz + b.z;
+    const ext = propBaseHalfExtents('banco',
+      Math.round(b.rotation / (Math.PI / 2)) % 2 === 1)!;
+    const seat = seatFloor(manifest, bx, bz, ext.hw, ext.hd, PROP_BASE_LIP);
+    out.push(box(bx, bz, 2.0, 2.0,
+      seat.floorY, seat.floorY + 1.05, 'banco'));
+    if (seat.hasBase) out.push({
+      minX: bx - ext.hw, maxX: bx + ext.hw,
+      minZ: bz - ext.hd, maxZ: bz + ext.hd,
+      baseY: seat.bottomY, h: seat.floorY, surfaceY: seat.floorY,
+      kind: 'base',
+    });
+  }
   return out;
 }

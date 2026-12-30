@@ -108,7 +108,8 @@ describe('regras do Luan na fatia (build 67)', () => {
     expect(hud).toContain('setHungerVisible');
     const main = src('src/main.ts');
     expect(main).toContain("hud.setHungerVisible(sel.mode === 'livre')");
-    expect(main).toContain("if (sel.mode === 'livre') food.sync(streamer.dataMap)");
+    expect(main).toContain("if (sel.mode === 'livre')");
+    expect(main).toContain('food.sync(streamer.dataMap');
     expect(main).toContain("if (isStory()) hunger.hunger = 100");
     expect(main).toContain("!isStory() && hunger.hunger < 18");
     // Energia fica: barra de energia continua no HUD.
@@ -135,13 +136,13 @@ describe('regras do Luan na fatia (build 67)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.37.0'");
-    expect(version).toContain('BUILD_NUMBER = 80');
-    expect(JSON.parse(src('package.json')).version).toBe('1.37.0');
+    expect(version).toContain("VERSION = '1.40.0'");
+    expect(version).toContain('BUILD_NUMBER = 86');
+    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.31.0] - 2026-12-28');
     expect(changelog).toContain('Build 69 — A carta pra casa');
     expect(changelog).toContain('| 69 | minor | v1.31.0 |');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.37.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
   });
 });

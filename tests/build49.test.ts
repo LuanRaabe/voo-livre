@@ -143,11 +143,12 @@ describe('menu inicial, cena, tutorial e pausa (build 49)', () => {
     expect(TUTORIAL_STEPS[7].text('keyboard')).toContain('25%');
   });
   test('pausa enxuta: CTAs diretos, sem textão', () => {
+    // Build 86: pausa só com ícones — nome no aria-label.
     const html = src('src/ui/index.template.html');
-    expect(html).toContain('id="btn-resume">Continuar voando');
-    expect(html).toContain('id="btn-pause-map">Minimapa');
-    expect(html).toContain('id="btn-restart">Resetar mapa');
-    expect(html).toContain('id="btn-menu">Menu inicial');
+    expect(html).toContain('id="btn-resume" title="Continuar voando"');
+    expect(html).toContain('id="btn-pause-map" title="Mapa"');
+    expect(html).toContain('id="btn-restart" title="Resetar mapa"');
+    expect(html).toContain('id="btn-menu" title="Menu inicial"');
     expect(html).not.toContain('pause-help');
     expect(html).not.toContain('pause-credits');
   });

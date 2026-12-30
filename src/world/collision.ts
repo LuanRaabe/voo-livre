@@ -6,7 +6,7 @@
 // baldes de 32 m pra surfaceAt/resolve não varrerem a cidade toda.
 import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
-import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes } from './props';
+import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes, seatFloor, BUILDING_BASE_MARGIN, BUILDING_BASE_LIP } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
 import { terrainHeightAt } from './terrain';
@@ -32,7 +32,14 @@ export class Collision {
   // Geometria urbana compartilhada (calçada/asfalto/zebra/grafo de
   // pedestres) — carros, pedestres e desenho leem daqui.
   readonly street: StreetNetwork;
-  private index = new Map<string, Box[]>();
+  private index = new Map<number, Box[]>();
+  // Build 86 (performance): caixas por chunk em cache — rebuild
+  // só calcula chunk novo/alterado. Antes cada chunk que entrava
+  // no streaming recalculava as ~8,7 mil caixas da janela (55 ms
+  // medidos na floresta da História = engasgo visível).
+  private chunkCache = new Map<string, {
+    data: ChunkData; building: Box[]; prop: Box[]; parapet: Box[];
+  }>();
   constructor(readonly manifest: CityManifest) {
     this.street = streetNetworkFor(manifest);
   }
@@ -40,89 +47,122 @@ export class Collision {
     this.buildingBoxes = [];
     this.propBoxes = [];
     this.parapetBoxes = [];
-    for (const data of chunks.values()) {
-      const ox = (data.chunk[0] * CH - N() / 2) * CS, oz = (data.chunk[1] * CH - N() / 2) * CS;
-      for (const b of data.buildings) {
-        // Retângulo de células C com recuo de 1,2 m da borda do lote.
-        const cx = ox + (b.x + b.w / 2) * CS, cz = oz + (b.z + b.d / 2) * CS;
-        // Construção de distrito (build 75): corpo até o beiral +
-        // degraus do telhado + varanda/toldo pousáveis, mesma
-        // conta do desenho. O corpo entra em buildingBoxes (susto
-        // pré-parede), o resto em propBoxes.
-        if (isConstruction(b.type)) {
-          const gx = data.chunk[0] * CH + b.x;
-          const gz = data.chunk[1] * CH + b.z;
-          const boxes = constructionBoxes(b, cx, cz, gx, gz,
-            (x, z) => x < 0 || z < 0 || x >= N() || z >= N()
-              ? '' : this.manifest.cells[z * N() + x]);
-          this.buildingBoxes.push(boxes[0]);
-          this.propBoxes.push(...boxes.slice(1));
-          continue;
-        }
-        const hw = (b.w * CS) / 2 - 1.2, hd = (b.d * CS) / 2 - 1.2;
-        this.buildingBoxes.push({
-          minX: cx - hw, maxX: cx + hw,
-          minZ: cz - hd, maxZ: cz + hd,
-          baseY: 0, h: b.h, surfaceY: b.h + ROOF_SLAB_TOP, kind: 'predio',
-        });
-        // Parapeito: 4 caixas finas nas bordas, mesma geometria do
-        // desenho (chunkBuilder (kit GLB)). Pousa em cima
-        // dele vindo do voo; andando na laje, ele barra (blockedAt).
-        const par = (minX: number, maxX: number, minZ: number, maxZ: number) =>
-          this.parapetBoxes.push({
-            minX, maxX, minZ, maxZ,
-            baseY: b.h + ROOF_SLAB_TOP, h: b.h + PARAPET_TOP,
-            surfaceY: b.h + PARAPET_TOP, kind: 'parapeito',
-          });
-        par(cx - hw - 0.15, cx + hw + 0.15, cz - hd - 0.16, cz - hd + 0.16);
-        par(cx - hw - 0.15, cx + hw + 0.15, cz + hd - 0.16, cz + hd + 0.16);
-        par(cx - hw - 0.16, cx - hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
-        par(cx + hw - 0.16, cx + hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
-        // Kit GLB (build 32): varandas e toldo da loja protrudem da
-        // footprint na frente do prédio — faixa sólida pousável por
-        // andar (laje da varanda) e no toldo, mesma conta do desenho
-        // (buildingLayout). Sem isto o pássaro caía através da
-        // varanda ao tentar pousar nela.
-        const lay = buildingLayout(b);
-        const strip = (protrude: number, baseY: number,
-                       surfaceY: number, kind: string) => {
-          const dep = protrude + 0.35;
-          const scx = cx + lay.fx * (lay.depth / 2 + protrude / 2 - 0.1);
-          const scz = cz + lay.fz * (lay.depth / 2 + protrude / 2 - 0.1);
-          const alongX = lay.fz !== 0;
-          this.propBoxes.push({
-            minX: scx - (alongX ? lay.width : dep) / 2,
-            maxX: scx + (alongX ? lay.width : dep) / 2,
-            minZ: scz - (alongX ? dep : lay.width) / 2,
-            maxZ: scz + (alongX ? dep : lay.width) / 2,
-            baseY, h: surfaceY, surfaceY, kind,
-          });
-        };
-        strip(lay.awningProtrude, 2.5 * lay.terreoSy,
-          3.18 * lay.terreoSy, 'toldo-loja');
-        for (let i = 0; i < lay.floors; i++) {
-          const floorY = 3.6 + i * 3.2 * lay.andarSy;
-          strip(lay.balconyProtrude, floorY + 0.35 * lay.andarSy,
-            floorY + 0.69 * lay.andarSy, 'varanda');
-        }
-        // Build 60: casinha de acesso ao teto é sólida e pousável,
-        // igual ao telhado (antes o pássaro atravessava).
-        this.propBoxes.push(...roofAccessBoxes(b, cx, cz));
+    for (const [key, data] of chunks) {
+      let entry = this.chunkCache.get(key);
+      if (!entry || entry.data !== data) {
+        entry = { data, ...this.chunkBoxes(data) };
+        this.chunkCache.set(key, entry);
       }
-      this.propBoxes.push(...propBoxesForChunk(data));
+      this.buildingBoxes.push(...entry.building);
+      this.propBoxes.push(...entry.prop);
+      this.parapetBoxes.push(...entry.parapet);
     }
-    // Relevo (build 79): caixa assenta na altura do terreno do
-    // centro dela, igual ao desenho (chunkBuilder). Guarda-corpo
-    // do píer é deck sobre a água: altura absoluta.
-    if (this.manifest.heights) {
-      for (const b of [...this.buildingBoxes, ...this.propBoxes,
-                       ...this.parapetBoxes]) {
-        if (b.kind === 'guarda-corpo') continue;
-        const dy = this.terrainAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
-        if (dy !== 0) { b.baseY += dy; b.h += dy; b.surfaceY += dy; }
-      }
-    }
+    for (const key of [...this.chunkCache.keys()])
+      if (!chunks.has(key)) this.chunkCache.delete(key);
     this.reindex();
+  }
+  private chunkBoxes(data: ChunkData) {
+    const buildingBoxes: Box[] = [];
+    const propBoxes: Box[] = [];
+    const parapetBoxes: Box[] = [];
+    const ox = (data.chunk[0] * CH - N() / 2) * CS, oz = (data.chunk[1] * CH - N() / 2) * CS;
+    for (const b of data.buildings) {
+      // Retângulo de células C com recuo de 1,2 m da borda do lote.
+      const cx = ox + (b.x + b.w / 2) * CS, cz = oz + (b.z + b.d / 2) * CS;
+      const hw = (b.w * CS) / 2 - 1.2, hd = (b.d * CS) / 2 - 1.2;
+      // Base da estrutura (build 85): o prédio inteiro —
+      // corpo, parapeito, varandas, toldo, acesso ao teto —
+      // assenta num piso só, acima do chão mais alto da
+      // pegada (+ margem da fundação), com a caixa da base
+      // descendo até abaixo do chão mais baixo (muro de
+      // arrimo pousável/andável na margem). Mesma conta do
+      // desenho (chunkBuilder). Antes cada caixa subia pela
+      // altura do centro dela e o térreo enterrava morro
+      // acima / flutuava morro abaixo.
+      const seat = seatFloor(this.manifest, cx, cz,
+        hw + BUILDING_BASE_MARGIN, hd + BUILDING_BASE_MARGIN,
+        BUILDING_BASE_LIP);
+      const dy = seat.floorY;
+      const shift = (boxes: Box[]) => {
+        if (dy !== 0) for (const bx of boxes) {
+          bx.baseY += dy; bx.h += dy; bx.surfaceY += dy;
+        }
+        return boxes;
+      };
+      if (seat.hasBase) propBoxes.push({
+        minX: cx - hw - BUILDING_BASE_MARGIN,
+        maxX: cx + hw + BUILDING_BASE_MARGIN,
+        minZ: cz - hd - BUILDING_BASE_MARGIN,
+        maxZ: cz + hd + BUILDING_BASE_MARGIN,
+        baseY: seat.bottomY, h: dy, surfaceY: dy, kind: 'base-predio',
+      });
+      // Construção de distrito (build 75): corpo até o beiral +
+      // degraus do telhado + varanda/toldo pousáveis, mesma
+      // conta do desenho. O corpo entra em buildingBoxes (susto
+      // pré-parede), o resto em propBoxes.
+      if (isConstruction(b.type)) {
+        const gx = data.chunk[0] * CH + b.x;
+        const gz = data.chunk[1] * CH + b.z;
+        const boxes = shift(constructionBoxes(b, cx, cz, gx, gz,
+          (x, z) => x < 0 || z < 0 || x >= N() || z >= N()
+            ? '' : this.manifest.cells[z * N() + x]));
+        buildingBoxes.push(boxes[0]);
+        propBoxes.push(...boxes.slice(1));
+        continue;
+      }
+      buildingBoxes.push(...shift([{
+        minX: cx - hw, maxX: cx + hw,
+        minZ: cz - hd, maxZ: cz + hd,
+        baseY: 0, h: b.h, surfaceY: b.h + ROOF_SLAB_TOP, kind: 'predio',
+      }]));
+      // Parapeito: 4 caixas finas nas bordas, mesma geometria do
+      // desenho (chunkBuilder (kit GLB)). Pousa em cima
+      // dele vindo do voo; andando na laje, ele barra (blockedAt).
+      const par = (minX: number, maxX: number, minZ: number, maxZ: number) =>
+        parapetBoxes.push(...shift([{
+          minX, maxX, minZ, maxZ,
+          baseY: b.h + ROOF_SLAB_TOP, h: b.h + PARAPET_TOP,
+          surfaceY: b.h + PARAPET_TOP, kind: 'parapeito',
+        }]));
+      par(cx - hw - 0.15, cx + hw + 0.15, cz - hd - 0.16, cz - hd + 0.16);
+      par(cx - hw - 0.15, cx + hw + 0.15, cz + hd - 0.16, cz + hd + 0.16);
+      par(cx - hw - 0.16, cx - hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
+      par(cx + hw - 0.16, cx + hw + 0.16, cz - hd - 0.15, cz + hd + 0.15);
+      // Kit GLB (build 32): varandas e toldo da loja protrudem da
+      // footprint na frente do prédio — faixa sólida pousável por
+      // andar (laje da varanda) e no toldo, mesma conta do desenho
+      // (buildingLayout). Sem isto o pássaro caía através da
+      // varanda ao tentar pousar nela.
+      const lay = buildingLayout(b);
+      const strip = (protrude: number, baseY: number,
+                     surfaceY: number, kind: string) => {
+        const dep = protrude + 0.35;
+        const scx = cx + lay.fx * (lay.depth / 2 + protrude / 2 - 0.1);
+        const scz = cz + lay.fz * (lay.depth / 2 + protrude / 2 - 0.1);
+        const alongX = lay.fz !== 0;
+        propBoxes.push(...shift([{
+          minX: scx - (alongX ? lay.width : dep) / 2,
+          maxX: scx + (alongX ? lay.width : dep) / 2,
+          minZ: scz - (alongX ? dep : lay.width) / 2,
+          maxZ: scz + (alongX ? dep : lay.width) / 2,
+          baseY, h: surfaceY, surfaceY, kind,
+        }]));
+      };
+      strip(lay.awningProtrude, 2.5 * lay.terreoSy,
+        3.18 * lay.terreoSy, 'toldo-loja');
+      for (let i = 0; i < lay.floors; i++) {
+        const floorY = 3.6 + i * 3.2 * lay.andarSy;
+        strip(lay.balconyProtrude, floorY + 0.35 * lay.andarSy,
+          floorY + 0.69 * lay.andarSy, 'varanda');
+      }
+      // Build 60: casinha de acesso ao teto é sólida e pousável,
+      // igual ao telhado (antes o pássaro atravessava).
+      propBoxes.push(...shift(roofAccessBoxes(b, cx, cz)));
+    }
+    // Props assentam na base deles dentro de propBoxesForChunk
+    // (build 85), com o manifest.
+    propBoxes.push(...propBoxesForChunk(data, this.manifest));
+    return { building: buildingBoxes, prop: propBoxes, parapet: parapetBoxes };
   }
   // Altura do terreno (sem prédio/prop por cima).
   terrainAt(x: number, z: number): number {
@@ -138,14 +178,14 @@ export class Collision {
       const x0 = Math.floor(b.minX / BUCKET), x1 = Math.floor(b.maxX / BUCKET);
       const z0 = Math.floor(b.minZ / BUCKET), z1 = Math.floor(b.maxZ / BUCKET);
       for (let bz = z0; bz <= z1; bz++) for (let bx = x0; bx <= x1; bx++) {
-        const key = bx + ',' + bz;
+        const key = (bx + 512) * 1024 + (bz + 512);
         const list = this.index.get(key);
         if (list) list.push(b); else this.index.set(key, [b]);
       }
     }
   }
   private near(x: number, z: number): Box[] {
-    return this.index.get(Math.floor(x / BUCKET) + ',' + Math.floor(z / BUCKET)) || [];
+    return this.index.get((Math.floor(x / BUCKET) + 512) * 1024 + (Math.floor(z / BUCKET) + 512)) || [];
   }
   cellAt(x: number, z: number): string {
     const cx = Math.floor(x / CS + N() / 2), cz = Math.floor(z / CS + N() / 2);

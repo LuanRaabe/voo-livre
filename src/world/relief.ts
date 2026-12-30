@@ -126,6 +126,10 @@ export interface UrbanPlanification {
   // mais alto pra o morro não achatar.
   quantileCore?: number;
   quantilePeriphery?: number;
+  // Preenche bloco sem alvo com o alvo do bairro vizinho
+  // (Livre-ilha: bloco costeiro com pouca rua mantinha o
+  // campo cru das mesas e a divisa virava degrau na pista).
+  fillGaps?: boolean;
   // Portão de bairro: bloco fora da cidade (ilha adjacente,
   // montanha) nunca é planificado, mesmo tendo calçada.
   urbanBlockAt?: (blockCx: number, blockCz: number) => boolean;
@@ -196,6 +200,25 @@ export function urbanBlockTargets(
     const value = list[Math.floor(list.length * q)];
     return Math.max(0, Math.round(value / step));
   });
+  if (urban.fillGaps) {
+    // Bloco sem alvo (costa com pouca rua, ilhota) herda o
+    // alvo do bairro mais próximo; a atenuação abaixo suaviza
+    // a divisa — sem isso o campo cru das mesas encostava no
+    // patamar do bairro e a pista ganhava um degrau.
+    const queue: number[] = [];
+    for (let i = 0; i < targets.length; i++)
+      if (targets[i] !== null) queue.push(i);
+    for (let head = 0; head < queue.length; head++) {
+      const i = queue[head];
+      const bx = i % blocks, bz = Math.floor(i / blocks);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = bx + dx, nz = bz + dz;
+        if (nx < 0 || nz < 0 || nx >= blocks || nz >= blocks) continue;
+        const j = nz * blocks + nx;
+        if (targets[j] === null) { targets[j] = targets[i]; queue.push(j); }
+      }
+    }
+  }
   // Atenuação: vizinho de cidade difere no máximo um degrau
   // (transição a 10°); encostando na periferia, dois (20°).
   // O excesso é cortado do bairro alto — a urbanização
@@ -733,6 +756,7 @@ export function computeFreeHeights(
       peripheryAngle: 20,
       quantileCore: 0.75,
       quantilePeriphery: 0.95,
+      fillGaps: true,
       isUrban: cell => 'CVXSE'.includes(cell),
       // Periferia: anel externo da ilha (a cidade acaba em
       // ~0,32n do centro; o anel de fora é onde o morro forte
@@ -752,8 +776,8 @@ export function computeFreeHeights(
       const coast = Math.max(0, coastDist[z * n + x] - 6) *
         risePerCell(20);
       const cap = Math.min(edge * risePerCell(20), coast);
-      // Ilhota: morrinho de parque de no máximo 1 m.
-      return mainLand[z * n + x] ? cap : Math.min(cap, 1);
+      // Ilhota: morrinho de parque de no máximo 0,5 m.
+      return mainLand[z * n + x] ? cap : Math.min(cap, 0.5);
     },
     pinnedAt: (cell, x, z) => {
       if (cell === 'M') return -1.5; // fundo do mar

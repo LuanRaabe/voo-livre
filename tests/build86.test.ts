@@ -58,9 +58,9 @@ const historiaPeriphery = (x: number, z: number) =>
 
 describe('bairro em patamar, praça sem montanha (build 86)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(91);
-    expect(VERSION).toBe('1.44.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
+    expect(BUILD_NUMBER).toBe(92);
+    expect(VERSION).toBe('1.44.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.40.0] - 2026-12-29');
     expect(changelog).toContain('Build 86 — relevo muda de bairro pra bairro');

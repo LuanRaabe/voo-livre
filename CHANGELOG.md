@@ -12,6 +12,25 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 92 — só as animações e modelos do Gemini (patch, v1.44.1).**
+Pedido do Luan: o bicar era o nosso ciscar — manter apenas as
+animações dele, remover as que não forem dele e os modelos que
+não são mais usados, e os bots usando os modelos principais.
+Saem os GLBs do Hunyuan das aves e do dragão, o pombo
+construído por peças, os LODs de personagem (GLB e procedural
+reduzido) e as entradas deles no menu de debug, junto com o
+código que só eles usavam (`generatedModel.ts`,
+`pigeonModel.ts`, dobra de asa e ângulos antigos). Bots agora
+montam o modelo principal igual ao jogador, só com a fase da
+batida dessincronizada. Bicar/ciscar vira uma animação só no
+debug (o `peck` do Canvas) e o gesto idle de bicar — que caía
+num default vazio e não tocava — agora toca o `peck` dele.
+Galinha segue no modelo principal dela (com as animações
+dela) até a versão do Gemini chegar; LODs do mundo (prédio,
+props) ficam, são do cenário. Originais aposentados seguem
+preservados em `referencias/`, fora do bundle. Sem merge:
+PR #45 pra teste.
+
 **Build 91 — animações das aves são as do Gemini, de verdade (minor, v1.44.0).**
 O Luan diagnosticou: "vc não pegou as animações dele, vc está
 usando as antigas" — certo. A build 87 trouxe a geometria do

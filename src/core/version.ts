@@ -143,7 +143,15 @@
 // Canvas do Gemini de verdade: poses/tempos dele estado a
 // estado, asa direita espelhada sem scale.x=-1, gestos antigos
 // fora do idle; dragão com asa de 3 segmentos em Z.
-export const VERSION = '1.44.0';
-export const BUILD_NUMBER = 91;
+// A build 92 (v1.44.1, patch) aposenta o que não é do Gemini:
+// saem os modelos/animações antigos (GLBs Hunyuan das aves e
+// do dragão, pombo construído, LODs de personagem e as
+// entradas deles no debug); bots usam os modelos principais,
+// igual ao jogador. Bicar é o ciscar dele (peck do Canvas,
+// uma animação só — e o gesto idle de bicar, que caía num
+// default vazio, agora toca). Galinha segue no modelo
+// principal dela até a versão do Gemini chegar.
+export const VERSION = '1.44.1';
+export const BUILD_NUMBER = 92;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

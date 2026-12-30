@@ -12,9 +12,10 @@ const smoothstep = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 
 // desenha a pose da ave é geminiAnimations.ts (port do
 // updateBird dele); este módulo só decide em que estado a
 // simulação está e com que intensidade/progresso. Os campos
-// numéricos antigos da BirdPose seguem existindo porque o
-// Hunyuan do debug e a galinha ainda os consomem — a ave do
-// Gemini não lê nenhum deles.
+// numéricos da BirdPose seguem existindo porque a galinha
+// (modelo principal dela, ainda sem versão do Gemini) os
+// consome — ave e dragão do Gemini leem só animState/Amount/
+// Progress (build 92 tirou os modelos/animações antigos).
 export type GeminiAnimState =
   | 'idle' | 'walk' | 'peck' | 'takeoff' | 'fly' | 'land' | 'sleep'
   | 'bath' | 'sing' | 'poop' | 'poopFly' | 'dive' | 'flare'
@@ -85,17 +86,6 @@ export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
     dive: 0, poop: 0, beakOpen: 0, bath: 0, sing: 0, headUp: 0,
     tailLift: 0, animState: 'fly', animAmount: 1, animProgress: -1,
     ...partial,
-  };
-}
-
-// Dobra da asa em dois tempos (build 8): o ombro varre a asa pra
-// trás ao longo do corpo primeiro; o cotovelo dobra a ponta por
-// cima depois. Abrindo, a ordem inverte sozinha (ponta primeiro).
-export function foldCurves(fold: number): { shoulder: number; elbow: number } {
-  const f = clamp(fold, 0, 1);
-  return {
-    shoulder: smoothstep(f / 0.68),
-    elbow: smoothstep((f - 0.32) / 0.68),
   };
 }
 
@@ -410,14 +400,6 @@ export function blinkAmount(t: number, seed: number): number {
   if (phase >= dur) return 0;
   const x = Math.sin(Math.PI * phase / dur);
   return Math.pow(x, 1.5);
-}
-
-// Idle no chão: uma ciscada ocasional (ciclo determinístico pelo tempo).
-export function peckAmount(t: number): number {
-  const cycle = t % 5.1;
-  if (cycle > 0.62) return 0;
-  const x = Math.sin(Math.PI * cycle / 0.62);
-  return x * x;
 }
 
 // Compõe a pose do jogador a partir dos estados da simulação.
@@ -767,24 +749,6 @@ export function stepFlapGlide(
   return {
     envelope: st.envelope, physicsEnvelope, phase: st.phase,
     justStartedBurst: prevPhase === 'glide' && st.phase === 'burst',
-  };
-}
-
-// Ângulos da asa (rad, + = ponta pra cima) a partir da fase da
-// batida e do envelope. A fase avança sempre na frequência da
-// espécie; quem liga/desliga é a amplitude via envelope com
-// smoothstep — no planeio a asa assenta no V leve sem tremida e
-// sem depender de onde a fase parou (build 15, anti-flicker).
-export function wingFlapAngles(phase: number, envelope: number, glideV = 0.16):
-  { inner: number; outer: number } {
-  const env = clamp(envelope, 0, 1.3);
-  const blend = smoothstep(clamp(env, 0, 1));
-  const wave = Math.sin(phase) + 0.10 * Math.sin(phase * 2 - 0.6);
-  const waveLag = Math.sin(phase - 0.8) + 0.08 * Math.sin(phase * 2 - 1.3);
-  const amp = 0.78 * env;
-  return {
-    inner: lerp(glideV, wave * amp, blend),
-    outer: lerp(glideV + 0.07, wave * amp + waveLag * 0.34 * env, blend),
   };
 }
 

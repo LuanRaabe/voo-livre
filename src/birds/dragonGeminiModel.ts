@@ -63,7 +63,6 @@ interface DragonFrame {
 
 export function createDragonGemini(sp: Species,
                                    opts: BirdModelOptions = {}): BirdModel {
-  const lod = !!opts.lod;
   const shadow = opts.shadow !== false;
   const std = (o: any) => new THREE.MeshStandardMaterial(
     { flatShading: true, ...o });
@@ -102,7 +101,7 @@ export function createDragonGemini(sp: Species,
   body.add(bodyPivot);
 
   // Torso esmeralda com peito/barriga creme contínuos.
-  const tGeo = jitterGeo(new THREE.IcosahedronGeometry(0.41, lod ? 2 : 3), 0.011, 2.3);
+  const tGeo = jitterGeo(new THREE.IcosahedronGeometry(0.41, 3), 0.011, 2.3);
   tGeo.scale(0.69, 0.65, 1.44);
   const tPos = tGeo.attributes.position;
   for (let i = 0; i < tPos.count; i++) {
@@ -138,7 +137,7 @@ export function createDragonGemini(sp: Species,
   neckPivot.position.set(0, neckBasePos.y, neckBasePos.z);
   bodyPivot.add(neckPivot);
   const neckBall = mesh(applyPerFaceColors(
-    new THREE.IcosahedronGeometry(0.23, lod ? 1 : 2),
+    new THREE.IcosahedronGeometry(0.23, 2),
     (c: any) => new THREE.Color(c.z > 0.06 && c.y < 0.08 ? '#f2e5bd' : '#26a84d'),
     0.03));
   neckBall.scale.set(0.95, 0.88, 1.05);
@@ -153,12 +152,12 @@ export function createDragonGemini(sp: Species,
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.31, 0.11);
   neckPivot.add(headPivot);
-  const hGeo = jitterGeo(new THREE.IcosahedronGeometry(0.285, lod ? 1 : 2), 0.010, 4.4);
+  const hGeo = jitterGeo(new THREE.IcosahedronGeometry(0.285, 2), 0.010, 4.4);
   hGeo.scale(1.26, 0.78, 1.08);
   headPivot.add(mesh(applyPerFaceColors(hGeo, (c: any) =>
     new THREE.Color(c.y > 0.10 ? '#34c960' : c.y < -0.10 ? '#229644' : '#29b352'),
   0.032)));
-  const snoutGeo = jitterGeo(new THREE.IcosahedronGeometry(0.165, lod ? 1 : 2), 0.005, 6.2);
+  const snoutGeo = jitterGeo(new THREE.IcosahedronGeometry(0.165, 2), 0.005, 6.2);
   snoutGeo.scale(1.22, 0.56, 0.96);
   const snout = mesh(solidGeo(snoutGeo, '#30bf5a'));
   snout.position.set(0, -0.048, 0.215);
@@ -949,6 +948,6 @@ export function createDragonGemini(sp: Species,
 
   return {
     group, wingL: wingL.shoulder, wingR: wingR.shoulder,
-    head: headPivot, body, animate, kind: 'dragao-novo',
+    head: headPivot, body, animate, kind: 'dragao-gemini',
   };
 }

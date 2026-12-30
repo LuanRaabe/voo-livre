@@ -17,8 +17,8 @@ describe('aves procedurais do Gemini (build 87)', () => {
     expect(birdModelKindForSpecies('pombo')).toBe('pombo-gemini');
     expect(birdModelKindForSpecies('corvo')).toBe('corvo-gemini');
     expect(birdModelKindForSpecies('gaivota')).toBe('gaivota-gemini');
-    expect(birdModelKindForSpecies('galinha')).toBe('galinha-hunyuan');
-    expect(birdModelKindForSpecies('dragao')).toBe('dragao-novo'); // build 90/91
+    expect(birdModelKindForSpecies('galinha')).toBe('galinha');
+    expect(birdModelKindForSpecies('dragao')).toBe('dragao-gemini'); // build 90/91
   });
 
   test('config do Gemini: escala real, leque de 11, marcas da espécie', () => {
@@ -64,22 +64,19 @@ describe('aves procedurais do Gemini (build 87)', () => {
       .toBeCloseTo(0.16, 6);
   });
 
-  test('debug compara: procedural do jogo + Hunyuan anterior', () => {
-    const ids = DEBUG_MODELS.map(m => m.id);
+  test('debug lista só o procedural principal (build 92)', () => {
     for (const sp of SPECIES.filter(s => s.kind === 'ave')) {
       const atual = DEBUG_MODELS.find(m => m.id === 'ave-' + sp.id)!;
       expect(atual.origin, sp.id).toContain('Gemini');
       expect(atual.assetId, sp.id).toBeUndefined();
-      const hun = DEBUG_MODELS.find(m => m.id === 'ave-' + sp.id + '-hunyuan')!;
-      expect(hun.assetId, sp.id).toBe(sp.id);
-      expect(ids.indexOf(hun.id), sp.id)
-        .toBe(ids.indexOf(atual.id) + 1);
-      expect(hun.animations.map(a => a.id))
-        .toEqual(atual.animations.map(a => a.id));
+      expect(DEBUG_MODELS.find(m => m.id === 'ave-' + sp.id + '-hunyuan'),
+        sp.id).toBeUndefined();
+      expect(DEBUG_MODELS.find(m => m.id === 'ave-' + sp.id + '-lod'),
+        sp.id).toBeUndefined();
     }
-    // Jogo nunca pede o Hunyuan: só o viewer, pela opção explícita.
+    // Nenhum caminho pede o modelo antigo.
     expect(src('src/main.ts')).not.toContain('hunyuan');
-    expect(src('src/debug/modelViewer.ts')).toContain('hunyuan:');
+    expect(src('src/debug/modelViewer.ts')).not.toContain('hunyuan');
     expect(src('src/birds/birdModel.ts')).toContain('createGeminiBird');
   });
 
@@ -93,9 +90,9 @@ describe('aves procedurais do Gemini (build 87)', () => {
 
   test('versão build 87 / v1.41.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.0'");
-    expect(version).toContain('BUILD_NUMBER = 91');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
+    expect(version).toContain("VERSION = '1.44.1'");
+    expect(version).toContain('BUILD_NUMBER = 92');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain(

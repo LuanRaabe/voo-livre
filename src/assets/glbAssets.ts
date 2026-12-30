@@ -10,9 +10,11 @@ export { ASSET_METRICS };
 export const ASSET_NAMES = [
   'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
   'predio', 'pier', 'pizza', 'comida-praia',
-  'pombo', 'corvo', 'gaivota', 'pombo-lod', 'corvo-lod', 'gaivota-lod',
-  // Build 52: criaturas novas (só debug, pra aprovação visual).
-  'galinha', 'galinha-lod', 'dragao', 'dragao-lod',
+  // Build 92: aves e dragão são procedurais do Gemini e a
+  // galinha usa o modelo principal — os GLBs antigos deles
+  // (Hunyuan, pombo construído e LODs de personagem) saíram do
+  // preload/bundle; originais ficam em referencias/.
+  'galinha',
   'pedestre', 'carro',
   // Build 32: LODs do mundo (anel externo dos chunks) — mesmo
   // builder/atlas dos originais, detalhe cortado (props.py lod=True).
@@ -24,9 +26,6 @@ export const ASSET_NAMES = [
   // Build 68: assets da história (correio — construído por peças
   // na build 71 — e carta da referência com textura assada).
   'correio', 'carta',
-  // Build 72: pombo construído por peças, SÓ no debug pra
-  // comparar com o atual (jogo segue com 'pombo' até aprovação).
-  'pombo-novo',
   // Build 75: construções dos distritos da ilha, construídas por
   // peças como o correio (tools/assets-pipeline/construcoes.py):
   // casas/sobrados do residencial, lojas/mercado do comercial,
@@ -132,8 +131,7 @@ function loadOne(name: string): Promise<void> {
             // charts: mip é o certo pra eles, não o ponto de
             // paleta dos outros (o correio entrou pra paleta na
             // build 71, junto com prédio/barraca).
-            if (name === 'pedestre' || name.startsWith('galinha')
-                || name.startsWith('dragao')
+            if (name === 'pedestre' || name === 'galinha'
                 || name === 'carta') continue;
             mat.map.minFilter = THREE.LinearFilter;
             mat.map.generateMipmaps = false;

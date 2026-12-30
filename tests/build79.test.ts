@@ -17,9 +17,9 @@ const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (centro)
 
 describe('relevo piloto (build 79)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(91);
-    expect(VERSION).toBe('1.44.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
+    expect(BUILD_NUMBER).toBe(92);
+    expect(VERSION).toBe('1.44.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.36.0] - 2026-12-28');
     expect(changelog).toContain('Build 79 — relevo piloto');

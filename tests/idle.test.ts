@@ -6,7 +6,7 @@ import {
   createIdleState, stepIdle, forceSleep, IDLE_START_DELAY, SLEEP_AFTER,
 } from '../src/birds/idle';
 import {
-  foldCurves, stepWalkPhase, walkAmountFor, landedPose, playerPose,
+  stepWalkPhase, walkAmountFor, landedPose, playerPose,
 } from '../src/birds/animation';
 import {
   clampOrbitPitch, clampZoom, FollowCamera,
@@ -122,19 +122,6 @@ describe('sono após 2 minutos', () => {
 });
 
 describe('asas fechadas e postura', () => {
-  test('fold em dois tempos: ombro primeiro, cotovelo depois, sem NaN', () => {
-    expect(foldCurves(0)).toEqual({ shoulder: 0, elbow: 0 });
-    expect(foldCurves(1)).toEqual({ shoulder: 1, elbow: 1 });
-    const mid = foldCurves(0.4);
-    expect(mid.shoulder).toBeGreaterThan(mid.elbow + 0.3);
-    for (let f = -0.5; f <= 1.5; f += 0.05) {
-      const c = foldCurves(f);
-      expect(Number.isFinite(c.shoulder)).toBe(true);
-      expect(Number.isFinite(c.elbow)).toBe(true);
-      expect(c.shoulder).toBeGreaterThanOrEqual(0);
-      expect(c.shoulder).toBeLessThanOrEqual(1);
-    }
-  });
   test('pousado: corpo ereto, asas fechadas, pernas fora; nadando horizontal', () => {
     const dry = landedPose();
     expect(dry.fold).toBe(1);

@@ -260,8 +260,8 @@ interface BirdGeos {
 }
 const GEO_CACHE = new Map<string, BirdGeos>();
 
-function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
-  const cacheKey = cfg.key + (lod ? '-lod' : '');
+function buildGeos(cfg: GeminiSpeciesConfig): BirdGeos {
+  const cacheKey = cfg.key;
   const cached = GEO_CACHE.get(cacheKey);
   if (cached) return cached;
   const col: Record<string, any> = {};
@@ -270,7 +270,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   const span = cfg.wingSpanMul;
 
   // Torso: icosaedro deformado (peito cheio, cauda afinando).
-  const rawTorso = new THREE.IcosahedronGeometry(0.39, lod ? 2 : 3);
+  const rawTorso = new THREE.IcosahedronGeometry(0.39, 3);
   const tPos = rawTorso.attributes.position;
   for (let i = 0; i < tPos.count; i++) {
     let x = tPos.getX(i), y = tPos.getY(i), z = tPos.getZ(i);
@@ -307,7 +307,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
 
   // Pescoço: cilindro curvado com faixa iridescente.
   const rawNeck = new THREE.CylinderGeometry(0.132, 0.195, cfg.neckHeight,
-    lod ? 10 : 16, lod ? 2 : 4);
+    16, 4);
   const nPos = rawNeck.attributes.position;
   for (let i = 0; i < nPos.count; i++) {
     let x = nPos.getX(i); const y = nPos.getY(i); let z = nPos.getZ(i);
@@ -334,7 +334,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   }, cfg.key === 'gull' ? 0.02 : 0.048);
 
   // Cabeça + bico/cera/olhos (peças rígidas fundidas).
-  const rawHead = new THREE.IcosahedronGeometry(0.18, lod ? 1 : 2);
+  const rawHead = new THREE.IcosahedronGeometry(0.18, 2);
   const hPos = rawHead.attributes.position;
   for (let i = 0; i < hPos.count; i++) {
     let x = hPos.getX(i), y = hPos.getY(i), z = hPos.getZ(i);
@@ -396,21 +396,19 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   // centro, um por lado com os offsets espelhados do Canvas.
   const buildEye = (side: number): any => {
     const parts: { geo: any; matrix?: any }[] = [
-      { geo: solidGeo(new THREE.SphereGeometry(0.044, lod ? 10 : 16, lod ? 8 : 14), cfg.colors.iris) },
+      { geo: solidGeo(new THREE.SphereGeometry(0.044, 16, 14), cfg.colors.iris) },
       {
         geo: solidGeo(new THREE.SphereGeometry(0.031, 14, 12), '#0f1216'),
         matrix: mat4(side * 0.004, 0, 0.02),
       },
     ];
-    if (!lod) {
-      parts.push({
-        geo: solidGeo(new THREE.SphereGeometry(0.011, 8, 8), '#ffffff'),
-        matrix: mat4(side * 0.011, 0.014, 0.042),
-      }, {
-        geo: solidGeo(new THREE.SphereGeometry(0.005, 6, 6), '#ffffff'),
-        matrix: mat4(side * -0.008, -0.01, 0.044),
-      });
-    }
+    parts.push({
+      geo: solidGeo(new THREE.SphereGeometry(0.011, 8, 8), '#ffffff'),
+      matrix: mat4(side * 0.011, 0.014, 0.042),
+    }, {
+      geo: solidGeo(new THREE.SphereGeometry(0.005, 6, 6), '#ffffff'),
+      matrix: mat4(side * -0.008, -0.01, 0.044),
+    });
     return mergeColored(parts);
   };
   const eye: Record<number, any> = { 1: buildEye(1), [-1]: buildEye(-1) };
@@ -475,17 +473,17 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   // Asa esquerda (side=+1) como referência de geometria; a
   // direita é construída espelhada no rig (posições x e
   // ângulos por lado), igual ao createWing(-1) do Canvas.
-  const rawHumerus = new THREE.IcosahedronGeometry(0.16, lod ? 1 : 2);
+  const rawHumerus = new THREE.IcosahedronGeometry(0.16, 2);
   rawHumerus.scale(1.0 * span, 0.34, 0.72);
   jitterGeo(rawHumerus, 0.006, 1.9);
   const humerus = applyPerFaceColors(rawHumerus, () => col.light, 0.03);
-  const rawArm = new THREE.IcosahedronGeometry(0.22, lod ? 1 : 2);
+  const rawArm = new THREE.IcosahedronGeometry(0.22, 2);
   rawArm.scale(1.05 * span, 0.26, 0.65);
   jitterGeo(rawArm, 0.007, 2.2);
   const arm = applyPerFaceColors(rawArm,
     (c: any) => (c.z < -0.07 ? col.wingBar : col.light), 0.035);
 
-  const secCount = lod ? 4 : 7;
+  const secCount = 7;
   const secondaries: WingGeos['secondaries'] = [];
   for (let i = 0; i < secCount; i++) {
     const t = i / (secCount - 1);
@@ -505,7 +503,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
     side > 0 ? theta : Math.PI - theta;
   const buildArmCoverts = (side: number): any => {
     const parts: { geo: any; matrix?: any }[] = [];
-    const count = lod ? 3 : 6;
+    const count = 6;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       parts.push({
@@ -520,8 +518,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   const wristCap = applyPerFaceColors(
     new THREE.IcosahedronGeometry(0.115, 1), () => col.light, 0.03);
   const primLengthsAll = [0.80, 0.88, 0.86, 0.81, 0.74, 0.68, 0.62, 0.56];
-  const primIdx = lod ? [0, 1, 3, 5, 7] : primLengthsAll.map((_, i) => i);
-  const primaries: WingGeos['primaries'] = primIdx.map((pi) => {
+  const primaries: WingGeos['primaries'] = primLengthsAll.map((_, pi) => {
     const t = pi / (primLengthsAll.length - 1);
     return {
       geo: featherBlade(primLengthsAll[pi] * span,
@@ -535,7 +532,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   });
   const buildWristCoverts = (side: number): any => {
     const parts: { geo: any; matrix?: any }[] = [];
-    const count = lod ? 2 : 5;
+    const count = 5;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       parts.push({
@@ -563,15 +560,13 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
       matrix: mat4(Math.sin(ang) * len * 0.48, 0.01,
         Math.cos(ang) * len * 0.48, 0, ang, 0),
     });
-    if (!lod) {
-      const claw = new THREE.ConeGeometry(0.011, 0.032, 5);
-      claw.rotateX(Math.PI / 2 + 0.35);
-      footParts.push({
-        geo: solidGeo(claw, '#2b2526'),
-        matrix: mat4(Math.sin(ang) * len * 0.96, 0.004,
-          Math.cos(ang) * len * 0.96, 0, ang, 0),
-      });
-    }
+    const claw = new THREE.ConeGeometry(0.011, 0.032, 5);
+    claw.rotateX(Math.PI / 2 + 0.35);
+    footParts.push({
+      geo: solidGeo(claw, '#2b2526'),
+      matrix: mat4(Math.sin(ang) * len * 0.96, 0.004,
+        Math.cos(ang) * len * 0.96, 0, ang, 0),
+    });
   });
   if (cfg.hasWebbedFeet) {
     const web = new THREE.CircleGeometry(0.095, 3, Math.PI * 0.2, Math.PI * 0.6);
@@ -606,8 +601,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
 export function createGeminiBird(sp: Species,
                                  opts: BirdModelOptions = {}): BirdModel {
   const cfg = GEMINI_CONFIGS[sp.id] ?? GEMINI_CONFIGS.pombo;
-  const lod = !!opts.lod;
-  const geos = buildGeos(cfg, lod);
+  const geos = buildGeos(cfg);
   const mats = geminiMaterials();
   const bodyMat = cfg.gloss ? mats.gloss : mats.facet;
   const shadow = opts.shadow !== false;
@@ -671,7 +665,7 @@ export function createGeminiBird(sp: Species,
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, -0.02, -0.37);
   bodyPivot.add(tailPivot);
-  const tailCount = lod ? 5 : cfg.tailCount;
+  const tailCount = cfg.tailCount;
   const tailFeathers: any[] = [];
   for (let i = 0; i < tailCount; i++) {
     const norm = tailCount === 1 ? 0 : (i / (tailCount - 1)) * 2 - 1;
@@ -885,9 +879,9 @@ export function createGeminiBird(sp: Species,
   // Relógios da ave: estado atual + tempo nele, fase contínua
   // da batida e do passo (frequências do Canvas, sem salto ao
   // trocar de estado). phaseOffset: o da espécie no jogador/
-  // parceiro/menu/debug; bots LOD dessincronizam com semente.
+  // parceiro/menu/debug; bots dessincronizam pelo opts.
   const phaseOffset = (GEMINI_PHASE_OFFSET[cfg.key] ?? 0)
-    + (lod ? Math.random() * Math.PI * 2 : 0);
+    + (opts.phaseOffset ?? 0);
   const flapFreq = GEMINI_FLAP_FREQ[cfg.key] ?? 14.5;
   let curState: GeminiAnimState = 'idle';
   let stateTime = 0;

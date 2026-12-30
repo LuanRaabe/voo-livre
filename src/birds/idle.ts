@@ -132,6 +132,16 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
         crouch: 0.3 * env,
       }, turnRate: 0 };
     }
+    case 'peck': {
+      // Bicar/ciscar do Gemini (build 92: o gesto idle chamava
+      // 'peck' mas não tinha case — caía no default vazio e a
+      // ave não bicava). É o peck do Canvas dele, o mesmo do
+      // botão Ciscar; pose.peck alimenta a galinha.
+      return { pose: {
+        animState: 'peck', animAmount: env, animProgress: -1,
+        peck: env, headLook: env * 0.85,
+      }, turnRate: 0 };
+    }
     default:
       return { pose: {}, turnRate: 0 };
   }

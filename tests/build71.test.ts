@@ -35,12 +35,10 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('cada grupo tem os modelos certos, na ordem certa', () => {
     expect(idsIn('Personagens')).toEqual([
-      // ave-pombo-novo entra na build 72; build 87 põe o
-      // Hunyuan anterior ao lado de cada ave pra comparar.
-      'ave-pombo', 'ave-pombo-hunyuan', 'ave-pombo-novo',
-      'ave-corvo', 'ave-corvo-hunyuan',
-      'ave-gaivota', 'ave-gaivota-hunyuan',
-      'galinha', 'dragao', 'dragao-hunyuan', 'pedestre', 'olhos',
+      // Build 92: só os modelos principais (Hunyuan, pombo
+      // construído e LODs de personagem aposentados).
+      'ave-pombo', 'ave-corvo', 'ave-gaivota',
+      'galinha', 'dragao', 'pedestre', 'olhos',
     ]);
     // farol e construções dos distritos entram na build 75.
     expect(idsIn('História')).toEqual([
@@ -58,10 +56,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
     ]);
     expect(idsIn('Cena e efeitos')).toEqual(['nuvem', 'coco']);
     expect(idsIn('LODs')).toEqual([
-      'ave-pombo-lod', 'ave-pombo-hunyuan-lod',
-      'ave-corvo-lod', 'ave-corvo-hunyuan-lod',
-      'ave-gaivota-lod', 'ave-gaivota-hunyuan-lod',
-      'galinha-lod', 'dragao-lod', 'dragao-hunyuan-lod',
+      // Só LODs do mundo; personagem não tem LOD (build 92).
       'predio-lod', 'casa-lod',
       'sobrado-lod', 'loja-lod', 'mercado-lod', 'galpao-lod',
       'fabrica-lod', 'barraca-lod',
@@ -69,7 +64,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
       'palmeira-lod',
     ]);
     // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(65); // build 87: +6 Hunyuan pra comparar
+    expect(DEBUG_MODELS.length).toBe(51); // build 92: -14 aposentados
   });
 
   test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
@@ -104,7 +99,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
     expect(hits('arvore')).toEqual(['arvore', 'arvore-lod']);
     expect(hits('predio')).toEqual(['predio', 'predio-lod']);
     // Id exato também casa.
-    expect(hits('ave-pombo-lod')).toEqual(['ave-pombo-lod']);
+    expect(hits('ave-pombo')).toEqual(['ave-pombo']);
     expect(hits('dona-cida')).toEqual(['dona-cida']);
     // Busca vazia mostra tudo; sem casamento, nada.
     expect(hits('').length).toBe(DEBUG_MODELS.length);
@@ -122,9 +117,9 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.0'");
-    expect(version).toContain('BUILD_NUMBER = 91');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
+    expect(version).toContain("VERSION = '1.44.1'");
+    expect(version).toContain('BUILD_NUMBER = 92');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.1] - 2026-12-28');
     expect(changelog).toContain('Build 71');

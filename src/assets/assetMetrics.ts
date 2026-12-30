@@ -307,84 +307,6 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "uniqueTris": 802,
     "uniquePrimitives": 5
   },
-  "pombo": {
-    "tris": 2741,
-    "before": 10438,
-    "verts": 3394,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "bytes": 123212,
-    "budget": 3500,
-    "beforeTris": 10539,
-    "beforeChars": 190044,
-    "uniqueTris": 2741,
-    "uniquePrimitives": 1
-  },
-  "pombo-lod": {
-    "tris": 907,
-    "before": 10438,
-    "verts": 1117,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "bytes": 43644,
-    "budget": 1200,
-    "beforeTris": 10539,
-    "beforeChars": 190044,
-    "uniqueTris": 907,
-    "uniquePrimitives": 1
-  },
-  "corvo": {
-    "tris": 2815,
-    "before": 10667,
-    "verts": 2003,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "bytes": 81408,
-    "budget": 3500,
-    "beforeTris": 10667,
-    "beforeChars": 183144,
-    "uniqueTris": 2815,
-    "uniquePrimitives": 1
-  },
-  "corvo-lod": {
-    "tris": 910,
-    "before": 10667,
-    "verts": 638,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "bytes": 28980,
-    "budget": 1200,
-    "beforeTris": 10667,
-    "beforeChars": 183144,
-    "uniqueTris": 910,
-    "uniquePrimitives": 1
-  },
-  "gaivota": {
-    "tris": 2835,
-    "before": 10541,
-    "verts": 2657,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "bytes": 101480,
-    "budget": 3500,
-    "beforeTris": 10541,
-    "beforeChars": 194708,
-    "uniqueTris": 2835,
-    "uniquePrimitives": 1
-  },
-  "gaivota-lod": {
-    "tris": 924,
-    "before": 10541,
-    "verts": 1022,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "bytes": 40896,
-    "budget": 1200,
-    "beforeTris": 10541,
-    "beforeChars": 194708,
-    "uniqueTris": 924,
-    "uniquePrimitives": 1
-  },
   "galinha": {
     "tris": 4299,
     "verts": 2321,
@@ -397,54 +319,6 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "budget": 4500,
     "bytes": 285548,
     "uniqueTris": 4299,
-    "uniquePrimitives": 1,
-    "beforeTris": 10000,
-    "beforeChars": 0
-  },
-  "galinha-lod": {
-    "tris": 1650,
-    "verts": 956,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "variantGrid": [
-      3,
-      1
-    ],
-    "budget": 1800,
-    "bytes": 122128,
-    "uniqueTris": 1650,
-    "uniquePrimitives": 1,
-    "beforeTris": 10000,
-    "beforeChars": 0
-  },
-  "dragao": {
-    "tris": 4300,
-    "verts": 2274,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "variantGrid": [
-      3,
-      1
-    ],
-    "budget": 4500,
-    "bytes": 348948,
-    "uniqueTris": 4300,
-    "uniquePrimitives": 1,
-    "beforeTris": 10000,
-    "beforeChars": 0
-  },
-  "dragao-lod": {
-    "tris": 1649,
-    "verts": 911,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "variantGrid": [
-      3,
-      1
-    ],
-    "budget": 1800,
-    "bytes": 141328,
-    "uniqueTris": 1649,
     "uniquePrimitives": 1,
     "beforeTris": 10000,
     "beforeChars": 0
@@ -510,18 +384,6 @@ export const ASSET_METRICS: Record<string, AssetMetrics> = {
     "beforeTris": 0,
     "beforeChars": 0,
     "budget": 1300
-  },
-  "pombo-novo": {
-    "tris": 2964,
-    "verts": 3115,
-    "drawCalls": 1,
-    "variantBandRows": 0,
-    "bytes": 115708,
-    "budget": 3500,
-    "beforeTris": 2824,
-    "beforeChars": 0,
-    "uniqueTris": 2964,
-    "uniquePrimitives": 1
   },
   "casa": {
     "tris": 1468,

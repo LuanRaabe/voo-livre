@@ -131,14 +131,14 @@ describe('animações do Gemini de verdade (build 91)', () => {
     expect(dragon).toContain('elbow');
     expect(dragon).toContain('outerPivot');
     expect(src('src/birds/birdModel.ts')).toContain('createDragonGemini');
-    expect(src('src/debug/catalog.ts')).toContain('dragao-hunyuan');
+    expect(src('src/debug/catalog.ts')).not.toContain('dragao-hunyuan');
   });
 
-  test('versão build 91 / v1.44.0', () => {
+  test('versão build 91 / v1.44.1', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.0'");
-    expect(version).toContain('BUILD_NUMBER = 91');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
+    expect(version).toContain("VERSION = '1.44.1'");
+    expect(version).toContain('BUILD_NUMBER = 92');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.1');
     expect(src('CHANGELOG.md')).toContain('Build 91');
   });
 });

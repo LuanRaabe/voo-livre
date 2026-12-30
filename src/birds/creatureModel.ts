@@ -1,20 +1,14 @@
-// Criaturas jogáveis (build 58): galinha rechonchuda de
-// asinhas curtas e dragãozinho quadrúpede de asas bem largas,
-// na escolha de personagens junto das aves. Modelos refeitos
-// do começo a partir dos GLBs base do Hunyuan3D pelo método
-// das aves (remesh volumétrico SDF + QEM, superfície lisa sem
-// pontas seguindo o base à risca; tools/assets-pipeline/
-// criaturas.py), textura pintada nítida por texel embutida no
-// GLB. Galinha: skin própria de 9 ossos como as aves. Dragão:
-// de volta ao rig ORIGINAL de 11 ossos (builds 52-54) e à asa
-// em tamanho normal — o rig AFK de 99 ossos e a asa dobrada
-// das builds 55-57 saíram do jogo a pedido do Luan (o AFK
-// original fica em referencias/afk/). Os dois animam por
-// código: asa do dragão fecha junto ao corpo no chão como as
-// aves e bate no plano horizontal (ponta sobe/desce, membrana
-// deitada, sem espinho). O adaptador createCreatureBird
-// traduz a BirdPose do jogo (mesma das aves) pras animações
-// de cada criatura.
+// Galinha jogável (build 58): rechonchuda de asinhas curtas,
+// na escolha de personagens junto das aves. Modelo refeito do
+// GLB base do Hunyuan3D pelo método das aves (remesh
+// volumétrico SDF + QEM, superfície lisa sem pontas seguindo o
+// base à risca; tools/assets-pipeline/criaturas.py), textura
+// pintada nítida por texel embutida no GLB, skin própria de 9
+// ossos e animação por código. É o modelo principal dela até a
+// versão do Gemini chegar (build 92 tirou o dragão Hunyuan
+// daqui: o dragão jogável é o procedural do Gemini). O
+// adaptador createCreatureBird traduz a BirdPose do jogo pras
+// animações dela.
 import {
   cloneAsset, applyVariantUV, assetMesh,
 } from '../assets/glbAssets';
@@ -24,7 +18,7 @@ import { blinkAmount } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { STAND_HEIGHT } from './ground';
 
-export type CreatureId = 'galinha' | 'dragao';
+export type CreatureId = 'galinha';
 
 export interface CreatureAnimDef {
   id: string; name: string; duration: number; description: string;
@@ -40,16 +34,6 @@ export const CREATURE_ANIMS: Record<CreatureId, CreatureAnimDef[]> = {
     { id: 'ciscar', name: 'Ciscar', duration: 3.2,
       description: 'Bicadas no chão com rabo empinado e arranhada pra trás.' },
   ],
-  dragao: [
-    { id: 'idle', name: 'Idle (asas fechadas)', duration: 3.2,
-      description: 'Respira fundo, asas fechadas junto ao corpo como as aves, rabo balançando.' },
-    { id: 'andar', name: 'Andar (quadrúpede)', duration: 2.4,
-      description: 'Marcha de quatro patas em diagonal, asas fechadas quicando nas costas.' },
-    { id: 'bater-asas', name: 'Bater asas largas', duration: 2.6,
-      description: 'Batida lenta e poderosa no plano horizontal: a ponta sobe e desce com a membrana deitada, sem espinho.' },
-    { id: 'planar', name: 'Planar', duration: 3.6,
-      description: 'Asas bem largas abertas em V leve (~1,95 m de envergadura), planando com balanço suave.' },
-  ],
 };
 
 export const CREATURE_VARIANTS: Record<CreatureId,
@@ -59,27 +43,18 @@ export const CREATURE_VARIANTS: Record<CreatureId,
     { name: 'Caramelo', color: 0xd99a55 },
     { name: 'Cinza-azulada', color: 0x9fb0c0 },
   ],
-  dragao: [
-    { name: 'Verde', color: 0x4da862 },
-    { name: 'Azul', color: 0x5486cf },
-    { name: 'Coral', color: 0xdd6353 },
-  ],
 };
 
 export const CREATURE_BONES: Record<CreatureId, string[]> = {
   galinha: ['body', 'head', 'wingRInner', 'wingROuter',
             'wingLInner', 'wingLOuter', 'tail', 'legR', 'legL'],
-  dragao: ['body', 'head', 'wingRInner', 'wingROuter',
-           'wingLInner', 'wingLOuter', 'tail',
-           'legFR', 'legFL', 'legBR', 'legBL'],
 };
 export const GALINHA_BONES = CREATURE_BONES.galinha;
-export const DRAGAO_BONES = CREATURE_BONES.dragao;
 
 // Pose pura das criaturas (testável sem navegador):
 // rotações/deslocamentos por osso a partir da pose de repouso
-// do GLB (+z frente, pés no chão; galinha com asinha dobrada
-// no flanco, dragão com asa aberta na horizontal). Asa direita
+// do GLB (+z frente, pés no chão, asinha dobrada no flanco).
+// Asa direita
 // levanta com rz positivo, esquerda com rz negativo — a batida
 // é no plano horizontal (ponta sobe/desce em arco lateral, sem
 // cruzar o corpo nem virar espinho); varrer a asa pra trás
@@ -118,139 +93,65 @@ export function creaturePose(id: CreatureId, animId: string,
   let y = 0, groundSpeed = 0;
   const TAU = Math.PI * 2;
 
-  if (id === 'galinha') {
-    const legR = bones.legR, legL = bones.legL;
-    switch (animId) {
-      case 'andar': {
-        const ph = t * TAU * 2.1;
-        legR.rx = 0.75 * Math.sin(ph);
-        legL.rx = 0.75 * Math.sin(ph + Math.PI);
-        b.rz = 0.09 * Math.sin(ph);
-        b.rx = 0.05;
-        head.dz = 0.03 * Math.max(0, Math.sin(ph * 2));
-        head.rx = 0.12 + 0.08 * Math.sin(ph * 2);
-        tail.ry = 0.25 * Math.sin(ph);
-        wings(0.12 + 0.08 * Math.sin(ph), 0.08);
-        y = 0.018 * Math.abs(Math.sin(ph));
-        groundSpeed = 0.85;
-        break;
-      }
-      case 'bater-asas': {
-        // flapAmount (build 56, jogo): 1 = batida frenética da
-        // asinha curta; 0 = planeio esforçado, asinhas abertas
-        // em V tremendo — galinha plana mal até na pose.
-        const env = Math.max(0, Math.min(1.25, flapAmount));
-        const ph = t * TAU * 8.5; // frenético: asinha curta
-        const flap = Math.sin(ph);
-        const glideInner = 0.38 + 0.05 * Math.sin(t * 13);
-        wings(
-          glideInner + env * (0.55 + 0.75 * flap - glideInner),
-          0.18 + env * (0.12 + 0.60 * Math.sin(ph - 0.7)));
-        b.rx = -0.18 + 0.06 * flap * env;
-        b.rz = 0.05 * Math.sin(ph * 2) * env; // tremida do esforço
-        head.rx = -0.15;
-        legR.rx = legL.rx = 0.35 + 0.15 * Math.sin(ph + 1) * env;
-        tail.rx = 0.25;
-        y = env * (0.06 + 0.09 * (0.5 + 0.5 * Math.sin(ph - Math.PI / 2)));
-        groundSpeed = 0.35;
-        break;
-      }
-      case 'ciscar': {
-        const cycle = t % 1.6;
-        const peck = cycle < 1.1
-          ? Math.pow(Math.max(0, Math.sin(cycle / 1.1 * Math.PI * 3)), 3)
-          : 0;
-        head.rx = 0.95 * peck;
-        head.dy = -0.10 * peck;
-        head.dz = 0.04 * peck;
-        b.rx = 0.22 * peck;
-        tail.rx = 0.32 * peck; // rabo empina mais ao ciscar
-        wings(0.06, 0.04);
-        if (cycle >= 1.1) // arranhada pra trás entre as bicadas
-          legR.rx = 0.9 * Math.sin((cycle - 1.1) / 0.5 * Math.PI);
-        groundSpeed = 0.08;
-        break;
-      }
-      default: { // idle
-        b.scale = 1 + 0.015 * Math.sin(t * 2.4);
-        head.ry = 0.45 * Math.sin(t * 0.7);
-        head.rz = 0.08 * Math.sin(t * 1.3);
-        tail.ry = 0.18 * Math.sin(t * 2.1);
-        wings(0.05 * Math.sin(t * 2.4), 0.03);
-        y = 0.004 * Math.sin(t * 2.4);
-      }
+  const legR = bones.legR, legL = bones.legL;
+  switch (animId) {
+    case 'andar': {
+      const ph = t * TAU * 2.1;
+      legR.rx = 0.75 * Math.sin(ph);
+      legL.rx = 0.75 * Math.sin(ph + Math.PI);
+      b.rz = 0.09 * Math.sin(ph);
+      b.rx = 0.05;
+      head.dz = 0.03 * Math.max(0, Math.sin(ph * 2));
+      head.rx = 0.12 + 0.08 * Math.sin(ph * 2);
+      tail.ry = 0.25 * Math.sin(ph);
+      wings(0.12 + 0.08 * Math.sin(ph), 0.08);
+      y = 0.018 * Math.abs(Math.sin(ph));
+      groundSpeed = 0.85;
+      break;
     }
-  } else {
-    const legFR = bones.legFR, legFL = bones.legFL;
-    const legBR = bones.legBR, legBL = bones.legBL;
-    const tuck = (rx: number) => {
-      legFR.rx = legFL.rx = legBR.rx = legBL.rx = rx;
-    };
-    // Asa fechada como as aves: abaixa (rz negativo), dobra o
-    // segmento externo de volta e varre pra trás junto ao
-    // corpo — medido no GLB (build 58): span fechado ~1,17 m
-    // contra ~1,97 m aberto, ponta acima da sola, sem espinho
-    // pra cima. Varredura forte (45°/70°) é o que fecha sem
-    // arrastar: só baixar o braço deixava span 1,31 m e a
-    // ponta abaixo do chão.
-    const folded = (bounce: number) =>
-      wings(-0.87 + bounce, 0.35, 0.79, 1.22);
-    switch (animId) {
-      case 'andar': {
-        const ph = t * TAU * 1.7;
-        // marcha quadrúpede: pares diagonais juntos
-        legFR.rx = legBL.rx = 0.55 * Math.sin(ph);
-        legFL.rx = legBR.rx = 0.55 * Math.sin(ph + Math.PI);
-        b.rz = 0.045 * Math.sin(ph);
-        head.rx = 0.07 * Math.sin(ph * 2);
-        head.dy = 0.015 * Math.sin(ph * 2);
-        folded(0.05 * Math.sin(ph * 2));
-        tail.ry = 0.28 * Math.sin(ph);
-        y = 0.02 * Math.abs(Math.sin(ph));
-        groundSpeed = 1.15;
-        break;
-      }
-      case 'bater-asas': {
-        // flapAmount: 1 = batida cheia; 0 = planeio em V leve
-        // (mesmo envelope da galinha, pro ciclo bater/planar).
-        const env = Math.max(0, Math.min(1.25, flapAmount));
-        const ph = t * TAU * 2.3; // lenta e poderosa: asa larga
-        const flap = Math.sin(ph);
-        const glideInner = 0.14 + 0.04 * Math.sin(t * 1.3);
-        wings(
-          glideInner + env * (0.16 + 0.52 * flap - glideInner),
-          0.18 + env * (0.38 * Math.sin(ph - 0.65)),
-          0.04 * (1 - env), 0.06 * (1 - env));
-        b.rx = -0.08 + 0.05 * flap * env;
-        head.rx = -0.08;
-        tuck(0.5);
-        tail.rx = -0.12 + 0.08 * Math.sin(ph - 1);
-        y = env * (0.30 + 0.11 * Math.sin(ph - 0.9));
-        groundSpeed = 1.6;
-        break;
-      }
-      case 'planar': {
-        wings(0.14 + 0.05 * Math.sin(t * 1.3),
-              0.20 + 0.07 * Math.sin(t * 1.3 - 0.5), 0.04, 0.06);
-        b.rz = 0.10 * Math.sin(t * 0.9);
-        b.rx = 0.04;
-        head.rx = -0.05;
-        head.ry = 0.12 * Math.sin(t * 0.9);
-        tuck(0.65);
-        tail.ry = 0.15 * Math.sin(t * 1.1);
-        tail.rx = -0.06;
-        y = 0.50 + 0.05 * Math.sin(t * 1.3 + 0.6);
-        groundSpeed = 2.4;
-        break;
-      }
-      default: { // idle, asas fechadas junto ao corpo
-        b.scale = 1 + 0.018 * Math.sin(t * 1.8);
-        folded(0.03 * Math.sin(t * 1.1));
-        head.ry = 0.25 * Math.sin(t * 0.6);
-        head.rx = 0.05 * Math.sin(t * 0.9);
-        tail.ry = 0.22 * Math.sin(t * 1.4);
-        tail.rx = 0.05 * Math.sin(t * 1.4 + 1);
-      }
+    case 'bater-asas': {
+      // flapAmount (build 56, jogo): 1 = batida frenética da
+      // asinha curta; 0 = planeio esforçado, asinhas abertas
+      // em V tremendo — galinha plana mal até na pose.
+      const env = Math.max(0, Math.min(1.25, flapAmount));
+      const ph = t * TAU * 8.5; // frenético: asinha curta
+      const flap = Math.sin(ph);
+      const glideInner = 0.38 + 0.05 * Math.sin(t * 13);
+      wings(
+        glideInner + env * (0.55 + 0.75 * flap - glideInner),
+        0.18 + env * (0.12 + 0.60 * Math.sin(ph - 0.7)));
+      b.rx = -0.18 + 0.06 * flap * env;
+      b.rz = 0.05 * Math.sin(ph * 2) * env; // tremida do esforço
+      head.rx = -0.15;
+      legR.rx = legL.rx = 0.35 + 0.15 * Math.sin(ph + 1) * env;
+      tail.rx = 0.25;
+      y = env * (0.06 + 0.09 * (0.5 + 0.5 * Math.sin(ph - Math.PI / 2)));
+      groundSpeed = 0.35;
+      break;
+    }
+    case 'ciscar': {
+      const cycle = t % 1.6;
+      const peck = cycle < 1.1
+        ? Math.pow(Math.max(0, Math.sin(cycle / 1.1 * Math.PI * 3)), 3)
+        : 0;
+      head.rx = 0.95 * peck;
+      head.dy = -0.10 * peck;
+      head.dz = 0.04 * peck;
+      b.rx = 0.22 * peck;
+      tail.rx = 0.32 * peck; // rabo empina mais ao ciscar
+      wings(0.06, 0.04);
+      if (cycle >= 1.1) // arranhada pra trás entre as bicadas
+        legR.rx = 0.9 * Math.sin((cycle - 1.1) / 0.5 * Math.PI);
+      groundSpeed = 0.08;
+      break;
+    }
+    default: { // idle
+      b.scale = 1 + 0.015 * Math.sin(t * 2.4);
+      head.ry = 0.45 * Math.sin(t * 0.7);
+      head.rz = 0.08 * Math.sin(t * 1.3);
+      tail.ry = 0.18 * Math.sin(t * 2.1);
+      wings(0.05 * Math.sin(t * 2.4), 0.03);
+      y = 0.004 * Math.sin(t * 2.4);
     }
   }
   return { bones, y, groundSpeed };
@@ -265,9 +166,9 @@ export interface CreatureModel {
     { y: number; groundSpeed: number };
 }
 
-export function createCreatureModel(id: CreatureId, variant = 0,
-                                    lod = false): CreatureModel {
-  const asset = id + (lod ? '-lod' : '');
+export function createCreatureModel(id: CreatureId,
+                                    variant = 0): CreatureModel {
+  const asset = id;
   const scene = cloneAsset(asset);
   applyVariantUV(scene, asset, variant);
   const group = new THREE.Group();
@@ -317,8 +218,6 @@ const EYE_PLACEMENT: Record<CreatureId, {
   // do pipeline), raio grande e fofo
   galinha: { r: 0.047, world: [0.106, 0.587, 0.227],
              dir: [0.52, 0.16, 0.84] },
-  dragao: { r: 0.042, world: [0.127, 0.661, 0.681],
-            dir: [0.46, 0.10, 0.88] },
 };
 
 function addCreatureEyes(creature: CreatureModel, id: CreatureId) {
@@ -356,20 +255,16 @@ function addCreatureEyes(creature: CreatureModel, id: CreatureId) {
 }
 
 // ------------------------------------------------------------------
-// Adaptador jogável: traduz a BirdPose do jogo (a mesma que
-// pombo/corvo/gaivota consomem) pras animações de cada
-// criatura, com os overlays de corpo (bank, squash,
-// agachamento, sono) que as aves fazem no modelo gerado.
-// Os dois por poses de código sincronizadas com walkPhase:
-// galinha rebolando/ciscando/batendo asinhas com envelope;
-// dragão andando de quatro com asa fechada no chão, batendo
-// no plano horizontal e planando em V leve no ar.
+// Adaptador jogável: traduz a BirdPose do jogo pras animações
+// da galinha, com os overlays de corpo (bank, squash,
+// agachamento, sono). Poses de código sincronizadas com
+// walkPhase: rebolando/ciscando/batendo asinhas com envelope.
 // ------------------------------------------------------------------
 export function createCreatureBird(
   sp: Species, opts: BirdModelOptions = {},
 ): BirdModel {
   const id = sp.id as CreatureId;
-  const creature = createCreatureModel(id, 0, !!opts.lod);
+  const creature = createCreatureModel(id, 0);
   if (opts.shadow === false)
     creature.group.traverse((o: any) => {
       if (o.isMesh) o.castShadow = false;
@@ -411,7 +306,7 @@ export function createCreatureBird(
     // do ciclo bater/planar já vem suavizado do main).
     let next = animId;
     if (landed) {
-      if (pecking && id === 'galinha') next = 'ciscar';
+      if (pecking) next = 'ciscar';
       else if (sm.walk > 0.14) next = 'andar';
       else next = 'idle';
     } else if (pose.flapRate > 1.4 || pose.flapAmount > 1.05) {
@@ -419,15 +314,13 @@ export function createCreatureBird(
       // e na frequência da pose (playerPose)
       next = 'bater-asas';
     } else if (sm.flap > 0.45) next = 'bater-asas';
-    else if (sm.flap < 0.25)
-      next = id === 'dragao' ? 'planar' : 'bater-asas';
+    else if (sm.flap < 0.25) next = 'bater-asas'; // plana mal até na pose
     animId = next;
 
     {
       // Andar sincronizado com a distância (walkPhase do main:
-      // passada completa a cada 0,85 m; galinha rebola a
-      // 2,1 Hz, dragão marcha a 1,7 Hz).
-      const walkHz = id === 'galinha' ? 2.1 : 1.7;
+      // passada completa a cada 0,85 m; galinha rebola a 2,1 Hz).
+      const walkHz = 2.1;
       const animT = animId === 'andar'
         ? pose.walkPhase / (Math.PI * 2 * walkHz)
         : animId === 'ciscar' ? peckClock : t;
@@ -445,14 +338,10 @@ export function createCreatureBird(
     }
 
     // Corpo: galinha voa com o corpo horizontal (no chão é um
-    // ovo em pé); dragão quadrúpede já nasce horizontal e só
-    // empina no flare/susto. Bank/squash/crouch/sono/hop como
-    // nas aves.
-    const flightPitch = id === 'galinha' ? 0.52 : 0.04;
-    inner.rotation.x = flightPitch * (1 - sm.fold)
+    // ovo em pé). Bank/squash/crouch/sono/hop como nas aves.
+    inner.rotation.x = 0.52 * (1 - sm.fold)
       - pose.bodyPitch * 0.45 * (1 - sm.fold)
       + sm.crouch * 0.18
-      + (pecking && id === 'dragao' ? pose.peck * 0.38 : 0)
       + sm.sleep * 0.10;
     inner.rotation.z = sm.bank * 0.55 + pose.bodyRoll
       + pose.shake * 0.07;
@@ -494,6 +383,6 @@ export function createCreatureBird(
     head: creature.bones.head,
     body: inner,
     animate,
-    kind: id + '-hunyuan',
+    kind: id,
   };
 }

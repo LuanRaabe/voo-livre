@@ -1,15 +1,12 @@
-// Criaturas jogáveis (build 58): galinha rechonchuda de
-// asinhas curtas e dragãozinho quadrúpede de asas bem largas,
-// REFEITOS do começo a partir dos GLBs base do Hunyuan3D pelo
-// método das aves (remesh volumétrico SDF + QEM): superfície
-// lisa sem pontas seguindo o base à risca (zero aresta de
-// borda, diedro alto só nas quinas legítimas), textura
-// pintada nítida por texel embutida no GLB (UV por charts +
-// 3 tiles de variante de 1024, bordas duras). Galinha: skin
-// própria de 9 ossos. Dragão: rig ORIGINAL de 11 ossos e asa
-// em tamanho normal (sem rig AFK de 99 ossos, sem asa
-// dobrada) — asa fecha junto ao corpo no chão como as aves e
-// bate no plano horizontal, tudo por código.
+// Galinha jogável (build 58): rechonchuda de asinhas curtas,
+// REFEITA do GLB base do Hunyuan3D pelo método das aves
+// (remesh volumétrico SDF + QEM): superfície lisa sem pontas
+// seguindo o base à risca (zero aresta de borda, diedro alto
+// só nas quinas legítimas), textura pintada nítida por texel
+// embutida no GLB (UV por charts + 3 tiles de variante de
+// 1024, bordas duras), skin própria de 9 ossos. Build 92: o
+// dragão Hunyuan e os LODs de personagem saíram — dragão
+// jogável é o procedural do Gemini (tests/build91/92).
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { ASSET_NAMES } from '../src/assets/glbAssets';
@@ -18,7 +15,7 @@ import { DEBUG_MODELS } from '../src/debug/catalog';
 import { SPECIES } from '../src/birds/species';
 import {
   CREATURE_ANIMS, CREATURE_BONES, CREATURE_VARIANTS,
-  DRAGAO_BONES, GALINHA_BONES, creaturePose, CreatureId,
+  GALINHA_BONES, creaturePose, CreatureId,
 } from '../src/birds/creatureModel';
 
 type Mat = number[]; // 4x4 row-major
@@ -244,42 +241,33 @@ const spanOf = (pts: number[][]) =>
   Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]));
 
 describe('criaturas jogáveis (build 58)', () => {
-  test('catálogo: galinha e dragão + LODs, jogáveis', () => {
-    for (const id of ['galinha', 'galinha-lod']) {
-      const m = DEBUG_MODELS.find(x => x.id === id)!;
-      expect(m, id).toBeDefined();
-      expect(m.kind, id).toBe('creature');
-      // Build 69: principal em Personagens, LOD no grupo final.
-      expect(m.group, id).toBe(id.endsWith('-lod') ? 'LODs' : 'Personagens');
-      expect(ASSET_NAMES as readonly string[], id)
-        .toContain(m.assetId!);
-      expect(m.variants.length, id).toBe(3);
-    }
-    // Build 90/91: dragão jogável é o procedural do Gemini
-    // (kind bird, sem GLB); Hunyuan só pra comparar.
-    for (const id of ['dragao', 'dragao-lod', 'dragao-hunyuan',
-                      'dragao-hunyuan-lod']) {
-      const m = DEBUG_MODELS.find(x => x.id === id)!;
-      expect(m, id).toBeDefined();
-      expect(m.kind, id).toBe('bird');
-      expect(m.group, id).toBe(id.endsWith('-lod') ? 'LODs' : 'Personagens');
-      if (id.includes('hunyuan'))
-        expect(ASSET_NAMES as readonly string[], id).toContain(m.assetId!);
-      else expect(m.assetId, id).toBeUndefined();
-    }
-    expect(SPECIES.map(s => s.id))
-      .toEqual(['pombo', 'corvo', 'gaivota', 'galinha', 'dragao']);
+  test('catálogo: galinha e dragão principais, sem LOD/Hunyuan', () => {
     const galinha = DEBUG_MODELS.find(x => x.id === 'galinha')!;
+    expect(galinha).toBeDefined();
+    expect(galinha.kind).toBe('creature');
+    expect(galinha.group).toBe('Personagens');
+    expect(ASSET_NAMES as readonly string[]).toContain('galinha');
+    expect(galinha.variants.length).toBe(3);
     expect(galinha.animations.map(a => a.id))
       .toEqual(['idle', 'andar', 'bater-asas', 'ciscar']);
+    // Build 92: dragão só o procedural do Gemini; nenhum LOD
+    // ou Hunyuan de personagem no catálogo.
     const dragao = DEBUG_MODELS.find(x => x.id === 'dragao')!;
+    expect(dragao).toBeDefined();
+    expect(dragao.kind).toBe('bird');
+    expect(dragao.group).toBe('Personagens');
+    expect(dragao.assetId).toBeUndefined();
     expect(dragao.animations.map(a => a.id)).toContain('voo-batendo');
-    expect(dragao.animations.map(a => a.id)).toContain('parado');
+    for (const id of ['galinha-lod', 'dragao-lod', 'dragao-hunyuan',
+                      'dragao-hunyuan-lod'])
+      expect(DEBUG_MODELS.find(x => x.id === id), id).toBeUndefined();
+    expect(SPECIES.map(s => s.id))
+      .toEqual(['pombo', 'corvo', 'gaivota', 'galinha', 'dragao']);
   });
 
   test('textura contínua no GLB: UV por charts, 3 tiles, mipmaps', () => {
-    for (const id of ['galinha', 'dragao'] as CreatureId[]) {
-      for (const lod of [false, true]) {
+    for (const id of ['galinha'] as CreatureId[]) {
+      for (const lod of [false]) {
         const name = id + (lod ? '-lod' : '');
         const m = parseGlb(name);
         expect(m.gltf.extras.build, name).toBe(58);
@@ -315,12 +303,8 @@ describe('criaturas jogáveis (build 58)', () => {
         expect(ASSET_METRICS[name].variantBandRows, name).toBe(0);
       }
       // Orçamento da build 58: superfície lisa fiel ao base
-      // pede mais triângulos que as aves (~2,8k); LOD leve.
+      // pede mais triângulos que as aves (~2,8k).
       expect(ASSET_METRICS[id].tris, id).toBeLessThanOrEqual(4500);
-      expect(ASSET_METRICS[id + '-lod'].tris, id)
-        .toBeLessThan(ASSET_METRICS[id].tris / 2);
-      expect(ASSET_METRICS[id + '-lod'].tris, id)
-        .toBeLessThanOrEqual(1800);
       expect(CREATURE_VARIANTS[id].length, id).toBe(3);
     }
   });
@@ -364,8 +348,8 @@ describe('criaturas jogáveis (build 58)', () => {
   });
 
   test('superfície lisa sem pontas, fiel ao base (SDF)', () => {
-    for (const id of ['galinha', 'dragao'] as CreatureId[]) {
-      for (const lod of [false, true]) {
+    for (const id of ['galinha'] as CreatureId[]) {
+      for (const lod of [false]) {
         const name = id + (lod ? '-lod' : '');
         const m = parseGlb(name);
         const surf = surfaceMetrics(m);
@@ -383,91 +367,12 @@ describe('criaturas jogáveis (build 58)', () => {
         expect(m.gltf.extras.route, name).toContain('SDF');
       }
     }
-    // Caixa fiel ao base (sem esticar eixo, sem asa dobrada):
-    // galinha ~0,78 m de altura; dragão ~1,95 m de envergadura
-    // na pose aberta e ~1,05 m de altura do corpo.
+    // Caixa fiel ao base: galinha ~0,78 m de altura.
     const galinha = parseGlb('galinha');
     expect(galinha.bbox[1].max - galinha.bbox[1].min)
       .toBeGreaterThan(0.72);
     expect(galinha.bbox[1].max - galinha.bbox[1].min)
       .toBeLessThan(0.82);
-    const dragao = parseGlb('dragao');
-    expect(dragao.bbox[0].max - dragao.bbox[0].min)
-      .toBeGreaterThan(1.80);
-    expect(dragao.bbox[0].max - dragao.bbox[0].min)
-      .toBeLessThan(2.10);
-    expect(dragao.bbox[1].min).toBeGreaterThan(-0.02);
   });
 
-  test('dragão: rig original de 11 ossos, sem clips AFK', () => {
-    const m = parseGlb('dragao');
-    const jointNames = m.gltf.skins[0].joints.map(
-      (j: number) => m.gltf.nodes[j].name);
-    expect(jointNames).toEqual(DRAGAO_BONES);
-    expect(CREATURE_BONES.dragao.length).toBe(11);
-    expect(m.gltf.animations ?? []).toEqual([]);
-    expect(m.gltf.extras.route).toContain('11 ossos');
-    expect(m.gltf.extras.route).not.toContain('afk');
-    const lod = parseGlb('dragao-lod');
-    expect(lod.gltf.skins[0].joints.map(
-      (j: number) => lod.gltf.nodes[j].name)).toEqual(DRAGAO_BONES);
-    // poses por código finitas em todas as animações
-    for (const anim of CREATURE_ANIMS.dragao)
-      for (let i = 0; i <= 240; i++) {
-        const pose = creaturePose(
-          'dragao', anim.id, i / 240 * anim.duration * 2);
-        for (const p of Object.values(pose.bones))
-          for (const v of Object.values(p))
-            expect(Number.isFinite(v), anim.id).toBe(true);
-      }
-    const walk = creaturePose('dragao', 'andar', 0.12);
-    // marcha quadrúpede: diagonais juntas, pares opostos
-    expect(Math.sign(walk.bones.legFR.rx))
-      .toBe(Math.sign(walk.bones.legBL.rx));
-    expect(Math.sign(walk.bones.legFR.rx))
-      .toBe(-Math.sign(walk.bones.legFL.rx));
-  });
-
-  test('dragão: asa fecha no chão e bate no plano horizontal', () => {
-    const m = parseGlb('dragao');
-    const sample = (anim: string, duration: number) => {
-      const spans: number[] = [];
-      const mins: number[] = [];
-      const maxs: number[] = [];
-      for (let i = 0; i <= 60; i++) {
-        const pts = poseBones(m, 'dragao', anim,
-                              duration * i / 60);
-        for (const pt of pts)
-          for (const v of pt) expect(Number.isFinite(v)).toBe(true);
-        spans.push(spanOf(pts));
-        mins.push(Math.min(...pts.map(pt => pt[1])));
-        maxs.push(Math.max(...pts.map(pt => pt[1])));
-      }
-      return { spanMin: Math.min(...spans),
-               spanMax: Math.max(...spans),
-               yMin: Math.min(...mins), yMax: Math.max(...maxs) };
-    };
-    const idle = sample('idle', 3.2);
-    const walk = sample('andar', 2.4);
-    const flap = sample('bater-asas', 2.6);
-    const glide = sample('planar', 3.6);
-    // Asa fechada junto ao corpo no chão (span ~0,95 m, bem
-    // menor que os ~1,95 m abertos), sem afundar abaixo da
-    // sola e sem espinho pra cima.
-    expect(idle.spanMax).toBeLessThan(1.20);
-    expect(walk.spanMax).toBeLessThan(1.20);
-    expect(idle.yMax).toBeLessThan(0.95);
-    expect(walk.yMax).toBeLessThan(0.95);
-    expect(idle.yMin).toBeGreaterThan(-0.06);
-    expect(walk.yMin).toBeGreaterThan(-0.08);
-    // Planeio em tamanho normal (~1,95 m) e batida no plano
-    // horizontal: a envergadura nunca fecha cruzando o corpo
-    // e a ponta sobe sem virar espinho vertical.
-    expect(glide.spanMin).toBeGreaterThan(1.70);
-    expect(glide.spanMax).toBeLessThan(2.10);
-    expect(flap.spanMax).toBeGreaterThan(1.80);
-    expect(flap.spanMin).toBeGreaterThan(1.15);
-    expect(flap.yMax).toBeGreaterThan(glide.yMax); // ponta sobe
-    expect(flap.yMax).toBeLessThan(1.45);
-  });
 });

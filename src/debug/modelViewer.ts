@@ -352,21 +352,16 @@ export class ModelViewer {
     switch (m.kind) {
       case 'bird': {
         const sp = speciesById(m.sourceId);
-        this.bird = createBirdModel(sp, {
-          lod: !!m.lod,
-          // Build 72: pombo construído, só aqui no debug.
-          pomboNovo: m.assetId === 'pombo-novo',
-          // Build 87: Hunyuan anterior, só aqui pra comparar.
-          hunyuan: m.id.endsWith('-hunyuan') || m.id.endsWith('-hunyuan-lod'),
-        });
+        // Build 92: o palco monta o modelo principal, o mesmo
+        // do jogador e dos bots.
+        this.bird = createBirdModel(sp);
         this.obj = this.bird.group;
         this.driver = new BirdAnimationDriver(sp, this.animationId);
         break;
       }
       case 'creature': {
-        // Build 52: galinha/dragão só no debug (aprovação visual).
         this.creature = createCreatureModel(
-          m.sourceId as CreatureId, vi, !!m.lod);
+          m.sourceId as CreatureId, vi);
         this.obj = this.creature.group;
         break;
       }
@@ -766,14 +761,10 @@ export class ModelViewer {
     this.applyAnimation(1 / 60);
   }
   private selectVariant(id: string) {
-    // Pombo novo (build 72) não tem variante de espécie: o chip
-    // dele é só o rótulo, clicar não sai da tela de comparação.
-    if (this.model.assetId === 'pombo-novo') return;
     if (this.model.kind === 'bird') {
-      // Variante da ave = trocar de espécie sem sair da tela,
-      // preservando modelo cheio vs LOD.
+      // Variante da ave = trocar de espécie sem sair da tela.
       const keepAnim = this.animationId;
-      this.select('ave-' + id + (this.model.lod ? '-lod' : ''));
+      this.select(id === 'dragao' ? 'dragao' : 'ave-' + id);
       if (this.model.animations.some(a => a.id === keepAnim))
         this.selectAnimation(keepAnim);
       return;

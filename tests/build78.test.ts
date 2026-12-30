@@ -1,81 +1,25 @@
-// Build 76: pombo corrigido — sem a pena solta ao lado da
-// cabeça, borda da frente da asa lisa e primárias em leque
-// atrás, com a simetria de geometria/skin da PR #36 incorporada
-// e renumerada (a PR chamava build 71, que colidia com a pilha
-// da História). Dragão segue placeholder como está.
+// Build 76 corrigiu o pombo GLB do Hunyuan (pena solta, asa
+// em leque). Build 92 aposentou esse modelo: o pombo do jogo
+// é o procedural do Gemini e o GLB saiu do bundle — o
+// original e o pipeline ficam como histórico em referencias/
+// e tools/assets-pipeline/.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
-function parseGlb(name: string) {
-  const buf = readFileSync(`assets/${name}.glb`);
-  const jsonLen = buf.readUInt32LE(12);
-  const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
-  const bin = 20 + jsonLen + 8;
-  const accessor = (idx: number) => {
-    const acc = gltf.accessors[idx];
-    const view = gltf.bufferViews[acc.bufferView];
-    const start = bin + (view.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-    const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type as string] ?? 1;
-    const size = { 5126: 4, 5125: 4, 5123: 2, 5121: 1 }[acc.componentType as number] ?? 4;
-    const out = new Float64Array(acc.count * comps);
-    for (let i = 0; i < acc.count * comps; i++) {
-      const o = start + i * size;
-      out[i] = acc.componentType === 5126 ? buf.readFloatLE(o)
-        : acc.componentType === 5125 ? buf.readUInt32LE(o)
-        : acc.componentType === 5123 ? buf.readUInt16LE(o)
-        : buf.readUInt8(o);
-    }
-    return out;
-  };
-  const prim = gltf.meshes[0].primitives[0];
-  return { gltf, pos: accessor(prim.attributes.POSITION),
-           index: accessor(prim.indices) };
-}
-
-describe('pombo corrigido (build 76)', () => {
+describe('pombo GLB aposentado (build 92)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(91);
-    expect(VERSION).toBe('1.44.0');
+    expect(BUILD_NUMBER).toBe(92);
+    expect(VERSION).toBe('1.44.1');
   });
 
-  test('sem a pena solta ao lado da cabeça', () => {
-    // O fragmento morava em x≈0,35, y 0,24–0,58, z 0,25–0,48
-    // (42 vértices do GLB ali; depois da correção sobram 2 do
-    // ombro da asa). No LOD eram 13, sobram 3.
+  test('GLB fora do bundle; original e pipeline preservados', () => {
     for (const name of ['pombo', 'pombo-lod']) {
-      const { pos } = parseGlb(name);
-      let inBox = 0;
-      for (let i = 0; i < pos.length; i += 3) {
-        const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
-        if (x > 0.30 && x < 0.40 && y > 0.22 && y < 0.60 &&
-            z > 0.22 && z < 0.50) inBox++;
-      }
-      expect(inBox).toBeLessThanOrEqual(4);
+      expect(existsSync(`assets/${name}.glb`), name).toBe(false);
+      expect(ASSET_METRICS[name], name).toBeUndefined();
     }
-  });
-
-  test('primárias em leque: borda de trás recua mais que a frente avança', () => {
-    const { pos } = parseGlb('pombo');
-    // ponta da asa (|x| > 0.8): frente lisa perto de z=0.33,
-    // trás com pontas de primária bem atrás do envelope antigo
-    let zMax = -Infinity, zMin = Infinity;
-    for (let i = 0; i < pos.length; i += 3) {
-      if (Math.abs(pos[i]) < 0.8) continue;
-      zMax = Math.max(zMax, pos[i + 2]);
-      zMin = Math.min(zMin, pos[i + 2]);
-    }
-    expect(zMax).toBeLessThan(0.36);
-    expect(zMin).toBeLessThan(0.17);
-  });
-
-  test('métricas dentro do orçamento e pipeline com as correções', () => {
-    for (const name of ['pombo', 'pombo-lod'] as const) {
-      const m = ASSET_METRICS[name];
-      expect(m.tris).toBeLessThanOrEqual(m.budget ?? 0);
-      expect(m.drawCalls).toBe(1);
-    }
+    expect(existsSync('referencias/pombo-hunyuan.glb.b64')).toBe(true);
     const organic = readFileSync(
       'tools/assets-pipeline/organic.py', 'utf8');
     expect(organic).toContain('def symmetrize_pigeon');

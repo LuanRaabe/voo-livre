@@ -17,8 +17,7 @@ describe('catálogo do menu de debug (build 17)', () => {
     const ids = DEBUG_MODELS.map(m => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const expected of [
-      'ave-pombo', 'ave-corvo', 'ave-gaivota',
-      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
+      'ave-pombo', 'ave-corvo', 'ave-gaivota', 'galinha', 'dragao',
       'barraca', 'palmeira', 'guarda-sol', 'carro', 'pedestre',
       'arvore', 'arbusto', 'banco', 'poste', 'lixeira',
       'guarda-corpo', 'predio', 'pier',
@@ -64,29 +63,24 @@ describe('catálogo do menu de debug (build 17)', () => {
   });
 
   test('aves: animações completas, nado só na gaivota', () => {
-    // Build 91: lista é a do Canvas do Gemini (sem gestos antigos).
+    // Build 91/92: lista é a do Canvas do Gemini (sem gestos
+    // antigos; bicar/ciscar é uma animação só, o peck dele).
     const required = ['parado', 'caminhada', 'bicar', 'decolagem',
       'voo-batendo', 'planeio', 'ciclo-automatico', 'pousar',
       'flare-pouso', 'susto', 'bonk', 'queda-resgate', 'mergulho',
       'curva', 'coco-chao', 'coco-voo', 'idle-olhar', 'idle-canto',
-      'idle-banho', 'idle-ciscar', 'sono', 'piscar'];
+      'idle-banho', 'sono', 'piscar'];
     for (const sp of SPECIES.filter(s => s.kind === 'ave')) {
-      for (const suffix of ['', '-lod']) {
-        const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id + suffix)!;
-        const anims = m.animations.map(a => a.id);
-        for (const r of required) expect(anims, m.id).toContain(r);
-        expect(anims.includes('nado'), m.id).toBe(sp.waterLanding);
-        // Variante da ave = trocar de espécie na mesma tela.
-        expect(m.variants.map(v => v.id)).toEqual(SPECIES.map(s => s.id));
-        // Build 87: ave do jogo é procedural (sem GLB); o
-        // Hunyuan anterior guarda o assetId pra comparar.
-        expect(m.assetId).toBeUndefined();
-        expect(!!m.lod).toBe(suffix === '-lod');
-        const hun = DEBUG_MODELS.find(
-          x => x.id === 'ave-' + sp.id + '-hunyuan' + suffix)!;
-        expect(hun.assetId).toBe(sp.id + suffix);
-        expect(!!hun.lod).toBe(suffix === '-lod');
-      }
+      const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id)!;
+      const anims = m.animations.map(a => a.id);
+      for (const r of required) expect(anims, m.id).toContain(r);
+      expect(anims, m.id).not.toContain('idle-ciscar');
+      expect(anims.includes('nado'), m.id).toBe(sp.waterLanding);
+      // Variante da ave = trocar de espécie na mesma tela.
+      expect(m.variants.map(v => v.id)).toEqual(SPECIES.map(s => s.id));
+      // Modelo principal procedural, sem GLB e sem LOD.
+      expect(m.assetId).toBeUndefined();
+      expect(m.lod).toBeUndefined();
     }
   });
 });

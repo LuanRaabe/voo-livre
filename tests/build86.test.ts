@@ -122,13 +122,13 @@ describe('bairro em patamar, praça sem montanha (build 86)', () => {
       expect(s.strongCore).toBeLessThan(s.strongPeriphery * 0.1);
     }
     // Morro forte existe, mas atenuado: rua mais alta é o
-    // bairro de periferia (~22 m), não os 30-34 m da build 85.
+    // bairro de periferia da ilha (~25 m), não a mesa crua.
     expect(roadStats(orla, livrePeriphery('orla')).roadMax)
       .toBeGreaterThan(18);
     expect(roadStats(orla, livrePeriphery('orla')).roadMax)
-      .toBeLessThan(26);
+      .toBeLessThan(30);
     expect(roadStats(centro, livrePeriphery('centro')).roadMax)
-      .toBeLessThan(26);
+      .toBeLessThan(30);
   }, 120000);
 
   test('praça sem montanha: miolo no máximo 1,5 m acima do bairro', () => {

@@ -491,12 +491,32 @@ export function computeReliefHeights(
         z = z1;
       }
     }
+    const boxCells: number[] = [];
     for (let i = 0; i < n * n; i++) {
       if (!isRoad(i) || pinned[i]) continue;
       const r = rowAvg[i], c = colAvg[i];
       if (!Number.isNaN(r) && !Number.isNaN(c)) flat[i] = (r + c) / 2;
       else if (!Number.isNaN(r)) flat[i] = r;
       else if (!Number.isNaN(c)) flat[i] = c;
+      else boxCells.push(i); // miolo do cruzamento
+    }
+    // Miolo do cruzamento relaxa pra média dos vizinhos de
+    // pista: sem isso a caixa ficava na altura crua e a divisa
+    // com a seção achatada virava degrau fora da paleta.
+    for (let pass = 0; pass < 12 && boxCells.length; pass++) {
+      const next = new Float32Array(flat);
+      for (const i of boxCells) {
+        const x = i % n;
+        let sum = 0, count = 0;
+        for (const j of [i - 1, i + 1, i - n, i + n]) {
+          if (j < 0 || j >= n * n) continue;
+          if (Math.abs((j % n) - x) > 1) continue;
+          if (!isRoad(j)) continue;
+          sum += flat[j]; count++;
+        }
+        if (count) next[i] = sum / count;
+      }
+      flat.set(next);
     }
     field.set(flat);
   }

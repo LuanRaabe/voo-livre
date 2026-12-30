@@ -947,6 +947,7 @@ export class ModelViewer {
         this.inner.position.y = step.y;
         this.inner.position.z = step.z;
         this.inner.rotation.y = step.heading;
+      this.inner.rotation.x = -step.pitch;
         this.groundScroll += step.groundScroll * dt;
         this.water.visible = step.water;
         if (step.feathers) this.spawnFeathers(speciesById(m.sourceId).colors.wing);

@@ -12,6 +12,25 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 89 — animações novas das aves do Gemini (minor, v1.42.0).**
+O Luan mandou o Canvas atualizado das aves ("tá perfeito") com as
+7 animações que faltavam e pediu pra pegar esse último. Original
+preservado em `referencias/aves-gemini-animacoes-original.html`.
+Entram ligadas aos estados reais do jogo, sem física nova:
+mergulho de asa fechada junto ao corpo no dive (sem botão — com
+botão segurado ele bate sempre, regra da build 16), curva
+inclinada no banking (asa de dentro mais baixa, cabeça
+compensando), freada/flare reforçada no pouso (corpo bem
+empinado, pernas estendidas pra frente, cauda em leque levantada,
+asas varrendo pra frente), cocô com rabinho levantando no F,
+canto com peito estufado, bico inferior abrindo e notinhas
+subindo, banho com sacudida e respingos (gaivota na água) e
+olhar alerta com a cabeça pulando entre lados e pra cima — os
+três últimos como gestos idle no chão/água. Vale pro jogador,
+parceiro (mergulha/freia/banca e gestos no chão) e bots (curva no
+bando, gestos nos de chão). Menu de debug ganha Mergulho, Curva
+inclinada, Cocô (voo), Idle: canto e Idle: banho.
+
 **Build 88 — menu principal só com ícones (patch, v1.41.1).**
 Pedido do Luan: reduzir o texto do menu igual ao menu de pausa
 (build 86). Na tela inicial saem o subtítulo, as descrições dos

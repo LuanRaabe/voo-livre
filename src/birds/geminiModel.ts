@@ -8,7 +8,8 @@
 // membrana na gaivota), cera do pombo, cerdas nasais do corvo e
 // mancha vermelha no bico da gaivota. O que muda é o motorista:
 // em vez dos estados do HTML (idle/walk/peck/takeoff/fly/land/
-// sleep), quem manda é a BirdPose do jogo (animation.ts), a mesma
+// sleep) e das novas (bath/sing/poop/dive/flare/bank/look, build
+// 89), quem manda é a BirdPose do jogo (animation.ts), a mesma
 // que dirigia os GLBs do Hunyuan — batida pelo botão, planeio,
 // flare, decolagem, susto, caminhada com balanço de cabeça,
 // ciscar, idle/coçar, dormir, nadar. A batida usa o
@@ -139,6 +140,25 @@ function materials(): any {
   return MATS;
 }
 
+// Notinhas do canto (build 89): sprite de texto como no HTML,
+// textura cacheada por glifo+cor (uma por combinação, não por ave).
+const NOTE_TEX = new Map<string, any>();
+function noteTexture(glyph: string, color: string): any {
+  const key = glyph + color;
+  if (NOTE_TEX.has(key)) return NOTE_TEX.get(key);
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.font = '800 96px "Trebuchet MS", system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeText(glyph, 64, 68);
+  ctx.fillStyle = color; ctx.fillText(glyph, 64, 68);
+  const tex = new THREE.CanvasTexture(c);
+  NOTE_TEX.set(key, tex);
+  return tex;
+}
+
 // ---- SPECIES_CONFIG do Gemini (proporções e cores) ----
 export interface GeminiSpeciesConfig {
   key: string; name: string;
@@ -239,7 +259,8 @@ interface WingGeos {
   primaries: { geo: any; theta: number; y: number; x: number; z: number }[];
 }
 interface BirdGeos {
-  torso: any; neck: any; head: any; beak: any; eye: any; tailFeather: any;
+  torso: any; neck: any; head: any; beak: any; lowerBeak: any;
+  eye: any; tailFeather: any;
   thigh: any; shin: any; foot: any; wing: WingGeos; // asa esquerda; direita espelha no mesh
 }
 const GEO_CACHE = new Map<string, BirdGeos>();
@@ -343,11 +364,15 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
     matrix: mat4(0, -0.022, 0.14 + cfg.beakLen * 0.45, 0, 0, 0,
       0.95, cfg.key === 'gull' ? 0.85 : 0.72, 1),
   });
-  const lowerBeak = new THREE.ConeGeometry(cfg.beakThick * 0.78, cfg.beakLen * 0.82, 6);
-  lowerBeak.rotateX(Math.PI / 2 + 0.08);
-  beakParts.push({
-    geo: solidGeo(lowerBeak, cfg.colors.beak),
-    matrix: mat4(0, -0.048, 0.13 + cfg.beakLen * 0.38, 0, 0, 0, 0.88, 0.65, 1),
+  // Bico inferior separado (build 89): pivô próprio pra abrir no
+  // canto/susto, como o lowerBeakPivot do HTML novo. Geometria já
+  // relativa ao pivô (0, -0,036, 0,13) na cabeça.
+  const lowerParts: { geo: any; matrix?: any }[] = [];
+  const lowerBeakGeo = new THREE.ConeGeometry(cfg.beakThick * 0.78, cfg.beakLen * 0.82, 6);
+  lowerBeakGeo.rotateX(Math.PI / 2 + 0.08);
+  lowerParts.push({
+    geo: solidGeo(lowerBeakGeo, cfg.colors.beak),
+    matrix: mat4(0, -0.012, cfg.beakLen * 0.38, 0, 0, 0, 0.88, 0.65, 1),
   });
   if (cfg.hasCere) for (const side of [-1, 1]) {
     beakParts.push({
@@ -363,13 +388,14 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
       matrix: mat4(0, 0.012, 0.195, 0, 0, 0, 1.15, 0.65, 1),
     });
   }
-  if (cfg.hasRedSpot) { // mancha vermelha da gaivota
-    beakParts.push({
+  if (cfg.hasRedSpot) { // mancha vermelha da gaivota (no bico inferior)
+    lowerParts.push({
       geo: solidGeo(new THREE.SphereGeometry(0.022, 8, 8), '#d93829'),
-      matrix: mat4(0, -0.056, 0.285, 0, 0, 0, 0.75, 0.9, 1.1),
+      matrix: mat4(0, -0.02, 0.155, 0, 0, 0, 0.75, 0.9, 1.1),
     });
   }
   const beak = mergeColored(beakParts);
+  const lowerBeak = mergeColored(lowerParts);
 
   // Olho aberto fundido (íris + pupila + brilhos), origem no centro.
   const eyeParts: { geo: any; matrix?: any }[] = [
@@ -555,7 +581,7 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   const foot = mergeColored(footParts);
 
   const geos: BirdGeos = {
-    torso, neck, head, beak, eye, tailFeather, thigh, shin, foot,
+    torso, neck, head, beak, lowerBeak, eye, tailFeather, thigh, shin, foot,
     wing: {
       humerus, arm, armCoverts: mergeColored(armCovParts), wristCap,
       wristCoverts: mergeColored(wristCovParts), secondaries, primaries,
@@ -606,6 +632,10 @@ export function createGeminiBird(sp: Species,
   neckPivot.add(headPivot);
   headPivot.add(mesh(geos.head));
   headPivot.add(mesh(geos.beak));
+  const lowerBeakPivot = new THREE.Group();
+  lowerBeakPivot.position.set(0, -0.036, 0.13);
+  lowerBeakPivot.add(mesh(geos.lowerBeak));
+  headPivot.add(lowerBeakPivot);
   const openEyes: any[] = [], happyEyes: any[] = [];
   for (const side of [-1, 1]) {
     const anchor = new THREE.Group();
@@ -713,6 +743,46 @@ export function createGeminiBird(sp: Species,
   const legL = createLeg(1);
   const legR = createLeg(-1);
 
+  // Respingos do banho + notinhas do canto (build 89), presos ao
+  // corpo como no HTML: seguem a ave em qualquer cena (jogador,
+  // parceiro, bot, debug) e só aparecem no gesto.
+  const splashGroup = new THREE.Group();
+  splashGroup.visible = false;
+  body.add(splashGroup);
+  const dropMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc, roughness: 0.25, metalness: 0.05,
+    transparent: true, opacity: 0.85, flatShading: true,
+  });
+  const dropGeo = new THREE.IcosahedronGeometry(0.062, 0); // maior que o HTML: na escala do jogo a gota original some
+  const droplets: any[] = [];
+  const dropCount = lod ? 7 : 14;
+  for (let i = 0; i < dropCount; i++) {
+    const m = new THREE.Mesh(dropGeo, dropMat);
+    m.userData = {
+      angle: (i / dropCount) * Math.PI * 2 + (i % 3) * 0.25,
+      phase: (i * 0.23) % 1, speed: 0.85 + (i % 4) * 0.22,
+      height: 0.34 + (i % 3) * 0.14,
+    };
+    splashGroup.add(m);
+    droplets.push(m);
+  }
+  const musicGroup = new THREE.Group();
+  musicGroup.visible = false;
+  body.add(musicGroup);
+  const musicNotes = [
+    { glyph: '♪', color: '#f59e0b', phase: 0, side: -0.3, size: 0.52 },
+    { glyph: '♫', color: '#ec4899', phase: 0.34, side: 0.28, size: 0.58 },
+    { glyph: '♪', color: '#6366f1', phase: 0.67, side: 0.02, size: 0.48 },
+  ].map((d) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: noteTexture(d.glyph, d.color), transparent: true, depthTest: false,
+    }));
+    sp.scale.set(d.size, d.size, 1);
+    sp.userData = d;
+    musicGroup.add(sp);
+    return sp;
+  });
+
   const seed = Math.random() * 100;
   let flapPhase = Math.random() * 6;
   // Suavização de todos os campos da pose (mesmos ritmos do
@@ -724,6 +794,8 @@ export function createGeminiBird(sp: Species,
     headYaw: 0, headTilt: 0, headDrop: 0, headReach: 0,
     tailWag: 0, fluff: 0, hop: 0, shake: 0, roll: 0, bob: 0,
     bank: 0, squash: 0, peck: 0, legStep: 0,
+    dive: 0, poop: 0, beakOpen: 0, bath: 0, sing: 0, headUp: 0,
+    tailLift: 0,
   };
   const approach = (cur: number, target: number, rate: number, dt: number) =>
     cur + (target - cur) * (1 - Math.exp(-rate * dt));
@@ -760,6 +832,13 @@ export function createGeminiBird(sp: Species,
     sm.squash = approach(sm.squash, pose.squash, 20, step);
     sm.peck = approach(sm.peck, pose.peck, 16, step);
     sm.legStep = approach(sm.legStep, pose.legStep, 18, step);
+    sm.dive = approach(sm.dive, pose.dive, 7, step);
+    sm.poop = approach(sm.poop, pose.poop, 16, step);
+    sm.beakOpen = approach(sm.beakOpen, pose.beakOpen, 22, step);
+    sm.bath = approach(sm.bath, pose.bath, 9, step);
+    sm.sing = approach(sm.sing, pose.sing, 7, step);
+    sm.headUp = approach(sm.headUp, pose.headUp, 11, step);
+    sm.tailLift = approach(sm.tailLift, pose.tailLift, 12, step);
 
     const fold = sm.fold;
     const openness = 1 - fold;
@@ -796,7 +875,10 @@ export function createGeminiBird(sp: Species,
       w.shoulder.rotation.y = s * lerp(1.58,
         stroke.shoulderSweep + sm.sweep * 0.5, o) * (1 - liftK * 0.85);
       w.shoulder.rotation.z = s * (lerp(0, stroke.shoulderFlap + correction, o)
-        + liftK * 0.95);
+        + liftK * 0.95)
+        // Curva inclinada do Gemini: as duas asas inclinam juntas
+        // pro lado da curva (asa de dentro mais baixa que a de fora).
+        + sm.bank * 0.24 * o;
       w.shoulder.rotation.x = lerp(Math.PI / 2, stroke.shoulderTwist, o)
         * (1 - liftK * 0.7);
       w.elbow.rotation.order = 'YXZ';
@@ -819,8 +901,10 @@ export function createGeminiBird(sp: Species,
     bodyPivot.rotation.order = 'YXZ';
     bodyPivot.rotation.x = lerp(-0.05 - sm.pitch * 0.5, -0.02, sm.swim)
       + Math.sin(flapPhase - 0.5) * 0.035 * envBlend;
-    bodyPivot.rotation.z = sm.bank * 0.55 + sm.roll + sm.shake * 0.07
-      + Math.sin(t * 1.4 + seed) * 0.02 * glide;
+    bodyPivot.rotation.z = sm.bank * 0.62 + sm.roll + sm.shake * 0.07
+      + Math.sin(t * 1.4 + seed) * 0.02 * glide
+      + Math.sin(t * 6.5 + seed) * 0.04 * sm.dive;
+    bodyPivot.rotation.x += Math.sin(t * 14 + seed) * 0.022 * sm.dive;
     bodyPivot.rotation.y = sm.shake * 0.05;
     const squash = sm.squash;
     bodyPivot.scale.set(
@@ -849,20 +933,27 @@ export function createGeminiBird(sp: Species,
     const neckRotX = openness * 0.88
       + Math.max(0, bob) * bobAmp * sm.walk
       + sm.peck * 0.72 + sm.look * 0.3 + sm.headDrop * 0.5
-      - sm.sleep * 0.18 - sm.crouch * 0.1;
+      - sm.sleep * 0.18 - sm.crouch * 0.1
+      - sm.headUp * 0.42 * fold; // canto/olhar: pescoço ergue pra trás
     neckPivot.rotation.x = neckRotX;
     neckPivot.position.z = 0.31 + openness * 0.16 + headThrust
       + sm.headReach * 0.3 - sm.recoil * 0.08 - sm.peck * 0.02;
     neckPivot.position.y = 0.13 - openness * 0.09 - sm.peck * 0.06
       - sm.headDrop * 0.25 + sm.recoil * 0.03
-      - stroke.bodyHeave * envBlend * 0.8;
+      - stroke.bodyHeave * envBlend * 0.8
+      + sm.headUp * 0.055 * fold;
     headPivot.rotation.order = 'YXZ';
-    headPivot.rotation.y = sm.headYaw * 0.88 + sm.sleep * 0.68;
-    headPivot.rotation.z = sm.headTilt + sm.shake * 0.16 - sm.sleep * 0.18;
+    // Na curva a cabeça compensa: vira pra dentro e contra-inclina.
+    headPivot.rotation.y = sm.headYaw * 0.88 + sm.sleep * 0.68
+      + sm.bank * 0.26 * openness;
+    headPivot.rotation.z = sm.headTilt + sm.shake * 0.16 - sm.sleep * 0.18
+      - sm.bank * 0.28 * openness;
     headPivot.rotation.x = -openness * 0.84
       - bob * bobAmp * 0.58 * sm.walk
       + sm.peck * 0.3 + sm.look * 0.4 - sm.recoil * 0.35
-      + sm.sleep * 0.28 + headThrust * 1.2;
+      + sm.sleep * 0.28 + headThrust * 1.2
+      - sm.headUp * 0.5 * fold; // bico apontando pra cima no canto/olhar
+    lowerBeakPivot.rotation.x = sm.beakOpen * 0.42;
 
     // Olhos: piscar do jogo; dormindo vira o arco feliz do Gemini.
     const blink = fold > 0.4 || sm.flap < 0.4 ? blinkAmount(t, seed) : 0;
@@ -878,7 +969,8 @@ export function createGeminiBird(sp: Species,
     const fan = Math.max(sm.spread, glide * 0.75);
     tailPivot.rotation.x = lerp(0.04, -0.16, fold) + fan * 0.18
       + Math.sin(flapPhase - 1.1) * 0.045 * envBlend
-      + sm.swim * 0.2 - sm.sleep * 0.08 + sm.crouch * 0.3;
+      + sm.swim * 0.2 - sm.sleep * 0.08 + sm.crouch * 0.3
+      + sm.tailLift * 0.55; // rabinho levantando (cocô/freada)
     tailPivot.rotation.y = sm.tailWag * 0.4 + sm.shake * 0.14
       + Math.sin(t * 1.6 + seed) * 0.03 * glide;
     tailPivot.rotation.z = sm.tailWag * 0.15 - sm.bank * 0.12 * openness;
@@ -912,6 +1004,40 @@ export function createGeminiBird(sp: Species,
     };
     setLeg(legR, 0, 1);
     setLeg(legL, Math.PI, -1);
+
+    // Respingos do banho: gotas voando em arco ao redor do corpo.
+    splashGroup.visible = sm.bath > 0.03;
+    if (splashGroup.visible) {
+      const burst = 0.55 + 0.45 * Math.sin(t * 2.4 + seed);
+      for (const m of droplets) {
+        const d = m.userData;
+        const u = (t * d.speed + d.phase + seed * 0.03) % 1;
+        const r = 0.26 + u * 0.92;
+        const y = standingY + 0.05 + Math.sin(u * Math.PI) * d.height
+          - u * u * 0.36;
+        m.position.set(Math.cos(d.angle) * r, Math.max(0.03, y),
+          Math.sin(d.angle) * r);
+        m.rotation.set(t * 4 + d.phase * 5, t * 3, 0);
+        const sc = Math.sin(u * Math.PI) * (0.7 + 0.6 * burst) * sm.bath;
+        m.scale.setScalar(Math.max(0.01, sc));
+      }
+    }
+    // Notinhas do canto subindo sobre a cabeça, com fade nas pontas.
+    musicGroup.visible = sm.sing > 0.03;
+    if (musicGroup.visible) {
+      for (const sp of musicNotes) {
+        const d = sp.userData;
+        const u = (t * 0.72 + d.phase + seed * 0.02) % 1;
+        sp.position.set(
+          d.side + Math.sin(u * Math.PI * 2.2 + d.phase * 5) * 0.11,
+          standingY + 0.66 + u * 0.68,
+          0.32 + Math.cos(u * Math.PI * 2) * 0.04);
+        const fade = u < 0.18 ? u / 0.18 : u > 0.72 ? (1 - u) / 0.28 : 1;
+        const sc = d.size * (0.78 + Math.sin(u * Math.PI) * 0.34);
+        sp.scale.set(sc, sc, 1);
+        sp.material.opacity = fade * 0.96 * sm.sing;
+      }
+    }
   };
 
   return {

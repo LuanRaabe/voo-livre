@@ -135,7 +135,26 @@ export class Partner {
       energy: 100,
     }, dt);
     const bank = Math.max(-0.7, Math.min(0.7, -turn / Math.max(dt, 0.001) * 0.32));
-    model.animate(t, flightPose(cycle.envelope, bank), dt);
+    // Build 89: parceiro usa as mesmas animações novas — mergulha
+    // de asa fechada quando o alvo está bem abaixo e freia em
+    // flare (pernas pra frente, cauda em leque) ao chegar pra pousar.
+    const drop = this.y - wantY;
+    const diving = drop > 7 && this.speed > 9
+      ? Math.min(1, (drop - 7) / 10) : 0;
+    const flaring = target.landed && dist < 13 && drop > 1.2
+      ? Math.min(1, (13 - dist) / 8) : 0;
+    model.animate(t, flightPose(
+      flaring > 0 ? 1.18 : cycle.envelope * (1 - diving * 0.9), bank, {
+        dive: diving * (1 - flaring),
+        fold: diving * 0.95 * (1 - flaring),
+        flapRate: 1 + flaring * 1.15,
+        bodyPitch: flaring * 0.82,
+        legs: flaring,
+        tailSpread: flaring > 0 ? 1 : diving > 0 ? 0.05
+          : Math.max(0.25, Math.min(1, 1.05 - cycle.envelope * 0.8)),
+        tailLift: flaring * 0.85,
+        headLook: flaring * 0.5,
+      }), dt);
     this.sync(bank);
   }
 

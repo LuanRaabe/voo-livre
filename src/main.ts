@@ -246,6 +246,10 @@ let startleStep = stepStartle(startle, 0);
 const flapCycle = createFlapGlide(7);
 let flapEnvelope = 1;
 let flapPhysics = 0;
+// Build 89: envelope visual do mergulho (asas fechadas) e do cocô
+// (rabinho levantando no F), suavizados na simulação.
+let diveAmount = 0;
+let poopAnimT = -1; // >=0: segundos desde o cocô
 const bonk = createBonkState();
 let bonkStep = stepBonk(bonk, 0);
 let prevFlight: FlightState = { ...flight };
@@ -869,6 +873,7 @@ function tryPoop() {
   if (state.state !== 'flying' || mode === 'landed' || poop.cooldown > 0) return;
   const vx = Math.sin(flight.heading) * flight.speed, vz = Math.cos(flight.heading) * flight.speed;
   poop.drop(flight.x, flight.y, flight.z, vx, vz);
+  poopAnimT = 0; // rabinho levanta junto (build 89)
   tutorial.complete('poop');
   hunger.hunger = Math.max(0, hunger.hunger - 1.2);
   sound.splat();
@@ -1102,6 +1107,7 @@ function update(dt: number) {
       flapEnvelope += (0 - flapEnvelope) * (1 - Math.exp(-6 * dt));
       flapPhysics = 0;
       flare += (0 - flare) * Math.min(1, dt * 6);
+      diveAmount += (0 - diveAmount) * Math.min(1, dt * 7);
       hunger.update(dt, false, species.staminaDrain);
       // Mundo miúdo no chão: tronco empurra na queda (copa não, build 49);
       // pedestre se assusta e carro freia ao encostar andando.
@@ -1161,6 +1167,14 @@ function update(dt: number) {
     }, dt);
     flapEnvelope = cycle.envelope;
     flapPhysics = cycle.physicsEnvelope;
+    // Mergulho (build 89): sem botão, bico bem pra baixo fecha as
+    // asas junto ao corpo; com botão segurado ele bate sempre
+    // (regra build 16), então o tuck só entra sem botão.
+    const diveTarget = !input.flap && mode === 'flying' &&
+        (input.dive || flight.pitch < -0.5)
+      ? Math.min(1, Math.max(0, (-flight.pitch - 0.32) / 0.5)) : 0;
+    diveAmount += (diveTarget - diveAmount) *
+      (1 - Math.exp(-(diveTarget > diveAmount ? 5 : 7) * dt));
     const fi = {
       turn: input.turn * controlScale,
       pitch: input.pitch * controlScale,
@@ -1319,6 +1333,7 @@ function update(dt: number) {
 
   // Ciscada em andamento: completa -> sorteia a minhoca (25%).
   peckCooldown = Math.max(0, peckCooldown - dt);
+  if (poopAnimT >= 0) { poopAnimT += dt; if (poopAnimT > 0.95) poopAnimT = -1; }
   if (peckT >= 0) {
     if (mode !== 'landed') peckT = -1;
     else {
@@ -1579,6 +1594,9 @@ function render(dt: number, alpha = 1) {
     peck: peckT >= 0 ? peckPoseAmount(peckT) : 0,
     speed: flight.speed, groundSpeed, walkPhase,
     swimming: swimmingNow, idlePose: idleStep.pose,
+    dive: diveAmount,
+    poop: poopAnimT >= 0
+      ? Math.sin(Math.PI * Math.min(1, poopAnimT / 0.95)) : 0,
   }), dt);
   effects.updateFeathers(dt);
   effects.updateZzz(dt, simTime);

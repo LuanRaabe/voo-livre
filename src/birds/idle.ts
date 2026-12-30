@@ -14,13 +14,19 @@ const envelope = (p: number, edge = 0.22) =>
   smoothstep(p / edge) * smoothstep((1 - p) / edge);
 
 export type IdleGesture =
-  | 'look' | 'belly' | 'back' | 'underwing' | 'peck' | 'hop' | 'shake' | 'tailwag';
+  | 'look' | 'belly' | 'back' | 'underwing' | 'peck' | 'hop' | 'shake' | 'tailwag'
+  // Build 89 (Gemini): canto e banho; look refeito no olhar alerta dele.
+  | 'sing' | 'bath';
 
 export const IDLE_START_DELAY = 2.5;   // s sem input até o 1º gesto
 export const SLEEP_AFTER = 120;        // 2 minutos parado -> dorme
 
-const GESTURES: { id: IdleGesture; weight: number; dur: [number, number]; dryOnly?: boolean }[] = [
-  { id: 'look', weight: 3.2, dur: [1.6, 2.6] },
+const GESTURES: { id: IdleGesture; weight: number; dur: [number, number];
+                  dryOnly?: boolean; wetOnly?: boolean }[] = [
+  { id: 'look', weight: 3.2, dur: [2.3, 3.45] },
+  { id: 'sing', weight: 1.8, dur: [2.4, 3.6] },
+  // Banho só na água (gaivota nadando): sacode e respinga.
+  { id: 'bath', weight: 2.6, dur: [2.2, 3.2], wetOnly: true },
   { id: 'belly', weight: 2.0, dur: [1.8, 2.8] },
   { id: 'back', weight: 2.0, dur: [1.8, 2.8] },
   { id: 'underwing', weight: 1.6, dur: [2.4, 3.4] },
@@ -64,7 +70,7 @@ export interface IdleStep {
 }
 
 function pickGesture(state: IdleState, swimming: boolean): IdleGesture {
-  const pool = GESTURES.filter(g => !(swimming && g.dryOnly));
+  const pool = GESTURES.filter(g => swimming ? !g.dryOnly : !g.wetOnly);
   const total = pool.reduce((a, g) => a + g.weight, 0);
   let roll = state.rng() * total;
   for (const g of pool) { roll -= g.weight; if (roll <= 0) return g.id; }
@@ -79,11 +85,54 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
   const rub = Math.sin(p * Math.PI * 7) * env; // vai-e-vem do bico
   switch (state.gesture) {
     case 'look': {
-      // Vira rápido pra um lado, segura, vira pro outro e volta.
-      const yaw = p < 0.32 ? side * smoothstep(p / 0.14) * (p > 0.2 ? 1 : 1)
-        : p < 0.68 ? side * (1 - 2 * smoothstep((p - 0.32) / 0.16))
-        : -side * (1 - smoothstep((p - 0.78) / 0.18));
-      return { pose: { headYaw: clamp(yaw, -1, 1) * 1.05, headTilt: 0.28 * env * Math.sign(yaw || side) }, turnRate: 0 };
+      // Olhar alerta do Gemini: corpo parado, cabeça pula entre
+      // posições discretas (lado, cima-lado, outro lado, cima, frente)
+      // a cada ~1,15 s — a suavização do modelo faz o salto seco.
+      const steps: [number, number, number][] = [ // yaw, headUp, tilt
+        [0.78, 0.12, -0.14], [0.32, 0.85, -0.18], [-0.78, 0.18, 0.14],
+        [-0.24, 1, 0.12], [0, 0.45, 0.08],
+      ];
+      const idx = Math.min(steps.length - 1,
+        Math.floor(p * state.gestureDur / 1.15) % steps.length);
+      const [yaw, up, tilt] = steps[idx];
+      const k = envelope(p, 0.07);
+      return { pose: {
+        headYaw: side * yaw * k, headUp: up * k,
+        headTilt: side * tilt * k, headReach: 0.04 * k,
+      }, turnRate: 0 };
+    }
+    case 'sing': {
+      // Canto do Gemini: peito estufado, cabeça erguida, bico
+      // abrindo no trinado; notinhas sobem (modelo desenha).
+      const trill = Math.sin(p * state.gestureDur * Math.PI * 2 * 2.9);
+      const phrase = 0.5 + 0.5 * Math.sin(p * Math.PI * 2 * 0.72);
+      const noteOpen = Math.max(0, trill) * (0.45 + 0.55 * phrase) * env;
+      return { pose: {
+        sing: env, beakOpen: noteOpen,
+        headUp: env * (0.72 + noteOpen * 0.28),
+        headYaw: Math.sin(p * Math.PI * 3.1) * 0.18 * env,
+        headTilt: Math.sin(p * Math.PI * 4.4) * 0.07 * env,
+        headReach: 0.05 * env, fluff: env * (0.35 + phrase * 0.3),
+        bodyPitch: -0.06 * env, tailSpread: 0.18 + phrase * 0.08 * env,
+        eyeClose: env * 0.18,
+      }, turnRate: 0 };
+    }
+    case 'bath': {
+      // Banho do Gemini: sacudida do corpo todo, asas meio abertas
+      // batendo rápido e respingando (gotas no modelo).
+      const t = p * state.gestureDur;
+      const burst = (0.55 + 0.45 * Math.sin(t * 2.4)) * env;
+      return { pose: {
+        bath: env, shake: Math.sin(t * 29) * burst,
+        bodyRoll: Math.sin(t * 29) * 0.24 * burst,
+        fluff: 0.55 * burst + 0.2 * env,
+        fold: 1 - 0.48 * env, flapAmount: 0.85 * env, flapRate: 2.7,
+        tailSpread: 0.55 + Math.sin(t * 22) * 0.22 * env,
+        tailLift: 0.3 * env,
+        headYaw: Math.sin(t * 18) * 0.18 * env,
+        headTilt: Math.sin(t * 30 + 0.4) * 0.28 * burst,
+        crouch: 0.3 * env,
+      }, turnRate: 0 };
     }
     case 'belly':
       return { pose: {

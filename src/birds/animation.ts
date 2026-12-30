@@ -44,6 +44,15 @@ export interface BirdPose {
   eyeClose: number;    // olhos fechando (0 aberto, 1 fechado)
   swim: number;        // nadando (0 seco, 1 flutuando)
   sweep: number;       // varredura das asas pra trás no planeio rápido
+  // Build 89: animações novas do Gemini (bath/sing/poop/dive/
+  // flare/bank/look), ligadas aos estados reais do jogo.
+  dive: number;        // mergulho: asas fechadas junto ao corpo (0..1)
+  poop: number;        // cocô: rabinho levantando + agachadinha (0..1)
+  beakOpen: number;    // bico inferior abrindo (canto/susto, 0..1)
+  bath: number;        // banho: sacudida com respingos (0..1)
+  sing: number;        // canto: peito estufado + notinhas (0..1)
+  headUp: number;      // cabeça erguida olhando pra cima (0..1)
+  tailLift: number;    // cauda levantada (cocô/flare, 0..1)
 }
 
 export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
@@ -54,7 +63,9 @@ export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
     headYaw: 0, headTilt: 0, headDrop: 0, headReach: 0,
     wingLiftL: 0, wingLiftR: 0, walkAmount: 0, walkPhase: 0,
     bodyRoll: 0, bodyBob: 0, tailWag: 0, fluff: 0, shake: 0,
-    hop: 0, sleep: 0, eyeClose: 0, swim: 0, sweep: 0, ...partial,
+    hop: 0, sleep: 0, eyeClose: 0, swim: 0, sweep: 0,
+    dive: 0, poop: 0, beakOpen: 0, bath: 0, sing: 0, headUp: 0,
+    tailLift: 0, ...partial,
   };
 }
 
@@ -81,9 +92,10 @@ export function walkAmountFor(speed: number): number {
 
 // Pose dos bots e do voo comum: idêntica ao comportamento anterior
 // (flapAmount 1 = batida normal, planeio abre o rabo).
-export function flightPose(flapAmount: number, bank: number): BirdPose {
+export function flightPose(flapAmount: number, bank: number,
+                           extra: Partial<BirdPose> = {}): BirdPose {
   return makePose({
-    flapAmount, bank,
+    flapAmount, bank, ...extra,
     // Rabo em leque no planeio, fechando conforme a rajada entra —
     // contínuo no envelope, sem degrau (build 15, anti-flicker).
     tailSpread: clamp(1.05 - flapAmount * 0.8, 0.25, 1),
@@ -404,6 +416,8 @@ export interface PlayerPoseInput {
   walkPhase?: number;
   swimming?: boolean;
   idlePose?: Partial<BirdPose>;      // gesto idle/sono (birds/idle.ts)
+  dive?: number;                     // mergulho (build 89, 0..1)
+  poop?: number;                     // envelope do cocô no F (build 89)
 }
 export function playerPose(p: PlayerPoseInput): BirdPose {
   if (p.mode === 'landed') {
@@ -445,6 +459,14 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
       }
       if (swimming) { pose.peck = 0; pose.hop = 0; }
     }
+    const poopGround = clamp(p.poop ?? 0, 0, 1);
+    if (poopGround > 0 && !swimming) { // cocô no chão: agacha e levanta o rabinho
+      pose.poop = poopGround;
+      pose.crouch = Math.max(pose.crouch, poopGround * 0.62);
+      pose.tailLift = poopGround;
+      pose.tailSpread = Math.max(pose.tailSpread, 0.08 + poopGround * 0.46);
+      pose.bodyPitch += poopGround * 0.2;
+    }
     if (p.crouch > 0) { // antecipação: agacha, abre as asas, inclina pra frente
       pose.crouch = p.crouch;
       pose.fold = lerp(1, 0.25, p.crouch);
@@ -475,13 +497,39 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
   // asa a varredura some. Corpo acompanha o pitch via grupo no main.
   const spd = p.speed ?? 16;
   pose.sweep = clamp((spd - 17) / 22, 0, 1) * lerp(1, 0.25, clamp(envelope, 0, 1)) * 0.42;
-  if (p.flare > 0) { // flare: asas rápidas e amplas, empinado, pernas prontas
+  const diveAmt = clamp(p.dive ?? 0, 0, 1);
+  if (diveAmt > 0) { // mergulho do Gemini: asa fechada junto ao corpo,
+    // cauda fechada, cabeça alinhada pra frente, tremidinha de velocidade.
+    // Botão segurado continua batendo (regra build 16): quem chama só
+    // manda dive sem botão, e o envelope aqui nunca zera a batida pedida.
+    pose.dive = diveAmt;
+    pose.fold = Math.max(pose.fold, diveAmt * 0.95);
+    pose.flapAmount = lerp(pose.flapAmount, 0, diveAmt * 0.9);
+    pose.tailSpread = lerp(pose.tailSpread, 0.02, diveAmt);
+    pose.sweep = Math.max(pose.sweep, diveAmt * 0.42);
+    pose.legs = lerp(pose.legs, 0, diveAmt);
+    pose.headUp = 0; pose.headLook = 0;
+  }
+  const poopAmt = clamp(p.poop ?? 0, 0, 1);
+  if (poopAmt > 0) { // cocô em voo: rabinho levanta, leque abre um pouco
+    pose.poop = poopAmt;
+    pose.tailLift = Math.max(pose.tailLift, poopAmt);
+    pose.tailSpread = Math.max(pose.tailSpread, 0.72 + poopAmt * 0.22);
+  }
+  if (p.flare > 0) { // freada/flare do Gemini: batida ampla e rápida
+    // (1,18x, tilt pra frente no solver), corpo bem empinado, pernas
+    // estendidas pra frente pra frear e pegar o chão, cauda em leque
+    // levantada. O flare cancela o mergulho (frear > mergulhar).
+    pose.dive = pose.dive * (1 - p.flare);
+    pose.fold = pose.fold * (1 - p.flare);
     pose.flapAmount = lerp(pose.flapAmount, 1.18, p.flare);
     pose.flapRate = lerp(1, 2.15, p.flare);
-    pose.bodyPitch = 0.58 * p.flare;
+    pose.bodyPitch = 0.82 * p.flare;
     pose.legs = lerp(pose.legs, 1, p.flare);
     pose.tailSpread = lerp(pose.tailSpread, 1, p.flare);
+    pose.tailLift = Math.max(pose.tailLift, p.flare * 0.85);
     pose.headLook = 0.5 * p.flare;
+    pose.sweep = pose.sweep * (1 - p.flare) - 0.3 * p.flare; // asas pra frente
   }
   if (p.burst > 0) { // rajada da decolagem: pulo + batidas rápidas, pernas recolhendo
     pose.flapAmount = lerp(pose.flapAmount, 1.2, p.burst);
@@ -496,6 +544,7 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
     pose.flapRate = lerp(pose.flapRate, 2.4, p.startle);
     pose.bodyPitch = Math.max(pose.bodyPitch, 0.72 * p.startle);
     pose.headRecoil = p.startle;
+    pose.beakOpen = Math.max(pose.beakOpen, p.startle * 0.44);
     pose.legs = Math.max(pose.legs, 0.9 * p.startle);
     pose.tailSpread = 1;
     pose.bank = p.bank * (1 - 0.6 * p.startle);

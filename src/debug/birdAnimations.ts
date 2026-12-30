@@ -44,8 +44,18 @@ export const BIRD_ANIMATION_DEFS: BirdAnimationDef[] = [
     description: 'Passinhos com vai-e-vem de cabeça, balanço de corpo e rabo.' },
   { id: 'pousado', name: 'Pousado (asa dobrada)', duration: 2,
     description: 'Asas fechadas sobre o flanco, respiração e piscadas.' },
-  { id: 'idle-olhar', name: 'Idle: olhar', duration: 2.4, gesture: 'look',
-    description: 'Vira a cabeça pros dois lados, curioso.' },
+  { id: 'mergulho', name: 'Mergulho', duration: 3,
+    description: 'Asas fechadas junto ao corpo, cauda fechada, cabeça alinhada (build 89).' },
+  { id: 'curva', name: 'Curva inclinada', duration: 4,
+    description: 'Banking: corpo inclina, asa de dentro baixa, cabeça compensa (build 89).' },
+  { id: 'coco-voo', name: 'Cocô (voo)', duration: 2.6,
+    description: 'Rabinho levanta e o leque abre no F (build 89).' },
+  { id: 'idle-olhar', name: 'Idle: olhar', duration: 3.6, gesture: 'look',
+    description: 'Olhar alerta: cabeça pula entre lados e pra cima (build 89).' },
+  { id: 'idle-canto', name: 'Idle: canto', duration: 3.2, gesture: 'sing',
+    description: 'Peito estufado, cabeça erguida, bico abrindo e notinhas (build 89).' },
+  { id: 'idle-banho', name: 'Idle: banho', duration: 3.2, gesture: 'bath',
+    description: 'Sacudida do corpo todo com respingos, na água (build 89).' },
   { id: 'idle-cocar-barriga', name: 'Idle: coçar a barriga', duration: 2.6, gesture: 'belly',
     description: 'Bico esfregando as penas do peito/barriga.' },
   { id: 'idle-cocar-costas', name: 'Idle: coçar as costas', duration: 2.6, gesture: 'back',
@@ -75,6 +85,7 @@ export interface BirdAnimStep {
   y: number;            // altura da origem do grupo sobre o chão do palco
   z: number;            // deslocamento frente/trás (recoil, aproximação)
   heading: number;
+  pitch: number;        // pitch do grupo (mergulho de bico pra baixo)
   groundScroll: number; // m/s de esteira do chão (caminhada/nado)
   feathers: boolean;    // evento: soltar penas neste frame
   zzz: boolean;         // evento: spawnar um Z
@@ -128,7 +139,8 @@ export class BirdAnimationDriver {
     this.eventAt = 0;
     this.woke = false;
     const id = this.def.id;
-    this.y = id === 'flare-pouso' ? 1.55
+    this.y = id === 'mergulho' ? 1.5
+      : id === 'flare-pouso' ? 1.55
       : id === 'queda-resgate' ? 1.25
       : id.startsWith('idle-') || id === 'sono' || id === 'piscar' ||
         id === 'pousado' || id === 'caminhada' || id === 'decolagem'
@@ -140,7 +152,7 @@ export class BirdAnimationDriver {
       this.idle.idleTime = 10;
       this.idle.nextGestureAt = 999;
       this.idle.gesture = this.def.gesture;
-      this.idle.gestureDur = Math.min(this.def.duration - 0.5, 2.2);
+      this.idle.gestureDur = Math.min(this.def.duration - 0.5, 3.0);
       this.idle.gestureT = 0;
       this.idle.side = 1;
     }
@@ -162,9 +174,9 @@ export class BirdAnimationDriver {
         mode: 'landed', flapping: false, bank: 0, flare: 0, crouch: 0,
         burst: 0, burstProgress: 0, startle: 0, squash: 0, legStep: 0, peck: 0,
       }),
-      y: this.y, z: this.z, heading: this.heading,
+      y: this.y, z: this.z, heading: this.heading, pitch: 0,
       groundScroll: 0, feathers: false, zzz: false, ripple: false,
-      water: id === 'nado',
+      water: id === 'nado' || id === 'idle-banho',
     };
     const flying = (partial: Partial<Parameters<typeof playerPose>[0]>) =>
       playerPose({
@@ -335,6 +347,31 @@ export class BirdAnimationDriver {
         out.y = this.y;
         break;
       }
+      case 'mergulho': {
+        // Entra no tuck, desce rápido e sai planando pro loop.
+        const dive = t < 0.5 ? smooth(t / 0.5)
+          : t > 2.3 ? 1 - smooth((t - 2.3) / 0.7) : 1;
+        this.y = t < 2.3 ? lerp(1.5, 0.55, smooth(Math.max(0, t - 0.3) / 2))
+          : lerp(0.55, 1.5, smooth((t - 2.3) / 0.7));
+        out.pose = flying({ flapAmount: 0, dive, speed: this.sp.maxSpeed });
+        out.pitch = -0.85 * dive; // grupo de bico pra baixo, como no jogo
+        out.y = this.y;
+        break;
+      }
+      case 'curva': {
+        const bank = Math.sin(t * 1.15) * 0.85;
+        out.pose = flying({ flapAmount: 0.35, bank });
+        out.heading = Math.sin(t * 1.15 - 0.4) * 0.35;
+        out.y = 0.9 + Math.sin(t * 2.3) * 0.06;
+        break;
+      }
+      case 'coco-voo': {
+        const u = (t % 1.3) / 1.3;
+        const poop = Math.sin(Math.PI * u);
+        out.pose = flying({ flapAmount: 1, poop });
+        out.y = 0.9;
+        break;
+      }
       case 'caminhada': {
         const speed = 2.2;
         this.walkPhase = stepWalkPhase(this.walkPhase, speed, dt);
@@ -391,14 +428,17 @@ export class BirdAnimationDriver {
       default: {
         // Gestos idle forçados em loop.
         const step = stepIdle(this.idle, dt, {
-          active: true, swimming: false, hasInput: false, canSleep: false,
+          active: true, swimming: id === 'idle-banho',
+          hasInput: false, canSleep: false,
         });
         this.heading -= step.turnRate * dt;
         if (!this.idle.gesture)
           this.heading = lerp(this.heading, 0, Math.min(1, dt * 3));
-        out.pose = landed({ idlePose: step.pose });
+        out.pose = landed({
+          swimming: id === 'idle-banho', idlePose: step.pose,
+        });
         out.heading = this.heading;
-        out.y = STAND_HEIGHT;
+        out.y = id === 'idle-banho' ? 0.16 : STAND_HEIGHT;
         break;
       }
     }

@@ -130,7 +130,13 @@
 // igual à pausa da build 86: ações viram ícones (nome no
 // aria-label/title), descrições saem da tela e só o essencial
 // fica legível — título, nome do modo/ave/cidade e recorde/voos.
-export const VERSION = '1.41.1';
-export const BUILD_NUMBER = 88;
+// A build 89 (v1.42.0, minor) integra as 7 animações novas do
+// Gemini (HTML atualizado que o Luan mandou, original em
+// referencias/aves-gemini-animacoes-original.html): banho, canto,
+// cocô, mergulho, freada/flare, curva inclinada e olhar alerta,
+// ligadas aos estados reais — mergulho no dive, curva no banking,
+// freada no pouso, cocô no F, canto/banho/olhar no idle/chão.
+export const VERSION = '1.42.0';
+export const BUILD_NUMBER = 89;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

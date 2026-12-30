@@ -599,11 +599,10 @@ export const RELIEF_TYPES: Record<ReliefTypeId, ReliefType> = {
   },
 };
 
-// Tipos que cada padrão sorteia: Orla é cidade de praia (sem
-// vale cortando a areia), Centro é cidade de interior.
+// Tipos que a cidade do Livre sorteia: a Orla é cidade de praia
+// (sem vale cortando a areia).
 const CANDIDATES: Record<string, ReliefTypeId[]> = {
   orla: ['plano-costeiro', 'colinas-suaves', 'encosta', 'morro-parque'],
-  centro: ['colinas-suaves', 'vale', 'encosta', 'morro-parque'],
 };
 
 export interface ReliefPlan {
@@ -620,7 +619,7 @@ export interface ReliefPlan {
 // tipo de sempre); as mesas sorteiam depois, em RNG derivado.
 export function planRelief(patternId: string, seed: string): ReliefPlan {
   const rng = new Rng(patternId + ':' + seed + ':relevo');
-  const candidates = CANDIDATES[patternId] ?? CANDIDATES.centro;
+  const candidates = CANDIDATES[patternId] ?? CANDIDATES.orla;
   return {
     type: RELIEF_TYPES[rng.pick(candidates)],
     noiseSeed: rng.int(1, 100000),

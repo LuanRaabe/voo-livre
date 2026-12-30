@@ -26,7 +26,7 @@ function hashSources(dir: string): string {
   return h.digest('hex').slice(0, 8);
 }
 
-// Restaura assets/*.glb de referencias/*.b64 se faltarem (clone limpo).
+// Confere os GLBs versionados em assets/ (sem referencias/).
 ensureAssets();
 
 // Runtime THREE próprio, empacotado do pacote npm 'three' (sem arquivo externo).

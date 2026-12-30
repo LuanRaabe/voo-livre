@@ -5,7 +5,7 @@
 // faixa de buraquinhos), atlas de paleta + AO assado, GLB fora
 // do bundle e fonte única no jogo/debug. Sai a superfície
 // ondulada de massinha do GLB Hunyuan (builds 68/70); o original
-// cru segue em referencias/.
+// cru saiu junto com referencias/.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 import { CORREIO, correioBoxes } from '../src/gameplay/storyAssets';
@@ -48,12 +48,9 @@ describe('correio construído por peças (build 71)', () => {
     expect(prim.attributes.COLOR_0).toBeDefined();
     expect(ASSET_METRICS.correio.tris).toBeLessThanOrEqual(4500);
     expect(ASSET_METRICS.correio.beforeTris).toBe(10000);
-    // Clone limpo restaura o correio novo; o cru do Hunyuan fica.
-    expect(existsSync('referencias/correio.glb.gz.b64')).toBe(true);
-    expect(existsSync('referencias/correio-hunyuan.glb.gz.b64'))
-      .toBe(true);
-    expect(existsSync('referencias/preview-correio-construido.png.b64'))
-      .toBe(true);
+    // GLB final versionado em assets/, sem referencias/.
+    expect(existsSync('assets/correio.glb')).toBe(true);
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('medidas e colisão: terraço pousável e pombal no canto certo', () => {

@@ -80,12 +80,12 @@ describe('aves procedurais do Gemini (build 87)', () => {
     expect(src('src/birds/birdModel.ts')).toContain('createGeminiBird');
   });
 
-  test('original do Gemini preservado em referencias/', () => {
-    expect(existsSync('referencias/aves-gemini-original.html')).toBe(true);
-    const html = src('referencias/aves-gemini-original.html');
-    expect(html).toContain('SPECIES_CONFIG');
-    expect(html).toContain('computeAvianStroke');
-    expect(html).toContain('createBirdRig');
+  test('modelo do Gemini no fonte, sem referencias/', () => {
+    expect(existsSync('referencias')).toBe(false);
+    const model = src('src/birds/geminiModel.ts');
+    expect(model).toContain('SPECIES_CONFIG');
+    expect(model).toContain('computeAvianStroke');
+    expect(model).toContain('createBirdRig');
   });
 
   test('versão build 87 / v1.41.0', () => {

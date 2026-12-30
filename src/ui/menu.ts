@@ -1,7 +1,8 @@
 // Menu inicial: primeira tela escolhe o MODO (build 59) —
-// Livre (cidades por seed, o jogo de sempre) ou História (mapa
-// fixo gigante, Cidade Grande). No Livre, depois vem personagem
-// + cidade; na História não há escolha de personagem (build 67:
+// Livre (cidade única por seed, o jogo de sempre) ou História
+// (mapa fixo gigante, Cidade Grande). No Livre, depois vem o
+// personagem e o cartão da cidade (sem escolha Centro/Orla: é
+// uma só); na História não há escolha de personagem (build 67:
 // a história é do pombo, só ele) nem de cidade. Modelos (debug)
 // e save ficam na tela inicial, como antes.
 import { SPECIES } from '../birds/species';
@@ -267,8 +268,8 @@ export class Menu {
     });
   }
   // Escolhe o modo na tela inicial e abre a seleção dele. No
-  // Livre, personagem + cidade por seed; na História, personagem
-  // + o mapa fixo (sem cidade pra escolher nem seed nova).
+  // Livre, personagem + a cidade única por seed; na História,
+  // personagem + o mapa fixo (sem cidade pra escolher nem seed nova).
   chooseMode(mode: GameMode) {
     if (this.onChooseMode) this.onChooseMode(mode);
     this.selection.mode = mode;
@@ -486,30 +487,25 @@ export class Menu {
     }
     this.notifyBirdCards();
   }
+  // Cidade única do Livre: cartão fixo, sem escolha — só mostra
+  // o mapa, a seed atual e o progresso. Seed nova é o botão de
+  // dados ao lado do Voar.
   private renderCities() {
     const wrap = this.el.querySelector('#city-cards')!;
     wrap.innerHTML = '';
-    for (const pat of Object.values(PATTERNS)) {
-      const card = document.createElement('button');
-      card.className = 'city-card' + (this.selection.patternId === pat.id ? ' selected' : '');
-      card.title = pat.description;
-      card.setAttribute('aria-label', `${pat.name}. ${pat.description}`);
-      const manifest = this.manifests[pat.id];
-      card.innerHTML = `
-        <canvas width="144" height="144"></canvas>
-        <span class="city-info"><strong>${pat.name}</strong>
-        <span class="seed">${manifest ? manifest.seed : pat.officialSeed}${this.selection.patternId === pat.id && this.selection.generated ? ' ✦' : ''}</span>
-        ${manifest?.relief ? `<span class="city-progress" title="Relevo: ${manifest.relief.label}">▲ ${String(manifest.relief.maxHeight).replace('.', ',')} m</span>` : ''}
-        <span class="city-progress" title="${cityProgressSummary(this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])}">${compactProgress(this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)]?.bestScore ?? 0, this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)]?.flights ?? 0)}</span></span>`;
-      if (manifest) drawMinimap(card.querySelector('canvas')!, manifest);
-      card.addEventListener('click', () => {
-        this.selection.patternId = pat.id;
-        const m = this.manifests[pat.id];
-        this.selection.seed = m ? m.seed : pat.officialSeed;
-        this.selection.generated = !!(m && m.seed !== pat.officialSeed);
-        this.renderCities();
-      });
-      wrap.appendChild(card);
-    }
+    const pat = PATTERNS.orla;
+    const card = document.createElement('div');
+    card.className = 'city-card selected';
+    card.title = pat.description;
+    card.setAttribute('aria-label', `${pat.name}. ${pat.description}`);
+    const manifest = this.manifests[pat.id];
+    card.innerHTML = `
+      <canvas width="144" height="144"></canvas>
+      <span class="city-info"><strong>${pat.name}</strong>
+      <span class="seed">${manifest ? manifest.seed : pat.officialSeed}${this.selection.generated ? ' ✦' : ''}</span>
+      ${manifest?.relief ? `<span class="city-progress" title="Relevo: ${manifest.relief.label}">▲ ${String(manifest.relief.maxHeight).replace('.', ',')} m</span>` : ''}
+      <span class="city-progress" title="${cityProgressSummary(this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])}">${compactProgress(this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)]?.bestScore ?? 0, this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)]?.flights ?? 0)}</span></span>`;
+    if (manifest) drawMinimap(card.querySelector('canvas')!, manifest);
+    wrap.appendChild(card);
   }
 }

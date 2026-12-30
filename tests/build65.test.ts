@@ -10,10 +10,10 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
   test('Modo Livre é ilha: sem linha de praia, com raio de costa', () => {
-    // PR #46: Orla e Centro viraram ilha cercada de mar — a
+    // PR #46: a cidade do Livre é ilha cercada de mar — a
     // linha reta de -576 saiu, o gradiente do mar é radial.
-    for (const [id, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
-      const { manifest } = generateCity(id, seed);
+    for (const seed of ['fortaleza-01', 'centro-01']) {
+      const { manifest } = generateCity('orla', seed);
       expect(shorelineZ(manifest)).toBeNull();
       expect(islandSeaRadius(manifest)).toBe(384 * 4 * 0.30);
     }

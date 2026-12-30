@@ -13,7 +13,8 @@ const GEN_SEED = 'brisa-42';
 describe('chave de cidade do save (build 52)', () => {
   test('separa padrão e seed e marca seed gerada', () => {
     expect(parseCityKey('orla:brisa-42')).toEqual({ patternId: 'orla', seed: 'brisa-42', generated: true });
-    expect(parseCityKey('centro:asa-31')).toEqual({ patternId: 'centro', seed: 'asa-31', generated: true });
+    // Centro saiu (cidade única): chave antiga dele não restaura mais.
+    expect(parseCityKey('centro:asa-31')).toBeNull();
   });
 
   test('seed oficial não conta como gerada', () => {
@@ -44,8 +45,8 @@ describe('regerar cidade gerada pela seed (build 52)', () => {
   });
 
   test('cidade restaurada usa os chunks gerados, não o JSON oficial', async () => {
-    const manifest = ensureGeneratedCity('centro', 'asa-31')!;
-    const sel = { mode: 'livre' as const, birdId: 'pombo', patternId: 'centro', seed: 'asa-31', generated: true };
+    const manifest = ensureGeneratedCity('orla', 'asa-31')!;
+    const sel = { mode: 'livre' as const, birdId: 'pombo', patternId: 'orla', seed: 'asa-31', generated: true };
     const data = cityDataFor(sel, manifest);
     expect(data.source).toBe('gerada');
     const chunk = await data.loadChunk(0, 0);
@@ -73,10 +74,10 @@ describe('ida e volta pelo save (build 52)', () => {
 
   test('save com seed oficial continua oficial', () => {
     const data = importSaveJson(JSON.stringify({
-      version: 1, birdId: 'gaivota', cityKey: 'centro:' + PATTERNS.centro.officialSeed, progress: {},
+      version: 1, birdId: 'gaivota', cityKey: 'orla:' + PATTERNS.orla.officialSeed, progress: {},
     }))!;
     expect(parseCityKey(data.livre.cityKey)).toEqual({
-      patternId: 'centro', seed: PATTERNS.centro.officialSeed, generated: false,
+      patternId: 'orla', seed: PATTERNS.orla.officialSeed, generated: false,
     });
   });
 });

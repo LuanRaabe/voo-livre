@@ -13,7 +13,7 @@ export const ASSET_NAMES = [
   // Build 92: aves e dragão são procedurais do Gemini e a
   // galinha usa o modelo principal — os GLBs antigos deles
   // (Hunyuan, pombo construído e LODs de personagem) saíram do
-  // preload/bundle; originais ficam em referencias/.
+  // preload/bundle.
   'galinha',
   'pedestre', 'carro',
   // Build 32: LODs do mundo (anel externo dos chunks) — mesmo

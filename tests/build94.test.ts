@@ -12,12 +12,10 @@ import { DEBUG_MODELS } from '../src/debug/catalog';
 const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('gato dos telhados do Gemini (build 94)', () => {
-  test('HTML dele é a fonte, preservado em referencias/', () => {
-    expect(existsSync('referencias/gato-gemini-original.html')).toBe(true);
-    const html = src('referencias/gato-gemini-original.html');
-    expect(html).toContain('createGato');
-    expect(html).toContain(
-      "['sleep', 'idle', 'walk', 'run', 'jump', 'stretch', 'look', 'roar', 'startle']");
+  test('gato dele no fonte, sem referencias/', () => {
+    expect(existsSync('referencias')).toBe(false);
+    const model = src('src/gameplay/catGeminiModel.ts');
+    expect(model).toContain('createCat');
   });
 
   test('as 9 animações e os tempos são os dele, sem adaptação', () => {

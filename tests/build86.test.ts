@@ -18,7 +18,7 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const orla = generateCity('orla', 'fortaleza-01');
-const centro = generateCity('centro', 'centro-01');
+const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 const historia = generateCity('historia', 'historia-01');
 const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (História)
 
@@ -66,7 +66,7 @@ describe('bairro em patamar, praça sem montanha (build 86)', () => {
     expect(changelog).toContain('Build 86 — relevo muda de bairro pra bairro');
     expect(changelog).toContain(
       '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
-    for (const city of [orla, centro, historia])
+    for (const city of [orla, outra, historia])
       expect(validateCity(city.manifest, city.chunks)).toEqual([]);
   }, 120000);
 
@@ -106,7 +106,7 @@ describe('bairro em patamar, praça sem montanha (build 86)', () => {
   test('rua plana dentro do bairro, 10° na divisa, 20° só na periferia', () => {
     const cases = [
       [orla, livrePeriphery('orla')],
-      [centro, livrePeriphery('centro')],
+      [outra, livrePeriphery('orla')],
       [historia, historiaPeriphery],
     ] as const;
     for (const [city, periphery] of cases) {
@@ -127,7 +127,7 @@ describe('bairro em patamar, praça sem montanha (build 86)', () => {
       .toBeGreaterThan(18);
     expect(roadStats(orla, livrePeriphery('orla')).roadMax)
       .toBeLessThan(30);
-    expect(roadStats(centro, livrePeriphery('centro')).roadMax)
+    expect(roadStats(outra, livrePeriphery('orla')).roadMax)
       .toBeLessThan(30);
   }, 120000);
 
@@ -150,7 +150,7 @@ describe('bairro em patamar, praça sem montanha (build 86)', () => {
     // de cada parque fica no máximo ~2 m acima da borda dele
     // (bônus de praça), mesmo se o bairro é alto. Montanha na
     // praça seria miolo muito acima da própria borda.
-    for (const city of [orla, centro]) {
+    for (const city of [orla, outra]) {
       const { cells: grid, heights: h, size: N } = city.manifest;
       const seen = new Uint8Array(N * N);
       let parks = 0, worst = 0;

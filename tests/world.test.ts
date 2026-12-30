@@ -45,9 +45,9 @@ describe('carros só na rua', () => {
     expect(spawnCar(vertical, 40, 3, 1, 10)).toBeNull(); // fora da rua não spawna
   });
 
-  test('simulação longa nas duas cidades: pegada só sobre V/X', () => {
-    for (const pattern of ['orla', 'centro']) {
-      const { manifest } = generateCity(pattern, pattern === 'orla' ? 'fortaleza-01' : 'centro-01');
+  test('simulação longa nas duas seeds: pegada só sobre V/X', () => {
+    for (const citySeed of ['fortaleza-01', 'centro-01']) {
+      const { manifest } = generateCity('orla', citySeed);
       const grid = new Collision(manifest);
       let seed = 12345;
       const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -310,7 +310,7 @@ describe('pouso em telhado (build 12)', () => {
   // de pouso e expulsava o pássaro da footprint ao descer sobre o
   // telhado. Agora resolveFlightSurface classifica o contato antes.
   const manifest: any = {
-    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'centro',
+    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'orla',
     name: 'Teste', seed: 'teste', cellSize: 4, size: 384, chunkCells: 32,
     spawn: { x: 0, y: 40, z: 0, heading: 0 },
     cells: 'S'.repeat(384 * 384), pois: [],

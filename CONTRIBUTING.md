@@ -8,8 +8,7 @@ Issues e PRs pequenos (correções, performance, testes) são bem-vindos.
 ## Preparando o ambiente
 
 Pré-requisito: [Bun](https://bun.sh). Nada mais — o `three` sai do npm e
-os 33 GLBs são restaurados automaticamente de `referencias/*.glb.gz.b64`
-pelo build e pelos testes.
+os GLBs finais já estão versionados em `assets/`.
 
 ```bash
 bun install
@@ -53,10 +52,10 @@ Checklist do PR:
 
 ## Assets (GLBs)
 
-- **Não commite binários em `assets/`** (está no `.gitignore`). A fonte
-  versionada são os `referencias/*.glb.gz.b64`; `tools/restore-assets.ts`
-  decodifica para `assets/` antes do build/testes.
-- Mudou um modelo? Regener o `.b64` correspondente em `referencias/`
+- **Os GLBs finais são commitados em `assets/`** (os arquivos base antigos
+  de `referencias/` saíram do repo); `tools/restore-assets.ts` confere que
+  estão todos lá antes do build/testes.
+- Mudou um modelo? Atualize o `.glb` correspondente em `assets/`
   (pipelines em `tools/assets-pipeline/`) e rode
   `bun run restore-assets` + `bun test`.
 - Jogo e menu de debug (F2) consomem os **mesmos** GLBs — não crie cópia

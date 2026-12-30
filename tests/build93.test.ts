@@ -11,15 +11,11 @@ import { birdModelKindForSpecies } from '../src/birds/birdModel';
 const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('dragãozinho do Gemini com asa de 3 juntas (build 93)', () => {
-  test('HTML novo é a fonte, antigo de 2 segmentos preservado', () => {
-    const novo = src('referencias/dragao-gemini-original.html');
-    expect(novo).toContain('3-Joint Dragon Wing');
-    expect(novo).toContain('span1 = 0.36');
-    expect(novo).toContain('span2 = 0.52');
-    expect(existsSync(
-      'referencias/dragao-gemini-2segmentos-original.html')).toBe(true);
-    expect(src('referencias/dragao-gemini-2segmentos-original.html'))
-      .toContain('2-Part Dragon Wing');
+  test('asa de 3 juntas no fonte, sem referencias/', () => {
+    const model = src('src/birds/dragonGeminiModel.ts');
+    expect(model).toContain('0.36');
+    expect(model).toContain('0.52');
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('segmentos e dobra em Z são os dele, sem adaptação', () => {

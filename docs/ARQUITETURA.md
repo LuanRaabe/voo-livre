@@ -29,8 +29,8 @@ atual e os comandos estão no [README](../README.md).
 3. Validação antes de salvar: ruas conectadas, comida distribuída,
    spawn válido, nenhum prédio sobre rua (`bun run validate`).
 4. Saída em `data/cities/<padrão>/`: `manifest.json` +
-   `chunks/chunk_X_Z.json`. Mesma seed = mesma cidade. Oficiais: Orla
-   (`fortaleza-01`) e Centro (`centro-01`), 144 chunks cada.
+   `chunks/chunk_X_Z.json`. Mesma seed = mesma cidade. Oficial do Livre:
+   Orla (`fortaleza-01`), 144 chunks — cidade única, sem Centro.
 
 ### Formato do grid (schema v2)
 
@@ -92,9 +92,9 @@ sem navegador (ex.: `src/birds/ground.ts` ↔ `tests/controls.test.ts`).
 
 - Fonte única: jogo e menu de debug consomem os **mesmos 33 GLBs**
   (atlas de paleta 256², AO em `COLOR_0`, variantes por coluna do atlas).
-- Binários `assets/*.glb` não são commitados; a fonte versionada são
-  `referencias/*.glb.gz.b64` (inclusive partes `.001/.002`).
-  `tools/restore-assets.ts` decodifica automaticamente antes do build
+- Binários `assets/*.glb` finais são commitados direto em `assets/` (os
+  arquivos base antigos de `referencias/` saíram do repo).
+  `tools/restore-assets.ts` confere que estão todos lá antes do build
   (`tools/build.ts`) e dos testes (`bunfig.toml` → `tests/setup.ts`).
 - Pipelines de geração/refino de modelos em `tools/assets-pipeline/`.
   Procedurais só em efeitos (cocô/splash, penas, Zzz, água/espuma, chão).

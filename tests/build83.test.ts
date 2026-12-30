@@ -13,7 +13,7 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const orla = generateCity('orla', 'fortaleza-01');
-const centro = generateCity('centro', 'centro-01');
+const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 
 function stats(city: ReturnType<typeof generateCity>) {
   const { cells, heights } = city.manifest;
@@ -56,7 +56,7 @@ describe('morros e ladeiras (build 83)', () => {
   });
 
   test('cidades oficiais: morro de periferia e rua em ladeira', () => {
-    for (const city of [orla, centro]) {
+    for (const city of [orla, outra]) {
       expect(validateCity(city.manifest, city.chunks)).toEqual([]);
       expect(city.manifest.relief!.maxHeight).toBeGreaterThanOrEqual(22);
       const s = stats(city);
@@ -70,7 +70,7 @@ describe('morros e ladeiras (build 83)', () => {
   });
 
   test('platô por lote: footprint plano, prédio num Y só', () => {
-    for (const city of [orla, centro]) {
+    for (const city of [orla, outra]) {
       const { heights } = city.manifest;
       let lots = 0;
       for (const ch of city.chunks) for (const b of ch.buildings) {
@@ -88,8 +88,8 @@ describe('morros e ladeiras (build 83)', () => {
   });
 
   test('qualquer seed: declive limitado e teto de altura', () => {
-    for (const pat of ['orla', 'centro']) {
-      const city = pat === 'orla' ? orla : centro;
+    for (const city of [orla, outra]) {
+      const pat = 'orla';
       const cells = city.manifest.cells.split('');
       const lots = city.chunks.flatMap(ch => ch.buildings.map(b => ({
         x: ch.chunk[0] * 32 + b.x, z: ch.chunk[1] * 32 + b.z, w: b.w, d: b.d,
@@ -119,10 +119,10 @@ describe('morros e ladeiras (build 83)', () => {
   });
 
   test('pouso no topo do morro segue o terreno', () => {
-    const collision = new Collision(centro.manifest);
+    const collision = new Collision(outra.manifest);
     let bestI = 0;
-    centro.manifest.heights!.forEach((l, i) => {
-      if (l > centro.manifest.heights![bestI]) bestI = i;
+    outra.manifest.heights!.forEach((l, i) => {
+      if (l > outra.manifest.heights![bestI]) bestI = i;
     });
     const wx = (bestI % 384 - 192 + 0.5) * 4;
     const wz = (Math.floor(bestI / 384) - 192 + 0.5) * 4;

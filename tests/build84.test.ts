@@ -21,7 +21,7 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const orla = generateCity('orla', 'fortaleza-01');
-const centro = generateCity('centro', 'centro-01');
+const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 const historia = generateCity('historia', 'historia-01');
 const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (História)
 
@@ -90,7 +90,7 @@ describe('relevo angular (build 84)', () => {
   });
 
   test('rua em ladeira reta de 10° e 20° nos dois modos', () => {
-    for (const city of [orla, centro, historia]) {
+    for (const city of [orla, outra, historia]) {
       expect(validateCity(city.manifest, city.chunks)).toEqual([]);
       const s = roadStats(city);
       // Rua nunca passa de 20° (7 níveis com a quantização).
@@ -164,7 +164,7 @@ describe('relevo angular (build 84)', () => {
   });
 
   test('patamar de lote, muro de arrimo 90° e chão facetado', () => {
-    for (const city of [orla, centro, historia]) {
+    for (const city of [orla, outra, historia]) {
       const { heights, size: N } = city.manifest;
       let lots = 0;
       for (const ch of city.chunks) for (const b of ch.buildings) {
@@ -186,7 +186,7 @@ describe('relevo angular (build 84)', () => {
   });
 
   test('relevo faz parte do JSON do mapa (manifest em disco)', () => {
-    for (const id of ['orla', 'centro', 'historia']) {
+    for (const id of ['orla', 'historia']) {
       const disk = decodeManifest(JSON.parse(
         readFileSync(`data/cities/${id}/manifest.json`, 'utf8')))!;
       expect(disk.heights?.length).toBe(disk.size * disk.size);

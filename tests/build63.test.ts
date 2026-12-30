@@ -50,7 +50,8 @@ describe('dois modos (build 63)', () => {
   });
 
   test('Cidade Grande não entra na escolha de cidade do Livre', () => {
-    expect(Object.keys(PATTERNS).sort()).toEqual(['centro', 'orla']);
+    // Cidade única no Livre: só a Orla (Centro saiu).
+    expect(Object.keys(PATTERNS)).toEqual(['orla']);
     expect(ALL_PATTERNS.historia.name).toBe('Cidade Grande');
     expect(ensureGeneratedCity('historia', 'outra-seed')).toBeNull();
   });
@@ -136,8 +137,8 @@ describe('Cidade Grande gerada (build 63)', () => {
     expect(CONFIG.cityCells).toBe(384);
   });
 
-  test('Orla e Centro geram iguais aos JSONs oficiais (Livre intacto)', () => {
-    for (const [id, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+  test('Orla gera igual ao JSON oficial (Livre intacto)', () => {
+    for (const [id, seed] of [['orla', 'fortaleza-01']] as const) {
       const { manifest, chunks } = generateCity(id, seed);
       const official = JSON.parse(src(`data/cities/${id}/manifest.json`));
       expect(decodeManifest(official)).toEqual(manifest);

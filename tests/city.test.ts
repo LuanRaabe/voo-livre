@@ -13,29 +13,31 @@ describe('gerador de cidade', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
   test('seed diferente, cidade diferente', () => {
-    const a = generateCity('centro', 'centro-01');
-    const b = generateCity('centro', 'outra-99');
+    const a = generateCity('orla', 'centro-01');
+    const b = generateCity('orla', 'outra-99');
     expect(a.manifest.cells).not.toBe(b.manifest.cells);
   });
-  test('144 chunks e cidade válida nos dois padrões', () => {
-    for (const p of ['orla', 'centro']) {
-      const { manifest, chunks } = generateCity(p, 'teste-01');
+  test('144 chunks e cidade válida nas seeds da cidade única', () => {
+    for (const seed of ['fortaleza-01', 'teste-01']) {
+      const { manifest, chunks } = generateCity('orla', seed);
       expect(chunks.length).toBe(144);
       expect(validateCity(manifest, chunks)).toEqual([]);
     }
   });
-  test('Modo Livre é ilha: orla e centro têm mar, areia e píer', () => {
-    // PR #46: os dois padrões viraram ilha cercada de mar.
-    for (const p of ['orla', 'centro']) {
-      const cells = generateCity(p, 'x').manifest.cells;
-      expect(cells).toContain('M');
-      expect(cells).toContain('A');
-      expect(cells).toContain('I');
-    }
+  test('Modo Livre é ilha: cidade única tem mar, areia e píer', () => {
+    // PR #46: a cidade virou ilha cercada de mar; padrão antigo
+    // (centro) cai nela com a seed pedida.
+    const orla = generateCity('orla', 'x').manifest;
+    expect(orla.cells).toContain('M');
+    expect(orla.cells).toContain('A');
+    expect(orla.cells).toContain('I');
+    const antiga = generateCity('centro', 'x').manifest;
+    expect(antiga.pattern).toBe('orla');
+    expect(antiga.cells).toBe(orla.cells);
   });
 });
 describe('avenidas largas e rotatórias quadradas', () => {
-  const streetsOf = (pattern: 'orla' | 'centro', seed: string) => {
+  const streetsOf = (pattern: 'orla', seed: string) => {
     const { manifest } = generateCity(pattern, seed);
     const N = manifest.size, c = manifest.cells;
     const rows = Array.from({ length: N }, (_, z) => c.slice(z * N, (z + 1) * N));
@@ -59,15 +61,15 @@ describe('avenidas largas e rotatórias quadradas', () => {
     lines.forEach((line, i) => { if (line.includes('SVVVPVVVS')) out.push(i); });
     return out;
   };
-  test('avenida larga: seção de 9 células SVVVPVVVS nas duas cidades', () => {
-    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+  test('avenida larga: seção de 9 células SVVVPVVVS nas duas seeds', () => {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['orla', 'centro-01']] as const) {
       const { rows, cols } = streetsOf(p, seed);
       const wide = [...wideAvenues(rows), ...wideAvenues(cols)];
       expect(wide.length).toBeGreaterThan(0);
     }
   });
   test('rotatórias: 1 ou 2 por seed, anel V quadrado 12x12 com ilha P e S', () => {
-    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['orla', 'centro-01']] as const) {
       const { c, N } = streetsOf(p, seed);
       const rb = roundabouts(c, N);
       expect(rb.length).toBeGreaterThanOrEqual(1);
@@ -85,7 +87,7 @@ describe('avenidas largas e rotatórias quadradas', () => {
     }
   });
   test('avenidas largas e rotatórias são sorteadas pela seed', () => {
-    for (const [p, a, b] of [['orla', 'fortaleza-01', 'fortaleza-02'], ['centro', 'centro-01', 'centro-02']] as const) {
+    for (const [p, a, b] of [['orla', 'fortaleza-01', 'fortaleza-02'], ['orla', 'centro-01', 'centro-02']] as const) {
       const A = streetsOf(p, a), B = streetsOf(p, b);
       const sig = (s: ReturnType<typeof streetsOf>) => JSON.stringify([
         roundabouts(s.c, s.N), wideAvenues(s.rows), wideAvenues(s.cols),
@@ -96,7 +98,7 @@ describe('avenidas largas e rotatórias quadradas', () => {
 });
 describe('props sem sobreposição', () => {
   test('bancos, árvores e palmeiras não nascem um em cima do outro', () => {
-    for (const [p, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+    for (const [p, seed] of [['orla', 'fortaleza-01'], ['orla', 'centro-01']] as const) {
       const { chunks } = generateCity(p, seed);
       const pts: { x: number; z: number }[] = [];
       for (const ch of chunks) {

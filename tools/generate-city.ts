@@ -1,6 +1,6 @@
 // seed + padrão -> data/cities/<padrão>/ (manifest + chunks JSON)
-// Uso: bun tools/generate-city.ts [orla|centro|historia] [seed]
-// Sem argumento gera só as cidades do Modo Livre; a Cidade Grande
+// Uso: bun tools/generate-city.ts [orla|historia] [seed]
+// Sem argumento gera só a cidade do Modo Livre; a Cidade Grande
 // (historia, build 59) é mapa fixo e só regenera pedindo pelo nome.
 import { generateCity, ALL_PATTERNS, PATTERNS, validateCity } from '../src/world/generator';
 import { encodeManifest } from '../src/world/cityTypes';

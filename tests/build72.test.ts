@@ -3,21 +3,18 @@
 // substituiu o modelo inteiro por geometria construída por
 // peças (a superfície ondulada lia como massinha), então o
 // pipeline de classificar região/assar textura saiu; o que fica
-// da 70 é o registro no changelog e a prova em referencias/.
+// da 70 é só o registro no changelog (referencias/ saiu do repo).
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('textura do correio lisinha (build 70, substituída na 71)', () => {
-  test('registro da build 70 segue no changelog e em referencias/', () => {
+  test('registro da build 70 segue no changelog', () => {
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.2] - 2026-12-28');
     expect(changelog).toContain('Build 72');
-    expect(existsSync('referencias/preview-correio-textura.png.b64'))
-      .toBe(true);
-    expect(existsSync('referencias/correio-hunyuan.glb.gz.b64'))
-      .toBe(true);
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('versão atual build 71 / v1.30.4', () => {

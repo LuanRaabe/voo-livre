@@ -21,7 +21,6 @@ import {
   type ReliefLot,
 } from './relief';
 import { ORLA } from '../../tools/patterns/orla';
-import { CENTRO } from '../../tools/patterns/centro';
 import { HISTORIA } from '../../tools/patterns/historia';
 
 export interface CityPattern {
@@ -31,8 +30,9 @@ export interface CityPattern {
   palette: number[]; foods: string[];
   size?: number; // células por lado (padrão 384; História 2.304)
 }
-// Cidades do Modo Livre (escolha no menu, seed nova quando quiser).
-export const PATTERNS: Record<string, CityPattern> = { orla: ORLA, centro: CENTRO };
+// Cidade do Modo Livre: uma só, a Orla (ilha de praia; seed nova
+// quando quiser). A escolha Centro/Orla saiu — sem segundo padrão.
+export const PATTERNS: Record<string, CityPattern> = { orla: ORLA };
 // Todos os padrões geráveis, incluindo o mapa fixo da História
 // (build 59), que NÃO entra na escolha de cidade do Livre.
 export const ALL_PATTERNS: Record<string, CityPattern> = { ...PATTERNS, historia: HISTORIA };
@@ -81,7 +81,10 @@ interface RoadLine {
 }
 
 export function generateCity(patternId: string, seed: string): { manifest: CityManifest; chunks: ChunkData[] } {
-  const pat = ALL_PATTERNS[patternId] || ORLA;
+  // Padrão desconhecido (ex.: 'centro' de save antigo) cai na
+  // cidade única do Livre, a Orla, com a seed pedida.
+  if (!ALL_PATTERNS[patternId]) patternId = 'orla';
+  const pat = ALL_PATTERNS[patternId];
   const N = pat.size ?? 384;
   const cellToWorld = (c: number) => (c - N / 2 + 0.5) * CS;
   // StreetNetwork lê o tamanho de CONFIG: gera no tamanho do
@@ -140,14 +143,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // nova da Orla não podem cair em cima deles.
   const poiRects: [number, number, number, number][] = patternId === 'orla'
     ? [[164, 72, 20, 8], [68, 100, 16, 16], [224, 72, 20, 12], [196, 164, 24, 24]]
-    : patternId === 'historia'
-      ? HISTORIA_POI_RECTS
-      : [[168, 168, 16, 16], [52, 52, 16, 16], [264, 264, 20, 16], [264, 72, 24, 20], [96, 288, 16, 12]];
+    : HISTORIA_POI_RECTS;
 
-  // Linhas da grade: todas as bandas viram rua; no Centro, a cada 4
-  // bandas a linha vira avenida, que pode ser larga (seção 9) por
-  // sorteio da seed. Na Orla, a beira-mar é a avenida e uma rua
-  // horizontal longe dos POIs vira avenida larga.
+  // Linhas da grade: todas as bandas viram rua. Na Orla, a
+  // beira-mar é a avenida e uma rua horizontal longe dos POIs vira
+  // avenida larga; na História, a cada 4 bandas a linha vira
+  // avenida, que pode ser larga (seção 9) por sorteio da seed.
   const makeLines = (lo: number, avenueEvery: number, wideChance: number): RoadLine[] => {
     const roads: RoadLine[] = [];
     for (let k = 0; ; k++) {
@@ -487,12 +488,6 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     stampPark(68, 100, 16, 16, { kind: 'praca', name: 'Praça do bairro', x: cellToWorld(76), z: cellToWorld(108) });
     stamp(224, 72, 20, 12, 'E', { kind: 'feira', name: 'Feirinha da orla', x: cellToWorld(234), z: cellToWorld(78) });
     stampPark(196, 164, 24, 24, { kind: 'parque', name: 'Parque', x: cellToWorld(208), z: cellToWorld(176) });
-  } else {
-    stamp(168, 168, 16, 16, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação', x: cellToWorld(176), z: cellToWorld(176) });
-    stampPark(52, 52, 16, 16, { kind: 'praca', name: 'Praça central', x: cellToWorld(60), z: cellToWorld(60) });
-    stamp(264, 264, 20, 16, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(274), z: cellToWorld(272) });
-    stampPark(264, 72, 24, 20, { kind: 'parque', name: 'Parque do centro', x: cellToWorld(276), z: cellToWorld(82) });
-    stamp(96, 288, 16, 12, 'E', { kind: 'feira', name: 'Feira livre', x: cellToWorld(104), z: cellToWorld(294) });
   }
 
   // ---------- ilha única do Modo Livre + ilhotas satélites + píer aleatório ----------
@@ -757,8 +752,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const perches: { x: number; z: number; y: number }[] = [];
   const heightAt = (x: number, z: number) => {
     let base: number;
-    if (patternId === 'orla') base = Math.max(9, 62 - Math.max(0, z - 72) * 0.22);
-    else if (patternId === 'historia') {
+    if (patternId === 'historia') {
       // Altura lê o distrito de longe (build 74): comercial
       // alto no centro-leste, orla média de frente pro mar,
       // residencial baixo, galpão industrial baixinho e largo.
@@ -768,8 +762,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       else if (district === 'orla') base = 36;
       else if (district === 'industrial') base = 15;
       else base = 20; // residencial (parque/ilha não têm prédio)
-    }
-    else { const d = Math.hypot(x - N / 2, z - N / 2); base = Math.max(14, 78 - d * 0.27); }
+    } else base = Math.max(9, 62 - Math.max(0, z - 72) * 0.22); // Orla: alto na beira-mar, baixando pra dentro
     return Math.round(base * rng.range(0.55, 1.25));
   };
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
@@ -1122,11 +1115,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     });
   }
 
-  const spawn = patternId === 'orla'
-    ? { x: cellToWorld(190), y: 56, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade (build 83: morro atrás da orla)
-    : patternId === 'historia'
-      ? { x: cellToWorld(560), y: 64, z: cellToWorld(1360), heading: Math.PI } // ninho no Parque do Ninho; o main acorda pousado nele
-      : { x: cellToWorld(190), y: 92, z: cellToWorld(240), heading: Math.PI }; // build 83: acima dos morros
+  const spawn = patternId === 'historia'
+    ? { x: cellToWorld(560), y: 64, z: cellToWorld(1360), heading: Math.PI } // ninho no Parque do Ninho; o main acorda pousado nele
+    : { x: cellToWorld(190), y: 56, z: cellToWorld(32), heading: 0 }; // sobre o mar, rumo ao píer e à cidade (build 83: morro atrás da orla)
   const manifest: CityManifest = {
     schemaVersion: CITY_SCHEMA_VERSION,
     legend: { ...CELL_LEGEND },

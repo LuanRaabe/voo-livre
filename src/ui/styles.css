@@ -24,7 +24,8 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 @media (max-width: 920px) {
   #bird-cards { grid-template-columns: repeat(3, 1fr); }
 }
-#city-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+/* Cidade única do Livre: um cartão só, sem escolha Centro/Orla. */
+#city-cards { display: grid; grid-template-columns: minmax(0, 520px); gap: 10px; }
 .bird-card, .city-card { text-align: left; border: 3px solid transparent; border-radius: 14px;
   background: rgba(255,255,255,.94); padding: 12px; display: flex; flex-direction: column; gap: 5px;
   box-shadow: 0 6px 18px rgba(10,40,60,.28); transition: border-color .12s, transform .12s; }

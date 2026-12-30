@@ -2,8 +2,8 @@
 // debug, pra comparar com o pombo do Hunyuan. Build 92
 // aposentou os dois: o pombo do jogo é o procedural do Gemini
 // (build 87/91) e o construído saiu do catálogo, do preload e
-// do bundle. O original segue preservado em referencias/ e o
-// pipeline que o gerou continua no repo como histórico.
+// do bundle. O original saiu com referencias/; o pipeline que
+// o gerou continua no repo como histórico.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 import { ASSET_METRICS, ASSET_NAMES } from '../src/assets/glbAssets';
@@ -22,8 +22,8 @@ describe('pombo construído aposentado (build 92)', () => {
     expect(existsSync('src/birds/generatedModel.ts')).toBe(false);
   });
 
-  test('original preservado em referencias/, pipeline histórico', () => {
-    expect(existsSync('referencias/pombo-novo.glb.gz.b64')).toBe(true);
+  test('pipeline histórico segue, sem referencias/', () => {
+    expect(existsSync('referencias')).toBe(false);
     expect(src('tools/assets-pipeline/pombo.py'))
       .toContain('def build_pombo_novo():');
   });

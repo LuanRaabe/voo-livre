@@ -16,12 +16,12 @@ const flying = (over: Partial<Parameters<typeof playerPose>[0]> = {}) =>
   });
 
 describe('animações novas das aves (build 89)', () => {
-  test('original do Gemini preservado em referencias/', () => {
-    const html = src('referencias/aves-gemini-animacoes-original.html');
+  test('estados do Gemini no fonte, sem referencias/', () => {
+    const anim = src('src/birds/geminiAnimations.ts');
     for (const state of ['bath', 'sing', 'poop', 'poopFly', 'dive',
                          'flare', 'bank', 'look'])
-      expect(html, state).toContain(`data-state="${state}"`);
-    expect(existsSync('referencias/aves-gemini-original.html')).toBe(true);
+      expect(anim, state).toContain(`'${state}'`);
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('mergulho: asa fechada, cauda fechada, sem bater', () => {

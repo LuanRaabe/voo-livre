@@ -32,9 +32,8 @@ describe('só animações/modelos do Gemini (build 92)', () => {
       expect(ASSET_NAMES as readonly string[], name).not.toContain(name);
     expect(existsSync('src/birds/generatedModel.ts')).toBe(false);
     expect(existsSync('src/birds/pigeonModel.ts')).toBe(false);
-    // Originais preservados fora do bundle.
-    expect(existsSync('referencias/pombo-hunyuan.glb.b64')).toBe(true);
-    expect(existsSync('referencias/dragao-hunyuan.glb.b64')).toBe(true);
+    // Arquivos base antigos fora do repo de vez.
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('bots usam os modelos principais, sem LOD', () => {

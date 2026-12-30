@@ -1698,7 +1698,7 @@ function render(dt: number, alpha = 1) {
 
 // Atalho de inspeção: ?debug (ou #debug) abre o palco direto,
 // ?debug&model=carro&anim=rodas já entra no modelo/animação.
-// ?cena=orla|centro&x=&y=&z=&heading= entra voando na cidade e
+// ?cena=orla|historia&x=&y=&z=&heading= entra voando na cidade e
 // teleporta pra cena de captura (build 33: conferir cor do mundo
 // sem dirigir o pássaro na mão); &pausa=1 congela a simulação
 // (o streaming de chunks continua no render).
@@ -1706,8 +1706,7 @@ function render(dt: number, alpha = 1) {
   const params = new URLSearchParams(location.search);
   if (params.has('cena')) {
     const cena = params.get('cena');
-    const patternId = cena === 'centro' ? 'centro'
-      : cena === 'historia' ? STORY_MAP.patternId : 'orla';
+    const patternId = cena === 'historia' ? STORY_MAP.patternId : 'orla';
     startGame({
       mode: patternId === STORY_MAP.patternId ? 'historia' : 'livre',
       birdId: params.get('ave') || 'pombo', patternId,

@@ -14,7 +14,7 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const orla = generateCity('orla', 'fortaleza-01');
-const centro = generateCity('centro', 'centro-01');
+const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
@@ -46,32 +46,26 @@ describe('relevo no Modo Livre (build 82)', () => {
     expect(planRelief('orla', 'fortaleza-01').type.id)
       .toBe(planRelief('orla', 'fortaleza-01').type.id);
     const orlaTypes = new Set<string>();
-    const centroTypes = new Set<string>();
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 40; i++)
       orlaTypes.add(planRelief('orla', 'seed-' + i).type.id);
-      centroTypes.add(planRelief('centro', 'seed-' + i).type.id);
-    }
-    // Orla não sorteia vale (cortaria a praia); Centro não
-    // sorteia plano costeiro (não tem costa).
+    // Orla não sorteia vale (cortaria a praia).
     expect(orlaTypes.has('vale')).toBe(false);
-    expect(centroTypes.has('plano-costeiro')).toBe(false);
     expect(orlaTypes.size).toBeGreaterThanOrEqual(3);
-    expect(centroTypes.size).toBeGreaterThanOrEqual(3);
   });
 
   test('cidades oficiais com relevo válido e visível', () => {
-    for (const city of [orla, centro]) {
+    for (const city of [orla, outra]) {
       expect(validateCity(city.manifest, city.chunks)).toEqual([]);
       expect(city.manifest.heights?.length).toBe(384 * 384);
       expect(city.manifest.relief?.label.length).toBeGreaterThan(3);
       expect(city.manifest.relief?.maxHeight).toBeGreaterThan(4);
     }
     expect(orla.manifest.relief?.type).toBe('morro-parque');
-    expect(centro.manifest.relief?.type).toBe('colinas-suaves');
+    expect(outra.manifest.relief?.type).toBe('colinas-suaves');
   });
 
   test('bairro acompanha o campo: rua e lote fora do 0, sem penhasco', () => {
-    for (const city of [orla, centro]) {
+    for (const city of [orla, outra]) {
       const { cells, heights } = city.manifest;
       let roadHigh = 0, lotHigh = 0;
       for (let i = 0; i < cells.length; i++) {
@@ -122,19 +116,19 @@ describe('relevo no Modo Livre (build 82)', () => {
   });
 
   test('pouso segue o terreno e comida nasce na altura', () => {
-    const collision = new Collision(centro.manifest);
-    // Ponto alto do Centro: superfície = terreno, não 0.
+    const collision = new Collision(outra.manifest);
+    // Ponto alto da outra seed: superfície = terreno, não 0.
     let bestI = 0;
-    centro.manifest.heights!.forEach((l, i) => {
-      if (l > centro.manifest.heights![bestI]) bestI = i;
+    outra.manifest.heights!.forEach((l, i) => {
+      if (l > outra.manifest.heights![bestI]) bestI = i;
     });
     const wx = (bestI % 384 - 192 + 0.5) * 4;
     const wz = (Math.floor(bestI / 384) - 192 + 0.5) * 4;
     expect(collision.surfaceAt(wx, wz))
-      .toBeCloseTo(terrainHeightAt(centro.manifest, wx, wz), 5);
+      .toBeCloseTo(terrainHeightAt(outra.manifest, wx, wz), 5);
     expect(collision.surfaceAt(wx, wz)).toBeGreaterThan(4);
     // Comida de chão em célula alta não fica enterrada.
-    for (const city of [orla, centro])
+    for (const city of [orla, outra])
       for (const chunk of city.chunks)
         for (const f of chunk.food) {
           const gx = chunk.chunk[0] * 32 + f.x;
@@ -149,7 +143,7 @@ describe('relevo no Modo Livre (build 82)', () => {
   });
 
   test('manifest em disco carrega o mesmo relevo', () => {
-    for (const id of ['orla', 'centro']) {
+    for (const id of ['orla']) {
       const disk = decodeManifest(JSON.parse(
         readFileSync(`data/cities/${id}/manifest.json`, 'utf8')))!;
       expect(disk.heights?.length).toBe(384 * 384);
@@ -161,16 +155,16 @@ describe('relevo no Modo Livre (build 82)', () => {
   });
 
   test('silhueta distante assenta no terreno', () => {
-    const chunk = centro.chunks.find(c => c.buildings.some(b =>
-      terrainHeightAt(centro.manifest,
+    const chunk = outra.chunks.find(c => c.buildings.some(b =>
+      terrainHeightAt(outra.manifest,
         (c.chunk[0] * 32 + b.x + b.w / 2 - 192) * 4,
         (c.chunk[1] * 32 + b.z + b.d / 2 - 192) * 4) > 0.5))!;
-    const boxes = farBoxes(chunk, centro.manifest);
+    const boxes = farBoxes(chunk, outra.manifest);
     expect(boxes.length).toBe(chunk.buildings.length);
     // Build 85: a silhueta assenta na base igual ao prédio 3D —
-    // caixa descendo abaixo do chão do centro e topo acima dele.
+    // caixa descendo abaixo do chão do outra e topo acima dele.
     for (const b of boxes) {
-      const ground = terrainHeightAt(centro.manifest, b.x, b.z);
+      const ground = terrainHeightAt(outra.manifest, b.x, b.z);
       expect(b.y).toBeLessThanOrEqual(ground);
       expect(b.y + b.h).toBeGreaterThan(ground);
     }

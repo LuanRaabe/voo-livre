@@ -23,7 +23,7 @@ interface CityStats {
 }
 
 const cache = new Map<string, CityStats>();
-function cityStats(pattern: 'orla' | 'centro'): CityStats {
+function cityStats(pattern: 'orla'): CityStats {
   const hit = cache.get(pattern);
   if (hit) return hit;
   const seed = PATTERNS[pattern].officialSeed;
@@ -122,8 +122,8 @@ describe('comida por área do mapa (build 68)', () => {
     expect(counts.fruta).toBeGreaterThan(counts.peixe + counts.resto);
   });
 
-  test('as cidades oficiais continuam válidas com as três áreas', () => {
-    for (const pattern of ['orla', 'centro'] as const) {
+  test('a cidade oficial continua válida com as três áreas', () => {
+    for (const pattern of ['orla'] as const) {
       const s = cityStats(pattern);
       expect(s.errors).toEqual([]);
       // Telhado: comida na laje, acima do prédio, processada em maioria.
@@ -143,8 +143,6 @@ describe('comida por área do mapa (build 68)', () => {
       expect(['fruta', 'peixe', 'resto']).toContain(kind);
       expect(isProcessed(kind)).toBe(false);
     }
-    // Centro também é ilha (PR #46): praia com comida leve.
-    expect(cityStats('centro').beach.total).toBeGreaterThan(50);
   });
 
   test('constantes e integração do gerador estão no lugar', () => {

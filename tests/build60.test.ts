@@ -22,7 +22,7 @@ describe('caixa-d água redonda (build 60)', () => {
   test('escala é sempre uniforme, inclusive em prédio largo', () => {
     let wide = 0;
     for (const [pattern, seed] of [['orla', 'fortaleza-01'],
-                                   ['centro', 'centro-01']] as const) {
+                                   ['orla', 'brisa-42']] as const) {
       const { chunks } = generateCity(pattern, seed);
       for (const chunk of chunks) for (const b of chunk.buildings) {
         const lay = buildingLayout(b);
@@ -72,7 +72,7 @@ describe('caixa-d água redonda (build 60)', () => {
 
 describe('acesso ao teto com colisão (build 60)', () => {
   const manifest: any = {
-    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'centro',
+    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'orla',
     name: 'Teste', seed: 'teste', cellSize: 4, size: 384, chunkCells: 32,
     spawn: { x: 0, y: 40, z: 0, heading: 0 },
     cells: 'S'.repeat(384 * 384), pois: [],
@@ -116,7 +116,7 @@ describe('acesso ao teto com colisão (build 60)', () => {
 
   test('todo prédio das cidades oficiais tem a caixa de acesso casada com o topo', () => {
     for (const [pattern, seed] of [['orla', 'fortaleza-01'],
-                                   ['centro', 'centro-01']] as const) {
+                                   ['orla', 'brisa-42']] as const) {
       const { chunks } = generateCity(pattern, seed);
       let buildings = 0, boxes = 0;
       for (const chunk of chunks) for (const b of chunk.buildings) {

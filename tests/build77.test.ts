@@ -110,9 +110,8 @@ describe('construções dos distritos (build 75)', () => {
   });
 
   test('Modo Livre intacto: nenhuma construção de distrito', () => {
-    for (const pattern of ['orla', 'centro'] as const) {
-      const city = generateCity(pattern,
-        pattern === 'orla' ? 'fortaleza-01' : 'centro-01');
+    for (const seed of ['fortaleza-01', 'centro-01']) {
+      const city = generateCity('orla', seed);
       for (const ch of city.chunks)
         for (const b of ch.buildings)
           expect(isConstruction(b.type)).toBe(false);

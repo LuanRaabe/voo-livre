@@ -518,6 +518,28 @@ export function computeReliefHeights(
       }
       flat.set(next);
     }
+    // A média da seção pula onde a largura da corrida muda
+    // (cruzamento, canteiro): limitador de declive entre
+    // células de pista vizinhas (teto de 20° = 1,5 m/célula),
+    // empurrando os dois lados até caber na paleta.
+    for (let pass = 0; pass < 24; pass++) {
+      let worst = 0;
+      for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+        const i = z * n + x;
+        if (!isRoad(i)) continue;
+        for (const j of [x + 1 < n ? i + 1 : -1, z + 1 < n ? i + n : -1]) {
+          if (j < 0 || !isRoad(j)) continue;
+          const diff = flat[j] - flat[i];
+          if (Math.abs(diff) <= 1.5) continue;
+          const excess = (Math.abs(diff) - 1.5) / 2;
+          worst = Math.max(worst, excess);
+          const dir = Math.sign(diff);
+          flat[i] += dir * excess;
+          flat[j] -= dir * excess;
+        }
+      }
+      if (worst < 0.01) break;
+    }
     field.set(flat);
   }
   const heights = new Uint8Array(n * n);

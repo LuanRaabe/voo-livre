@@ -55,7 +55,7 @@ describe('relevo piloto (build 79)', () => {
   });
 
   test('costa do piloto desce pro mar', () => {
-    // Sul da Ilha do Farol: areia acima da água, mar abaixo.
+    // Sul da Ilha do Farol: praia no nível do mar, mar abaixo.
     let beach = -99, sea = 99;
     for (let z = 2090; z < 2304; z++) {
       const cell = manifest.cells[z * 2304 + 1620];
@@ -63,7 +63,7 @@ describe('relevo piloto (build 79)', () => {
       if (cell === 'A') beach = Math.max(beach, h);
       if (cell === 'M') sea = Math.min(sea, h);
     }
-    expect(beach).toBeGreaterThan(0);
+    expect(beach).toBe(0);
     expect(sea).toBeLessThan(-1);
   });
 

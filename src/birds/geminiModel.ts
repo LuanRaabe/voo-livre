@@ -132,8 +132,8 @@ export const mat4 = (px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0,
   new THREE.Vector3(px, py, pz),
   new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
   new THREE.Vector3(sx, sy, sz));
-export const solidGeo = (geo: any, hex: string): any =>
-  applyPerFaceColors(geo, () => new THREE.Color(hex), 0);
+export const solidGeo = (geo: any, hex: string, jitter = 0): any =>
+  applyPerFaceColors(geo, () => new THREE.Color(hex), jitter);
 
 // Materiais compartilhados (vertexColors em tudo que é fundido).
 let MATS: any = null;

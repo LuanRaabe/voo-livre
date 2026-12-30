@@ -35,17 +35,17 @@ function mapChickenState(pose: BirdPose): ChickenAnim {
   if (st) {
     if (st === 'sleep') return 'sleep';
     if (st === 'peck') return 'peck';
-    if (st === 'walk' || st === 'run') return 'walk';
+    if (st === 'walk') return 'walk';
     if (st === 'takeoff') return 'takeoff';
-    if (st === 'fly' || st === 'glide' || st === 'bank' || st === 'dive') return 'fly';
+    if (st === 'fly' || st === 'bank' || st === 'dive') return 'fly';
     if (st === 'land' || st === 'flare') return 'land';
-    if (st === 'look' || st === 'call' || st === 'preen') return 'look';
-    if (st === 'startle' || st === 'hop') return 'startle';
+    if (st === 'look' || st === 'sing' || st === 'bath') return 'look';
+    if (st === 'startle') return 'startle';
     return 'idle';
   }
-  if (pose.sleeping) return 'sleep';
+  if ((pose.sleep || 0) > 0.25) return 'sleep';
   if ((pose.peck || 0) > 0.25) return 'peck';
-  if ((pose.startle || 0) > 0.25) return 'startle';
+  if ((pose.headRecoil || 0) > 0.25) return 'startle';
   if ((pose.flapAmount || 0) > 0.25) return 'fly';
   if ((pose.walkAmount || 0) > 0.15) return 'walk';
   return 'idle';

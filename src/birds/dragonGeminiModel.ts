@@ -831,7 +831,7 @@ export function createDragonGemini(sp: Species,
 
   // Estado do jogo -> estado do Canvas do dragão.
   const mapState = (pose: BirdPose): DragonAnim => {
-    if (pose.swimming) return 'swim';
+    if (pose.swim > 0.5) return 'swim';
     const s: GeminiAnimState = pose.animState ?? 'idle';
     switch (s) {
       case 'walk': return pose.walkAmount > 0.85 ? 'run' : 'walk';

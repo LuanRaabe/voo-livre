@@ -428,7 +428,7 @@ export class ChunkBuilder {
       const grid = new Uint8Array(CH * CH);
       const used = new Uint8Array(CH * CH);
       for (const [x, z] of waterCells) grid[z * CH + x] = 1;
-      const planes: THREE.BufferGeometry[] = [];
+      const planes: any[] = [];
       for (let z = 0; z < CH; z++) {
         for (let x = 0; x < CH; x++) {
           const idx = z * CH + x;
@@ -463,7 +463,7 @@ export class ChunkBuilder {
         const list = foamRows.get(z);
         if (list) list.push(x); else foamRows.set(z, [x]);
       }
-      const planes: THREE.BufferGeometry[] = [];
+      const planes: any[] = [];
       for (const [z, xs] of foamRows) {
         xs.sort((a, b) => a - b);
         let start = xs[0], prev = xs[0];

@@ -17,6 +17,7 @@ export class Input {
   keys = new Set<string>();
   joyX = 0; joyY = 0; // joystick virtual (-1..1)
   touchFlap = false;
+  touchBoost = false;
   // Estado do controle (build 48), atualizado por poll a cada passo
   // da simulação no main; getters somam com teclado/touch.
   pad: PadState | null = null;
@@ -63,6 +64,7 @@ export class Input {
   }
   get flap() { return this.keys.has('Space') || this.touchFlap || (this.pad?.flap ?? false); }
   get dive() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'); }
+  get boost() { return this.touchBoost || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || (this.pad?.boost ?? false); }
   pressed(code: string) { const p = this.pressedQueue.has(code); this.pressedQueue.delete(code); return p; }
   clearPressed() { this.pressedQueue.clear(); }
   anyPressed() { const any = this.pressedQueue.size > 0; this.pressedQueue.clear(); return any; }

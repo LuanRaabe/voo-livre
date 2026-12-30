@@ -62,9 +62,9 @@ const historiaPeriphery = (x: number, z: number) =>
 
 describe('bairro em patamar, praça sem montanha (build 86)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(97);
-    expect(VERSION).toBe('1.45.2');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.2');
+    expect(BUILD_NUMBER).toBe(99);
+    expect(VERSION).toBe('1.45.4');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.4');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.40.0] - 2026-12-29');
     expect(changelog).toContain('Build 86 — relevo muda de bairro pra bairro');
@@ -302,11 +302,11 @@ describe('pausa só ícones (build 86)', () => {
     expect(visible).toBe('');
     expect(pause).not.toContain('pause-stats');
   });
-  test('7 botões com ícone SVG e nome acessível', () => {
+  test('8 botões com ícone SVG e nome acessível', () => {
     const buttons = pause.match(/<button[^>]*>/g) || [];
-    expect(buttons.length).toBe(7);
+    expect(buttons.length).toBe(8);
     for (const b of buttons) expect(b).toContain('aria-label=');
-    expect((pause.match(/<svg/g) || []).length).toBeGreaterThanOrEqual(7);
+    expect((pause.match(/<svg/g) || []).length).toBeGreaterThanOrEqual(8);
   });
 });
 

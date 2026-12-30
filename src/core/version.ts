@@ -183,7 +183,15 @@
 // e otimizações de chunk: chão reaproveitado ao subir de nível,
 // material base em cache, mergeGeos com BufferAttribute tipado,
 // prefetch de 5 chunks e orçamento de 1 chunk por frame.
-export const VERSION = '1.45.2';
-export const BUILD_NUMBER = 97;
+// A build 98 (v1.45.3, minor) traz o zip 4: pedestres procedurais
+// do Gemini, controles touch só com ícones, botão de acelerar
+// (voo e corrida) com Shift, menu radial de ações e aviso de
+// pouso por tipo de colisão.
+// A build 99 (v1.45.4, patch) traz o zip 5: controles touch com
+// 3 botões (Decolar/Pousar contextual, Acelerar e Ações com nome
+// flutuante), D-pad do controle e teclas 1–4 para as ações, ajuda
+// de controles na pausa e rotatórias 100% planas.
+export const VERSION = '1.45.4';
+export const BUILD_NUMBER = 99;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

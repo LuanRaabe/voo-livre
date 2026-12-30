@@ -18,9 +18,14 @@ export interface PadState {
   camX: number;   // analógico direito X
   camY: number;   // analógico direito Y (+1 pra baixo, igual arrastar)
   flap: boolean;  // A ou RT segurando
+  boost: boolean; // RT ou LT segurando (acelerar / correr)
   poop: boolean;  // B
   peck: boolean;  // X (ciscar na grama/terra)
   land: boolean;  // Y
+  look: boolean;  // D-pad esquerda
+  sing: boolean;  // D-pad cima
+  bath: boolean;  // D-pad direita
+  sleep: boolean; // D-pad baixo
   zoomIn: boolean;  // RB
   zoomOut: boolean; // LB
   start: boolean;   // Start/Menu
@@ -36,10 +41,12 @@ export function applyDeadzone(v: number, dz = PAD_DEADZONE): number {
 const btn = (pad: PadSnapshot, i: number) => pad.buttons[i]?.pressed ?? false;
 export function mapGamepad(pad: PadSnapshot | null): PadState {
   if (!pad) return {
-    connected: false, turn: 0, pitch: 0, camX: 0, camY: 0, flap: false,
-    poop: false, peck: false, land: false, zoomIn: false, zoomOut: false, start: false,
+    connected: false, turn: 0, pitch: 0, camX: 0, camY: 0, flap: false, boost: false,
+    poop: false, peck: false, land: false, look: false, sing: false, bath: false, sleep: false,
+    zoomIn: false, zoomOut: false, start: false,
   };
   const rt = pad.buttons[7];
+  const lt = pad.buttons[6];
   return {
     connected: true,
     turn: applyDeadzone(pad.axes[0] ?? 0),
@@ -47,9 +54,14 @@ export function mapGamepad(pad: PadSnapshot | null): PadState {
     camX: applyDeadzone(pad.axes[2] ?? 0),
     camY: applyDeadzone(pad.axes[3] ?? 0),
     flap: btn(pad, 0) || (rt?.pressed ?? false) || (rt?.value ?? 0) > 0.25,
+    boost: (rt?.pressed ?? false) || (rt?.value ?? 0) > 0.25 || (lt?.pressed ?? false) || (lt?.value ?? 0) > 0.25,
     poop: btn(pad, 1),
     peck: btn(pad, 2),
     land: btn(pad, 3),
+    look: btn(pad, 14),
+    sing: btn(pad, 12),
+    bath: btn(pad, 15),
+    sleep: btn(pad, 13),
     zoomOut: btn(pad, 4),
     zoomIn: btn(pad, 5),
     start: btn(pad, 9),
@@ -57,15 +69,15 @@ export function mapGamepad(pad: PadSnapshot | null): PadState {
 }
 // Algum botão/eixo em uso agora (pra dica trocar pra "controle").
 export function padActive(p: PadState): boolean {
-  return p.connected && (p.flap || p.poop || p.peck || p.land || p.start ||
+  return p.connected && (p.flap || p.boost || p.poop || p.peck || p.land || p.look || p.sing || p.bath || p.sleep || p.start ||
     p.zoomIn || p.zoomOut || p.turn !== 0 || p.pitch !== 0 ||
     p.camX !== 0 || p.camY !== 0);
 }
 export class GamepadInput {
   state: PadState = mapGamepad(null);
-  private prev = { poop: false, peck: false, land: false, start: false };
+  private prev = { poop: false, peck: false, land: false, look: false, sing: false, bath: false, sleep: false, start: false };
   // Bordas de subida do último poll (ação de um toque só).
-  pressed = { poop: false, peck: false, land: false, start: false };
+  pressed = { poop: false, peck: false, land: false, look: false, sing: false, bath: false, sleep: false, start: false };
   constructor(private onConnectionChange: (connected: boolean) => void = () => {}) {
     // O evento avisa na hora; o poll também detecta (navegador só
     // expõe o controle depois do primeiro botão, em alguns casos).
@@ -82,10 +94,17 @@ export class GamepadInput {
       poop: this.state.poop && !this.prev.poop,
       peck: this.state.peck && !this.prev.peck,
       land: this.state.land && !this.prev.land,
+      look: this.state.look && !this.prev.look,
+      sing: this.state.sing && !this.prev.sing,
+      bath: this.state.bath && !this.prev.bath,
+      sleep: this.state.sleep && !this.prev.sleep,
       start: this.state.start && !this.prev.start,
     };
-    this.prev = { poop: this.state.poop, peck: this.state.peck,
-      land: this.state.land, start: this.state.start };
+    this.prev = {
+      poop: this.state.poop, peck: this.state.peck, land: this.state.land,
+      look: this.state.look, sing: this.state.sing, bath: this.state.bath, sleep: this.state.sleep,
+      start: this.state.start,
+    };
     if (this.state.connected !== was) this.onConnectionChange(this.state.connected);
     return this.state;
   }

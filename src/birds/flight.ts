@@ -3,7 +3,7 @@ import type { Species } from './species';
 // flap: envelope FÍSICO da batida (build 16) — 1 = botão segurado
 // batendo sem parar, 0 = planeio (o ciclo automático sem botão é
 // só animação e não entra aqui). Boolean antigo ainda aceito.
-export interface FlightInput { turn: number; pitch: number; flap: boolean | number; dive: boolean; }
+export interface FlightInput { turn: number; pitch: number; flap: boolean | number; dive: boolean; boost?: boolean; }
 export interface FlightState {
   x: number; y: number; z: number;
   heading: number; pitch: number; bank: number; speed: number; vy: number;
@@ -61,7 +61,8 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
   const drag = (sp.cruise - s.speed) * (s.speed > sp.cruise ? 0.3 : 0.06);
   let accel = gravityAccel + drag + flapThrust(sp, s.pitch, envelope);
   if (input.dive) accel += 4;
-  s.speed = clamp(s.speed + accel * dt, 4, sp.maxSpeed + (input.dive ? 9 : 0));
+  if (input.boost) accel += 8.5;
+  s.speed = clamp(s.speed + accel * dt, 4, sp.maxSpeed + (input.dive || input.boost ? 9 : 0));
   // Sustentação: planar perde altura devagar; stall suave se
   // devagar demais. Batendo, o sink quase zera — asa em nível
   // mantém a altitude e só ganha velocidade, não sobe junto.

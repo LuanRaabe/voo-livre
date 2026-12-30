@@ -1085,9 +1085,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     yard: b.type === 'casa' || b.type === 'sobrado' ? 2 : 0,
   }));
   const freeRelief = reliefPlan
-    ? computeFreeHeights(cells, N, patternId, reliefPlan, reliefLots) : null;
+    ? computeFreeHeights(cells, N, patternId, reliefPlan, reliefLots, rbRects) : null;
   const heights = patternId === 'historia' && islandDist
-    ? computeHistoriaHeights(cells, islandDist, N, reliefLots)
+    ? computeHistoriaHeights(cells, islandDist, N, reliefLots, rbRects)
     : freeRelief?.heights;
   const terrainYAtCell = (gx: number, gz: number) => heights
     ? levelToHeight(heights[
@@ -1271,10 +1271,10 @@ export function historiaDistrictAt(x: number, z: number): HistoriaDistrict {
 // fica em 0 e ninho/correio/farol assentam em platô autoral.
 export function computeHistoriaHeights(
   cells: string[], islandDist: Int32Array, N: number,
-  lots: ReliefLot[] = [],
+  lots: ReliefLot[] = [], roundabouts: [number, number, number, number][] = [],
 ): Uint8Array {
   return computeReliefHeights(cells, N, HISTORIA_MESAS, {
-    lots,
+    lots, roundabouts,
     pins: HISTORIA_PINS,
     // Build 86: mesmo motor, mesma urbanização — bairro de
     // 96 células em patamar, transição a 10° entre bairros e

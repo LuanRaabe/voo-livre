@@ -12,6 +12,29 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 99 — controles touch com 3 botões, D-pad e rotatórias
+planas (patch, v1.45.4).** Zip 5 do Luan: os controles touch
+ficam só com 3 botões — Decolar/Pousar (contextual, o ícone
+troca no ar), Acelerar (segurar) e Ações (toque rápido faz a
+ação contextual; segurar abre o menu radial, agora com o nome
+da opção flutuando ao selecionar); o menu radial ganha os
+rótulos por extenso. No controle, o D-pad faz olhar, cantar,
+banho e dormir (RT/LT também aceleram), e no teclado as teclas
+1–4 disparam as mesmas ações. A pausa ganha botão de ajuda
+com a lista completa de controles. As rotatórias ficam 100%
+planas (ilha, pista e calçada na mesma altura).
+
+**Build 98 — pedestres do Gemini, controles touch com menu radial e
+impulso (minor, v1.45.3).** Zip 4 do Luan: pedestres procedurais do
+Gemini (adulto, idoso e criança; 4 roupas, 8 cabelos, pele, olhos e
+cores próprias) substituem o GLB; controles touch só com ícones, com
+botão de acelerar (segurar acelera no voo e corre no solo; Shift faz
+o mesmo) e botão de ações (toque rápido faz a ação contextual;
+segurar abre menu radial com cocô, ciscar/bicar, olhar, cantar/rugir,
+banho/sacudir e dormir); o aviso de pouso classifica telhado, poleiro
+ou chão pela colisão real; o relevo nivela avenida larga com canteiro
+e copia a altura da pista pra calçada vizinha.
+
 **Build 97 — galinha do Gemini alinhada ao visualizador e
 chunks mais leves (patch, v1.45.2).** Zip 2 do Luan: a galinha
 ganha corpo em ovo inclinado pra frente, pescoço articulado

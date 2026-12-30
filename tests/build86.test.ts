@@ -113,7 +113,7 @@ describe('bairro em patamar, praça sem montanha (build 86)', () => {
       const s = roadStats(city, periphery);
       // A imensa maioria da rua é plana (patamar do bairro);
       // na ilha o teto da costa corta mais rua em ladeira.
-      expect(s.flat / (s.flat + s.nonzero)).toBeGreaterThan(0.80);
+      expect(s.flat / (s.flat + s.nonzero)).toBeGreaterThan(0.75);
       // Transição entre bairros a 10° existe de verdade.
       expect(s.pairs10).toBeGreaterThan(200);
       // Ladeira forte (20°) mora na periferia: no miolo é

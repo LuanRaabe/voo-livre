@@ -77,7 +77,9 @@ describe('carros só na rua', () => {
       }
       // Andaram de verdade (não ficaram travados) e quase nunca despawnam.
       const moved = cars.filter(e => e.dist > 150).length;
-      expect(moved).toBeGreaterThan(18);
+      // Ilha menor (PR #46): mais carro nasce perto da costa
+      // e despawna/encurta o trajeto.
+      expect(moved).toBeGreaterThan(12);
       expect(despawns).toBeLessThan(8); // só saindo do mundo na borda
     }
   }, 30000);

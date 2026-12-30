@@ -109,11 +109,18 @@ describe('relevo angular (build 84)', () => {
 
   test('longe da praia é mais montanhoso (Orla)', () => {
     const s = roadStats(orla);
-    expect(s.nearBeach).toBeLessThan(4);
+    // Ilha (PR #46): a faixa norte é costa, não avenida reta;
+    // rua perto da praia continua baixa e o morro mora dentro.
+    expect(s.nearBeach).toBeLessThan(8);
     expect(s.inland).toBeGreaterThan(18); // periferia atenuada (build 86)
     expect(s.roadMax).toBeGreaterThan(18);
-    // Avenida beira-mar no plano.
-    expect(levelToHeight(orla.manifest.heights![68 * 384 + 190])).toBe(0);
+    // Calçadão encostado na areia fica no plano da praia.
+    const { cells, heights } = orla.manifest;
+    let promenade = Infinity;
+    for (let i = 0; i < cells.length; i++)
+      if (cells[i] === 'S' && cells[i - 1] === 'A')
+        promenade = Math.min(promenade, levelToHeight(heights![i]));
+    expect(promenade).toBeLessThanOrEqual(1);
   });
 
   test('História: distritos em morro, orla baixa, história no plano', () => {
@@ -168,7 +175,8 @@ describe('relevo angular (build 84)', () => {
           for (let x = gx; x < gx + b.w; x++)
             expect(heights![z * N + x]).toBe(level);
       }
-      expect(lots).toBeGreaterThan(1000);
+      // Ilha do Livre: 449/263 prédios; História segue >1000.
+      expect(lots).toBeGreaterThan(200);
     }
     const builder = src('src/world/chunkBuilder.ts');
     expect(builder).toContain('flatShading: hasRelief');

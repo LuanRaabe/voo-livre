@@ -628,14 +628,14 @@ export function buildFreeMesas(
     case 'colinas-suaves':
       // Miolo atenuado (build 86): mesa baixa a 10°; o morro
       // forte mora na mesa de periferia, abaixo.
-      scatter(6, 12, 20, [10]);
+      scatter(6, 16, 24, [10]);
       break;
     case 'morro-parque': {
       const park = largestPark(cells, n);
       if (park)
         mesa(park.cx, park.cz,
-          (park.x1 - park.x0) + 36, (park.z1 - park.z0) + 36, 16, 10);
-      scatter(3, 12, 18, [10]);
+          (park.x1 - park.x0) + 36, (park.z1 - park.z0) + 36, 20, 10);
+      scatter(3, 16, 22, [10]);
       break;
     }
     case 'encosta': {
@@ -651,8 +651,8 @@ export function buildFreeMesas(
         [0, 0, half, n],       // alto a oeste
       ];
       const [x0, z0, x1, z1] = rects[high];
-      mesas.push({ x0, z0, x1, z1, height: 16, angle: 10 });
-      scatter(2, 16, 18, [10, 10]);
+      mesas.push({ x0, z0, x1, z1, height: 22, angle: 10 });
+      scatter(2, 20, 24, [10, 10]);
       break;
     }
     case 'vale': {
@@ -662,13 +662,13 @@ export function buildFreeMesas(
       const mid = n / 2 + Math.round(plan.offset / 2);
       const gap = 38; // meia-largura do fundo do vale (células)
       if (vertical) {
-        mesas.push({ x0: 0, z0: 0, x1: mid - gap, z1: n, height: 15, angle: 10 });
-        mesas.push({ x0: mid + gap, z0: 0, x1: n, z1: n, height: 12, angle: 10 });
+        mesas.push({ x0: 0, z0: 0, x1: mid - gap, z1: n, height: 20, angle: 10 });
+        mesas.push({ x0: mid + gap, z0: 0, x1: n, z1: n, height: 16, angle: 10 });
       } else {
-        mesas.push({ x0: 0, z0: 0, x1: n, z1: mid - gap, height: 15, angle: 10 });
-        mesas.push({ x0: 0, z0: mid + gap, x1: n, z1: n, height: 12, angle: 10 });
+        mesas.push({ x0: 0, z0: 0, x1: n, z1: mid - gap, height: 20, angle: 10 });
+        mesas.push({ x0: 0, z0: mid + gap, x1: n, z1: n, height: 16, angle: 10 });
       }
-      scatter(2, 12, 15, [10, 10]);
+      scatter(2, 16, 20, [10, 10]);
       break;
     }
   }
@@ -751,7 +751,10 @@ export function computeFreeHeights(
     lotPeakFootprintOnly: true,
     urban: {
       blockCells: 48,
-      transitionCells: 8,
+      // Degrau de bairro de 12 células de transição: passo de
+      // ~8,5 m (a ilha pequena tem poucos bairros entre a
+      // costa e o miolo pra atenuar em degraus de 5,6 m).
+      transitionCells: 12,
       angle: 10,
       peripheryAngle: 20,
       quantileCore: 0.75,

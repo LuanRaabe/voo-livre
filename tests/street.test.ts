@@ -126,10 +126,11 @@ describe('faixa de pedestre e píer', () => {
       }
     expect(pierCells).toBeGreaterThan(100);
     expect(touchesPromenade).toBe(true);
-    // Centro do píer: superfície do deck a 1,2 m.
-    const cx = (190 - 192 + 0.5) * 4, cz = (40 - 192 + 0.5) * 4;
-    expect(grid.cellAt(cx, cz)).toBe('I');
-    expect(grid.surfaceAt(cx, cz, 5)).toBeCloseTo(1.2, 5);
+    // Centro do píer (posição sorteada pela seed, PR #46):
+    // superfície do deck a 1,2 m.
+    const pier = manifest.pois.find(p => p.kind === 'pier')!;
+    expect(grid.cellAt(pier.x, pier.z)).toBe('I');
+    expect(grid.surfaceAt(pier.x, pier.z, 5)).toBeCloseTo(1.2, 5);
   });
 });
 
@@ -193,14 +194,18 @@ describe('NPCs obedecem à grid', () => {
   });
 
   test('pedestre na zebra do outro lado do cruzamento: carro para antes do cruzamento', () => {
-    const { manifest } = generateCity('centro', 'centro-01');
-    const grid = new Collision(manifest);
-    const cws = grid.street.crosswalks;
-    let near = null as typeof cws[number] | null;
-    let far = null as typeof cws[number] | null;
-    for (const a of cws) {
+    // Ilha do Livre (PR #46): procura o par de zebras nas duas
+    // cidades oficiais, na largura de rua que existir.
+    let grid: Collision | null = null;
+    let near = null as any;
+    let far = null as any;
+    for (const [pattern, seed] of [['centro', 'centro-01'], ['orla', 'fortaleza-01']] as const) {
+      const { manifest } = generateCity(pattern, seed);
+      grid = new Collision(manifest);
+      const cws = grid.street.crosswalks;
+      for (const a of cws) {
       if (a.roadAxis !== 'z' || a.segments.length !== 1) continue;
-      if (a.segments[0].maxX - a.segments[0].minX !== 8) continue;
+      if (a.segments[0].maxX - a.segments[0].minX < 6) continue;
       // Zebra da mesma rua mais adiante (lado de saída do cruzamento).
       for (const b of cws) {
         if (b === a || b.roadAxis !== 'z' || b.segments.length !== 1) continue;
@@ -213,6 +218,8 @@ describe('NPCs obedecem à grid', () => {
           o.center.z > a.center.z + 0.5 && o.center.z < b.center.z - 0.5);
         if (between) continue;
         near = a; far = b; break;
+      }
+      if (near) break;
       }
       if (near) break;
     }

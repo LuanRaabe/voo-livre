@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gato dos Telhados 3D Low-Poly — Voo Livre</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 35%, #f9efe1 0%, #eadbc6 55%, #d9c4a8 100%);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    .glass {
+      background: rgba(255, 255, 255, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 30px rgba(74, 46, 20, 0.12);
+    }
+    .btn-anim {
+      transition: all 0.18s ease;
+    }
+    .btn-anim.active {
+      background: #9a3f10;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(154, 63, 16, 0.28);
+      transform: translateY(-1px);
+    }
+    input[type="range"].speed-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(154, 63, 16, 0.18);
+      outline: none;
+    }
+    input[type="range"].speed-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #9a3f10;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"].speed-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #9a3f10;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Visualizador 3D do gato low-poly em Three.js"></div>
+
+  <!-- Top Header -->
+  <div class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex flex-col sm:flex-row items-start justify-between gap-2 pointer-events-none z-10">
+    <div class="glass rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto w-full sm:w-auto">
+      <div class="flex items-center gap-2 flex-wrap">
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-none">Gato dos Telhados 3D</h1>
+        <span id="state-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200/80">
+          <span id="state-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          <span id="state-label">Espreguiçando</span>
+        </span>
+      </div>
+      <p class="text-[11px] text-slate-600 mt-1">Cotovelos & joelhos · cauda de 4 segmentos · patas presas ao chão por FK</p>
+    </div>
+
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto self-end sm:self-start">
+      <button id="btn-wireframe" type="button" title="Alternar Wireframe"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-sm border border-current inline-block"></span>
+        <span class="hidden sm:inline">Wireframe</span>
+      </button>
+      <button id="btn-camera-follow" type="button" title="Seguir gato com a câmera"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-900 text-white transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+        <span class="hidden sm:inline">Seguir</span>
+      </button>
+      <button id="btn-reset-cam" type="button" title="Resetar Câmera"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition">
+        Resetar
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Control Dock -->
+  <div class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none z-10">
+    <div class="glass rounded-2xl p-1.5 sm:p-2 pointer-events-auto w-full sm:w-auto max-w-[96vw] sm:max-w-[92vw] flex flex-col lg:flex-row items-center gap-2 lg:gap-3">
+      <div class="flex flex-wrap justify-center gap-1 sm:gap-1.5 w-full lg:w-auto max-w-[660px]" role="group" aria-label="Animações do gato">
+        <button data-state="sleep" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Dormir</button>
+        <button data-state="idle" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Parado</button>
+        <button data-state="walk" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Andar</button>
+        <button data-state="run" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Correr</button>
+        <button data-state="jump" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Pular</button>
+        <button data-state="stretch" type="button" class="btn-anim active px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Espreguiçar</button>
+        <button data-state="look" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Olhar</button>
+        <button data-state="roar" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Miar</button>
+        <button data-state="startle" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Susto</button>
+        <button id="btn-auto" type="button" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition">Auto</button>
+      </div>
+
+      <div class="hidden lg:block w-px h-6 bg-slate-300/80"></div>
+
+      <div class="flex items-center gap-2 px-2 pb-1 lg:pb-0 w-full lg:w-auto justify-center">
+        <label for="speed-slider" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">Velocidade</label>
+        <input id="speed-slider" type="range" min="0.25" max="2" step="0.05" value="1" class="speed-slider w-24 sm:w-20" />
+        <span id="speed-value" class="text-[11px] font-bold text-slate-800 w-9 text-right tabular-nums">1.00×</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fallback Warning if WebGL or Three.js fails -->
+  <div id="webgl-error" class="hidden fixed inset-0 flex items-center justify-center bg-slate-100/95 z-50 p-6">
+    <div class="glass rounded-2xl p-6 max-w-sm text-center">
+      <h2 class="text-base font-bold text-slate-900 mb-2">Não foi possível iniciar o WebGL</h2>
+      <p class="text-sm text-slate-600">Verifique se seu navegador suporta aceleração gráfica 3D ou se a conexão permite carregar o Three.js.</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if (typeof THREE === 'undefined') {
+        document.getElementById('webgl-error').classList.remove('hidden');
+        return;
+      }
+
+      const container = document.getElementById('canvas-container');
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      } catch (err) {
+        document.getElementById('webgl-error').classList.remove('hidden');
+        return;
+      }
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.94;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog('#e6d5be', 10, 30);
+
+      const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+
+      // Warm rooftop-inspired studio lighting
+      const hemi = new THREE.HemisphereLight('#fff8ee', '#b39575', 0.66);
+      scene.add(hemi);
+
+      const key = new THREE.DirectionalLight('#fff4e0', 0.92);
+      key.position.set(4.5, 8.2, 5.4);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.near = 1;
+      key.shadow.camera.far = 24;
+      const dShadow = 3.5;
+      key.shadow.camera.left = -dShadow;
+      key.shadow.camera.right = dShadow;
+      key.shadow.camera.top = dShadow;
+      key.shadow.camera.bottom = -dShadow;
+      key.shadow.bias = -0.0004;
+      scene.add(key);
+
+      const fill = new THREE.DirectionalLight('#dcebff', 0.30);
+      fill.position.set(-5, 3.5, -4);
+      scene.add(fill);
+
+      // Subtle tiled rooftop floor plane
+      function createGroundTex() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#efe5d6';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(148, 112, 74, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(0, 0, 128, 128);
+        ctx.strokeRect(128, 128, 128, 128);
+        ctx.fillStyle = 'rgba(182, 146, 108, 0.14)';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillRect(128, 128, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(18, 18);
+        return tex;
+      }
+
+      const groundTexture = createGroundTex();
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(36, 36),
+        new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.94, metalness: 0.0 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Moving subtle pebbles for motion feedback during walk/run
+      const crumbGroup = new THREE.Group();
+      scene.add(crumbGroup);
+      const crumbMat = new THREE.MeshStandardMaterial({ color: '#c4ab8e', flatShading: true, roughness: 0.95 });
+      for (let i = 0; i < 16; i++) {
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.032 + (i % 3) * 0.012, 0), crumbMat);
+        m.position.set(((i % 2 === 0 ? 1 : -1) * (0.7 + (i % 5) * 0.42)), 0.016, -4.5 + i * 0.62);
+        m.scale.set(1.2, 0.48, 1.0);
+        m.receiveShadow = true;
+        crumbGroup.add(m);
+      }
+
+      // ---- Shared Low-Poly Geometry Helpers ----
+      const ALL_MATERIALS = [];
+      function mkMat(opts) {
+        const m = new THREE.MeshStandardMaterial(Object.assign({ flatShading: true }, opts));
+        ALL_MATERIALS.push(m);
+        return m;
+      }
+
+      function hash3(x, y, z) {
+        const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+        return h - Math.floor(h);
+      }
+
+      function jitterGeo(geo, amount, seed) {
+        const pos = geo.attributes.position;
+        const seen = new Map();
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const key = `${Math.round(x * 1000)}_${Math.round(y * 1000)}_${Math.round(z * 1000)}`;
+          if (!seen.has(key)) {
+            seen.set(key, [
+              x + (hash3(x + seed, y, z) - 0.5) * amount,
+              y + (hash3(x, y + seed, z) - 0.5) * amount,
+              z + (hash3(x, y, z + seed) - 0.5) * amount
+            ]);
+          }
+          const p = seen.get(key);
+          pos.setXYZ(i, p[0], p[1], p[2]);
+        }
+        pos.needsUpdate = true;
+        return geo;
+      }
+
+      function applyPerFaceColors(geo, colorFn, jitter = 0.03) {
+        const g = geo.index ? geo.toNonIndexed() : geo.clone();
+        const pos = g.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+        const center = new THREE.Vector3(), col = new THREE.Color();
+        for (let i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i);
+          vB.fromBufferAttribute(pos, i + 1);
+          vC.fromBufferAttribute(pos, i + 2);
+          center.copy(vA).add(vB).add(vC).multiplyScalar(1 / 3);
+          col.copy(colorFn(center, i / 3));
+          const j = (hash3(center.x, center.y, center.z) - 0.5) * 2 * jitter;
+          col.offsetHSL(j * 0.06, j * 0.08, j);
+          for (let k = 0; k < 3; k++) {
+            const idx = (i + k) * 3;
+            colors[idx] = col.r;
+            colors[idx + 1] = col.g;
+            colors[idx + 2] = col.b;
+          }
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        g.computeVertexNormals();
+        return g;
+      }
+
+      function solidGeo(geo, hex, jitter = 0.028) {
+        const c = new THREE.Color(hex);
+        return applyPerFaceColors(geo, () => c, jitter);
+      }
+
+      function createTextSprite(text, color, fontSize = 96) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeText(text, 64, 68);
+        ctx.fillStyle = color;
+        ctx.fillText(text, 64, 68);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        return new THREE.Sprite(mat);
+      }
+
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+      const matVSoft = mkMat({ vertexColors: true, roughness: 0.85, metalness: 0.02 });
+      const matGlint = mkMat({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.6 });
+      const matPupil = mkMat({ color: '#111419', roughness: 0.16, metalness: 0.12 });
+
+      // =========================================================================
+      // Reusable Factory: createGato(options)
+      // Articulated elbows/knees/paws, rounded hip/shoulder caps, neck blend
+      // sphere, 4-segment tail, exact FK ground solver so paws NEVER sink!
+      // =========================================================================
+      const CAT_ANIMATIONS = ['sleep', 'idle', 'walk', 'run', 'jump', 'stretch', 'look', 'roar', 'startle'];
+
+      function createGato(options = {}) {
+        const group = new THREE.Group();
+        const root = new THREE.Group();
+        root.scale.setScalar(options.scale || 1.0);
+        group.add(root);
+
+        const matOrange = mkMat({ color: '#e88b3a', roughness: 0.82 });
+        const matPink = mkMat({ color: '#ec8fa2', roughness: 0.70 });
+        const matMouth = mkMat({ color: '#9c3142', roughness: 0.72 });
+        const matTongue = mkMat({ color: '#eb7485', roughness: 0.58 });
+        const matEyeGreen = mkMat({ color: '#39a85f', roughness: 0.25 });
+
+        // Leg segment constants shared between geometry and exact FK ground solver
+        const HIP_Y = -0.09;
+        const HIP_Z_FRONT = 0.22;
+        const HIP_Z_BACK = -0.21;
+        const L1 = 0.145;
+        const L2 = 0.135;
+        const PAW_Z_OFF = 0.022;
+        const FOOT_Y = 0.004;
+        const FOOT_Z = 0.012;
+        const FOOT_RY = 0.052 * 0.56;
+        const PAW_BOT = -(FOOT_Y - FOOT_RY); // 0.02512
+
+        // Neutral resting height: |HIP_Y| + L1 + L2 + PAW_BOT = 0.395
+        const standY = Math.abs(HIP_Y) + L1 + L2 + PAW_BOT;
+
+        function rotX2D(y, z, a) {
+          const c = Math.cos(a), s = Math.sin(a);
+          return [y * c - z * s, y * s + z * c];
+        }
+
+        function legLowestLocalY(bPitch, hipZ, hRot, jRot, pRot) {
+          let minY = Infinity;
+          // Guard elbow/knee cap bottom (radius ~0.056)
+          let [jy, jz] = rotX2D(-L1, 0, hRot);
+          jy += HIP_Y; jz += hipZ;
+          [jy] = rotX2D(jy, jz, bPitch);
+          if (jy - 0.056 < minY) minY = jy - 0.056;
+          // Guard heel, center, and toe of cream paw
+          const fy = FOOT_Y - FOOT_RY;
+          for (const fz of [FOOT_Z - 0.036, FOOT_Z, FOOT_Z + 0.036]) {
+            let [y, z] = rotX2D(fy, fz, pRot);
+            y -= L2; z += PAW_Z_OFF;
+            [y, z] = rotX2D(y, z, jRot);
+            y -= L1;
+            [y, z] = rotX2D(y, z, hRot);
+            y += HIP_Y; z += hipZ;
+            [y] = rotX2D(y, z, bPitch);
+            if (y < minY) minY = y;
+          }
+          return minY;
+        }
+
+        function solveGroundY(bPitch, flH, flJ, flP, blH, blJ, blP) {
+          const fMin = legLowestLocalY(bPitch, HIP_Z_FRONT, flH, flJ, flP);
+          const bMin = legLowestLocalY(bPitch, HIP_Z_BACK, blH, blJ, blP);
+          return -Math.min(fMin, bMin);
+        }
+
+        const bodyPivot = new THREE.Group();
+        bodyPivot.position.set(0, standY, 0);
+        root.add(bodyPivot);
+
+        // 1) Sleek arched orange tabby torso with cream chest/belly & slim waist
+        const tGeo = jitterGeo(new THREE.IcosahedronGeometry(0.28, 3), 0.008, 6.2);
+        tGeo.scale(0.76, 0.72, 1.56);
+        const tPos = tGeo.attributes.position;
+        for (let i = 0; i < tPos.count; i++) {
+          let x = tPos.getX(i), y = tPos.getY(i), z = tPos.getZ(i);
+          const waist = Math.exp(-Math.pow((z + 0.09) / 0.26, 2));
+          y += waist * 0.022;
+          x *= 1 - waist * 0.10;
+          if (z > 0.16) y += (z - 0.16) * 0.07;
+          if (z < -0.22) {
+            const k = 1 - Math.min(0.28, (-z - 0.22) * 0.52);
+            x *= k;
+            y *= k;
+          }
+          tPos.setXYZ(i, x, y, z);
+        }
+        tGeo.computeVertexNormals();
+        const torsoMesh = new THREE.Mesh(
+          applyPerFaceColors(tGeo, (c) => {
+            const isChest = c.z > 0.16 && Math.abs(c.x) < 0.14 && c.y < 0.14;
+            const isBelly = c.y < -0.055 && Math.abs(c.x) < 0.14 && c.z > -0.34;
+            if (isChest || isBelly) return new THREE.Color('#f7e4cb');
+            const stripe = Math.sin(c.z * 26) > 0.42 && c.y > -0.03;
+            return new THREE.Color(stripe ? '#bf5f1b' : '#eb8f3e');
+          }, 0.03),
+          matVSoft
+        );
+        torsoMesh.castShadow = true;
+        torsoMesh.receiveShadow = true;
+        bodyPivot.add(torsoMesh);
+
+        // 2) Deep-seated seamless neck with rounded blend sphere + head
+        const neckBasePos = new THREE.Vector3(0, 0.08, 0.29);
+        const neckPivot = new THREE.Group();
+        neckPivot.position.copy(neckBasePos);
+        bodyPivot.add(neckPivot);
+
+        const neckBall = new THREE.Mesh(
+          applyPerFaceColors(
+            new THREE.IcosahedronGeometry(0.145, 2),
+            (c) => new THREE.Color(c.z > 0.04 && c.y < 0.06 ? '#f7e4cb' : '#e88b3a'),
+            0.028
+          ),
+          matVSoft
+        );
+        neckBall.scale.set(0.96, 0.90, 1.05);
+        neckPivot.add(neckBall);
+
+        const neckGeo = new THREE.CylinderGeometry(0.115, 0.155, 0.22, 8);
+        const neck = new THREE.Mesh(
+          applyPerFaceColors(
+            neckGeo,
+            (c) => new THREE.Color(c.z > 0.03 && Math.abs(c.x) < 0.09 ? '#f7e4cb' : '#e88b3a'),
+            0.028
+          ),
+          matVSoft
+        );
+        neck.position.set(0, 0.08, 0.04);
+        neck.rotation.x = 0.26;
+        neck.castShadow = true;
+        neckPivot.add(neck);
+
+        const headPivot = new THREE.Group();
+        headPivot.position.set(0, 0.16, 0.08);
+        neckPivot.add(headPivot);
+
+        const head = new THREE.Mesh(
+          applyPerFaceColors(
+            jitterGeo(new THREE.IcosahedronGeometry(0.205, 2), 0.007, 7.1),
+            (c) => new THREE.Color(
+              c.y < -0.055 && c.z > 0.06
+                ? '#f7e4cb'
+                : (c.y > 0.105 && Math.abs(c.x) < 0.06 ? '#bf5f1b' : '#eb8f3e')
+            ),
+            0.03
+          ),
+          matVSoft
+        );
+        head.scale.set(1.06, 0.95, 1.02);
+        head.castShadow = true;
+        headPivot.add(head);
+
+        [-1, 1].forEach((s) => {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.148, 4), matOrange);
+          ear.position.set(s * 0.132, 0.182, 0.015);
+          ear.rotation.z = s * -0.24;
+          ear.castShadow = true;
+          headPivot.add(ear);
+          const inner = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.096, 3), matPink);
+          inner.position.set(s * 0.132, 0.172, 0.050);
+          inner.rotation.z = s * -0.24;
+          headPivot.add(inner);
+        });
+
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.028, 3), matPink);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, -0.012, 0.205);
+        headPivot.add(nose);
+
+        const jawPivot = new THREE.Group();
+        jawPivot.position.set(0, -0.068, 0.135);
+        jawPivot.visible = false;
+        headPivot.add(jawPivot);
+
+        const mouthCavity = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.046, 0.065), matMouth);
+        mouthCavity.position.set(0, -0.008, 0.038);
+        jawPivot.add(mouthCavity);
+
+        const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), matTongue);
+        tongue.scale.set(1.15, 0.42, 1.0);
+        tongue.position.set(0, -0.022, 0.055);
+        jawPivot.add(tongue);
+
+        // Eyes (individual L/R open + closed dark arc so sleep never z-fights or flickers!)
+        const matEyeClosed = mkMat({ color: '#1b2028', roughness: 0.45 });
+        const eyeL = new THREE.Group(), eyeR = new THREE.Group();
+        const eyeLClosed = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 10, Math.PI), matEyeClosed);
+        const eyeRClosed = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 10, Math.PI), matEyeClosed);
+        [[eyeL, eyeLClosed, 1], [eyeR, eyeRClosed, -1]].forEach(([openG, closedArc, s]) => {
+          const eg = new THREE.Group();
+          eg.position.set(s * 0.092, 0.045, 0.175);
+          eg.rotation.y = s * 0.40;
+          openG.add(new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), matEyeGreen));
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.023, 8, 8), matPupil);
+          p.scale.set(0.76, 1.05, 0.85);
+          p.position.z = 0.021;
+          openG.add(p);
+          const gl = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), matGlint);
+          gl.position.set(s * 0.009, 0.011, 0.037);
+          openG.add(gl);
+          eg.add(openG);
+
+          closedArc.position.set(0, -0.005, 0.034);
+          closedArc.rotation.z = s * -0.10;
+          closedArc.visible = false;
+          eg.add(closedArc);
+          headPivot.add(eg);
+        });
+
+        // 3) Flexible 4-segment tapered tabby tail
+        const tailSegs = [];
+        const tailSpecs = [
+          { rFront: 0.056, rBack: 0.048, len: 0.21, yOff: 0.04, zOff: -0.36, basePitch: 0.28, color: '#e88b3a' },
+          { rFront: 0.048, rBack: 0.042, len: 0.20, yOff: 0.01, zOff: -0.19, basePitch: 0.26, color: '#b95a18' },
+          { rFront: 0.042, rBack: 0.035, len: 0.19, yOff: 0.01, zOff: -0.18, basePitch: 0.24, color: '#e88b3a' },
+          { rFront: 0.035, rBack: 0.024, len: 0.18, yOff: 0.008, zOff: -0.17, basePitch: 0.20, color: '#b95a18' }
+        ];
+        let parentTail = bodyPivot;
+        tailSpecs.forEach((sp) => {
+          const piv = new THREE.Group();
+          piv.position.set(0, sp.yOff, sp.zOff);
+          piv.rotation.x = sp.basePitch;
+          parentTail.add(piv);
+
+          const cap = new THREE.Mesh(solidGeo(new THREE.IcosahedronGeometry(sp.rFront * 0.96, 1), sp.color, 0.02), matVSoft);
+          piv.add(cap);
+
+          const g = new THREE.CylinderGeometry(sp.rBack, sp.rFront, sp.len, 7, 1);
+          g.rotateX(Math.PI / 2);
+          g.translate(0, 0, -sp.len / 2 + 0.015);
+          const mesh = new THREE.Mesh(solidGeo(g, sp.color, 0.025), matVSoft);
+          mesh.castShadow = true;
+          piv.add(mesh);
+
+          piv.userData.basePitch = sp.basePitch;
+          tailSegs.push(piv);
+          parentTail = piv;
+        });
+        const tipCap = new THREE.Mesh(solidGeo(new THREE.IcosahedronGeometry(0.026, 1), '#b95a18', 0.02), matVSoft);
+        tipCap.position.set(0, 0, -0.175);
+        parentTail.add(tipCap);
+
+        // 4) 4 articulated quadruped legs with rounded hip/shoulder ball caps
+        function makeCatLeg(x, z, isFront) {
+          const hip = new THREE.Group();
+          hip.position.set(x, HIP_Y, z);
+          bodyPivot.add(hip);
+
+          const upperRTop = isFront ? 0.068 : 0.080;
+          const upperRBot = isFront ? 0.056 : 0.062;
+
+          const hipCap = new THREE.Mesh(
+            solidGeo(new THREE.IcosahedronGeometry(upperRTop * 1.05, 1), '#e88b3a', 0.022),
+            matVSoft
+          );
+          hipCap.castShadow = true;
+          hip.add(hipCap);
+
+          const upper = new THREE.Mesh(
+            solidGeo(new THREE.CylinderGeometry(upperRTop, upperRBot, 0.175, 6), '#e88b3a', 0.028),
+            matVSoft
+          );
+          upper.position.y = -0.075;
+          upper.castShadow = true;
+          hip.add(upper);
+
+          const joint = new THREE.Group();
+          joint.position.set(0, -L1, 0);
+          hip.add(joint);
+
+          const jCap = new THREE.Mesh(
+            solidGeo(new THREE.IcosahedronGeometry(upperRBot * 0.94, 1), '#eb9548', 0.02),
+            matVSoft
+          );
+          joint.add(jCap);
+
+          const lower = new THREE.Mesh(
+            solidGeo(new THREE.CylinderGeometry(upperRBot * 0.95, 0.050, 0.16, 6), '#e88b3a', 0.028),
+            matVSoft
+          );
+          lower.position.y = -0.068;
+          lower.castShadow = true;
+          joint.add(lower);
+
+          const paw = new THREE.Group();
+          paw.position.set(0, -L2, PAW_Z_OFF);
+          joint.add(paw);
+
+          const foot = new THREE.Mesh(
+            solidGeo(new THREE.IcosahedronGeometry(0.052, 1), '#f7e4cb', 0.022),
+            matVSoft
+          );
+          foot.scale.set(1.05, 0.56, 1.28);
+          foot.position.set(0, FOOT_Y, FOOT_Z);
+          foot.castShadow = true;
+          paw.add(foot);
+
+          return { hip, joint, paw, isFront };
+        }
+        const fl = makeCatLeg(0.115, HIP_Z_FRONT, true), fr = makeCatLeg(-0.115, HIP_Z_FRONT, true);
+        const bl = makeCatLeg(0.122, HIP_Z_BACK, false), br = makeCatLeg(-0.122, HIP_Z_BACK, false);
+
+        function poseLeg(leg, hipX, jointX, pawX = 0) {
+          leg.hip.rotation.x = hipX;
+          leg.joint.rotation.x = jointX;
+          leg.paw.rotation.x = pawX;
+        }
+
+        // 5) Floating Zzz sprites for 'sleep'
+        const zzzGroup = new THREE.Group();
+        zzzGroup.visible = false;
+        root.add(zzzGroup);
+        const zzzSprites = [
+          { glyph: 'z', color: '#c25e18', phase: 0.0, size: 0.15, xOff: 0.14 },
+          { glyph: 'Z', color: '#b45309', phase: 0.33, size: 0.20, xOff: 0.22 },
+          { glyph: 'Z', color: '#92400e', phase: 0.66, size: 0.25, xOff: 0.30 }
+        ].map((d) => {
+          const sp = createTextSprite(d.glyph, d.color, 92);
+          sp.scale.set(d.size, d.size, 1);
+          sp.userData = d;
+          zzzGroup.add(sp);
+          return sp;
+        });
+
+        // Fur puff bits for 'startle'
+        const puffGroup = new THREE.Group();
+        puffGroup.visible = false;
+        root.add(puffGroup);
+        const puffColors = ['#eb8f3e', '#f7e4cb', '#bf5f1b'];
+        const puffGeo = new THREE.OctahedronGeometry(0.036, 0);
+        const puffBits = [];
+        for (let i = 0; i < 12; i++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: puffColors[i % puffColors.length],
+            flatShading: true,
+            transparent: true,
+            opacity: 0.92
+          });
+          const m = new THREE.Mesh(puffGeo, mat);
+          m.userData = {
+            angle: (i / 12) * Math.PI * 2,
+            elev: ((i % 3) - 0.8) * 0.25,
+            speed: 0.55 + (i % 3) * 0.2,
+            delay: (i % 4) * 0.02
+          };
+          puffGroup.add(m);
+          puffBits.push(m);
+        }
+
+        // Contact shadow
+        const shadowMat = new THREE.MeshBasicMaterial({ color: '#7a5e42', transparent: true, opacity: 0.20, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28), shadowMat);
+        shadowBlob.rotation.x = -Math.PI / 2;
+        shadowBlob.position.y = 0.008;
+        group.add(shadowBlob);
+
+        let anim = options.initialAnimation || 'stretch';
+        let t = 0, sT = 0;
+
+        function setAnimation(name) {
+          if (!CAT_ANIMATIONS.includes(name)) return false;
+          anim = name;
+          sT = 0;
+          return true;
+        }
+
+        function update(dt = 0.016) {
+          t += dt; sT += dt;
+          let y = standY, bPitch = 0, bRoll = 0, bYaw = 0;
+          let nX = 0, hX = 0, hY = 0, hZ = 0, jawOpen = 0;
+          let torsoScaleX = 1.0, torsoScaleY = 1.0, torsoScaleZ = 1.0;
+          let tailWaveAmp = 0.24, tailWaveFreq = 2.0, tailPitchBase = 0.25, tailYawBase = 0;
+          let eL = 1, eR = 1;
+
+          let flH = -0.08, flJ = 0.14, flP = -0.06;
+          let frH = -0.08, frJ = 0.14, frP = -0.06;
+          let blH =  0.12, blJ = -0.20, blP = 0.08;
+          let brH =  0.12, brJ = -0.20, brP = 0.08;
+
+          zzzGroup.visible = (anim === 'sleep');
+          puffGroup.visible = (anim === 'startle');
+
+          if (anim === 'sleep') {
+            bPitch = 0.02;
+            nX = 0.22; hY = 0.62; hX = 0.20;
+            tailPitchBase = -0.04;
+            tailYawBase = 0.62;
+            tailWaveAmp = 0.03;
+            // Cozy cat-loaf tuck: paws flat ON y = 0, never sinking!
+            flH = -1.42; flJ = 2.35; flP = -(bPitch + flH + flJ);
+            frH = flH; frJ = flJ; frP = flP;
+            blH =  1.35; blJ = -2.25; blP = -(bPitch + blH + blJ);
+            brH = blH; brJ = blJ; brP = blP;
+            y = Math.max(0.22, solveGroundY(bPitch, flH, flJ, flP, blH, blJ, blP)) + Math.max(0, Math.sin(t * 1.4)) * 0.004;
+            const peek = t % 6.2;
+            eL = 0.08;
+            eR = (peek > 4.4 && peek < 5.3) ? 0.95 : 0.08;
+
+            zzzSprites.forEach((sp) => {
+              const d = sp.userData;
+              const u = (t * 0.45 + d.phase) % 1;
+              sp.position.set(d.xOff + Math.sin(u * Math.PI * 2) * 0.05 + u * 0.13, 0.62 + u * 0.56, 0.28);
+              const fade = u < 0.2 ? u / 0.2 : u > 0.72 ? (1 - u) / 0.28 : 1;
+              const sc = d.size * (0.75 + u * 0.42);
+              sp.scale.set(sc, sc, 1);
+              sp.material.opacity = fade * 0.92;
+            });
+
+          } else if (anim === 'idle') {
+            y = 0.345;
+            bPitch = -0.34;
+            nX = 0.18;
+            hX = 0.16; hY = Math.sin(t * 1.0) * 0.30;
+            flH = 0.28; flJ = 0.06; flP = -0.02;
+            frH = 0.28; frJ = 0.06; frP = -0.02;
+            blH = -1.08; blJ = 0.92; blP = 0.16;
+            brH = -1.08; brJ = 0.92; brP = 0.16;
+            y = solveGroundY(bPitch, flH, flJ, flP, blH, blJ, blP);
+            tailPitchBase = -0.05;
+            tailYawBase = 0.15;
+            tailWaveAmp = 0.30; tailWaveFreq = 2.1;
+
+          } else if (anim === 'walk') {
+            const p = sT * 4.4;
+            const sA = Math.sin(p), cA = Math.max(0, Math.cos(p));
+            const sB = Math.sin(p + Math.PI), cB = Math.max(0, Math.cos(p + Math.PI));
+            y = standY + Math.abs(Math.sin(p)) * 0.018;
+            bPitch = Math.sin(p * 2) * 0.025;
+            nX = 0.04 + Math.sin(p * 2) * 0.03;
+            flH = -sA * 0.36 - 0.06; flJ = 0.14 + cA * 0.54; flP = -flH - flJ;
+            brH = -sA * 0.34 + 0.10; brJ = -0.20 - cA * 0.50; brP = -brH - brJ;
+            frH = -sB * 0.36 - 0.06; frJ = 0.14 + cB * 0.54; frP = -frH - frJ;
+            blH = -sB * 0.34 + 0.10; blJ = -0.20 - cB * 0.50; blP = -blH - blJ;
+            tailPitchBase = 0.24;
+            tailWaveAmp = 0.34; tailWaveFreq = 3.2;
+
+          } else if (anim === 'run') {
+            const p = sT * 11.4;
+            const air = Math.max(0, Math.cos(p));
+            y = standY + air * 0.12 - Math.max(0, -Math.cos(p)) * 0.04;
+            bPitch = Math.sin(p - 0.5) * 0.18;
+            nX = 0.12 - Math.sin(p - 0.3) * 0.10;
+            hX = -0.10;
+            const flP0 = Math.sin(p), frP0 = Math.sin(p + 0.24);
+            const blP0 = Math.sin(p + Math.PI), brP0 = Math.sin(p + Math.PI + 0.24);
+            flH = -flP0 * 0.60 - 0.08; flJ = 0.22 + Math.max(0, Math.cos(p)) * 0.72; flP = -flH - flJ;
+            frH = -frP0 * 0.60 - 0.08; frJ = 0.22 + Math.max(0, Math.cos(p + 0.24)) * 0.72; frP = -frH - frJ;
+            blH = -blP0 * 0.62 + 0.10; blJ = -0.20 - Math.max(0, Math.cos(p + Math.PI)) * 0.68; blP = -blH - blJ;
+            brH = -brP0 * 0.62 + 0.10; brJ = -0.20 - Math.max(0, Math.cos(p + Math.PI + 0.24)) * 0.68; brP = -brH - brJ;
+            tailPitchBase = -0.12;
+            tailWaveAmp = 0.32; tailWaveFreq = 8.8;
+
+          } else if (anim === 'jump') {
+            const cycle = 1.55;
+            const u = (sT % cycle) / cycle;
+            if (u < 0.22) {
+              const c = easeInOutSine(u / 0.22);
+              y = standY - c * 0.10;
+              bPitch = 0.18 * c;
+              nX = 0.10 * c;
+              flH = -0.42 * c; flJ = 0.80 * c; flP = -0.38 * c;
+              frH = flH; frJ = flJ; frP = flP;
+              blH = 0.48 * c; blJ = -0.86 * c; blP = 0.38 * c;
+              brH = blH; brJ = blJ; brP = blP;
+            } else if (u < 0.78) {
+              const lu = (u - 0.22) / 0.56;
+              const arc = Math.sin(lu * Math.PI);
+              y = standY + arc * 1.05;
+              bPitch = lerp(-0.46, 0.38, lu);
+              nX = lerp(-0.14, 0.16, lu);
+              hX = -bPitch * 0.52;
+              const reach = Math.sin(lu * Math.PI);
+              flH = lerp(-0.96, -0.62, lu); flJ = lerp(0.14, 0.32, reach); flP = 0.18;
+              frH = flH; frJ = flJ; frP = flP;
+              blH = lerp(0.96, -0.36, lu); blJ = lerp(-0.16, -0.28, reach); blP = 0.22;
+              brH = blH; brJ = blJ; brP = blP;
+              tailPitchBase = -0.18 * arc;
+            } else {
+              const rec = easeOutCubic((u - 0.78) / 0.22);
+              const squish = Math.sin(rec * Math.PI);
+              y = standY - squish * 0.08;
+              bPitch = squish * 0.12;
+              flH = -squish * 0.32; flJ = squish * 0.64; flP = -squish * 0.32;
+              frH = flH; frJ = flJ; frP = flP;
+              blH = squish * 0.38; blJ = -squish * 0.72; blP = squish * 0.34;
+              brH = blH; brJ = blJ; brP = blP;
+            }
+
+          } else if (anim === 'stretch') {
+            // Classic deep cat stretch with EXACT FK ground locking:
+            // All 4 paws stay completely flat ON y = 0 at every point of the cycle!
+            const u = easeInOutSine(Math.sin(sT * 1.35) * 0.5 + 0.5);
+            bPitch = lerp(0, 0.46, u);
+            nX = lerp(0, -0.20, u);
+            hX = lerp(0, -0.28, u);
+            flH = lerp(-0.08, -1.66, u);
+            flJ = lerp(0.14, 0.08, u);
+            flP = -(bPitch + flH + flJ);
+            frH = flH; frJ = flJ; frP = flP;
+
+            blH = lerp(0.12, -0.34, u);
+            blJ = lerp(-0.20, -0.10, u);
+            blP = -(bPitch + blH + blJ);
+            brH = blH; brJ = blJ; brP = blP;
+
+            y = solveGroundY(bPitch, flH, flJ, flP, blH, blJ, blP);
+            tailPitchBase = lerp(0.25, 0.56, u);
+            tailWaveAmp = 0.07;
+
+          } else if (anim === 'look') {
+            const step = Math.floor(t / 1.15) % 5;
+            y = standY;
+            nX = -0.05;
+            if (step === 0) { hY = 0.74; hX = -0.04; hZ = -0.14; }
+            else if (step === 1) { hY = 0.32; hX = -0.40; hZ = -0.16; }
+            else if (step === 2) { hY = -0.74; hX = -0.08; hZ = 0.14; }
+            else if (step === 3) { hY = -0.26; hX = -0.46; hZ = 0.12; }
+            else { hY = 0.0; hX = -0.18; hZ = 0.06; }
+            tailWaveAmp = 0.22; tailWaveFreq = 2.6;
+
+          } else if (anim === 'roar') {
+            const pulse = 0.5 + 0.5 * Math.sin(t * 3.0);
+            y = standY + 0.006;
+            bPitch = -0.05 - pulse * 0.03;
+            torsoScaleX = 1 + pulse * 0.04;
+            torsoScaleY = 1 + pulse * 0.04;
+            nX = -0.24 - pulse * 0.14;
+            hX = -0.22 - pulse * 0.15;
+            jawOpen = 0.26 + pulse * 0.26;
+            tailPitchBase = 0.36;
+            tailWaveAmp = 0.30; tailWaveFreq = 3.8;
+
+          } else if (anim === 'startle') {
+            const u = (sT % 1.85) / 1.85;
+            const recoil = u < 0.42 ? Math.sin((u / 0.42) * Math.PI * 0.9) : Math.max(0, 1 - (u - 0.42) / 0.58);
+            const hop = u < 0.36 ? Math.sin((u / 0.36) * Math.PI) * 0.26 : 0;
+            bPitch = -0.06 * recoil;
+            bRoll = Math.sin(t * 30) * 0.08 * recoil;
+            bYaw = Math.sin(t * 22) * 0.06 * recoil;
+            torsoScaleX = 1 + recoil * 0.18;
+            torsoScaleY = 1 + recoil * 0.26;
+            torsoScaleZ = 1 - recoil * 0.10;
+            nX = -0.14 * recoil;
+            hX = -0.10 * recoil;
+            jawOpen = recoil * 0.38;
+            flH = -0.34 * recoil; flJ = 0.12; flP = 0.22 * recoil;
+            frH = flH; frJ = flJ; frP = flP;
+            blH = 0.32 * recoil; blJ = -0.10; blP = -0.22 * recoil;
+            brH = blH; brJ = blJ; brP = blP;
+            y = solveGroundY(bPitch, flH, flJ, flP, blH, blJ, blP) + hop;
+            tailPitchBase = 0.58;
+            tailWaveAmp = 0.05;
+
+            puffBits.forEach((fm) => {
+              const d = fm.userData;
+              const fu = clamp((u - d.delay) / (0.88 - d.delay), 0, 1);
+              if (fu <= 0) { fm.visible = false; return; }
+              fm.visible = true;
+              const spread = easeOutCubic(Math.min(1, fu * 1.4)) * (0.28 + d.speed * 0.48);
+              fm.position.set(
+                Math.cos(d.angle) * spread,
+                Math.max(0.04, standY + 0.16 + Math.sin(Math.min(1, fu * 2) * Math.PI * 0.5) * (0.26 + d.elev * 0.3) - fu * fu * 0.55),
+                Math.sin(d.angle) * spread
+              );
+              fm.rotation.set(fu * 5, fu * 4, fu * 3);
+              const fade = fu > 0.65 ? 1 - (fu - 0.65) / 0.35 : 1;
+              fm.scale.setScalar(Math.max(0.01, fade));
+              fm.material.opacity = fade * 0.9;
+            });
+          }
+
+          if (anim !== 'sleep') {
+            const bk = t % 4.6;
+            const b = bk > 4.44 ? Math.sin(((bk - 4.44) / 0.16) * Math.PI) : 0;
+            const openY = Math.max(0.08, 1 - b * 0.92);
+            eL = openY;
+            eR = openY;
+          }
+
+          const smooth = 1 - Math.exp(-11 * Math.min(dt, 0.05));
+          // During stretch, snap position.y directly to the exact FK result so zero lag ever dips a paw below y = 0!
+          if (anim === 'stretch' || anim === 'sleep') {
+            bodyPivot.position.y = y;
+            bodyPivot.rotation.x = bPitch;
+          } else {
+            bodyPivot.position.y = lerp(bodyPivot.position.y, y, smooth);
+            bodyPivot.rotation.x = lerp(bodyPivot.rotation.x, bPitch, smooth);
+          }
+          bodyPivot.rotation.z = lerp(bodyPivot.rotation.z, bRoll, smooth);
+          bodyPivot.rotation.y = lerp(bodyPivot.rotation.y, bYaw, smooth);
+          torsoMesh.scale.set(
+            lerp(torsoMesh.scale.x, torsoScaleX, smooth),
+            lerp(torsoMesh.scale.y, torsoScaleY, smooth),
+            lerp(torsoMesh.scale.z, torsoScaleZ, smooth)
+          );
+
+          neckPivot.rotation.x = lerp(neckPivot.rotation.x, nX, smooth);
+          headPivot.rotation.set(
+            lerp(headPivot.rotation.x, hX, smooth),
+            lerp(headPivot.rotation.y, hY, smooth),
+            lerp(headPivot.rotation.z, hZ, smooth)
+          );
+
+          jawPivot.visible = jawOpen > 0.04;
+          jawPivot.rotation.x = lerp(jawPivot.rotation.x, jawOpen, smooth);
+
+          tailSegs.forEach((seg, idx) => {
+            const wave = Math.sin(t * tailWaveFreq - idx * 0.72) * tailWaveAmp;
+            const pitchT = seg.userData.basePitch + (idx === 0 ? tailPitchBase - 0.25 : 0);
+            seg.rotation.x = lerp(seg.rotation.x, pitchT, smooth);
+            seg.rotation.y = lerp(seg.rotation.y, tailYawBase * (idx === 0 ? 1 : 0.42) + wave, smooth);
+          });
+
+          poseLeg(fl, flH, flJ, flP);
+          poseLeg(fr, frH, frJ, frP);
+          poseLeg(bl, blH, blJ, blP);
+          poseLeg(br, brH, brJ, brP);
+
+          const lClosed = eL < 0.25;
+          const rClosed = eR < 0.25;
+          eyeL.visible = !lClosed;
+          eyeLClosed.visible = lClosed;
+          eyeR.visible = !rClosed;
+          eyeRClosed.visible = rClosed;
+          if (!lClosed) eyeL.scale.y = lerp(eyeL.scale.y, eL, 0.30);
+          if (!rClosed) eyeR.scale.y = lerp(eyeR.scale.y, eR, 0.30);
+
+          // Scale contact shadow softly based on height above ground
+          const hAbove = Math.max(0, bodyPivot.position.y - standY);
+          const sScale = clamp(1 - hAbove * 0.42, 0.48, 1.15);
+          shadowBlob.scale.set(sScale, sScale, 1);
+          shadowMat.opacity = clamp(0.22 - hAbove * 0.12, 0.07, 0.24);
+        }
+
+        return {
+          group,
+          bodyPivot,
+          setAnimation,
+          update,
+          getAnimation: () => anim,
+          getAnimations: () => CAT_ANIMATIONS.slice(),
+          meta: 'Gato dos Telhados (~25 cm ombro) — cotovelos, joelhos, cauda de 4 segmentos e patas com trava FK no chão'
+        };
+      }
+
+      // Expose factory cleanly for game integration
+      window.createGato = createGato;
+
+      const cat = createGato({ initialAnimation: 'stretch' });
+      scene.add(cat.group);
+
+      const stateLabels = {
+        sleep: { label: 'Dormindo', dot: 'bg-purple-500', badge: 'bg-purple-100 text-purple-800 border-purple-200/80' },
+        idle: { label: 'Parado', dot: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200/80' },
+        walk: { label: 'Andando', dot: 'bg-sky-500', badge: 'bg-sky-100 text-sky-800 border-sky-200/80' },
+        run: { label: 'Correndo', dot: 'bg-orange-500', badge: 'bg-orange-100 text-orange-800 border-orange-200/80' },
+        jump: { label: 'Pulando', dot: 'bg-violet-500', badge: 'bg-violet-100 text-violet-800 border-violet-200/80' },
+        stretch: { label: 'Espreguiçando', dot: 'bg-amber-500', badge: 'bg-amber-100 text-amber-900 border-amber-200/80' },
+        look: { label: 'Olhando ao redor', dot: 'bg-teal-500', badge: 'bg-teal-100 text-teal-800 border-teal-200/80' },
+        roar: { label: 'Miando', dot: 'bg-rose-500', badge: 'bg-rose-100 text-rose-800 border-rose-200/80' },
+        startle: { label: 'Susto', dot: 'bg-red-500', badge: 'bg-red-100 text-red-800 border-red-200/80' }
+      };
+
+      let autoMode = false, autoTimer = 0, speed = 1.0, followCamera = true, isWireframe = false;
+      const autoSeq = ['stretch', 'idle', 'walk', 'run', 'jump', 'look', 'roar', 'startle', 'sleep'];
+
+      function updateAutoBtn() {
+        const btn = document.getElementById('btn-auto');
+        btn.className = autoMode
+          ? 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-white bg-amber-800 hover:bg-amber-900 border border-amber-800 shadow-sm transition'
+          : 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition';
+      }
+
+      function setUIState(next, fromAuto = false) {
+        if (!fromAuto) {
+          autoMode = false;
+          updateAutoBtn();
+        }
+        cat.setAnimation(next);
+        document.querySelectorAll('.btn-anim').forEach((b) => b.classList.toggle('active', b.dataset.state === next));
+        const info = stateLabels[next];
+        document.getElementById('state-badge').className = `inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${info.badge}`;
+        document.getElementById('state-dot').className = `w-1.5 h-1.5 rounded-full ${info.dot}`;
+        document.getElementById('state-label').textContent = info.label;
+      }
+
+      document.querySelectorAll('.btn-anim').forEach((btn) => btn.addEventListener('click', () => setUIState(btn.dataset.state)));
+      document.getElementById('btn-auto').addEventListener('click', () => {
+        autoMode = !autoMode;
+        autoTimer = 0;
+        updateAutoBtn();
+        if (autoMode) setUIState(autoSeq[0], true);
+      });
+
+      document.getElementById('speed-slider').addEventListener('input', (e) => {
+        speed = parseFloat(e.target.value);
+        document.getElementById('speed-value').textContent = speed.toFixed(2) + '×';
+      });
+
+      document.getElementById('btn-wireframe').addEventListener('click', () => {
+        isWireframe = !isWireframe;
+        ALL_MATERIALS.forEach((m) => { m.wireframe = isWireframe; });
+        const btn = document.getElementById('btn-wireframe');
+        btn.classList.toggle('bg-amber-900', isWireframe);
+        btn.classList.toggle('text-white', isWireframe);
+        btn.classList.toggle('text-slate-700', !isWireframe);
+      });
+
+      const followBtn = document.getElementById('btn-camera-follow');
+      followBtn.addEventListener('click', () => {
+        followCamera = !followCamera;
+        followBtn.className = followCamera
+          ? 'px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-900 text-white transition flex items-center gap-1.5'
+          : 'px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition flex items-center gap-1.5';
+      });
+
+      // ---- Orbit Camera (side 3/4 view so paw-to-ground contact is super clear!) ----
+      let camTheta = 1.28, camPhi = 1.38, camRadius = 2.35;
+      let targetCamTheta = camTheta, targetCamPhi = camPhi, targetCamRadius = camRadius;
+      const camTarget = new THREE.Vector3(0, 0.34, 0.04);
+      const desiredTarget = new THREE.Vector3(0, 0.34, 0.04);
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        targetCamTheta = 1.28;
+        targetCamPhi = 1.38;
+        targetCamRadius = 2.35;
+      });
+
+      let isDragging = false, lastX = 0, lastY = 0;
+      renderer.domElement.addEventListener('pointerdown', (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        targetCamTheta -= (e.clientX - lastX) * 0.0085;
+        targetCamPhi = Math.max(0.24, Math.min(Math.PI / 2 - 0.02, targetCamPhi - (e.clientY - lastY) * 0.007));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetCamRadius = Math.max(1.15, Math.min(7.5, targetCamRadius + e.deltaY * 0.003));
+      }, { passive: false });
+
+      let pinchDist = null;
+      renderer.domElement.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchDist !== null) {
+          const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          targetCamRadius = Math.max(1.15, Math.min(7.5, targetCamRadius - (dist - pinchDist) * 0.009));
+          pinchDist = dist;
+        }
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchend', () => { pinchDist = null; });
+
+      // ---- Main Loop ----
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const rawDt = Math.min(clock.getDelta(), 0.05);
+        const dt = rawDt * speed;
+
+        if (autoMode) {
+          autoTimer += dt;
+          if (autoTimer > 3.6) {
+            autoTimer = 0;
+            const idx = (autoSeq.indexOf(cat.getAnimation()) + 1) % autoSeq.length;
+            setUIState(autoSeq[idx], true);
+          }
+        }
+
+        const cur = cat.getAnimation();
+        const groundScroll = cur === 'walk' ? 0.55
+          : cur === 'run' ? 1.95
+          : cur === 'jump' ? 0.75
+          : 0;
+        if (groundScroll > 0) {
+          groundTexture.offset.y -= groundScroll * dt * 0.42;
+          crumbGroup.position.z -= groundScroll * dt * 1.1;
+          if (crumbGroup.position.z < -4.5) crumbGroup.position.z = 4.5;
+        }
+
+        cat.update(dt);
+
+        camTheta = lerp(camTheta, targetCamTheta, 0.1);
+        camPhi = lerp(camPhi, targetCamPhi, 0.1);
+        camRadius = lerp(camRadius, targetCamRadius, 0.1);
+
+        if (followCamera) {
+          desiredTarget.set(0, Math.max(0.24, cat.bodyPivot.position.y * 0.85), 0.04);
+        } else {
+          desiredTarget.set(0, 0.34, 0.04);
+        }
+        camTarget.lerp(desiredTarget, 0.08);
+
+        camera.position.x = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+        camera.position.y = camTarget.y + camRadius * Math.cos(camPhi);
+        camera.position.z = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+        camera.lookAt(camTarget);
+
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    })();
+  </script>
+</body>
+</html>

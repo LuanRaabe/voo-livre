@@ -7,7 +7,7 @@ import {
   createTakeoffState, startTakeoff, stepTakeoff,
   detectStartleThreat, createStartleState, startleReady,
   triggerStartle, stepStartle, rearmStartle,
-  playerPose, touchdownSettle, peckAmount, WallBox,
+  playerPose, touchdownSettle, WallBox,
 } from '../src/birds/animation';
 
 const poseBase = {
@@ -179,10 +179,10 @@ describe('susto antes do prédio', () => {
   });
 });
 
-describe('idle no chão', () => {
-  test('ciscada ocasional, não constante', () => {
-    expect(peckAmount(0.31)).toBeGreaterThan(0.9); // meio da ciscada
-    expect(peckAmount(2.5)).toBe(0);               // resto do ciclo parado
-    expect(peckAmount(5.1 + 0.31)).toBeGreaterThan(0.9); // repete no próximo ciclo
+describe('bicar/ciscar no chão (peck do Gemini)', () => {
+  test('pose.peck vira o estado peck do Canvas, sem ele é idle', () => {
+    const landed = { ...poseBase, mode: 'landed' as const, flapping: false };
+    expect(playerPose({ ...landed, peck: 1 }).animState).toBe('peck');
+    expect(playerPose({ ...landed, peck: 0 }).animState).toBe('idle');
   });
 });

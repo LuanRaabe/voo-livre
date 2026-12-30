@@ -9,6 +9,9 @@
 // GLBs deles saírem do Hunyuan — referências prontas em
 // referencias/dona-cida-referencia.png e neto-referencia.png.
 import { cloneAsset } from '../assets/glbAssets';
+import {
+  createCatGemini, type CatModel, type CatAnim,
+} from './catGeminiModel';
 import { createPedestrianGlb, type PedestrianModel } from './pedestrianModel';
 import { STORY_POINTS } from './story';
 import type { Box } from '../world/collision';
@@ -76,6 +79,19 @@ export function farolBoxes(groundY = 0): Box[] {
   ];
 }
 
+// Gato dos Telhados (build 94): dorme em loaf na cumeeira do
+// galpão do POI "Galpões do gato" do industrial (células
+// 1429..1433 × 649..653, h 8,8, frente +z — cumeeira no eixo
+// x, centro do mundo 1118,-2002). O Y é o platô do terreno +
+// lábio da base (0,18) + altura do galpão = topo da cumeeira,
+// a mesma conta da colisão/desenho (seatFloor/constructionBoxes).
+// Modelo e animações são os do Gemini (catGeminiModel.ts);
+// o dragãozinho placeholder sai da História.
+export const GATO = {
+  x: 1113, z: -2002, centerX: 1118, heading: Math.PI / 2,
+  roofY: 8.8 + 0.18,
+};
+
 interface StoryPerson {
   model: PedestrianModel;
   x: number; z: number; name: string;
@@ -88,6 +104,9 @@ export class StoryAssets {
   private cidaLetter: any = null;
   private netoLetter: any = null;
   private legLetter: any = null;
+  private gato: CatModel | null = null;
+  private gatoY = 0;
+  private gatoTimer = 0;
   private time = 0;
   private correioGroundY = 0;
 
@@ -143,6 +162,21 @@ export class StoryAssets {
       surfaceY(STORY_POINTS.neto.x, STORY_POINTS.neto.z) + 0.78,
       STORY_POINTS.neto.z + 0.10, -Math.PI / 2 + 0.2);
     this.netoLetter.visible = delivered;
+
+    // Gato dormindo na cumeeira (build 94): loaf com Zzz e um
+    // olho abrindo de vez em quando (sleep do Gemini). Se o
+    // pombo chegar perto ele acorda — susto, espreguiça e
+    // fica olhando; longe de novo, volta a dormir.
+    this.gato = createCatGemini({ initialAnimation: 'sleep' });
+    this.gato.group.name = 'gato-dos-telhados';
+    this.gatoY = surfaceY(GATO.centerX, GATO.z) + GATO.roofY - 0.02;
+    this.gato.group.position.set(GATO.x, this.gatoY, GATO.z);
+    this.gato.group.rotation.y = GATO.heading;
+    this.gato.group.traverse((o: any) => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+    this.gatoTimer = 0;
+    this.group.add(this.gato.group);
 
     this.scene.add(this.group);
   }
@@ -208,12 +242,42 @@ export class StoryAssets {
       z: this.neto.z,
     };
     out.correio = { x: CORREIO.x, y: this.correioGroundY + CORREIO.height + 0.6, z: CORREIO.z };
+    if (this.gato) out.gato = { x: GATO.x, y: this.gatoY + 0.55, z: GATO.z };
     return out;
   }
 
-  update(dt: number): void {
+  // Estado do gato pro probe/teste (build 94).
+  catState(): { animation: CatAnim; x: number; y: number; z: number } | null {
+    if (!this.gato) return null;
+    return {
+      animation: this.gato.getAnimation(),
+      x: GATO.x, y: this.gatoY, z: GATO.z,
+    };
+  }
+
+  update(dt: number, player?: { x: number; y: number; z: number }): void {
     if (!this.group) return;
     this.time += dt;
+    if (this.gato) {
+      const dist = player
+        ? Math.hypot(player.x - GATO.x, player.y - this.gatoY,
+                     player.z - GATO.z)
+        : Infinity;
+      const anim = this.gato.getAnimation();
+      this.gatoTimer -= dt;
+      if (anim === 'sleep' && dist < 6.5) {
+        this.gato.setAnimation('startle');
+        this.gatoTimer = 1.85; // ciclo do susto dele
+      } else if (anim === 'startle' && this.gatoTimer <= 0) {
+        this.gato.setAnimation('stretch');
+        this.gatoTimer = 2.8;
+      } else if (anim === 'stretch' && this.gatoTimer <= 0) {
+        this.gato.setAnimation('look');
+      } else if ((anim === 'look' || anim === 'stretch') && dist > 16) {
+        this.gato.setAnimation('sleep');
+      }
+      this.gato.update(dt);
+    }
     this.cida?.model.player.update(dt);
     this.neto?.model.player.update(dt);
     // Cartas flutuam de leve pra ler como item importante.
@@ -232,6 +296,7 @@ export class StoryAssets {
       this.group = null;
     }
     this.cida = this.neto = null;
+    this.gato = null;
     this.cidaLetter = this.netoLetter = null;
   }
 }

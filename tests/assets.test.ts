@@ -101,19 +101,19 @@ describe('GLBs das builds 30-31', () => {
       expect(gltf.samplers?.length, name).toBeGreaterThan(0);
       for (const s of gltf.samplers)
         // Textura pintada contínua (pedestre builds 39-40;
-        // galinha/dragão build 55; carta build 68): mip ligado
-        // (9987). Resto (correio incluso desde a build 71):
-        // ponto de paleta, sem mip.
+        // galinha build 55; carta build 68): mip ligado (9987).
+        // Resto (correio incluso desde a build 71): ponto de
+        // paleta, sem mip.
         expect(s.minFilter, name).toBe(
-          ['pedestre', 'galinha', 'galinha-lod', 'dragao',
-           'dragao-lod', 'carta'].includes(name)
+          ['pedestre', 'galinha', 'carta'].includes(name)
             ? 9987 : 9729);
     }
   });
 
   test('antes/depois: migrados bem mais leves que os originais', () => {
+    // Build 92: aves/dragão são procedurais, sem GLB pra medir.
     for (const name of ['barraca', 'palmeira', 'guarda-sol', 'carro',
-                        'pombo', 'corvo', 'gaivota', 'pedestre']) {
+                        'pedestre']) {
       const m = ASSET_METRICS[name];
       expect(m.beforeTris, name).toBeGreaterThan(9000);
       expect(m.tris, name).toBeLessThan(m.beforeTris! / 3);
@@ -132,25 +132,6 @@ describe('GLBs das builds 30-31', () => {
     for (const roda of ['roda-esq-frente', 'roda-dir-frente', 'roda-esq-tras', 'roda-dir-tras'])
       expect(names).toContain(roda);
     expect(ASSET_METRICS.carro.drawCalls).toBe(5);
-  });
-
-  test('aves: skin de 9 ossos, LOD menor que o modelo cheio', () => {
-    for (const sp of ['pombo', 'corvo', 'gaivota']) {
-      const { gltf } = parseGlb(sp);
-      expect(gltf.skins.length, sp).toBe(1);
-      expect(gltf.skins[0].joints.length, sp).toBe(9);
-      const jointNames = gltf.skins[0].joints.map(
-        (j: number) => gltf.nodes[j].name);
-      for (const bone of ['body', 'head', 'wingRInner', 'wingROuter',
-                          'wingLInner', 'wingLOuter', 'tail',
-                          'legR', 'legL'])
-        expect(jointNames, sp).toContain(bone);
-      const prim = gltf.meshes[0].primitives[0];
-      expect(prim.attributes.JOINTS_0, sp).toBeDefined();
-      expect(prim.attributes.WEIGHTS_0, sp).toBeDefined();
-      expect(ASSET_METRICS[sp + '-lod'].tris)
-        .toBeLessThan(ASSET_METRICS[sp].tris / 2);
-    }
   });
 
   test('pedestre build 40: textura pintada, marcha humana e ossos sem pipa', () => {
@@ -323,77 +304,11 @@ describe('GLBs das builds 30-31', () => {
       expect(predioNames).toContain(part);
   });
 
-  test('orgânicos: UV constante por face (sem manchas arco-íris)', () => {
-    // Build 30 pintava ave por vértice e o triângulo interpolava
-    // UV atravessando o atlas; pedestre deslocava as classes.
-    // Build 31: cada face orgânica usa uma célula só.
-    // Pedestre saiu daqui na build 38: UV contínuo com
-    // gradiente (teste próprio acima), não ponto por face.
-    for (const name of ['pombo', 'corvo', 'gaivota',
-                        'pombo-lod', 'corvo-lod', 'gaivota-lod']) {
-      const { buf, gltf } = parseGlb(name);
-      const prim = gltf.meshes[0].primitives[0];
-      const uv = readAccessor(buf, gltf, prim.attributes.TEXCOORD_0);
-      const index = readAccessor(buf, gltf, prim.indices)
-        .map(row => row[0]);
-      expect(index.length % 3, name).toBe(0);
-      for (let i = 0; i < index.length; i += 3) {
-        const a = uv[index[i]], b = uv[index[i + 1]], c = uv[index[i + 2]];
-        expect(b, `${name} face ${i / 3}`).toEqual(a);
-        expect(c, `${name} face ${i / 3}`).toEqual(a);
-      }
-    }
-  });
-
-  test('asas simétricas: decimação não dilui peso de um lado', () => {
-    // Regressão vista pelo Luan: cluster espacial misturava a asa
-    // direita com o corpo, ela perdia peso dominante e animava
-    // espetada ("asa quebrada") enquanto a esquerda dobrava.
-    // Build 31 separa clusters por osso dominante.
-    for (const name of ['pombo', 'corvo', 'gaivota',
-                        'pombo-lod', 'corvo-lod', 'gaivota-lod']) {
-      const { buf, gltf } = parseGlb(name);
-      const prim = gltf.meshes[0].primitives[0];
-      const pos = readAccessor(buf, gltf, prim.attributes.POSITION);
-      const joints = readAccessor(buf, gltf, prim.attributes.JOINTS_0);
-      const weights = readAccessor(buf, gltf, prim.attributes.WEIGHTS_0);
-      // Deduplica cantos da pintura por face pela posição exata.
-      const byPos = new Map<string, { p: number[]; w: number[]; n: number }>();
-      pos.forEach((p, i) => {
-        const key = p.map(v => v.toFixed(6)).join(',');
-        let row = byPos.get(key);
-        if (!row) { row = { p, w: new Array(9).fill(0), n: 0 }; byPos.set(key, row); }
-        row.n++;
-        joints[i].forEach((bone, k) => { row!.w[bone] += weights[i][k] / 255; });
-      });
-      const verts = [...byPos.values()].map(r => ({
-        p: r.p, w: r.w.map(v => v / r.n),
-      }));
-      const side = (a: number, b: number) => {
-        const rows = verts.map(v => ({ ...v, wing: v.w[a] + v.w[b] }));
-        const dom = rows.filter(v => v.wing > 0.5);
-        return {
-          dom: dom.length,
-          sum: rows.reduce((s, v) => s + v.wing, 0),
-          cx: dom.reduce((s, v) => s + v.p[0], 0) / dom.length,
-          cy: dom.reduce((s, v) => s + v.p[1], 0) / dom.length,
-        };
-      };
-      const r = side(2, 3), l = side(4, 5);
-      expect(Math.min(r.dom, l.dom) / Math.max(r.dom, l.dom), name)
-        .toBeGreaterThan(0.65);
-      expect(Math.min(r.sum, l.sum) / Math.max(r.sum, l.sum), name)
-        .toBeGreaterThan(0.72);
-      expect(Math.abs(Math.abs(r.cx) - Math.abs(l.cx)), name).toBeLessThan(0.11);
-      expect(Math.abs(r.cy - l.cy), name).toBeLessThan(0.09);
-    }
-  });
-
   test('catálogo debug: modelos novos, sem duplicatas antigas', () => {
     const ids = DEBUG_MODELS.map(m => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const expected of ['ave-pombo', 'ave-corvo', 'ave-gaivota',
-      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
+      'galinha', 'dragao',
       'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
       'predio', 'pier', 'carro', 'pedestre', 'comida-pizza',
       'comida-fritas'])
@@ -401,7 +316,7 @@ describe('GLBs das builds 30-31', () => {
     for (const gone of ['carro-piloto', 'pedestre-afk', 'ave-afk-pombo'])
       expect(ids).not.toContain(gone);
     expect(ids.some(id => id.includes('afk'))).toBe(false);
-    // Os 18 GLBs são inspecionáveis no debug, um a um.
+    // Todo GLB do preload é inspecionável no debug, um a um.
     const covered = new Set(DEBUG_MODELS.map(m => m.assetId ||
       (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian'
         ? m.sourceId : null)).filter(Boolean));

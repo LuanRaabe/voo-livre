@@ -24,7 +24,8 @@ import {
 } from '../birds/creatureModel';
 
 export type DebugModelKind =
-  'bird' | 'creature' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect';
+  'bird' | 'creature' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect'
+  | 'cat';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
 }
@@ -71,125 +72,81 @@ export function metricsNote(asset: string): string {
     `${kb} KB fora do bundle, 1 material, AO assado.${unique}${before}`;
 }
 
-// Aves do elenco (galinha/dragão têm entradas próprias de
-// criatura abaixo, com as animações deles — build 56).
+// Aves do elenco (galinha/dragão têm entradas próprias abaixo).
+// Build 92: só os modelos principais no catálogo — os GLBs do
+// Hunyuan das aves/dragão, o pombo construído e os LODs dos
+// personagens saíram do jogo e do debug (originais preservados
+// em referencias/, fora do bundle).
 const birdModels: DebugModel[] = SPECIES
-  .filter(sp => sp.kind === 'ave').flatMap(sp => {
+  .filter(sp => sp.kind === 'ave').map(sp => {
   const animations = BIRD_ANIMATION_DEFS
     .filter(a => !a.gullOnly || sp.waterLanding)
     .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description }));
   const variants = SPECIES.map(s => ({ id: s.id, name: s.name, color: s.colors.body }));
-  return [
-    {
-      id: 'ave-' + sp.id,
-      name: sp.name,
-      group: 'Personagens',
-      origin: 'GLB decimado do original (Hunyuan3D) + animação por código',
-      kind: 'bird' as const,
-      sourceId: sp.id,
-      assetId: sp.id,
-      note: sp.tagline + ' Mesmo modelo do jogador; bots usam o LOD. ' +
-        metricsNote(sp.id),
-      animations,
-      variants,
-    },
-    {
-      id: 'ave-' + sp.id + '-lod',
-      name: sp.name + ' (LOD dos bots)',
-      group: 'LODs',
-      origin: 'GLB LOD decimado do original + animação por código',
-      kind: 'bird' as const,
-      sourceId: sp.id,
-      assetId: sp.id + '-lod',
-      lod: true,
-      note: 'Versão leve que os outros pássaros usam no mundo, com ' +
-        'a mesma skin de 9 ossos e as mesmas animações. ' +
-        metricsNote(sp.id + '-lod'),
-      animations,
-      variants,
-    },
-  ];
+  return {
+    id: 'ave-' + sp.id,
+    name: sp.name,
+    group: 'Personagens',
+    origin: 'Procedural do Gemini (HTML colado pelo Luan) + animações portadas do Canvas dele estado a estado (build 91)',
+    kind: 'bird' as const,
+    sourceId: sp.id,
+    note: sp.tagline + ' Modelo principal (jogador, parceiro, ' +
+      'bots, menu e debug usam o mesmo): corpo facetado com cor ' +
+      'por face, asa de 3 segmentos com primárias/secundárias/' +
+      'coberturas, cauda em leque de 11 penas e batida com dobra ' +
+      'em Z a 2,3 Hz no pombo, poses/tempos do updateBird do ' +
+      'Canvas (o jogo só escolhe o estado).',
+    animations,
+    variants,
+  };
 });
 
-// Build 72: pombo construído por peças (mesmo jeito limpo do
-// correio/prédios), SÓ no debug pra comparar com o atual lado a
-// lado — o jogo segue com o pombo do Hunyuan até aprovação.
-// Mesmas animações do pombo (rig de 9 ossos nos mesmos pivôs).
-const pigeonNewModel: DebugModel = {
-  id: 'ave-pombo-novo',
-  name: 'Pombo novo (construído)',
+// Galinha jogável desde a build 56, refeita na 58 (SDF liso
+// fiel ao base, rig próprio), animações próprias no debug.
+const creatureModels: DebugModel[] = [{
+  id: 'galinha' as CreatureId, name: 'Galinha',
   group: 'Personagens',
-  origin: 'Construído por peças como o correio/prédios: loft ' +
-    'liso + atlas de paleta e AO assado (build 72), rig próprio ' +
-    'de 9 ossos nos mesmos pivôs do pombo atual',
-  kind: 'bird',
-  sourceId: 'pombo',
-  assetId: 'pombo-novo',
-  note: 'Candidato a substituir o pombo atual: corpo fofo de ' +
-    'superfície lisa controlada (sem a ondulação de massinha ' +
-    'do Hunyuan), faixa iridescente verde/roxa, barras escuras ' +
-    'nas asas, cabeça reta e olhos simétricos. Mesmas ' +
-    'animações do pombo — bater asas, fechar no chão, andar, ' +
-    'ciscar, dormir. Só debug por enquanto. ' +
-    metricsNote('pombo-novo'),
-  animations: BIRD_ANIMATION_DEFS
-    .filter(a => !a.gullOnly)
-    .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description })),
-  variants: [{ id: 'pombo', name: 'Construído (novo)', color: 0xaebfd4 }],
-};
-
-// Galinha e dragãozinho — jogáveis desde a build 56 (escolha
-// de personagens), refeitos do começo na build 58 (SDF liso
-// fiel ao base, rig próprio, asa normal), com as animações
-// próprias inspecionáveis aqui (mesmo modelo do jogo, olhos
-// inclusos).
-const creatureModels: DebugModel[] = ([
-  {
-    id: 'galinha', name: 'Galinha',
-    note: 'Bem rechonchuda, asinhas curtas, crista e barbela ' +
-      'vermelhas, rabo empinado em leque. Skin de 9 ossos como ' +
-      'as aves; bater asinhas é esforço cômico.',
-  },
-  {
-    id: 'dragao', name: 'Dragãozinho',
-    note: 'Quadrúpede fofo de asas largas de membrana em ' +
-      'tamanho normal (~1,95 m planando), chifrinhos, barriga ' +
-      'de placas e rabo com ponta de seta. Rig original de ' +
-      '11 ossos e animação por código: asa fecha junto ao ' +
-      'corpo no chão como as aves, bate no plano horizontal ' +
-      'e plana em V leve.',
-  },
-] as { id: CreatureId; name: string; note: string }[]).flatMap(c => {
-  const animations = CREATURE_ANIMS[c.id].map(a => ({ ...a }));
-  const variants = CREATURE_VARIANTS[c.id].map((v, i) => ({
+  origin: 'GLB base Hunyuan3D refeito pelo método das aves ' +
+    '(remesh SDF liso sem pontas + QEM, build 58), textura ' +
+    'pintada nítida por texel (tile 1024) embutida no GLB, ' +
+    'skin própria (9 ossos) e animação por código',
+  kind: 'creature' as const, sourceId: 'galinha',
+  assetId: 'galinha',
+  note: 'Bem rechonchuda, asinhas curtas, crista e barbela ' +
+    'vermelhas, rabo empinado em leque. Skin de 9 ossos como ' +
+    'as aves; bater asinhas é esforço cômico. Modelo principal ' +
+    'dela (jogador e bots) até a versão do Gemini chegar. ' +
+    metricsNote('galinha'),
+  animations: CREATURE_ANIMS.galinha.map(a => ({ ...a })),
+  variants: CREATURE_VARIANTS.galinha.map((v, i) => ({
     id: String(i), name: v.name, color: v.color,
-  }));
-  const origin = 'GLB base Hunyuan3D refeito pelo método das ' +
-    'aves (remesh SDF liso sem pontas + QEM, build 58), ' +
-    'textura pintada nítida por texel (tile 1024) embutida ' +
-    'no GLB, skin própria (' +
-    (c.id === 'dragao' ? '11 ossos quadrúpede' : '9 ossos') +
-    ') e animação por código';
-  return [
-    {
-      id: c.id, name: c.name, group: 'Personagens',
-      origin, kind: 'creature' as const, sourceId: c.id,
-      assetId: c.id,
-      note: c.note + ' Jogável na escolha de personagens. ' +
-        metricsNote(c.id),
-      animations, variants,
-    },
-    {
-      id: c.id + '-lod', name: c.name + ' (LOD)',
-      group: 'LODs',
-      origin, kind: 'creature' as const, sourceId: c.id,
-      assetId: c.id + '-lod', lod: true,
-      note: 'Versão leve do mesmo modelo, mesma skin e ' +
-        'animações. ' + metricsNote(c.id + '-lod'),
-      animations, variants,
-    },
-  ];
-});
+  })),
+}];
+
+// Dragão jogável: Dragãozinho procedural do Gemini (build
+// 90/91), asa de membrana em 3 segmentos dobrando em Z como o
+// Luan desenhou; animações são as do Canvas dele mapeadas dos
+// estados do jogo.
+const dragonAnimations = BIRD_ANIMATION_DEFS
+  .filter(a => !a.gullOnly)
+  .map(a => ({ id: a.id, name: a.name, duration: a.duration, description: a.description }));
+const dragonVariants = SPECIES.map(s => ({
+  id: s.id, name: s.name, color: s.colors.body,
+}));
+const dragonModels: DebugModel[] = [
+  {
+    id: 'dragao', name: 'Dragãozinho (Gemini)',
+    group: 'Personagens',
+    origin: 'Procedural do Gemini (HTML novo colado pelo Luan, build 93) + animações do Canvas dele',
+    kind: 'bird', sourceId: 'dragao',
+    note: 'Modelo principal (jogador e bots usam o mesmo): ' +
+      'corpo verde facetado, cabeça larga de gato, orelhas ' +
+      'varridas, cauda de lagarto e asa de membrana em 3 ' +
+      'segmentos articulados dobrando em Z, as 3 juntas do ' +
+      'HTML novo dele (0,36 + 0,52 + 1,12).',
+    animations: dragonAnimations, variants: dragonVariants,
+  },
+];
 
 const glbModels: DebugModel[] = [
   {
@@ -593,6 +550,42 @@ const storyPeopleModels: DebugModel[] = [
   },
 ];
 
+// Gato dos Telhados (build 94): procedural do Gemini, mora
+// dormindo na cumeeira do galpão do industrial na História.
+// Animações são as 9 dele, durações dos ciclos do Canvas.
+const catModels: DebugModel[] = [{
+  id: 'gato', name: 'Gato dos Telhados (Gemini)', group: 'História',
+  origin: 'Procedural do Gemini (HTML colado pelo Luan, build 94) + animações do Canvas dele',
+  kind: 'cat', sourceId: 'gato',
+  note: 'Tabby laranja facetado com peito/pata creme, cauda ' +
+    'de 4 segmentos, cotovelos/joelhos articulados e patas ' +
+    'com trava FK no chão. Na História dorme em loaf na ' +
+    'cumeeira do galpão do industrial (Zzz, um olho abrindo ' +
+    'a cada ~6,2 s); pombo perto acorda ele (susto, ' +
+    'espreguiça, olha). Mesma fábrica/escala do mundo.',
+  animations: [
+    { id: 'sleep', name: 'Dormir', duration: 6.2,
+      description: 'Loaf enrolado com Zzz; um olho abre pra espiar entre 4,4 s e 5,3 s do ciclo — o estado dele no telhado.' },
+    { id: 'idle', name: 'Parado (sentado)', duration: 6.28,
+      description: 'Sentado, cabeça virando devagar e rabo balançando.' },
+    { id: 'walk', name: 'Andar', duration: 1.43,
+      description: 'Passo diagonal a 4,4 rad/s, corpo balançando.' },
+    { id: 'run', name: 'Correr', duration: 0.55,
+      description: 'Galope a 11,4 rad/s com fase aérea.' },
+    { id: 'jump', name: 'Pular', duration: 1.55,
+      description: 'Agacha, salta em arco e amortece na queda.' },
+    { id: 'stretch', name: 'Espreguiçar', duration: 4.65,
+      description: 'Espreguiçada clássica: patas da frente esticadas e traseiro empinado, patas travadas no chão pelo solver FK.' },
+    { id: 'look', name: 'Olhar', duration: 5.75,
+      description: 'Cabeça alerta virando pra 5 direções, uma a cada 1,15 s.' },
+    { id: 'roar', name: 'Miar', duration: 2.09,
+      description: 'Cabeça pra cima, boca aberta miando, peito pulsando.' },
+    { id: 'startle', name: 'Susto', duration: 1.85,
+      description: 'Pulo de susto com pelo eriçado e puffs voando — quando o pombo acorda ele.' },
+  ],
+  variants: [{ id: '0', name: 'Tabby laranja (do jogo)', color: 0xe88b3a }],
+}];
+
 // Build 69: ordem dos grupos na lista do debug — quem joga e
 // quem conta a história primeiro, cenário depois, LODs por
 // último (são as versões leves dos de cima). A ordem dentro de
@@ -604,11 +597,11 @@ export const DEBUG_GROUPS = [
 ] as const;
 const DEBUG_ORDER: string[] = [
   // Personagens
-  'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+  'ave-pombo', 'ave-corvo', 'ave-gaivota',
   'galinha', 'dragao',
   'pedestre', 'olhos',
   // História
-  'correio', 'carta', 'farol', 'dona-cida', 'neto',
+  'correio', 'carta', 'farol', 'dona-cida', 'neto', 'gato',
   // Cidade e props
   'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
   'fabrica', 'barraca', 'guarda-sol', 'banco', 'poste', 'lixeira',
@@ -620,18 +613,17 @@ const DEBUG_ORDER: string[] = [
   'comida-resto', 'comida-pipoca',
   // Cena e efeitos
   'nuvem', 'coco',
-  // LODs
-  'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
-  'galinha-lod', 'dragao-lod',
+  // LODs (só os do mundo; personagem não tem LOD — build 92)
   'predio-lod', 'casa-lod', 'sobrado-lod', 'loja-lod',
   'mercado-lod', 'galpao-lod', 'fabrica-lod',
   'barraca-lod', 'guarda-sol-lod', 'banco-lod',
   'poste-lod', 'arvore-lod', 'palmeira-lod',
 ];
 const allModels: DebugModel[] = [
-  ...birdModels, pigeonNewModel, ...creatureModels, ...glbModels,
+  ...birdModels, ...creatureModels, ...dragonModels,
+  ...glbModels,
   ...lodModels,
-  ...extraGlbModels, farolModel, ...storyPeopleModels,
+  ...extraGlbModels, farolModel, ...storyPeopleModels, ...catModels,
   ...foodModels, ...effectModels,
 ];
 export const DEBUG_MODELS: DebugModel[] = [
@@ -643,7 +635,7 @@ export const DEBUG_MODELS: DebugModel[] = [
 
 // Busca da lista (build 69): casa nome, grupo e id, ignorando
 // acento e caixa — "historia" acha o grupo História inteiro,
-// "arvore" acha a Árvore, "ave-pombo-lod" acha pelo id.
+// "arvore" acha a Árvore, "ave-pombo" acha pelo id.
 export const normalizeSearch = (s: string): string =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().trim();

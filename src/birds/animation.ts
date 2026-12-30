@@ -8,6 +8,19 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smoothstep = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 
+// Estados de animação do Canvas do Gemini (build 91). Quem
+// desenha a pose da ave é geminiAnimations.ts (port do
+// updateBird dele); este módulo só decide em que estado a
+// simulação está e com que intensidade/progresso. Os campos
+// numéricos da BirdPose seguem existindo porque a galinha
+// (modelo principal dela, ainda sem versão do Gemini) os
+// consome — ave e dragão do Gemini leem só animState/Amount/
+// Progress (build 92 tirou os modelos/animações antigos).
+export type GeminiAnimState =
+  | 'idle' | 'walk' | 'peck' | 'takeoff' | 'fly' | 'land' | 'sleep'
+  | 'bath' | 'sing' | 'poop' | 'poopFly' | 'dive' | 'flare'
+  | 'startle' | 'bank' | 'look';
+
 // Pose visual completa de um pássaro num instante. flapAmount é a
 // amplitude (1 = batida normal que o jogador já aprovou; >1 exagera),
 // flapRate multiplica a frequência sem mudar a batida normal (rate 1).
@@ -44,6 +57,21 @@ export interface BirdPose {
   eyeClose: number;    // olhos fechando (0 aberto, 1 fechado)
   swim: number;        // nadando (0 seco, 1 flutuando)
   sweep: number;       // varredura das asas pra trás no planeio rápido
+  // Build 89: animações novas do Gemini (bath/sing/poop/dive/
+  // flare/bank/look), ligadas aos estados reais do jogo.
+  dive: number;        // mergulho: asas fechadas junto ao corpo (0..1)
+  poop: number;        // cocô: rabinho levantando + agachadinha (0..1)
+  beakOpen: number;    // bico inferior abrindo (canto/susto, 0..1)
+  bath: number;        // banho: sacudida com respingos (0..1)
+  sing: number;        // canto: peito estufado + notinhas (0..1)
+  headUp: number;      // cabeça erguida olhando pra cima (0..1)
+  tailLift: number;    // cauda levantada (cocô/flare, 0..1)
+  // Build 91: estado do Canvas do Gemini + intensidade da
+  // mistura (0..1) + progresso da transição (-1 = relógio do
+  // modelo, nos tempos do Canvas).
+  animState: GeminiAnimState;
+  animAmount: number;
+  animProgress: number;
 }
 
 export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
@@ -54,18 +82,10 @@ export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
     headYaw: 0, headTilt: 0, headDrop: 0, headReach: 0,
     wingLiftL: 0, wingLiftR: 0, walkAmount: 0, walkPhase: 0,
     bodyRoll: 0, bodyBob: 0, tailWag: 0, fluff: 0, shake: 0,
-    hop: 0, sleep: 0, eyeClose: 0, swim: 0, sweep: 0, ...partial,
-  };
-}
-
-// Dobra da asa em dois tempos (build 8): o ombro varre a asa pra
-// trás ao longo do corpo primeiro; o cotovelo dobra a ponta por
-// cima depois. Abrindo, a ordem inverte sozinha (ponta primeiro).
-export function foldCurves(fold: number): { shoulder: number; elbow: number } {
-  const f = clamp(fold, 0, 1);
-  return {
-    shoulder: smoothstep(f / 0.68),
-    elbow: smoothstep((f - 0.32) / 0.68),
+    hop: 0, sleep: 0, eyeClose: 0, swim: 0, sweep: 0,
+    dive: 0, poop: 0, beakOpen: 0, bath: 0, sing: 0, headUp: 0,
+    tailLift: 0, animState: 'fly', animAmount: 1, animProgress: -1,
+    ...partial,
   };
 }
 
@@ -81,13 +101,22 @@ export function walkAmountFor(speed: number): number {
 
 // Pose dos bots e do voo comum: idêntica ao comportamento anterior
 // (flapAmount 1 = batida normal, planeio abre o rabo).
-export function flightPose(flapAmount: number, bank: number): BirdPose {
-  return makePose({
-    flapAmount, bank,
+export function flightPose(flapAmount: number, bank: number,
+                           extra: Partial<BirdPose> = {}): BirdPose {
+  const pose = makePose({
+    flapAmount, bank, ...extra,
     // Rabo em leque no planeio, fechando conforme a rajada entra —
     // contínuo no envelope, sem degrau (build 15, anti-flicker).
     tailSpread: clamp(1.05 - flapAmount * 0.8, 0.25, 1),
   });
+  if (!extra.animState) {
+    if (pose.dive > 0.03) { pose.animState = 'dive'; pose.animAmount = pose.dive; }
+    else if (Math.abs(bank) > 0.32) {
+      pose.animState = 'bank';
+      pose.animAmount = clamp((Math.abs(bank) - 0.32) / 0.4, 0, 1);
+    } else { pose.animState = 'fly'; pose.animAmount = 1; }
+  }
+  return pose;
 }
 
 // Pousado de verdade (build 8): corpo ereto (peito pra cima ~34°,
@@ -97,11 +126,11 @@ export function flightPose(flapAmount: number, bank: number): BirdPose {
 export function landedPose(bank = 0, swimming = false): BirdPose {
   if (swimming) return makePose({
     flapAmount: 0, bank, fold: 1, bodyPitch: 0.04,
-    legs: 0, tailSpread: 0.4, swim: 1,
+    legs: 0, tailSpread: 0.4, swim: 1, animState: 'idle',
   });
   return makePose({
     flapAmount: 0, bank, fold: 1, bodyPitch: 0.6,
-    legs: 1, tailSpread: 0.42,
+    legs: 1, tailSpread: 0.42, animState: 'idle',
   });
 }
 
@@ -373,14 +402,6 @@ export function blinkAmount(t: number, seed: number): number {
   return Math.pow(x, 1.5);
 }
 
-// Idle no chão: uma ciscada ocasional (ciclo determinístico pelo tempo).
-export function peckAmount(t: number): number {
-  const cycle = t % 5.1;
-  if (cycle > 0.62) return 0;
-  const x = Math.sin(Math.PI * cycle / 0.62);
-  return x * x;
-}
-
 // Compõe a pose do jogador a partir dos estados da simulação.
 // A batida normal (flapping, sem flare/rajada/susto) é exatamente a
 // de antes: flapAmount 1, flapRate 1.
@@ -404,6 +425,8 @@ export interface PlayerPoseInput {
   walkPhase?: number;
   swimming?: boolean;
   idlePose?: Partial<BirdPose>;      // gesto idle/sono (birds/idle.ts)
+  dive?: number;                     // mergulho (build 89, 0..1)
+  poop?: number;                     // envelope do cocô no F (build 89)
 }
 export function playerPose(p: PlayerPoseInput): BirdPose {
   if (p.mode === 'landed') {
@@ -435,6 +458,7 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
       const ip = p.idlePose;
       for (const k of Object.keys(ip) as (keyof BirdPose)[]) {
         const v = ip[k];
+        if (k === 'animState') { pose.animState = v as GeminiAnimState; continue; }
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
         // Campos aditivos somam na base; o resto substitui.
         if (k === 'bodyPitch' || k === 'bodyRoll' || k === 'headDrop' ||
@@ -444,6 +468,14 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
         else (pose[k] as number) = v;
       }
       if (swimming) { pose.peck = 0; pose.hop = 0; }
+    }
+    const poopGround = clamp(p.poop ?? 0, 0, 1);
+    if (poopGround > 0 && !swimming) { // cocô no chão: agacha e levanta o rabinho
+      pose.poop = poopGround;
+      pose.crouch = Math.max(pose.crouch, poopGround * 0.62);
+      pose.tailLift = poopGround;
+      pose.tailSpread = Math.max(pose.tailSpread, 0.08 + poopGround * 0.46);
+      pose.bodyPitch += poopGround * 0.2;
     }
     if (p.crouch > 0) { // antecipação: agacha, abre as asas, inclina pra frente
       pose.crouch = p.crouch;
@@ -459,12 +491,50 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
       pose.walkAmount = 0;
       pose.sleep = 0; pose.eyeClose = 0;
     }
+    // Estado do Canvas (build 91), por prioridade: decolagem >
+    // cocô > sono/gesto idle > ciscada > toque do pouso >
+    // caminhada > parado. O gesto idle já trouxe animState/
+    // animAmount de idle.ts; aqui só sobrescreve quem manda mais.
+    if (p.crouch > 0) {
+      pose.animState = 'takeoff';
+      pose.animAmount = 1;
+      pose.animProgress = clamp(p.crouch, 0, 1) * 0.24;
+    } else if (poopGround > 0 && !swimming) {
+      pose.animState = 'poop';
+      pose.animAmount = clamp(poopGround * 1.6, 0, 1);
+      pose.animProgress = -1;
+    } else if (pose.sleep > 0.03) {
+      pose.animState = 'sleep';
+      pose.animAmount = clamp(pose.sleep, 0, 1);
+      pose.animProgress = -1;
+    } else if (pose.animState !== 'idle' && pose.walkAmount < 0.25) {
+      // gesto idle (look/sing/bath/peck) já definido
+    } else if (pose.peck > 0.04) {
+      pose.animState = 'peck';
+      pose.animAmount = clamp(pose.peck * 1.8, 0, 1);
+      pose.animProgress = -1;
+    } else if (Math.abs(p.squash) > 0.05) {
+      // Toque do pouso: a fase final do land do Canvas (asa
+      // fechando, corpo assentando), não o squash antigo.
+      pose.animState = 'land';
+      pose.animAmount = clamp(Math.abs(p.squash) * 1.6, 0, 1);
+      pose.animProgress = 0.86;
+    } else if (pose.walkAmount > 0.08 && !swimming) {
+      pose.animState = 'walk';
+      pose.animAmount = clamp(pose.walkAmount * 1.6, 0, 1);
+      pose.animProgress = -1;
+    } else {
+      pose.animState = 'idle';
+      pose.animAmount = 1;
+      pose.animProgress = -1;
+    }
     return pose;
   }
   if (p.mode === 'falling') {
     return makePose({
       flapAmount: 0.78, flapRate: 1.35, bank: p.bank,
       bodyPitch: 0.28, legs: 0.65, tailSpread: 0.95,
+      animState: 'land', animAmount: 0.85, animProgress: 0.4,
     });
   }
   // flying / landing — envelope contínuo do ciclo bater/planar
@@ -475,13 +545,39 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
   // asa a varredura some. Corpo acompanha o pitch via grupo no main.
   const spd = p.speed ?? 16;
   pose.sweep = clamp((spd - 17) / 22, 0, 1) * lerp(1, 0.25, clamp(envelope, 0, 1)) * 0.42;
-  if (p.flare > 0) { // flare: asas rápidas e amplas, empinado, pernas prontas
+  const diveAmt = clamp(p.dive ?? 0, 0, 1);
+  if (diveAmt > 0) { // mergulho do Gemini: asa fechada junto ao corpo,
+    // cauda fechada, cabeça alinhada pra frente, tremidinha de velocidade.
+    // Botão segurado continua batendo (regra build 16): quem chama só
+    // manda dive sem botão, e o envelope aqui nunca zera a batida pedida.
+    pose.dive = diveAmt;
+    pose.fold = Math.max(pose.fold, diveAmt * 0.95);
+    pose.flapAmount = lerp(pose.flapAmount, 0, diveAmt * 0.9);
+    pose.tailSpread = lerp(pose.tailSpread, 0.02, diveAmt);
+    pose.sweep = Math.max(pose.sweep, diveAmt * 0.42);
+    pose.legs = lerp(pose.legs, 0, diveAmt);
+    pose.headUp = 0; pose.headLook = 0;
+  }
+  const poopAmt = clamp(p.poop ?? 0, 0, 1);
+  if (poopAmt > 0) { // cocô em voo: rabinho levanta, leque abre um pouco
+    pose.poop = poopAmt;
+    pose.tailLift = Math.max(pose.tailLift, poopAmt);
+    pose.tailSpread = Math.max(pose.tailSpread, 0.72 + poopAmt * 0.22);
+  }
+  if (p.flare > 0) { // freada/flare do Gemini: batida ampla e rápida
+    // (1,18x, tilt pra frente no solver), corpo bem empinado, pernas
+    // estendidas pra frente pra frear e pegar o chão, cauda em leque
+    // levantada. O flare cancela o mergulho (frear > mergulhar).
+    pose.dive = pose.dive * (1 - p.flare);
+    pose.fold = pose.fold * (1 - p.flare);
     pose.flapAmount = lerp(pose.flapAmount, 1.18, p.flare);
     pose.flapRate = lerp(1, 2.15, p.flare);
-    pose.bodyPitch = 0.58 * p.flare;
+    pose.bodyPitch = 0.82 * p.flare;
     pose.legs = lerp(pose.legs, 1, p.flare);
     pose.tailSpread = lerp(pose.tailSpread, 1, p.flare);
+    pose.tailLift = Math.max(pose.tailLift, p.flare * 0.85);
     pose.headLook = 0.5 * p.flare;
+    pose.sweep = pose.sweep * (1 - p.flare) - 0.3 * p.flare; // asas pra frente
   }
   if (p.burst > 0) { // rajada da decolagem: pulo + batidas rápidas, pernas recolhendo
     pose.flapAmount = lerp(pose.flapAmount, 1.2, p.burst);
@@ -496,6 +592,7 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
     pose.flapRate = lerp(pose.flapRate, 2.4, p.startle);
     pose.bodyPitch = Math.max(pose.bodyPitch, 0.72 * p.startle);
     pose.headRecoil = p.startle;
+    pose.beakOpen = Math.max(pose.beakOpen, p.startle * 0.44);
     pose.legs = Math.max(pose.legs, 0.9 * p.startle);
     pose.tailSpread = 1;
     pose.bank = p.bank * (1 - 0.6 * p.startle);
@@ -510,6 +607,40 @@ export function playerPose(p: PlayerPoseInput): BirdPose {
     pose.legs = Math.max(pose.legs, 0.85 * bonk);
     pose.tailSpread = 1;
     pose.bank = p.bank * (1 - 0.7 * bonk);
+  }
+  // Estado do Canvas (build 91), por prioridade: susto/bonk >
+  // decolagem > freada > mergulho > cocô > curva > voo. O
+  // progresso das transições vem da simulação; o resto roda
+  // nos tempos do Canvas (animProgress -1).
+  const startleAmt = Math.max(p.startle, bonk);
+  if (startleAmt > 0.03) {
+    pose.animState = 'startle';
+    pose.animAmount = clamp(startleAmt * 1.5, 0, 1);
+    pose.animProgress = -1;
+  } else if (p.burst > 0.02) {
+    pose.animState = 'takeoff';
+    pose.animAmount = 1;
+    pose.animProgress = 0.24 + clamp(p.burstProgress, 0, 1) * 0.76;
+  } else if (p.flare > 0.03) {
+    pose.animState = 'flare';
+    pose.animAmount = clamp(p.flare * 1.4, 0, 1);
+    pose.animProgress = clamp(p.flare, 0, 1) * 0.78;
+  } else if (pose.dive > 0.03) {
+    pose.animState = 'dive';
+    pose.animAmount = clamp(pose.dive, 0, 1);
+    pose.animProgress = -1;
+  } else if (poopAmt > 0.03) {
+    pose.animState = 'poopFly';
+    pose.animAmount = clamp(poopAmt * 1.6, 0, 1);
+    pose.animProgress = -1;
+  } else if (Math.abs(p.bank) > 0.32) {
+    pose.animState = 'bank';
+    pose.animAmount = clamp((Math.abs(p.bank) - 0.32) / 0.4, 0, 1);
+    pose.animProgress = -1;
+  } else {
+    pose.animState = 'fly';
+    pose.animAmount = 1;
+    pose.animProgress = -1;
   }
   return pose;
 }
@@ -618,24 +749,6 @@ export function stepFlapGlide(
   return {
     envelope: st.envelope, physicsEnvelope, phase: st.phase,
     justStartedBurst: prevPhase === 'glide' && st.phase === 'burst',
-  };
-}
-
-// Ângulos da asa (rad, + = ponta pra cima) a partir da fase da
-// batida e do envelope. A fase avança sempre na frequência da
-// espécie; quem liga/desliga é a amplitude via envelope com
-// smoothstep — no planeio a asa assenta no V leve sem tremida e
-// sem depender de onde a fase parou (build 15, anti-flicker).
-export function wingFlapAngles(phase: number, envelope: number, glideV = 0.16):
-  { inner: number; outer: number } {
-  const env = clamp(envelope, 0, 1.3);
-  const blend = smoothstep(clamp(env, 0, 1));
-  const wave = Math.sin(phase) + 0.10 * Math.sin(phase * 2 - 0.6);
-  const waveLag = Math.sin(phase - 0.8) + 0.08 * Math.sin(phase * 2 - 1.3);
-  const amp = 0.78 * env;
-  return {
-    inner: lerp(glideV, wave * amp, blend),
-    outer: lerp(glideV + 0.07, wave * amp + waveLag * 0.34 * env, blend),
   };
 }
 

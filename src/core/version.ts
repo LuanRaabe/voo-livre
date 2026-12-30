@@ -120,7 +120,51 @@
 // máximo 1,5 m acima do bairro), casa no campo planifica o
 // lote inteiro (quintal junto) e a base da árvore/palmeira
 // vira redonda (a de prédio, aprovada, segue quadrada).
-export const VERSION = '1.40.0';
-export const BUILD_NUMBER = 86;
+// A build 87 (v1.41.0, minor) traz os modelos procedurais do
+// Gemini que o Luan colou no chat: pombo, corvo e gaivota por
+// código (corpo facetado com cor por face, asa de 3 segmentos,
+// cauda em leque de 11 penas, batida com dobra em Z), dirigidos
+// pela mesma BirdPose do jogo e normalizados pra envergadura de
+// cada espécie. Os GLBs do Hunyuan seguem no debug pra comparar.
+// A build 88 (v1.41.1, patch) reduz o texto do menu principal
+// igual à pausa da build 86: ações viram ícones (nome no
+// aria-label/title), descrições saem da tela e só o essencial
+// fica legível — título, nome do modo/ave/cidade e recorde/voos.
+// A build 89 (v1.42.0, minor) integra as 7 animações novas do
+// Gemini (HTML atualizado que o Luan mandou, original em
+// referencias/aves-gemini-animacoes-original.html): banho, canto,
+// cocô, mergulho, freada/flare, curva inclinada e olhar alerta,
+// ligadas aos estados reais — mergulho no dive, curva no banking,
+// freada no pouso, cocô no F, canto/banho/olhar no idle/chão.
+// A build 90 (v1.43.0) só existiu no bundle publicado (dragão
+// do Gemini, batida 2,3 Hz, câmera perto) e nunca subiu pra
+// fonte/GitHub. A build 91 (v1.44.0, minor) reaplica a 90 e
+// troca o sistema de animação das aves pelo updateBird do
+// Canvas do Gemini de verdade: poses/tempos dele estado a
+// estado, asa direita espelhada sem scale.x=-1, gestos antigos
+// fora do idle; dragão com asa de 3 segmentos em Z.
+// A build 92 (v1.44.1, patch) aposenta o que não é do Gemini:
+// saem os modelos/animações antigos (GLBs Hunyuan das aves e
+// do dragão, pombo construído, LODs de personagem e as
+// entradas deles no debug); bots usam os modelos principais,
+// igual ao jogador. Bicar é o ciscar dele (peck do Canvas,
+// uma animação só — e o gesto idle de bicar, que caía num
+// default vazio, agora toca). Galinha segue no modelo
+// principal dela até a versão do Gemini chegar.
+// A build 93 (v1.44.2, patch) troca a asa do dragãozinho pela
+// do HTML novo do Gemini que o Luan trouxe: as 3 juntas já vêm
+// dele (0,36 + 0,52 + 1,12, dobra em Z sanfona), sem a nossa
+// adaptação da parte azul das builds 90–92. Modelo e animações
+// seguem só os dele; bots no modelo principal.
+// A build 94 (v1.44.3, patch) traz o Gato dos Telhados do
+// HTML do Gemini que o Luan colou: modelo e as 9 animações
+// dele (sleep em loaf com Zzz e um olho abrindo, idle, walk,
+// run, jump, stretch com trava FK, look, roar/miar, startle)
+// substituem o dragãozinho placeholder do gato na História —
+// ele dorme na cumeeira do galpão do industrial e acorda
+// (susto → espreguiça → olha) se o pombo chegar perto.
+// Entrada própria no debug (grupo História), mesma fábrica.
+export const VERSION = '1.44.3';
+export const BUILD_NUMBER = 94;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

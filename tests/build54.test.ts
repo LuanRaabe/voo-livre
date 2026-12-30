@@ -100,15 +100,16 @@ describe('menu e main (build 54)', () => {
   const main = src('src/main.ts');
 
   test('tela inicial tem a seção "Seu progresso"', () => {
-    expect(menu).toContain('<h2>Seu progresso</h2>');
-    expect(menu).toContain('id="home-progress"');
+    // Build 88: sem cabeçalho nem texto de vazio — chips compactos
+    // com nome da cidade e recorde/voos, detalhe no title.
+    expect(menu).toContain('id="home-progress" aria-label="Seu progresso"');
     expect(menu).toContain('renderHomeProgress()');
-    expect(menu).toContain('Nenhum voo salvo ainda.');
+    expect(menu).toContain('compactProgress(progress.bestScore, progress.flights)');
   });
 
   test('cartão de cidade mostra o resumo do progresso da seed exibida', () => {
     expect(menu).toContain('city-progress');
-    expect(menu).toContain("cityProgressSummary(this.getSaveData().livre.progress[pat.id + ':' + (manifest ? manifest.seed : pat.officialSeed)])");
+    expect(menu).toContain('title="${cityProgressSummary(this.getSaveData().livre.progress[pat.id');
   });
 
   test('menu lê o save atual e atualiza ao abrir a tela inicial e importar', () => {
@@ -123,7 +124,8 @@ describe('menu e main (build 54)', () => {
   test('nomes de cidade vêm de PATTERNS e o texto usa textContent', () => {
     expect(menu).toContain('PATTERNS[patternId]?.name ?? patternId');
     expect(menu).toContain('title.textContent =');
-    expect(menu).toContain('detail.textContent = cityProgressSummary(progress)');
+    expect(menu).toContain('detail.textContent = compactProgress(progress.bestScore, progress.flights)');
+    expect(menu).toContain('cityProgressSummary(progress)}`');
   });
 
   test('main passa o save atual ao menu', () => {
@@ -142,15 +144,15 @@ describe('menu e main (build 54)', () => {
 describe('build 54', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.40.0'");
-    expect(version).toContain('BUILD_NUMBER = 86');
-    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
+    expect(version).toContain("VERSION = '1.44.3'");
+    expect(version).toContain('BUILD_NUMBER = 94');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');
     expect(changelog).toContain('| 53 | patch | v1.19.1 |');
     expect(changelog).toContain('| 54 | minor | v1.20.0 | Progresso por cidade no menu');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
     expect(changelog).toContain('[1.22.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.22.0');
   });
 });

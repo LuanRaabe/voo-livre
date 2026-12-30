@@ -58,14 +58,14 @@ const historiaPeriphery = (x: number, z: number) =>
 
 describe('bairro em patamar, praça sem montanha (build 86)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(86);
-    expect(VERSION).toBe('1.40.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
+    expect(BUILD_NUMBER).toBe(94);
+    expect(VERSION).toBe('1.44.3');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.40.0] - 2026-12-29');
     expect(changelog).toContain('Build 86 — relevo muda de bairro pra bairro');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
     for (const city of [orla, centro, historia])
       expect(validateCity(city.manifest, city.chunks)).toEqual([]);
   }, 120000);

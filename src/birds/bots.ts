@@ -56,9 +56,12 @@ export class Bots {
     this.rng = this.makeRng(seed);
     for (let i = 0; i < count; i++) {
       const sp = SPECIES[i % SPECIES.length];
-      // Mesmo modelo fofo do jogador; bots voando longe não projetam
-      // sombra (draw calls), os três de chão projetam.
-      const model = createBirdModel(sp, { shadow: i >= count - 3, lod: i < count - 3 });
+      // Build 92: bots usam o modelo principal, igual ao jogador
+      // (sem LOD); só a fase da batida dessincroniza e os que voam
+      // longe não projetam sombra (draw calls).
+      const model = createBirdModel(sp, {
+        shadow: i >= count - 3, phaseOffset: i * 1.37,
+      });
       this.group.add(model.group);
       this.bots.push({
         model, cx: 0, cz: 0, r: 40 + (i % 5) * 26, h: 34 + (i % 4) * 13,

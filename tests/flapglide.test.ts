@@ -2,17 +2,14 @@
 // automático sem botão é só animação), suavidade do voo, susto
 // ponta a ponta, bonk e alinhamento cabeça/pescoço na malha.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
 import { speciesById, SPECIES } from '../src/birds/species';
 import { newFlight, stepFlight, lerpAngle } from '../src/birds/flight';
 import {
-  createFlapGlide, stepFlapGlide, wingFlapAngles,
+  createFlapGlide, stepFlapGlide,
   createStartleState, startleReady, detectStartleThreat,
   triggerStartle, stepStartle,
   createBonkState, triggerBonk, stepBonk, WallBox,
 } from '../src/birds/animation';
-import { PIGEON_CONFIG } from '../src/birds/pigeonModel';
-import { CROW_CONFIG, GULL_CONFIG } from '../src/birds/generatedModel';
 
 const cruiseCtx = (sp: any, over: any = {}) => ({
   wantFlap: true, climbing: false, diving: false, forced: false,
@@ -157,41 +154,40 @@ describe('botão manda na asa (build 16)', () => {
 });
 
 describe('suavidade do voo (anti-flicker)', () => {
-  test('ângulo da asa nunca salta entre frames (30/60/120 fps)', () => {
+  // Build 92: o ângulo da asa é do updateBird do Gemini; aqui
+  // fica o envelope que o jogo entrega — sem salto entre frames.
+  test('envelope nunca salta entre frames (30/60/120 fps)', () => {
     const sp = speciesById('pombo');
     for (const fps of [30, 60, 120]) {
       const dt = 1 / fps;
       const cycle = createFlapGlide(9);
-      let phase = 0, prevInner = 0, prevEnv = 1, maxJump = 0, maxEnvJump = 0;
+      let prevEnv = 1, maxEnvJump = 0;
       for (let i = 0; i < fps * 20; i++) {
-        // Alterna segurar/soltar pra forçar transições rajada<->planeio.
         const want = Math.floor(i / (fps * 2.5)) % 2 === 0;
         const r = stepFlapGlide(cycle, sp, cruiseCtx(sp, { wantFlap: want }), dt);
-        phase += dt * Math.PI * 2 * sp.flapHz;
-        const { inner } = wingFlapAngles(phase, r.envelope);
-        if (i > 0) {
-          maxJump = Math.max(maxJump, Math.abs(inner - prevInner));
+        if (i > 0)
           maxEnvJump = Math.max(maxEnvJump, Math.abs(r.envelope - prevEnv));
-        }
-        prevInner = inner; prevEnv = r.envelope;
+        prevEnv = r.envelope;
       }
-      // Limiar por segundo: a asa pode varrer rápido batendo, mas
-      // sem descontinuidade (salto seria > 1 rad num frame só).
-      expect(maxJump / dt, `${fps}fps`).toBeLessThan(34);
       expect(maxEnvJump, `${fps}fps`).toBeLessThan(0.32); // ataque rápido do botão
     }
   });
 
-  test('planeio assenta no V leve, sem tremida residual', () => {
-    let phase = 0;
-    const angles: number[] = [];
-    for (let i = 0; i < 180; i++) {
-      phase += (1 / 60) * Math.PI * 2 * 5.4;
-      angles.push(wingFlapAngles(phase, 0).inner);
+  test('planeio assenta envelope zero, sem tremida residual', () => {
+    const sp = speciesById('pombo');
+    const cycle = createFlapGlide(9);
+    let minEnv = 1, prevGlideEnv = Infinity, glideMonotonic = true;
+    for (let i = 0; i < 60 * 20; i++) {
+      const r = stepFlapGlide(cycle, sp, cruiseCtx(sp, { wantFlap: false }), 1 / 60);
+      minEnv = Math.min(minEnv, r.envelope);
+      if (r.phase === 'glide') {
+        // No planeio o envelope só desce até zerar, sem tremida.
+        if (r.envelope > prevGlideEnv + 1e-9) glideMonotonic = false;
+        prevGlideEnv = r.envelope;
+      } else prevGlideEnv = Infinity;
     }
-    const spread = Math.max(...angles) - Math.min(...angles);
-    expect(spread).toBeLessThan(0.001);
-    expect(angles[0]).toBeCloseTo(0.16, 3); // V leve
+    expect(minEnv).toBe(0);
+    expect(glideMonotonic).toBe(true);
   });
 
   test('interpolação angular pelo menor caminho (render 90/120 Hz)', () => {
@@ -270,60 +266,4 @@ describe('susto e bonk (build 15)', () => {
     expect(maxStep).toBeLessThan(0.6); // < 36 m/s num frame: contínuo
     expect(minZ).toBeLessThan(29.4 - 1); // recuou pra longe da parede
   });
-});
-
-describe('cabeça/pescoço alinhados (medido na malha GLB)', () => {
-  // Ponta do bico = vértice do osso head mais distante do centro
-  // da cabeça no plano xz; depois de endireitar+recentrar, tem que
-  // cair no eixo do corpo (x≈0) — era o "pescoço torto" do aparelho.
-  // Build 30: a malha vem do GLB decimado (float, skin por vértice).
-  const configs = [
-    { name: 'pombo', cfg: PIGEON_CONFIG, center: [-0.065, 0.43, 0.43] },
-    { name: 'corvo', cfg: CROW_CONFIG, center: [-0.13, 0.46, 0.50] },
-    { name: 'gaivota', cfg: GULL_CONFIG, center: [-0.11, 0.42, 0.48] },
-  ];
-  function glbHeadVerts(name: string): number[][] {
-    const buf = readFileSync(`assets/${name}.glb`);
-    const jsonLen = buf.readUInt32LE(12);
-    const gltf = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
-    const binOff = 20 + jsonLen + 8;
-    const headJoint = gltf.skins[0].joints.findIndex(
-      (j: number) => gltf.nodes[j].name === 'head');
-    const prim = gltf.meshes[0].primitives[0];
-    const read = (accIdx: number, itemSize: number, Type: any) => {
-      const acc = gltf.accessors[accIdx];
-      const view = gltf.bufferViews[acc.bufferView];
-      const off = binOff + (view.byteOffset || 0) + (acc.byteOffset || 0);
-      return new Type(buf.buffer, buf.byteOffset + off,
-        acc.count * itemSize);
-    };
-    const pos = read(prim.attributes.POSITION, 3, Float32Array);
-    const joints = read(prim.attributes.JOINTS_0, 4, Uint8Array);
-    const weights = read(prim.attributes.WEIGHTS_0, 4, Uint8Array); // normalizado
-    const out: number[][] = [];
-    for (let i = 0; i < pos.length / 3; i++) {
-      let headW = 0;
-      for (let k = 0; k < 4; k++)
-        if (joints[i * 4 + k] === headJoint) headW += weights[i * 4 + k] / 255;
-      if (headW > 0.9) out.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]);
-    }
-    return out;
-  }
-  for (const { name, cfg, center } of configs) {
-    test(`${name}: bico centrado no eixo depois de endireitar`, () => {
-      let tip = [0, 0, 0], best = -1;
-      for (const [x, y, z] of glbHeadVerts(name)) {
-        const d = Math.hypot(x - center[0], z - center[2]);
-        if (d > best && y > center[1] - 0.25 && x < 0.1) { best = d; tip = [x, y, z]; }
-      }
-      expect(best, name).toBeGreaterThan(0.1);
-      const [px, , pz] = cfg.headPivot;
-      const lx = tip[0] - px, lz = tip[2] - pz;
-      const yaw = cfg.headStraighten;
-      const placedX = cfg.headBaseX + lx * Math.cos(yaw) + lz * Math.sin(yaw);
-      const placedZ = -lx * Math.sin(yaw) + lz * Math.cos(yaw);
-      expect(Math.abs(placedX), name).toBeLessThan(0.05);
-      expect(placedZ, name).toBeGreaterThan(0.2); // bico pra frente
-    });
-  }
 });

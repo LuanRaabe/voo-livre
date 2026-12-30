@@ -12,6 +12,132 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 94 — Gato dos Telhados do Gemini (patch, v1.44.3).**
+Pedido do Luan: "Agora o gato" (HTML anexo). O modelo e as 9
+animações são os do Canvas dele, sem retoque: sleep em loaf
+com Zzz e um olho abrindo pra espiar a cada ~6,2 s, idle
+sentado, walk, run, jump, stretch com as patas travadas no
+chão pelo solver FK dele, look, roar (miar) e startle
+(susto com puffs). Na História ele substitui o dragãozinho
+placeholder do gato: dorme na cumeeira do galpão do
+industrial (POI "Galpões do gato"); pombo a menos de 6,5 m
+acorda ele — susto, espreguiça e fica olhando, longe de
+novo volta a dormir. Entrada própria no debug (grupo
+História) com as 9 animações, mesma fábrica/escala do mundo
+(ombro ~0,26 m). HTML original em
+`referencias/gato-gemini-original.html`. Sem merge: PR #45
+pra teste.
+
+**Build 93 — dragãozinho do HTML novo do Gemini (patch, v1.44.2).**
+O Luan trouxe o arquivo novo do dragãozinho: a asa já vem com
+as 3 juntas que ele desenhou (segmento estreito 0,36, segmento
+alargando 0,52 e ponta recortada 1,12), dobrando em Z sanfona
+— ombro varre pra trás, cotovelo −2,18 rad, ponta +2,52 rad
+fechada; aberta, a ponta dobra +15° extras no ponto mais baixo
+da batida e 0° no mais alto. A nossa adaptação da parte azul
+(builds 90–92) sai; modelo e animações são os dele, sem retoque
+(o resto do arquivo é idêntico ao anterior). HTML novo em
+`referencias/dragao-gemini-original.html`, o de 2 segmentos
+preservado em `referencias/dragao-gemini-2segmentos-original.html`.
+Bots seguem no modelo principal. Sem merge: PR #45 pra teste.
+
+**Build 92 — só as animações e modelos do Gemini (patch, v1.44.1).**
+Pedido do Luan: o bicar era o nosso ciscar — manter apenas as
+animações dele, remover as que não forem dele e os modelos que
+não são mais usados, e os bots usando os modelos principais.
+Saem os GLBs do Hunyuan das aves e do dragão, o pombo
+construído por peças, os LODs de personagem (GLB e procedural
+reduzido) e as entradas deles no menu de debug, junto com o
+código que só eles usavam (`generatedModel.ts`,
+`pigeonModel.ts`, dobra de asa e ângulos antigos). Bots agora
+montam o modelo principal igual ao jogador, só com a fase da
+batida dessincronizada. Bicar/ciscar vira uma animação só no
+debug (o `peck` do Canvas) e o gesto idle de bicar — que caía
+num default vazio e não tocava — agora toca o `peck` dele.
+Galinha segue no modelo principal dela (com as animações
+dela) até a versão do Gemini chegar; LODs do mundo (prédio,
+props) ficam, são do cenário. Originais aposentados seguem
+preservados em `referencias/`, fora do bundle. Sem merge:
+PR #45 pra teste.
+
+**Build 91 — animações das aves são as do Gemini, de verdade (minor, v1.44.0).**
+O Luan diagnosticou: "vc não pegou as animações dele, vc está
+usando as antigas" — certo. A build 87 trouxe a geometria do
+Canvas e a 89 mapeou as 7 novas por cima da pose antiga; quem
+dirigia era o sistema velho. Agora o `updateBird()` do Canvas
+(`referencias/aves-gemini-animacoes-original.html`, arquivo novo
+idêntico ao anterior) foi portado estado a estado pra
+`src/birds/geminiAnimations.ts` — idle, walk, peck, takeoff,
+fly, land, sleep, bath, sing, poop, poopFly, dive, flare,
+startle, bank, look, com poses, tempos, partículas (respingos,
+penas, notinhas, Zzz, gotinha) e o `invertDirection` dele
+(voo/decolagem/pouso/curva invertem a fase; freada e susto não).
+O jogo só escolhe o estado; gestos antigos (coçar, pulinho,
+sacudir, abanar) saíram do idle. Batida nas frequências dele:
+pombo 14,5 rad/s = 2,3 Hz, corvo 1,8 Hz, gaivota 1,5 Hz (era
+5,4 Hz, o "mosquito"). Asa direita espelhada de verdade por
+lado (sem grupo `scale.x = -1` com sinal dobrado, que fazia ela
+se debater). Câmera perto reaplicada da build 90 (2,7 m no chão,
+3,9 m voando — a 90 só existiu no bundle publicado, nunca subiu
+pra fonte). Dragãozinho do Gemini reaplicado com a asa em 3
+segmentos dobrando em Z como o Luan desenhou (o HTML tinha 2
+dobras); Hunyuan dele só no debug. Debug lista as animações do
+Canvas. Sem merge: PR #45 pra teste.
+
+**Build 89 — animações novas das aves do Gemini (minor, v1.42.0).**
+O Luan mandou o Canvas atualizado das aves ("tá perfeito") com as
+7 animações que faltavam e pediu pra pegar esse último. Original
+preservado em `referencias/aves-gemini-animacoes-original.html`.
+Entram ligadas aos estados reais do jogo, sem física nova:
+mergulho de asa fechada junto ao corpo no dive (sem botão — com
+botão segurado ele bate sempre, regra da build 16), curva
+inclinada no banking (asa de dentro mais baixa, cabeça
+compensando), freada/flare reforçada no pouso (corpo bem
+empinado, pernas estendidas pra frente, cauda em leque levantada,
+asas varrendo pra frente), cocô com rabinho levantando no F,
+canto com peito estufado, bico inferior abrindo e notinhas
+subindo, banho com sacudida e respingos (gaivota na água) e
+olhar alerta com a cabeça pulando entre lados e pra cima — os
+três últimos como gestos idle no chão/água. Vale pro jogador,
+parceiro (mergulha/freia/banca e gestos no chão) e bots (curva no
+bando, gestos nos de chão). Menu de debug ganha Mergulho, Curva
+inclinada, Cocô (voo), Idle: canto e Idle: banho.
+
+**Build 88 — menu principal só com ícones (patch, v1.41.1).**
+Pedido do Luan: reduzir o texto do menu igual ao menu de pausa
+(build 86). Na tela inicial saem o subtítulo, as descrições dos
+modos, os rótulos Modelos/Tela cheia/Exportar/Importar/Apagar
+save e o parágrafo de controles — modos viram cartões grandes
+com ícone (bússola × envelope), nome e recorde/voos, e as ações
+secundárias viram uma grade de ícones com o nome no
+aria-label/title; os controles abrem pelo ícone de ajuda. Na
+seleção, ave é nome + barras com ícone, cidade é nome, seed,
+relevo e recorde/voos, voltar/nova cidade/voar são ícones e as
+descrições longas moram no title de cada cartão. Progresso
+detalhado (refeições/acertos) segue no title dos cartões.
+
+## [1.41.0] - 2026-12-29
+
+**Build 87 — pombo, corvo e gaivota procedurais do Gemini
+(minor).** O Luan colou no chat o HTML que o Gemini gerou com as
+três aves procedurais em escala real (asa articulada em 3
+segmentos com dobra em Z, cauda em leque de 11 penas, cera do
+pombo, cerdas nasais do corvo, mancha vermelha e pés de membrana
+da gaivota) e pediu pra trazer pro jogo. O original ficou
+preservado em `referencias/aves-gemini-original.html`.
+
+Agora pombo, corvo e gaivota jogáveis (jogador, parceiro, bots,
+menu e debug) são esses modelos por código
+(`src/birds/geminiModel.ts`), dirigidos pela mesma máquina de
+animações do jogo — segurar Bater asas bate sempre, planeio,
+flare, decolagem, susto, caminhada com balanço de cabeça,
+ciscar, idle/coçar, dormir e nadar seguem iguais; a batida usa o
+solver do Gemini na frequência de cada espécie. Cada ave é
+normalizada pra envergadura que o jogo já usava, pra câmera e
+colisão não mudarem. Os modelos antigos do Hunyuan continuam no
+menu de debug, logo abaixo de cada ave, pra comparar lado a lado
+antes de aposentar. Galinha e dragãozinho não mudam.
+
 ## [1.40.0] - 2026-12-29
 
 **Build 86 — relevo muda de bairro pra bairro, base de árvore
@@ -967,7 +1093,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD
+[1.41.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.41.0
 [1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
 [1.39.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.1
 [1.39.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.0

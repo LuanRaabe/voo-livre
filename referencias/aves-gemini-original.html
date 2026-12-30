@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aves 3D Low-Poly — Pombo, Corvo & Gaivota</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 35%, #d6e7fa 0%, #bfd6f0 55%, #a8c6e8 100%);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    .glass {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 8px 30px rgba(38, 65, 99, 0.12);
+    }
+    .btn-anim, .btn-bird {
+      transition: all 0.18s ease;
+    }
+    .btn-anim.active, .btn-bird.active {
+      background: #233349;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(24, 38, 58, 0.25);
+      transform: translateY(-1px);
+    }
+    input[type="range"].speed-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(35, 51, 73, 0.16);
+      outline: none;
+    }
+    input[type="range"].speed-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #233349;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"].speed-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #233349;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Cena 3D de pombo, corvo e gaivota low-poly em Three.js"></div>
+
+  <!-- Top Header -->
+  <div class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex flex-col sm:flex-row items-start justify-between gap-2 pointer-events-none z-10">
+    <div class="glass rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto w-full sm:w-auto">
+      <div class="flex items-center gap-2 flex-wrap">
+        <h1 id="bird-title" class="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-none">Corvo & Gaivota 3D</h1>
+        <span id="state-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200/80">
+          <span id="state-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span id="state-label">Parado</span>
+        </span>
+      </div>
+      <p id="bird-meta" class="text-[11px] text-slate-600 mt-1">Proporção real: Pombo ~33 cm · Corvo ~46 cm · Gaivota ~60 cm</p>
+      <div class="flex flex-wrap gap-1 mt-2" role="group" aria-label="Selecionar ave">
+        <button data-bird="compare" type="button" class="btn-bird active px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-900/10">
+          Comparar (3)
+        </button>
+        <button data-bird="pigeon" type="button" class="btn-bird px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-900/10">
+          Pombo
+        </button>
+        <button data-bird="crow" type="button" class="btn-bird px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-900/10">
+          Corvo
+        </button>
+        <button data-bird="gull" type="button" class="btn-bird px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-900/10">
+          Gaivota
+        </button>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto self-end sm:self-start">
+      <button id="btn-eyes" type="button" title="Alternar olhos abertos ou felizes"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition flex items-center gap-1">
+        <span>Olhos:</span>
+        <span id="eyes-label" class="font-semibold">Abertos</span>
+      </button>
+      <button id="btn-wireframe" type="button" title="Alternar Wireframe"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-sm border border-current inline-block"></span>
+        <span class="hidden sm:inline">Wireframe</span>
+      </button>
+      <button id="btn-camera-follow" type="button" title="Seguir aves com a câmera"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+        <span class="hidden sm:inline">Seguir</span>
+      </button>
+      <button id="btn-reset-cam" type="button" title="Resetar Câmera"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition">
+        Resetar
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Control Dock -->
+  <div class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none z-10">
+    <div class="glass rounded-2xl p-1.5 sm:p-2 pointer-events-auto w-full sm:w-auto flex flex-col lg:flex-row items-center gap-2 lg:gap-3">
+      <div class="flex flex-wrap justify-center gap-1 sm:gap-1.5 w-full lg:w-auto" role="group" aria-label="Animações das aves">
+        <button data-state="idle" type="button" class="btn-anim active px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">
+          Parado
+        </button>
+        <button data-state="walk" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">
+          Andar
+        </button>
+        <button data-state="peck" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">
+          Bicar
+        </button>
+        <button data-state="takeoff" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">
+          Decolar
+        </button>
+        <button data-state="fly" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">
+          Voar
+        </button>
+        <button data-state="land" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">
+          Pousar
+        </button>
+        <button data-state="sleep" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">
+          Dormir
+        </button>
+        <button id="btn-auto" type="button" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition">
+          Auto
+        </button>
+      </div>
+
+      <div class="hidden lg:block w-px h-6 bg-slate-300/80"></div>
+
+      <div class="flex items-center gap-2 px-2 pb-1 lg:pb-0 w-full lg:w-auto justify-center">
+        <label for="speed-slider" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">Velocidade</label>
+        <input id="speed-slider" type="range" min="0.25" max="2" step="0.05" value="1" class="speed-slider w-24 sm:w-20" />
+        <span id="speed-value" class="text-[11px] font-bold text-slate-800 w-9 text-right tabular-nums">1.00×</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fallback Warning if WebGL or Three.js fails -->
+  <div id="webgl-error" class="hidden fixed inset-0 flex items-center justify-center bg-slate-100/95 z-50 p-6">
+    <div class="glass rounded-2xl p-6 max-w-sm text-center">
+      <h2 class="text-base font-bold text-slate-900 mb-2">Não foi possível iniciar o WebGL</h2>
+      <p class="text-sm text-slate-600">Verifique se seu navegador suporta aceleração gráfica 3D ou se a conexão permite carregar o Three.js.</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const container = document.getElementById('canvas-container');
+      const errorBox = document.getElementById('webgl-error');
+
+      if (typeof THREE === 'undefined') {
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      // ---- Renderer & Scene ----
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      } catch (e) {
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.94;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog('#c8ddf5', 14, 38);
+
+      const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 120);
+
+      // ---- Balanced Studio Lighting (rich facet contrast) ----
+      const hemiLight = new THREE.HemisphereLight('#eef5fc', '#56728f', 0.58);
+      hemiLight.position.set(0, 16, 0);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight('#fff5e4', 0.88);
+      keyLight.position.set(6.5, 11, 7.5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 32;
+      const sc = 6.2;
+      keyLight.shadow.camera.left = -sc;
+      keyLight.shadow.camera.right = sc;
+      keyLight.shadow.camera.top = sc;
+      keyLight.shadow.camera.bottom = -sc;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight('#a8c8ec', 0.30);
+      fillLight.position.set(-7, 4, 3);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight('#d8e9fa', 0.26);
+      rimLight.position.set(-3, 6, -8);
+      scene.add(rimLight);
+
+      // ---- Studio Seamless Ground ----
+      function createStudioGroundTexture() {
+        const size = 512;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#c2d8f0';
+        ctx.fillRect(0, 0, size, size);
+        ctx.strokeStyle = 'rgba(120, 152, 188, 0.22)';
+        ctx.lineWidth = 2;
+        const step = 64;
+        for (let x = 0; x <= size; x += step) {
+          for (let y = 0; y <= size; y += step) {
+            ctx.beginPath();
+            ctx.moveTo(x + step / 2, y + 4);
+            ctx.lineTo(x + step - 4, y + step / 2);
+            ctx.lineTo(x + step / 2, y + step - 4);
+            ctx.lineTo(x + 4, y + step / 2);
+            ctx.closePath();
+            ctx.stroke();
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(8, 8);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      const groundTexture = createStudioGroundTexture();
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(24, 64),
+        new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.96, metalness: 0.0 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Breadcrumbs
+      const crumbGroup = new THREE.Group();
+      const crumbMat = new THREE.MeshStandardMaterial({ color: '#e6b86a', roughness: 0.85, flatShading: true });
+      [
+        [0.05, 0.025, 0.92, 0.042],
+        [0.24, 0.02, 0.82, 0.032],
+        [-2.2, 0.02, 1.05, 0.042],
+        [2.3, 0.02, 1.15, 0.046]
+      ].forEach(([x, y, z, r]) => {
+        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), crumbMat);
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        crumbGroup.add(m);
+      });
+      scene.add(crumbGroup);
+
+      // ---- Faceted Low-Poly Utilities ----
+      function hash3(x, y, z) {
+        const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+        return s - Math.floor(s);
+      }
+
+      function applyPerFaceColors(geometry, colorFn, jitterAmount) {
+        const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+        const pos = g.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const vA = new THREE.Vector3();
+        const vB = new THREE.Vector3();
+        const vC = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        const col = new THREE.Color();
+
+        for (let i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i);
+          vB.fromBufferAttribute(pos, i + 1);
+          vC.fromBufferAttribute(pos, i + 2);
+          center.copy(vA).add(vB).add(vC).multiplyScalar(1 / 3);
+          col.copy(colorFn(center, i / 3));
+          const j = (hash3(center.x, center.y, center.z) - 0.5) * 2 * (jitterAmount || 0.04);
+          col.offsetHSL(j * 0.08, j * 0.12, j);
+          for (let k = 0; k < 3; k++) {
+            const idx = (i + k) * 3;
+            colors[idx] = col.r;
+            colors[idx + 1] = col.g;
+            colors[idx + 2] = col.b;
+          }
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        g.computeVertexNormals();
+        return g;
+      }
+
+      function makeJitteredLowPolyGeo(geo, amount, seed) {
+        const pos = geo.attributes.position;
+        const seen = new Map();
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const key = `${Math.round(x * 1000)}_${Math.round(y * 1000)}_${Math.round(z * 1000)}`;
+          if (!seen.has(key)) {
+            seen.set(key, [
+              x + (hash3(x + seed, y, z) - 0.5) * amount,
+              y + (hash3(x, y + seed, z) - 0.5) * amount,
+              z + (hash3(x, y, z + seed) - 0.5) * amount
+            ]);
+          }
+          const p = seen.get(key);
+          pos.setXYZ(i, p[0], p[1], p[2]);
+        }
+        pos.needsUpdate = true;
+        return geo;
+      }
+
+      const allMaterials = [];
+      function registerMat(opts) {
+        const m = new THREE.MeshStandardMaterial(Object.assign({ flatShading: true }, opts));
+        allMaterials.push(m);
+        return m;
+      }
+
+      const matVertexFacet = registerMat({ vertexColors: true, roughness: 0.78, metalness: 0.04 });
+      const matVertexGloss = registerMat({ vertexColors: true, roughness: 0.44, metalness: 0.24 });
+      const matEyeClosed = registerMat({ color: '#1b2028', roughness: 0.4, metalness: 0.05 });
+      const matPupil = registerMat({ color: '#0f1216', roughness: 0.16, metalness: 0.15 });
+      const matGlint = registerMat({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.6 });
+      const matClaw = registerMat({ color: '#2b2526', roughness: 0.5, metalness: 0.1 });
+
+      // ---- Shared Procedural Bird Builder (same rules across Pigeon, Crow, and Gull!) ----
+      // Real-world proportions anchored on Pigeon = 1.00×:
+      //   Pigeon (Columba livia):        ~33 cm length, ~64 cm wingspan  -> scale 1.00, wingSpanMul 1.00
+      //   Crow (Corvus brachyrhynchos):  ~46 cm length, ~93 cm wingspan  -> scale 1.39, wingSpanMul 1.04
+      //   Herring Gull (Larus):          ~60 cm length, ~138 cm wingspan -> scale 1.82, wingSpanMul 1.19
+      const SPECIES_CONFIG = {
+        pigeon: {
+          name: 'Pombo',
+          meta: 'Pombo-comum (~33 cm comp. · ~64 cm envergadura) — escala base 1,00×',
+          scale: 1.0,
+          wingSpanMul: 1.0,
+          bodyWidth: 0.68,
+          bodyHeight: 0.72,
+          bodyLength: 1.44,
+          neckHeight: 0.37,
+          beakLen: 0.17,
+          beakThick: 0.046,
+          legLen: 0.16,
+          hasCere: true,
+          hasRedSpot: false,
+          hasWebbedFeet: false,
+          hasWingTipsWhiteMirror: false,
+          tailCount: 11,
+          tailLen: 0.62,
+          tailSquare: false,
+          matBody: matVertexFacet,
+          flapFreq: 14.5,
+          flapAmp: 0.86,
+          glideFactor: 0.0,
+          colors: {
+            light: new THREE.Color('#95adc7'),
+            mid: new THREE.Color('#728ca9'),
+            belly: new THREE.Color('#5a738f'),
+            head: new THREE.Color('#7d96b2'),
+            neckTop: new THREE.Color('#2c8276'),
+            neckTopBright: new THREE.Color('#439e90'),
+            neckBot: new THREE.Color('#c44372'),
+            neckBotBright: new THREE.Color('#d85d88'),
+            wingBar: new THREE.Color('#263344'),
+            primaryDark: new THREE.Color('#324256'),
+            primaryMid: new THREE.Color('#566d88'),
+            tailBase: new THREE.Color('#6a839e'),
+            tailTip: new THREE.Color('#283647'),
+            beak: '#3b424d',
+            cere: '#ede7e1',
+            iris: '#e68422',
+            leg: '#c8535d'
+          }
+        },
+        crow: {
+          name: 'Corvo',
+          meta: 'Corvo (~46 cm comp. · ~93 cm envergadura) — 1,39× o corpo do pombo',
+          scale: 1.39,
+          wingSpanMul: 1.04,
+          bodyWidth: 0.60,
+          bodyHeight: 0.66,
+          bodyLength: 1.50,
+          neckHeight: 0.39,
+          beakLen: 0.29,
+          beakThick: 0.056,
+          legLen: 0.22,
+          hasCere: false,
+          hasRedSpot: false,
+          hasWebbedFeet: false,
+          hasWingTipsWhiteMirror: false,
+          tailCount: 11,
+          tailLen: 0.72,
+          tailSquare: true,
+          matBody: matVertexGloss,
+          flapFreq: 11.2,
+          flapAmp: 0.88,
+          glideFactor: 0.12,
+          colors: {
+            light: new THREE.Color('#242b38'),
+            mid: new THREE.Color('#191f2a'),
+            belly: new THREE.Color('#11151d'),
+            head: new THREE.Color('#1c222e'),
+            neckTop: new THREE.Color('#25314a'),
+            neckTopBright: new THREE.Color('#374568'),
+            neckBot: new THREE.Color('#222038'),
+            neckBotBright: new THREE.Color('#322e52'),
+            wingBar: new THREE.Color('#141922'),
+            primaryDark: new THREE.Color('#0f131a'),
+            primaryMid: new THREE.Color('#1f2633'),
+            tailBase: new THREE.Color('#171c26'),
+            tailTip: new THREE.Color('#0c0f15'),
+            beak: '#171a20',
+            cere: '#1c2028',
+            iris: '#3c2b1e',
+            leg: '#1e222a'
+          }
+        },
+        gull: {
+          name: 'Gaivota',
+          meta: 'Gaivota (~60 cm comp. · ~138 cm envergadura) — 1,82× o corpo e 2,16× a envergadura do pombo',
+          scale: 1.82,
+          wingSpanMul: 1.19,
+          bodyWidth: 0.58,
+          bodyHeight: 0.64,
+          bodyLength: 1.52,
+          neckHeight: 0.38,
+          beakLen: 0.27,
+          beakThick: 0.048,
+          legLen: 0.23,
+          hasCere: false,
+          hasRedSpot: true,
+          hasWebbedFeet: true,
+          hasWingTipsWhiteMirror: true,
+          tailCount: 11,
+          tailLen: 0.58,
+          tailSquare: true,
+          matBody: matVertexFacet,
+          flapFreq: 9.2,
+          flapAmp: 0.78,
+          glideFactor: 0.28,
+          colors: {
+            light: new THREE.Color('#b6c4d4'),
+            mid: new THREE.Color('#95a6ba'),
+            belly: new THREE.Color('#e8edf2'),
+            head: new THREE.Color('#eef2f6'),
+            neckTop: new THREE.Color('#edf1f5'),
+            neckTopBright: new THREE.Color('#f5f7fa'),
+            neckBot: new THREE.Color('#e6ebf0'),
+            neckBotBright: new THREE.Color('#eef2f6'),
+            wingBar: new THREE.Color('#8e9fb3'),
+            primaryDark: new THREE.Color('#1d242e'),
+            primaryMid: new THREE.Color('#99aabD'),
+            tailBase: new THREE.Color('#eef2f6'),
+            tailTip: new THREE.Color('#e2e8ee'),
+            beak: '#ecc238',
+            cere: '#e8edf2',
+            iris: '#f0df73',
+            leg: '#d99896'
+          }
+        }
+      };
+
+      function createBirdRig(speciesKey, xOffset) {
+        const cfg = SPECIES_CONFIG[speciesKey];
+        const col = cfg.colors;
+        const bodyMat = cfg.matBody;
+
+        const matBeak = registerMat({ color: col.beak, roughness: 0.45, metalness: 0.08 });
+        const matCere = registerMat({ color: col.cere, roughness: 0.8, metalness: 0.0 });
+        const matIris = registerMat({ color: col.iris, roughness: 0.3, metalness: 0.08 });
+        const matLeg = registerMat({ color: col.leg, roughness: 0.65, metalness: 0.03 });
+        const matRedSpot = registerMat({ color: '#d93829', roughness: 0.4 });
+
+        const root = new THREE.Group();
+        root.position.set(xOffset, 0, 0);
+        root.scale.setScalar(cfg.scale);
+        scene.add(root);
+
+        const legBaseDrop = 0.335 + cfg.legLen;
+        const standingY = legBaseDrop;
+        const bodyPivot = new THREE.Group();
+        bodyPivot.position.set(0, standingY, 0);
+        root.add(bodyPivot);
+
+        // 1) Torso
+        const rawTorso = new THREE.IcosahedronGeometry(0.39, 3);
+        const tPos = rawTorso.attributes.position;
+        for (let i = 0; i < tPos.count; i++) {
+          let x = tPos.getX(i), y = tPos.getY(i), z = tPos.getZ(i);
+          const zn = z / 0.39;
+          const wS = zn < 0 ? cfg.bodyWidth * (1 + zn * 0.45) : cfg.bodyWidth + Math.sin(zn * Math.PI * 0.65) * 0.07;
+          const hS = zn < 0 ? cfg.bodyHeight * (1 + zn * 0.4) : cfg.bodyHeight + Math.sin(zn * Math.PI * 0.6) * 0.07;
+          x *= wS;
+          y *= hS;
+          z *= cfg.bodyLength;
+          if (zn > 0.2 && y > -0.06) y += (zn - 0.2) * 0.12;
+          if (zn < -0.15) y += (-zn - 0.15) * 0.06;
+          tPos.setXYZ(i, x, y, z);
+        }
+        rawTorso.computeVertexNormals();
+        makeJitteredLowPolyGeo(rawTorso, 0.012, speciesKey === 'crow' ? 2.1 : speciesKey === 'gull' ? 4.3 : 1.3);
+
+        const torsoGeo = applyPerFaceColors(rawTorso, (c) => {
+          const res = new THREE.Color();
+          const front = THREE.MathUtils.clamp((c.z - 0.18) / 0.35, 0, 1);
+          const bellyT = THREE.MathUtils.clamp((-c.y + 0.14) / 0.52, 0, 1);
+
+          if (speciesKey === 'gull') {
+            // Gull: white belly & chest, soft silver-gray mantle/back!
+            res.copy(c.y > 0.07 && c.z < 0.28 ? col.light : col.belly);
+          } else {
+            res.copy(col.light).lerp(col.belly, bellyT * 0.85);
+            const bandY = 1 - Math.abs(c.y - 0.14) / 0.22;
+            if (front > 0.1 && bandY > 0.15) {
+              res.lerp(c.y > 0.16 ? col.neckBotBright : col.neckBot, THREE.MathUtils.clamp(front * bandY * 1.05, 0, 0.9));
+            }
+            const topRimY = 1 - Math.abs(c.y - 0.3) / 0.12;
+            if (front > 0.15 && topRimY > 0.25) {
+              res.lerp(col.neckTop, THREE.MathUtils.clamp(front * topRimY * 0.85, 0, 0.82));
+            }
+          }
+          return res;
+        }, speciesKey === 'gull' ? 0.025 : 0.045);
+
+        const torsoMesh = new THREE.Mesh(torsoGeo, bodyMat);
+        torsoMesh.castShadow = true;
+        torsoMesh.receiveShadow = true;
+        bodyPivot.add(torsoMesh);
+
+        // 2) Neck
+        const neckPivot = new THREE.Group();
+        neckPivot.position.set(0, 0.13, 0.31);
+        bodyPivot.add(neckPivot);
+
+        const rawNeck = new THREE.CylinderGeometry(0.132, 0.195, cfg.neckHeight, 16, 4);
+        const nPos = rawNeck.attributes.position;
+        for (let i = 0; i < nPos.count; i++) {
+          let x = nPos.getX(i), y = nPos.getY(i), z = nPos.getZ(i);
+          const h = (y + cfg.neckHeight / 2) / cfg.neckHeight;
+          const curve = 1 + Math.sin(h * Math.PI) * 0.06;
+          x *= curve * 0.94;
+          z *= curve * 1.04;
+          nPos.setXYZ(i, x, y, z);
+        }
+        makeJitteredLowPolyGeo(rawNeck, 0.008, 3.7);
+
+        const neckGeo = applyPerFaceColors(rawNeck, (c) => {
+          const h = THREE.MathUtils.clamp((c.y + cfg.neckHeight / 2) / cfg.neckHeight, 0, 1);
+          const res = new THREE.Color();
+          if (h < 0.44) {
+            const frontness = THREE.MathUtils.clamp((c.z + 0.14) / 0.34, 0, 1);
+            res.copy(speciesKey === 'gull' ? col.head : col.mid).lerp(c.x > 0 ? col.neckBotBright : col.neckBot, frontness * 0.9);
+          } else if (h < 0.8) {
+            const band = Math.sin(((h - 0.44) / 0.36) * Math.PI);
+            res.copy(col.neckTop).lerp(col.neckTopBright, band * 0.65);
+          } else {
+            res.copy(col.neckTop).lerp(col.head, (h - 0.8) / 0.2);
+          }
+          return res;
+        }, speciesKey === 'gull' ? 0.02 : 0.048);
+
+        const neckMesh = new THREE.Mesh(neckGeo, bodyMat);
+        neckMesh.position.set(0, 0.15, 0.02);
+        neckMesh.rotation.x = 0.1;
+        neckMesh.castShadow = true;
+        neckMesh.receiveShadow = true;
+        neckPivot.add(neckMesh);
+
+        // 3) Head
+        const headPivot = new THREE.Group();
+        headPivot.position.set(0, 0.32, 0.03);
+        neckPivot.add(headPivot);
+
+        const rawHead = new THREE.IcosahedronGeometry(0.18, 2);
+        const hPos = rawHead.attributes.position;
+        for (let i = 0; i < hPos.count; i++) {
+          let x = hPos.getX(i), y = hPos.getY(i), z = hPos.getZ(i);
+          x *= 0.92;
+          y *= speciesKey === 'crow' ? 0.92 : 0.97;
+          z *= speciesKey === 'gull' ? 1.18 : 1.08;
+          if (z > 0.08 && y < 0.04) x *= 0.92;
+          hPos.setXYZ(i, x, y, z);
+        }
+        makeJitteredLowPolyGeo(rawHead, 0.008, 7.1);
+        const headGeo = applyPerFaceColors(rawHead, (c) => {
+          const res = new THREE.Color().copy(col.head);
+          if (c.y > 0.07) res.lerp(speciesKey === 'gull' ? col.head : col.light, 0.35);
+          return res;
+        }, speciesKey === 'gull' ? 0.02 : 0.036);
+
+        const headMesh = new THREE.Mesh(headGeo, bodyMat);
+        headMesh.castShadow = true;
+        headMesh.receiveShadow = true;
+        headPivot.add(headMesh);
+
+        // Beak (species-distinct!)
+        const upperBeakGeo = new THREE.ConeGeometry(cfg.beakThick, cfg.beakLen, 6);
+        upperBeakGeo.rotateX(Math.PI / 2 + (speciesKey === 'crow' ? 0.2 : 0.24));
+        const upperBeak = new THREE.Mesh(upperBeakGeo, matBeak);
+        upperBeak.position.set(0, -0.022, 0.14 + cfg.beakLen * 0.45);
+        upperBeak.scale.set(0.95, speciesKey === 'gull' ? 0.85 : 0.72, 1.0);
+        upperBeak.castShadow = true;
+        headPivot.add(upperBeak);
+
+        const lowerBeakGeo = new THREE.ConeGeometry(cfg.beakThick * 0.78, cfg.beakLen * 0.82, 6);
+        lowerBeakGeo.rotateX(Math.PI / 2 + 0.08);
+        const lowerBeak = new THREE.Mesh(lowerBeakGeo, matBeak);
+        lowerBeak.position.set(0, -0.048, 0.13 + cfg.beakLen * 0.38);
+        lowerBeak.scale.set(0.88, 0.65, 1.0);
+        headPivot.add(lowerBeak);
+
+        // Pigeon white double cere
+        if (cfg.hasCere) {
+          [-1, 1].forEach((side) => {
+            const lobe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.036, 1), matCere);
+            lobe.scale.set(1.05, 0.78, 1.1);
+            lobe.position.set(side * 0.021, 0.012, 0.165);
+            lobe.castShadow = true;
+            headPivot.add(lobe);
+          });
+        }
+
+        // Crow nasal bristle tufts
+        if (speciesKey === 'crow') {
+          const bristle = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.085, 6), matBeak);
+          bristle.rotation.x = Math.PI / 2 + 0.1;
+          bristle.position.set(0, 0.012, 0.195);
+          bristle.scale.set(1.15, 0.65, 1.0);
+          headPivot.add(bristle);
+        }
+
+        // Gull classic red gonydeal spot on lower bill tip
+        if (cfg.hasRedSpot) {
+          const spot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), matRedSpot);
+          spot.position.set(0, -0.056, 0.285);
+          spot.scale.set(0.75, 0.9, 1.1);
+          headPivot.add(spot);
+        }
+
+        // Eyes (default OPEN expressive, toggleable to smiling happy crescents)
+        const happyEyes = [];
+        const openEyes = [];
+        [-1, 1].forEach((side) => {
+          const eyeAnchor = new THREE.Group();
+          eyeAnchor.position.set(side * 0.118, 0.038, 0.098);
+          eyeAnchor.rotation.y = side * 0.58;
+          headPivot.add(eyeAnchor);
+
+          const arc = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0085, 6, 10, Math.PI), matEyeClosed);
+          arc.position.set(0, -0.01, 0.03);
+          arc.rotation.z = side * -0.15;
+          arc.visible = false;
+          eyeAnchor.add(arc);
+          happyEyes.push(arc);
+
+          const openG = new THREE.Group();
+          const iris = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 14), matIris);
+          openG.add(iris);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.031, 14, 12), matPupil);
+          pupil.position.set(side * 0.004, 0.0, 0.02);
+          openG.add(pupil);
+          const glintMain = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), matGlint);
+          glintMain.position.set(side * 0.011, 0.014, 0.042);
+          openG.add(glintMain);
+          const glintSmall = new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 6), matGlint);
+          glintSmall.position.set(side * -0.008, -0.01, 0.044);
+          openG.add(glintSmall);
+          eyeAnchor.add(openG);
+          openEyes.push(openG);
+        });
+
+        // 4) True Radial Overlapping Tail Fan
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(0, -0.02, -0.37);
+        bodyPivot.add(tailPivot);
+
+        function makeTailFeatherGeo() {
+          const shape = new THREE.Shape();
+          const tL = cfg.tailLen;
+          shape.moveTo(-0.028, 0);
+          shape.lineTo(-0.072, -tL * 0.42);
+          shape.lineTo(-0.088, -tL * 0.74);
+          shape.lineTo(-0.062, -tL * 0.91);
+          shape.lineTo(-0.026, -tL * 0.98);
+          shape.lineTo(0, -tL);
+          shape.lineTo(0.026, -tL * 0.98);
+          shape.lineTo(0.062, -tL * 0.91);
+          shape.lineTo(0.088, -tL * 0.74);
+          shape.lineTo(0.072, -tL * 0.42);
+          shape.lineTo(0.028, 0);
+          shape.closePath();
+          const ext = new THREE.ExtrudeGeometry(shape, {
+            depth: 0.016,
+            bevelEnabled: true,
+            bevelThickness: 0.004,
+            bevelSize: 0.003,
+            bevelSegments: 1
+          });
+          ext.rotateX(Math.PI / 2);
+          return applyPerFaceColors(ext, (c) => {
+            const r = Math.hypot(c.x, c.z);
+            if (r > tL * 0.7) return col.tailTip;
+            if (r > tL * 0.58) return speciesKey === 'gull' ? col.tailBase : col.primaryMid;
+            return col.tailBase;
+          }, speciesKey === 'gull' ? 0.02 : 0.04);
+        }
+
+        const tailFeatherGeo = makeTailFeatherGeo();
+        const tailFeathers = [];
+        for (let i = 0; i < cfg.tailCount; i++) {
+          const norm = (i / (cfg.tailCount - 1)) * 2 - 1;
+          const f = new THREE.Mesh(tailFeatherGeo, bodyMat);
+          f.castShadow = true;
+          f.receiveShadow = true;
+          f.userData.norm = norm;
+          f.position.set(0, -Math.abs(norm) * 0.018 + (i % 2) * 0.0015, 0);
+          const lenScale = cfg.tailSquare ? (1.0 - norm * norm * 0.05) : (1.0 - norm * norm * 0.14);
+          f.scale.set(1.04, 1, lenScale);
+          tailPivot.add(f);
+          tailFeathers.push(f);
+        }
+
+        // 5) Unified 3-Segment Articulated Wing (Shoulder -> Elbow -> Wrist)
+        function makeFeatherBlade(length, width, tipColor, baseColor, barStart, barEnd, whiteSpot) {
+          const shape = new THREE.Shape();
+          shape.moveTo(0, width * 0.34);
+          shape.lineTo(length * 0.36, width * 0.5);
+          shape.lineTo(length * 0.72, width * 0.42);
+          shape.lineTo(length * 0.92, width * 0.2);
+          shape.lineTo(length, 0);
+          shape.lineTo(length * 0.91, -width * 0.22);
+          shape.lineTo(length * 0.68, -width * 0.42);
+          shape.lineTo(length * 0.34, -width * 0.46);
+          shape.lineTo(0, -width * 0.32);
+          shape.closePath();
+          const ext = new THREE.ExtrudeGeometry(shape, {
+            depth: 0.016,
+            bevelEnabled: true,
+            bevelThickness: 0.004,
+            bevelSize: 0.003,
+            bevelSegments: 1
+          });
+          ext.rotateX(-Math.PI / 2);
+          ext.translate(0, 0.008, 0);
+          return applyPerFaceColors(ext, (c) => {
+            const t = c.x / length;
+            if (whiteSpot && t > 0.87) return new THREE.Color('#eef2f6');
+            if (barStart !== undefined && t > barStart && t < barEnd) return col.wingBar;
+            return t > (speciesKey === 'gull' ? 0.52 : 0.62) ? tipColor : baseColor;
+          }, speciesKey === 'gull' ? 0.025 : 0.04);
+        }
+
+        function createWing(side) {
+          const span = cfg.wingSpanMul;
+          const shoulder = new THREE.Group();
+          shoulder.position.set(side * 0.185, 0.08, 0.21);
+          bodyPivot.add(shoulder);
+
+          const spreadGroup = new THREE.Group();
+          shoulder.add(spreadGroup);
+          const secondaries = [];
+          const armCoverts = [];
+          const wristCoverts = [];
+          const wingAngle = (theta) => (side > 0 ? theta : Math.PI - theta);
+
+          // Segment 1: Humerus
+          const rawHumerus = new THREE.IcosahedronGeometry(0.16, 2);
+          rawHumerus.scale(1.0 * span, 0.34, 0.72);
+          makeJitteredLowPolyGeo(rawHumerus, 0.006, 1.9);
+          const hMesh = new THREE.Mesh(applyPerFaceColors(rawHumerus, () => col.light, 0.03), bodyMat);
+          hMesh.position.set(side * 0.09 * span, 0.015, 0.0);
+          hMesh.castShadow = true;
+          spreadGroup.add(hMesh);
+
+          // Segment 2: Elbow
+          const elbow = new THREE.Group();
+          elbow.position.set(side * 0.18 * span, 0.0, 0.01);
+          spreadGroup.add(elbow);
+
+          const rawArm = new THREE.IcosahedronGeometry(0.22, 2);
+          rawArm.scale(1.05 * span, 0.26, 0.65);
+          makeJitteredLowPolyGeo(rawArm, 0.007, 2.2);
+          const armGeo = applyPerFaceColors(rawArm, (c) => (c.z < -0.07 ? col.wingBar : col.light), 0.035);
+          const armMesh = new THREE.Mesh(armGeo, bodyMat);
+          armMesh.position.set(side * 0.12 * span, 0.02, 0.0);
+          armMesh.castShadow = true;
+          elbow.add(armMesh);
+
+          // Secondary flight feathers
+          for (let i = 0; i < 7; i++) {
+            const t = i / 6;
+            const len = (0.56 + t * 0.06) * (speciesKey === 'gull' ? 0.94 : 1.0);
+            const m = new THREE.Mesh(
+              makeFeatherBlade(len, 0.165, speciesKey === 'gull' ? col.light : col.primaryMid, col.light,
+                speciesKey === 'pigeon' ? 0.44 : undefined, speciesKey === 'pigeon' ? 0.62 : undefined, false),
+              bodyMat
+            );
+            const theta = 1.46 - t * 0.54;
+            m.rotation.y = wingAngle(theta);
+            m.position.set(side * (-0.08 + t * 0.32) * span, -0.004 - i * 0.0025, 0.03 - t * 0.01);
+            m.castShadow = true;
+            elbow.add(m);
+            secondaries.push({ mesh: m, theta, t });
+          }
+
+          // Arm coverts
+          for (let i = 0; i < 6; i++) {
+            const t = i / 5;
+            const cov = new THREE.Mesh(
+              makeFeatherBlade(0.30 + t * 0.05, 0.145, col.wingBar, col.light,
+                speciesKey === 'pigeon' ? 0.68 : undefined, speciesKey === 'pigeon' ? 0.95 : undefined, false),
+              bodyMat
+            );
+            const theta = 1.38 - t * 0.5;
+            cov.rotation.y = wingAngle(theta);
+            cov.position.set(side * (-0.06 + t * 0.30) * span, 0.022 - i * 0.0015, 0.04 - t * 0.01);
+            elbow.add(cov);
+            armCoverts.push({ mesh: cov, theta, t });
+          }
+
+          // Segment 3: Wrist & Primaries
+          const wrist = new THREE.Group();
+          wrist.position.set(side * 0.25 * span, 0.014, 0.03);
+          elbow.add(wrist);
+
+          const wristCap = new THREE.Mesh(
+            applyPerFaceColors(new THREE.IcosahedronGeometry(0.115, 1), () => col.light, 0.03),
+            bodyMat
+          );
+          wristCap.scale.set(1.25, 0.42, 0.78);
+          wristCap.position.set(side * 0.04, 0.012, 0.01);
+          wrist.add(wristCap);
+
+          const primaries = [];
+          const pLengths = [0.80, 0.88, 0.86, 0.81, 0.74, 0.68, 0.62, 0.56].map((v) => v * span);
+          for (let i = 0; i < pLengths.length; i++) {
+            const t = i / (pLengths.length - 1);
+            const whiteMirror = cfg.hasWingTipsWhiteMirror && i < 3;
+            const m = new THREE.Mesh(
+              makeFeatherBlade(
+                pLengths[i],
+                (speciesKey === 'crow' ? 0.155 : 0.138) - t * 0.01,
+                col.primaryDark,
+                col.light,
+                speciesKey === 'pigeon' ? 0.44 : undefined,
+                speciesKey === 'pigeon' ? 0.58 : undefined,
+                whiteMirror
+              ),
+              bodyMat
+            );
+            const theta = (speciesKey === 'gull' ? 0.06 : 0.08) + t * 0.82;
+            m.rotation.y = wingAngle(theta);
+            m.position.set(side * (0.02 + (1 - t) * 0.04), -i * 0.0028, 0.02 - t * 0.04);
+            m.castShadow = true;
+            wrist.add(m);
+            primaries.push({ mesh: m, theta });
+          }
+
+          for (let i = 0; i < 5; i++) {
+            const t = i / 4;
+            const cov = new THREE.Mesh(
+              makeFeatherBlade(0.36 - t * 0.04, 0.132, col.primaryMid, col.light, undefined, undefined, false),
+              bodyMat
+            );
+            const theta = 0.14 + t * 0.68;
+            cov.rotation.y = wingAngle(theta);
+            cov.position.set(side * (0.02 + (1 - t) * 0.03), 0.024 - i * 0.0018, 0.025 - t * 0.025);
+            wrist.add(cov);
+            wristCoverts.push({ mesh: cov, theta, t });
+          }
+
+          return { shoulder, elbow, spreadGroup, wrist, primaries, secondaries, armCoverts, wristCoverts, side };
+        }
+
+        const leftWing = createWing(1);
+        const rightWing = createWing(-1);
+
+        // 6) Legs & Feet
+        function createLeg(side) {
+          const hip = new THREE.Group();
+          hip.position.set(side * 0.095, -0.20, 0.02);
+          bodyPivot.add(hip);
+
+          const thighGeo = applyPerFaceColors(new THREE.ConeGeometry(0.10, 0.19, 8).rotateX(Math.PI), () => col.belly, 0.04);
+          const thigh = new THREE.Mesh(thighGeo, bodyMat);
+          thigh.position.set(0, -0.06, 0);
+          thigh.castShadow = true;
+          hip.add(thigh);
+
+          const knee = new THREE.Group();
+          knee.position.set(0, -0.14, 0);
+          hip.add(knee);
+
+          const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.02, cfg.legLen, 7), matLeg);
+          shin.position.set(0, -cfg.legLen / 2, 0);
+          shin.castShadow = true;
+          knee.add(shin);
+
+          const ankle = new THREE.Group();
+          ankle.position.set(0, -cfg.legLen + 0.005, 0);
+          knee.add(ankle);
+
+          [-0.48, 0, 0.48].forEach((ang, idx) => {
+            const len = idx === 1 ? 0.135 : 0.11;
+            const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, len, 6), matLeg);
+            toe.rotation.x = Math.PI / 2;
+            toe.rotation.z = -ang;
+            toe.position.set(Math.sin(ang) * len * 0.48, 0.01, Math.cos(ang) * len * 0.48);
+            toe.castShadow = true;
+            ankle.add(toe);
+
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.032, 5), matClaw);
+            claw.rotation.x = Math.PI / 2 + 0.35;
+            claw.rotation.z = -ang;
+            claw.position.set(Math.sin(ang) * len * 0.96, 0.004, Math.cos(ang) * len * 0.96);
+            ankle.add(claw);
+          });
+
+          if (cfg.hasWebbedFeet) {
+            const web = new THREE.Mesh(new THREE.CircleGeometry(0.095, 3, Math.PI * 0.2, Math.PI * 0.6), matLeg);
+            web.rotation.x = -Math.PI / 2;
+            web.position.set(0, 0.007, 0.035);
+            web.scale.set(1.3, 1.1, 1.0);
+            ankle.add(web);
+          }
+
+          const rearToe = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.01, 0.08, 6), matLeg);
+          rearToe.rotation.x = Math.PI / 2;
+          rearToe.position.set(0, 0.01, -0.042);
+          rearToe.castShadow = true;
+          ankle.add(rearToe);
+
+          return { hip, knee, ankle, side };
+        }
+
+        const leftLeg = createLeg(1);
+        const rightLeg = createLeg(-1);
+
+        // Contact shadow
+        const shadowMat = new THREE.MeshBasicMaterial({ color: '#46617f', transparent: true, opacity: 0.22, depthWrite: false });
+        const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.58 * cfg.scale, 32), shadowMat);
+        shadowBlob.rotation.x = -Math.PI / 2;
+        shadowBlob.position.set(xOffset, 0.006, 0);
+        scene.add(shadowBlob);
+
+        return {
+          key: speciesKey,
+          cfg,
+          root,
+          bodyPivot,
+          neckPivot,
+          headPivot,
+          tailPivot,
+          tailFeathers,
+          leftWing,
+          rightWing,
+          leftLeg,
+          rightLeg,
+          happyEyes,
+          openEyes,
+          shadowBlob,
+          shadowMat,
+          standingY,
+          wingOpenFactor: 0,
+          baseX: xOffset,
+          phaseOffset: speciesKey === 'crow' ? 1.4 : speciesKey === 'gull' ? 2.7 : 0
+        };
+      }
+
+      // Build all 3 birds positioned side by side for real-world proportion comparison!
+      const birds = {
+        pigeon: createBirdRig('pigeon', -2.35),
+        crow: createBirdRig('crow', -0.25),
+        gull: createBirdRig('gull', 2.45)
+      };
+      const birdList = [birds.pigeon, birds.crow, birds.gull];
+
+      // ---- Biomechanical Wingstroke Solver ----
+      function computeAvianStroke(phase, strokeTilt, amp, flexAmt) {
+        const s = Math.sin(phase);
+        const c = Math.cos(phase);
+        const lagPhase = phase - 0.62;
+        const sLag = Math.sin(lagPhase);
+        const cLag = Math.cos(lagPhase);
+        const upstrokeMask = Math.max(0, Math.min(1, -c));
+
+        return {
+          shoulderFlap: s * amp + 0.16,
+          shoulderSweep: -c * (0.28 + Math.abs(strokeTilt) * 0.22) + strokeTilt * s * 0.45,
+          shoulderTwist: c * 0.26,
+          elbowFlex: upstrokeMask * flexAmt * 0.48,
+          wristFlap: (sLag - s) * amp * 0.42 - upstrokeMask * flexAmt * 0.22,
+          wristSweep: upstrokeMask * flexAmt * 0.34,
+          wristTwist: cLag * 0.36,
+          bodyHeave: -s * 0.045 * amp
+        };
+      }
+
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+      function applyWingOpenness(bird, openness) {
+        const o = clamp(openness, 0, 1);
+        [bird.leftWing, bird.rightWing].forEach((w) => {
+          const s = w.side;
+          const wingAngle = (theta) => (s > 0 ? theta : Math.PI - theta);
+          w.spreadGroup.visible = true;
+          w.spreadGroup.scale.set(lerp(0.62, 1.0, o), lerp(0.96, 1.0, o), lerp(0.80, 1.0, o));
+
+          w.primaries.forEach((p, idx) => {
+            const t = idx / (w.primaries.length - 1);
+            const closedTheta = 0.02 + t * 0.10;
+            p.mesh.rotation.y = wingAngle(lerp(closedTheta, p.theta, o));
+            p.mesh.position.y = -idx * lerp(0.005, 0.0028, o);
+          });
+          w.wristCoverts.forEach((c) => {
+            c.mesh.rotation.y = wingAngle(lerp(0.04 + c.t * 0.10, c.theta, o));
+          });
+          w.secondaries.forEach((sec) => {
+            sec.mesh.rotation.y = wingAngle(lerp(0.06 + (1 - sec.t) * 0.12, sec.theta, o));
+          });
+          w.armCoverts.forEach((c) => {
+            c.mesh.rotation.y = wingAngle(lerp(0.08 + (1 - c.t) * 0.12, c.theta, o));
+          });
+        });
+      }
+
+      function setWingFlap(bird, stroke, openness) {
+        const o = clamp(openness, 0, 1);
+        [bird.leftWing, bird.rightWing].forEach((w) => {
+          const s = w.side;
+          w.shoulder.position.set(
+            s * lerp(0.20, 0.185, o),
+            lerp(0.105, 0.08, o),
+            lerp(0.27, 0.21, o)
+          );
+          w.shoulder.rotation.order = 'YXZ';
+          w.shoulder.rotation.y = s * lerp(1.58, stroke.shoulderSweep, o);
+          w.shoulder.rotation.z = s * lerp(0.0, stroke.shoulderFlap, o);
+          w.shoulder.rotation.x = lerp(Math.PI / 2, stroke.shoulderTwist, o);
+
+          w.elbow.rotation.order = 'YXZ';
+          w.elbow.rotation.y = s * lerp(0.02, stroke.elbowFlex, o);
+          w.elbow.rotation.z = 0;
+          w.elbow.rotation.x = 0;
+
+          w.wrist.rotation.order = 'YXZ';
+          w.wrist.rotation.y = s * lerp(0.02, stroke.wristSweep, o);
+          w.wrist.rotation.z = s * lerp(0.0, stroke.wristFlap, o);
+          w.wrist.rotation.x = lerp(0.0, stroke.wristTwist, o);
+        });
+      }
+
+      function setTailFan(bird, fanAmount, pitch) {
+        bird.tailPivot.rotation.x = pitch;
+        bird.tailFeathers.forEach((f) => {
+          const norm = f.userData.norm;
+          const maxAngle = 0.08 + fanAmount * 0.72;
+          f.rotation.y = norm * maxAngle;
+          f.position.x = norm * (0.006 + fanAmount * 0.022);
+        });
+      }
+
+      function setLegPose(leg, hipX, kneeX, ankleX) {
+        leg.hip.rotation.x = hipX;
+        leg.knee.rotation.x = kneeX;
+        leg.ankle.rotation.x = ankleX;
+      }
+
+      // ---- State & UI ----
+      let activeView = 'compare';
+      let currentState = 'idle';
+      let autoMode = false;
+      let autoTimer = 0;
+      let stateTime = 0;
+      let globalTime = 0;
+      let speed = 1.0;
+      let followCamera = true;
+      let isWireframe = false;
+      let useHappyEyes = false;
+
+      const stateLabels = {
+        idle: { label: 'Parado', dot: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200/80' },
+        walk: { label: 'Andando', dot: 'bg-sky-500', badge: 'bg-sky-100 text-sky-800 border-sky-200/80' },
+        peck: { label: 'Bicando', dot: 'bg-orange-500', badge: 'bg-orange-100 text-orange-800 border-orange-200/80' },
+        takeoff: { label: 'Decolando', dot: 'bg-amber-500', badge: 'bg-amber-100 text-amber-800 border-amber-200/80' },
+        fly: { label: 'Voando', dot: 'bg-indigo-500', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200/80' },
+        land: { label: 'Pousando', dot: 'bg-rose-500', badge: 'bg-rose-100 text-rose-800 border-rose-200/80' },
+        sleep: { label: 'Dormindo', dot: 'bg-purple-500', badge: 'bg-purple-100 text-purple-800 border-purple-200/80' }
+      };
+
+      function setActiveView(view) {
+        activeView = view;
+        document.querySelectorAll('.btn-bird').forEach((b) => b.classList.toggle('active', b.dataset.bird === view));
+
+        const titleEl = document.getElementById('bird-title');
+        const metaEl = document.getElementById('bird-meta');
+
+        if (view === 'compare') {
+          titleEl.textContent = 'Pombo, Corvo & Gaivota 3D';
+          metaEl.textContent = 'Escala real comparada: Pombo ~33 cm (1,00×) · Corvo ~46 cm (1,39×) · Gaivota ~60 cm (1,82×)';
+          birds.pigeon.root.visible = true; birds.pigeon.shadowBlob.visible = true; birds.pigeon.root.position.x = -2.35; birds.pigeon.shadowBlob.position.x = -2.35;
+          birds.crow.root.visible = true;   birds.crow.shadowBlob.visible = true;   birds.crow.root.position.x = -0.25;   birds.crow.shadowBlob.position.x = -0.25;
+          birds.gull.root.visible = true;   birds.gull.shadowBlob.visible = true;   birds.gull.root.position.x = 2.45;    birds.gull.shadowBlob.position.x = 2.45;
+          targetCamRadius = 8.4;
+          targetCamTheta = 0.65;
+          targetCamPhi = 1.24;
+        } else {
+          const b = birds[view];
+          titleEl.textContent = `${b.cfg.name} 3D Low-Poly`;
+          metaEl.textContent = b.cfg.meta;
+          birdList.forEach((other) => {
+            const show = other === b;
+            other.root.visible = show;
+            other.shadowBlob.visible = show;
+            other.root.position.x = 0;
+            other.shadowBlob.position.x = 0;
+          });
+          targetCamRadius = view === 'pigeon' ? 3.25 : view === 'crow' ? 4.35 : 5.9;
+          targetCamTheta = 1.02;
+          targetCamPhi = 1.22;
+        }
+      }
+
+      document.querySelectorAll('.btn-bird').forEach((btn) => {
+        btn.addEventListener('click', () => setActiveView(btn.dataset.bird));
+      });
+
+      function setAnimationState(next, fromAuto = false) {
+        if (!fromAuto) {
+          autoMode = false;
+          updateAutoButton();
+        }
+        currentState = next;
+        stateTime = 0;
+        document.querySelectorAll('.btn-anim').forEach((btn) => btn.classList.toggle('active', btn.dataset.state === next));
+        const info = stateLabels[next];
+        document.getElementById('state-badge').className = `inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${info.badge}`;
+        document.getElementById('state-dot').className = `w-1.5 h-1.5 rounded-full ${info.dot}`;
+        document.getElementById('state-label').textContent = info.label;
+      }
+
+      function updateAutoButton() {
+        const btn = document.getElementById('btn-auto');
+        btn.className = autoMode
+          ? 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 border border-indigo-600 shadow-sm transition'
+          : 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition';
+      }
+
+      document.querySelectorAll('.btn-anim').forEach((btn) => btn.addEventListener('click', () => setAnimationState(btn.dataset.state)));
+      document.getElementById('btn-auto').addEventListener('click', () => {
+        autoMode = !autoMode;
+        autoTimer = 0;
+        updateAutoButton();
+        if (autoMode) setAnimationState('walk', true);
+      });
+
+      document.getElementById('speed-slider').addEventListener('input', (e) => {
+        speed = parseFloat(e.target.value);
+        document.getElementById('speed-value').textContent = speed.toFixed(2) + '×';
+      });
+
+      document.getElementById('btn-eyes').addEventListener('click', () => {
+        useHappyEyes = !useHappyEyes;
+        document.getElementById('eyes-label').textContent = useHappyEyes ? 'Felizes' : 'Abertos';
+      });
+
+      document.getElementById('btn-wireframe').addEventListener('click', () => {
+        isWireframe = !isWireframe;
+        allMaterials.forEach((m) => { m.wireframe = isWireframe; });
+        const btn = document.getElementById('btn-wireframe');
+        btn.classList.toggle('bg-slate-900', isWireframe);
+        btn.classList.toggle('text-white', isWireframe);
+        btn.classList.toggle('text-slate-700', !isWireframe);
+      });
+
+      const followBtn = document.getElementById('btn-camera-follow');
+      followBtn.addEventListener('click', () => {
+        followCamera = !followCamera;
+        followBtn.className = followCamera
+          ? 'px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white transition flex items-center gap-1.5'
+          : 'px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition flex items-center gap-1.5';
+      });
+
+      // ---- Orbit Camera ----
+      let camTheta = 0.65, camPhi = 1.24, camRadius = 8.4;
+      let targetCamTheta = camTheta, targetCamPhi = camPhi, targetCamRadius = camRadius;
+      const camTarget = new THREE.Vector3(0, 0.85, 0);
+      const desiredTarget = new THREE.Vector3(0, 0.85, 0);
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => setActiveView(activeView));
+
+      let isDragging = false, lastX = 0, lastY = 0;
+      renderer.domElement.addEventListener('pointerdown', (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        targetCamTheta -= (e.clientX - lastX) * 0.0085;
+        targetCamPhi = Math.max(0.24, Math.min(Math.PI / 2 - 0.03, targetCamPhi - (e.clientY - lastY) * 0.007));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetCamRadius = Math.max(1.8, Math.min(18, targetCamRadius + e.deltaY * 0.005));
+      }, { passive: false });
+
+      let pinchDist = null;
+      renderer.domElement.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchDist !== null) {
+          const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          targetCamRadius = Math.max(1.8, Math.min(18, targetCamRadius - (dist - pinchDist) * 0.015));
+          pinchDist = dist;
+        }
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchend', () => { pinchDist = null; });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === '1') setAnimationState('idle');
+        else if (e.key === '2') setAnimationState('walk');
+        else if (e.key === '3') setAnimationState('peck');
+        else if (e.key === '4') setAnimationState('takeoff');
+        else if (e.key === '5') setAnimationState('fly');
+        else if (e.key === '6') setAnimationState('land');
+        else if (e.key === '7') setAnimationState('sleep');
+        else if (e.key === '8') document.getElementById('btn-auto').click();
+      });
+
+      // ---- Animate Single Bird ----
+      function updateBird(bird, rawDt, dt) {
+        const sY = bird.standingY;
+        const cruiseH = 2.0;
+        const off = bird.phaseOffset;
+
+        let targetY = sY;
+        let targetBodyPitch = -0.05;
+        let targetBodyRoll = 0;
+        let targetBodyYaw = 0;
+        let targetWingOpen = 0;
+        let wingStroke = {
+          shoulderFlap: 0, shoulderSweep: 0, shoulderTwist: 0,
+          elbowFlex: 0, wristFlap: 0, wristSweep: 0, wristTwist: 0, bodyHeave: 0
+        };
+        let tailFan = 0.05, tailPitch = -0.18;
+        let neckRotX = 0, neckZ = 0, neckY = 0;
+        let headX = 0, headY = 0, headZ = 0;
+        let legScale = 1.0;
+        let lHip = 0, lKnee = 0, lAnkle = 0, rHip = 0, rKnee = 0, rAnkle = 0;
+
+        // Eyes
+        const sleeping = currentState === 'sleep';
+        bird.happyEyes.forEach((e) => { e.visible = sleeping || useHappyEyes; });
+        bird.openEyes.forEach((e) => { e.visible = !sleeping && !useHappyEyes; });
+        if (!sleeping && !useHappyEyes) {
+          const blinkCycle = (globalTime + off) % 4.3;
+          const b = blinkCycle > 4.12 ? Math.sin(((blinkCycle - 4.12) / 0.18) * Math.PI) : 0;
+          bird.openEyes.forEach((g) => { g.scale.y = Math.max(0.08, 1 - b * 0.92); });
+        }
+
+        if (currentState === 'idle') {
+          const t = globalTime + off;
+          targetY = sY + Math.sin(t * 2.1) * 0.012;
+          targetBodyPitch = -0.05 + Math.sin(t * 2.1) * 0.016;
+          tailFan = 0.06;
+          tailPitch = -0.16 + Math.sin(t * 2.1 - 0.4) * 0.02;
+          headY = Math.sin(t * 0.85) * 0.34;
+          headZ = Math.sin(t * 0.55) * 0.07;
+          headX = Math.sin(t * 1.3) * 0.05;
+
+        } else if (currentState === 'walk') {
+          const phase = stateTime * (bird.key === 'pigeon' ? 7.6 : bird.key === 'crow' ? 6.2 : 5.2) + off;
+          const stepL = Math.sin(phase), stepR = Math.sin(phase + Math.PI);
+          const liftL = Math.max(0, Math.cos(phase)), liftR = Math.max(0, Math.cos(phase + Math.PI));
+          targetY = sY + Math.abs(Math.sin(phase)) * 0.025;
+          targetBodyPitch = -0.04 + Math.sin(phase * 2) * 0.04;
+          targetBodyRoll = Math.sin(phase) * 0.065;
+          targetBodyYaw = Math.sin(phase) * 0.04;
+
+          const bob = Math.sin(phase * 2 - 0.4);
+          const bobAmp = bird.key === 'pigeon' ? 0.24 : 0.11;
+          neckRotX = Math.max(0, bob) * bobAmp - 0.03;
+          neckZ = Math.max(0, bob) * 0.025;
+          headX = -bob * (bobAmp * 0.58) + 0.02;
+
+          tailFan = 0.10;
+          tailPitch = -0.16 + Math.sin(phase * 2 + 0.5) * 0.04;
+          lHip = -stepL * 0.46 - liftL * 0.24; lKnee = liftL * 0.68; lAnkle = -lHip - lKnee;
+          rHip = -stepR * 0.46 - liftR * 0.24; rKnee = liftR * 0.68; rAnkle = -rHip - rKnee;
+
+        } else if (currentState === 'peck') {
+          const tap = Math.sin(stateTime * 7.2 + off);
+          const peckPulse = Math.max(0, tap);
+          const dip = Math.max(0, Math.sin(stateTime * 3.0 + off)) * 0.12 + 0.88;
+          // Body barely dips — subtle natural lean while staying steady on the legs
+          targetY = sY - 0.018;
+          targetBodyPitch = 0.19 + peckPulse * 0.035;
+          // Neck & head do the main pecking strike downward!
+          neckRotX = 0.72 + peckPulse * 0.34 * dip;
+          neckZ = 0.055;
+          neckY = -0.065 - peckPulse * 0.04;
+          headX = 0.30 + peckPulse * 0.26 * dip;
+          headY = Math.sin(stateTime * 1.4 + off) * 0.12;
+          tailFan = 0.12;
+          lHip = -0.19; lKnee = 0.08; lAnkle = 0.11;
+          rHip = -0.19; rKnee = 0.08; rAnkle = 0.11;
+
+        } else if (currentState === 'takeoff') {
+          const duration = 1.65;
+          const u = clamp(stateTime / duration, 0, 1);
+          if (u < 0.24) {
+            const c = easeInOutSine(u / 0.24);
+            targetY = lerp(sY, sY - 0.16, c);
+            targetBodyPitch = lerp(-0.05, -0.34, c);
+            targetWingOpen = lerp(0, 0.85, c);
+            wingStroke.shoulderFlap = lerp(0, 0.78, c);
+            wingStroke.shoulderSweep = -0.22 * c;
+            wingStroke.shoulderTwist = 0.15 * c;
+            tailFan = lerp(0.08, 0.92, c);
+            tailPitch = lerp(-0.16, 0.32, c);
+            lHip = -0.45 * c; lKnee = 0.85 * c; lAnkle = -0.4 * c;
+            rHip = lHip; rKnee = lKnee; rAnkle = lAnkle;
+          } else {
+            const climb = easeOutCubic((u - 0.24) / 0.76);
+            const flapPhase = (stateTime - 0.24 * duration) * (bird.cfg.flapFreq * 1.48) + off;
+            wingStroke = computeAvianStroke(flapPhase, -0.82, bird.cfg.flapAmp * 1.08, 0.95);
+            targetY = lerp(sY - 0.16, cruiseH, climb) + wingStroke.bodyHeave * 1.4;
+            targetBodyPitch = lerp(-0.48, 0.08, climb);
+            targetWingOpen = 1.0;
+            tailFan = lerp(1.0, 0.72, climb);
+            tailPitch = lerp(0.30, 0.04, climb);
+            const tuck = clamp(climb * 1.35, 0, 1);
+            lHip = lerp(-0.1, 1.52, tuck); lKnee = lerp(0.2, 0.10, tuck); lAnkle = lerp(0, 1.08, tuck);
+            rHip = lHip; rKnee = lKnee; rAnkle = lAnkle;
+            neckRotX = 0.82 * climb;
+            neckZ = lerp(0.05, 0.16, climb);
+            neckY = -wingStroke.bodyHeave * 0.8 - 0.08 * climb;
+            headX = -targetBodyPitch - neckRotX * 0.94;
+          }
+          if (u >= 1 && bird === birds.pigeon) setAnimationState('fly', autoMode);
+
+        } else if (currentState === 'fly') {
+          const flapPhase = stateTime * bird.cfg.flapFreq + off;
+          // Subtle soaring/gliding pulse for Gull & Crow
+          const glideWave = bird.cfg.glideFactor > 0 ? Math.sin(globalTime * 0.7 + off) : -1;
+          const isGliding = glideWave > (1 - bird.cfg.glideFactor * 1.6);
+          const amp = isGliding ? bird.cfg.flapAmp * 0.16 : bird.cfg.flapAmp;
+
+          wingStroke = computeAvianStroke(flapPhase, -0.24, amp, 0.85);
+          targetY = cruiseH + wingStroke.bodyHeave * 1.5 + Math.sin(globalTime * 1.5 + off) * 0.1;
+          targetBodyPitch = 0.08 + Math.sin(flapPhase - 0.4) * 0.04;
+          targetBodyRoll = Math.sin(globalTime * 1.05 + off) * 0.09;
+          targetWingOpen = 1.0;
+
+          tailFan = 0.72 + Math.sin(globalTime * 2.0 + off) * 0.08;
+          tailPitch = 0.04 + Math.sin(flapPhase + 0.5) * 0.04;
+
+          lHip = 1.52; lKnee = 0.10; lAnkle = 1.08;
+          rHip = 1.52; rKnee = 0.10; rAnkle = 1.08;
+
+          neckRotX = 0.88;
+          neckZ = 0.16;
+          neckY = -wingStroke.bodyHeave * 0.9 - 0.09;
+          headX = -targetBodyPitch - neckRotX * 0.95;
+          headY = Math.sin(globalTime * 1.1 + off) * 0.08;
+
+        } else if (currentState === 'land') {
+          const duration = 1.75;
+          const u = clamp(stateTime / duration, 0, 1);
+          if (u < 0.72) {
+            const d = easeInOutSine(u / 0.72);
+            const flapPhase = stateTime * (bird.cfg.flapFreq * 1.32) + off;
+            wingStroke = computeAvianStroke(flapPhase, 0.34, lerp(bird.cfg.flapAmp * 1.05, 0.65, d), 0.72);
+            targetY = lerp(cruiseH, sY, d) + wingStroke.bodyHeave * (1 - d);
+            targetBodyPitch = lerp(0.06, -0.58, Math.sin(d * Math.PI * 0.85));
+            targetWingOpen = 1.0;
+            tailFan = lerp(0.6, 1.0, Math.sin(d * Math.PI * 0.9));
+            tailPitch = lerp(0.04, 0.48, Math.sin(d * Math.PI * 0.9));
+            const reach = clamp((d - 0.15) / 0.65, 0, 1);
+            lHip = lerp(1.52, -0.56, reach); lKnee = lerp(0.10, 0.16, reach); lAnkle = lerp(1.08, 0.24, reach);
+            rHip = lHip; rKnee = lKnee; rAnkle = lAnkle;
+            neckRotX = lerp(0.84, 0.08, d);
+            neckZ = lerp(0.14, 0.02, d);
+            neckY = -wingStroke.bodyHeave * 0.6 - 0.05 * (1 - d);
+            headX = -targetBodyPitch * 0.72 - neckRotX * 0.8;
+          } else {
+            const s = easeOutCubic((u - 0.72) / 0.28);
+            targetY = sY - Math.sin(s * Math.PI) * 0.08;
+            targetBodyPitch = lerp(-0.3, -0.05, s);
+            targetWingOpen = lerp(0.85, 0.0, s);
+            wingStroke.shoulderFlap = lerp(0.45, 0.0, s);
+            tailFan = lerp(0.7, 0.06, s);
+            tailPitch = lerp(0.2, -0.16, s);
+            lHip = lerp(-0.28, 0, s); lKnee = lerp(0.45, 0, s); lAnkle = lerp(-0.18, 0, s);
+            rHip = lHip; rKnee = lKnee; rAnkle = lAnkle;
+          }
+          if (u >= 1 && bird === birds.pigeon) setAnimationState('idle', autoMode);
+
+        } else if (currentState === 'sleep') {
+          const breathe = Math.sin(globalTime * 1.5 + off);
+          targetY = 0.28 + breathe * 0.007;
+          targetBodyPitch = 0.04;
+          neckRotX = -0.18; neckZ = -0.04; neckY = -0.05;
+          headY = 0.68; headX = 0.28 + breathe * 0.025; headZ = -0.18;
+          tailFan = 0.06; tailPitch = -0.08;
+          legScale = 0.1;
+        }
+
+        const smooth = 1 - Math.exp(-11 * Math.min(rawDt, 0.05));
+        bird.bodyPivot.position.y = lerp(bird.bodyPivot.position.y, targetY, smooth);
+        bird.bodyPivot.rotation.x = lerp(bird.bodyPivot.rotation.x, targetBodyPitch, smooth);
+        bird.bodyPivot.rotation.z = lerp(bird.bodyPivot.rotation.z, targetBodyRoll, smooth);
+        bird.bodyPivot.rotation.y = lerp(bird.bodyPivot.rotation.y, targetBodyYaw, smooth);
+
+        bird.neckPivot.position.z = lerp(bird.neckPivot.position.z, 0.31 + neckZ, smooth);
+        bird.neckPivot.position.y = lerp(bird.neckPivot.position.y, 0.13 + neckY, smooth);
+        bird.neckPivot.rotation.x = lerp(bird.neckPivot.rotation.x, neckRotX, smooth);
+        bird.headPivot.rotation.x = lerp(bird.headPivot.rotation.x, headX, smooth);
+        bird.headPivot.rotation.y = lerp(bird.headPivot.rotation.y, headY, smooth);
+        bird.headPivot.rotation.z = lerp(bird.headPivot.rotation.z, headZ, smooth);
+
+        bird.wingOpenFactor = lerp(bird.wingOpenFactor, targetWingOpen, smooth * 1.35);
+        applyWingOpenness(bird, bird.wingOpenFactor);
+        setWingFlap(bird, wingStroke, bird.wingOpenFactor);
+        setTailFan(bird, tailFan, tailPitch);
+
+        bird.leftLeg.hip.scale.setScalar(lerp(bird.leftLeg.hip.scale.x, legScale, smooth));
+        bird.rightLeg.hip.scale.setScalar(lerp(bird.rightLeg.hip.scale.x, legScale, smooth));
+        setLegPose(bird.leftLeg, lHip, lKnee, lAnkle);
+        setLegPose(bird.rightLeg, rHip, rKnee, rAnkle);
+
+        const altitude = Math.max(0, (bird.bodyPivot.position.y - sY) * bird.cfg.scale);
+        bird.shadowBlob.scale.setScalar(1 + altitude * 0.26);
+        bird.shadowMat.opacity = Math.max(0.05, 0.24 - altitude * 0.045);
+      }
+
+      // ---- Main Loop ----
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const rawDt = Math.min(clock.getDelta(), 0.05);
+        const dt = rawDt * speed;
+        globalTime += dt;
+        stateTime += dt;
+
+        if (autoMode) {
+          autoTimer += dt;
+          if (currentState === 'walk' && autoTimer > 3.2) { autoTimer = 0; setAnimationState('peck', true); }
+          else if (currentState === 'peck' && autoTimer > 2.4) { autoTimer = 0; setAnimationState('takeoff', true); }
+          else if (currentState === 'fly' && autoTimer > 3.4) { autoTimer = 0; setAnimationState('land', true); }
+          else if (currentState === 'idle' && autoTimer > 2.0) { autoTimer = 0; setAnimationState('walk', true); }
+        }
+
+        const groundScrollSpeed = currentState === 'walk' ? 0.62 : currentState === 'fly' ? 2.5 : currentState === 'takeoff' ? 1.4 : currentState === 'land' ? 1.0 : 0;
+        if (groundScrollSpeed > 0) {
+          groundTexture.offset.y -= groundScrollSpeed * dt * 0.36;
+          crumbGroup.position.z -= groundScrollSpeed * dt * 1.1;
+          if (crumbGroup.position.z < -5.2) crumbGroup.position.z = 5.2;
+        }
+
+        birdList.forEach((b) => updateBird(b, rawDt, dt));
+
+        // Camera tracking
+        camTheta = lerp(camTheta, targetCamTheta, 0.1);
+        camPhi = lerp(camPhi, targetCamPhi, 0.1);
+        camRadius = lerp(camRadius, targetCamRadius, 0.1);
+
+        if (followCamera) {
+          if (activeView === 'compare') {
+            desiredTarget.set(0.0, birds.crow.bodyPivot.position.y * birds.crow.cfg.scale, 0);
+          } else {
+            const b = birds[activeView];
+            desiredTarget.set(0, b.bodyPivot.position.y * b.cfg.scale + 0.1, 0);
+          }
+        } else {
+          desiredTarget.set(0, 0.85, 0);
+        }
+        camTarget.lerp(desiredTarget, 0.08);
+
+        camera.position.x = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+        camera.position.y = camTarget.y + camRadius * Math.cos(camPhi);
+        camera.position.z = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+        camera.lookAt(camTarget);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    })();
+  </script>
+</body>
+</html>

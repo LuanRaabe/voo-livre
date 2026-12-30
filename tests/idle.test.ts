@@ -6,7 +6,7 @@ import {
   createIdleState, stepIdle, forceSleep, IDLE_START_DELAY, SLEEP_AFTER,
 } from '../src/birds/idle';
 import {
-  foldCurves, stepWalkPhase, walkAmountFor, landedPose, playerPose,
+  stepWalkPhase, walkAmountFor, landedPose, playerPose,
 } from '../src/birds/animation';
 import {
   clampOrbitPitch, clampZoom, FollowCamera,
@@ -34,7 +34,7 @@ function run(state: ReturnType<typeof createIdleState>, seconds: number,
     last = stepIdle(state, 1 / 30, ctx(over));
     if (state.gesture) gestures.add(state.gesture);
     for (const v of Object.values(last.pose))
-      expect(Number.isFinite(v as number)).toBe(true);
+      if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true);
   }
   return { last, gestures };
 }
@@ -45,7 +45,7 @@ describe('idle no chão', () => {
     run(st, IDLE_START_DELAY - 0.2);
     expect(st.gesture).toBeNull();
     const { gestures } = run(st, 90);
-    expect(gestures.size).toBeGreaterThanOrEqual(4); // variedade de verdade
+    expect(gestures.size).toBeGreaterThanOrEqual(3); // só gestos do Canvas (build 91)
   });
   test('gestos só pousado/nadando: voando nunca dispara e zera o relógio', () => {
     const st = createIdleState(seeded(3));
@@ -122,19 +122,6 @@ describe('sono após 2 minutos', () => {
 });
 
 describe('asas fechadas e postura', () => {
-  test('fold em dois tempos: ombro primeiro, cotovelo depois, sem NaN', () => {
-    expect(foldCurves(0)).toEqual({ shoulder: 0, elbow: 0 });
-    expect(foldCurves(1)).toEqual({ shoulder: 1, elbow: 1 });
-    const mid = foldCurves(0.4);
-    expect(mid.shoulder).toBeGreaterThan(mid.elbow + 0.3);
-    for (let f = -0.5; f <= 1.5; f += 0.05) {
-      const c = foldCurves(f);
-      expect(Number.isFinite(c.shoulder)).toBe(true);
-      expect(Number.isFinite(c.elbow)).toBe(true);
-      expect(c.shoulder).toBeGreaterThanOrEqual(0);
-      expect(c.shoulder).toBeLessThanOrEqual(1);
-    }
-  });
   test('pousado: corpo ereto, asas fechadas, pernas fora; nadando horizontal', () => {
     const dry = landedPose();
     expect(dry.fold).toBe(1);

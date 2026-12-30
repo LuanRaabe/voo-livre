@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dragãozinho 3D Low-Poly — Voo Livre</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 35%, #d6e7fa 0%, #bfd6f0 55%, #a8c6e8 100%);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    .glass {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 8px 30px rgba(38, 65, 99, 0.12);
+    }
+    .btn-anim {
+      transition: all 0.18s ease;
+    }
+    .btn-anim.active {
+      background: #17492b;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(23, 73, 43, 0.28);
+      transform: translateY(-1px);
+    }
+    input[type="range"].speed-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(23, 73, 43, 0.18);
+      outline: none;
+    }
+    input[type="range"].speed-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #17492b;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"].speed-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #17492b;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Visualizador 3D do dragãozinho low-poly em Three.js"></div>
+
+  <!-- Top Header -->
+  <div class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex flex-col sm:flex-row items-start justify-between gap-2 pointer-events-none z-10">
+    <div class="glass rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto w-full sm:w-auto">
+      <div class="flex items-center gap-2 flex-wrap">
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-none">Dragãozinho 3D Low-Poly</h1>
+        <span id="state-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200/80">
+          <span id="state-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span id="state-label">Parado</span>
+        </span>
+      </div>
+      <p class="text-[11px] text-slate-600 mt-1">Cotovelos & joelhos · cauda de lagarto · asas na proporção das aves (~2,1× o corpo)</p>
+    </div>
+
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto self-end sm:self-start">
+      <button id="btn-wireframe" type="button" title="Alternar Wireframe"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-sm border border-current inline-block"></span>
+        <span class="hidden sm:inline">Wireframe</span>
+      </button>
+      <button id="btn-camera-follow" type="button" title="Seguir dragão com a câmera"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-900 text-white transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+        <span class="hidden sm:inline">Seguir</span>
+      </button>
+      <button id="btn-reset-cam" type="button" title="Resetar Câmera"
+        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition">
+        Resetar
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Control Dock -->
+  <div class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none z-10">
+    <div class="glass rounded-2xl p-1.5 sm:p-2 pointer-events-auto w-full sm:w-auto max-w-[96vw] sm:max-w-[92vw] flex flex-col lg:flex-row items-center gap-2 lg:gap-3">
+      <div class="flex flex-wrap justify-center gap-1 sm:gap-1.5 w-full lg:w-auto max-w-[700px]" role="group" aria-label="Animações do dragãozinho">
+        <button data-state="idle" type="button" class="btn-anim active px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Parado</button>
+        <button data-state="walk" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Andar</button>
+        <button data-state="run" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Correr</button>
+        <button data-state="jump" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Saltar</button>
+        <button data-state="look" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Olhar</button>
+        <button data-state="roar" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Rugir</button>
+        <button data-state="takeoff" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Decolar</button>
+        <button data-state="fly" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Voar</button>
+        <button data-state="glide" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Planar</button>
+        <button data-state="bank" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Curva</button>
+        <button data-state="dive" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Mergulho</button>
+        <button data-state="flare" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Freada</button>
+        <button data-state="startle" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Susto</button>
+        <button data-state="land" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Pousar</button>
+        <button data-state="sleep" type="button" class="btn-anim px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-900/10">Dormir</button>
+        <button id="btn-auto" type="button" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition">Auto</button>
+      </div>
+
+      <div class="hidden lg:block w-px h-6 bg-slate-300/80"></div>
+
+      <div class="flex items-center gap-2 px-2 pb-1 lg:pb-0 w-full lg:w-auto justify-center">
+        <label for="speed-slider" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">Velocidade</label>
+        <input id="speed-slider" type="range" min="0.25" max="2" step="0.05" value="1" class="speed-slider w-24 sm:w-20" />
+        <span id="speed-value" class="text-[11px] font-bold text-slate-800 w-9 text-right tabular-nums">1.00×</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fallback Warning if WebGL or Three.js fails -->
+  <div id="webgl-error" class="hidden fixed inset-0 flex items-center justify-center bg-slate-100/95 z-50 p-6">
+    <div class="glass rounded-2xl p-6 max-w-sm text-center">
+      <h2 class="text-base font-bold text-slate-900 mb-2">Não foi possível iniciar o WebGL</h2>
+      <p class="text-sm text-slate-600">Verifique se seu navegador suporta aceleração gráfica 3D ou se a conexão permite carregar o Three.js.</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if (typeof THREE === 'undefined') {
+        document.getElementById('webgl-error').classList.remove('hidden');
+        return;
+      }
+
+      const container = document.getElementById('canvas-container');
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      } catch (err) {
+        document.getElementById('webgl-error').classList.remove('hidden');
+        return;
+      }
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.94;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog('#c8def5', 14, 38);
+
+      const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 120);
+
+      // Soft bright studio lighting tuned to preserve crisp low-poly facets
+      const hemi = new THREE.HemisphereLight('#f2f8ff', '#a8c2d8', 0.62);
+      scene.add(hemi);
+
+      const key = new THREE.DirectionalLight('#fff8eb', 0.90);
+      key.position.set(5.5, 9.5, 6.2);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.near = 1;
+      key.shadow.camera.far = 28;
+      const dShadow = 5.5;
+      key.shadow.camera.left = -dShadow;
+      key.shadow.camera.right = dShadow;
+      key.shadow.camera.top = dShadow;
+      key.shadow.camera.bottom = -dShadow;
+      key.shadow.bias = -0.0005;
+      scene.add(key);
+
+      const fill = new THREE.DirectionalLight('#cfe5ff', 0.32);
+      fill.position.set(-6, 4, -5);
+      scene.add(fill);
+
+      // Ground tile plane
+      function createGroundTex() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#dde9f5';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(130, 160, 192, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(0, 0, 128, 128);
+        ctx.strokeRect(128, 128, 128, 128);
+        ctx.fillStyle = 'rgba(165, 192, 220, 0.16)';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillRect(128, 128, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(16, 16);
+        return tex;
+      }
+
+      const groundTexture = createGroundTex();
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(46, 46),
+        new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.94, metalness: 0.0 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Floating subtle pebbles/markers for flight speed perception
+      const crumbGroup = new THREE.Group();
+      scene.add(crumbGroup);
+      const pebbleMat = new THREE.MeshStandardMaterial({ color: '#9ab4cf', roughness: 0.9, flatShading: true });
+      for (let i = 0; i < 20; i++) {
+        const p = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055 + (i % 3) * 0.02, 0), pebbleMat);
+        p.position.set(((i * 3.7) % 10) - 5, 0.02, ((i * 2.9) % 10.4) - 5.2);
+        p.scale.y = 0.45;
+        crumbGroup.add(p);
+      }
+
+      // ---- Shared low-poly utilities ----
+      const allMaterials = [];
+      function mkMat(opts) {
+        const m = new THREE.MeshStandardMaterial(Object.assign({ flatShading: true, roughness: 0.72, metalness: 0.02 }, opts));
+        allMaterials.push(m);
+        return m;
+      }
+      const matV = mkMat({ vertexColors: true, roughness: 0.74, metalness: 0.02 });
+      const matPupil = mkMat({ color: '#14181f', roughness: 0.12 });
+      const matGlint = mkMat({ color: '#ffffff', roughness: 0.05, emissive: '#ffffff', emissiveIntensity: 0.4 });
+
+      function hash3(x, y, z) {
+        const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+        return n - Math.floor(n);
+      }
+
+      function jitterGeo(geo, amount, seed = 1) {
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const jx = (hash3(x + seed, y, z) - 0.5) * 2 * amount;
+          const jy = (hash3(x, y + seed, z) - 0.5) * 2 * amount;
+          const jz = (hash3(x, y, z + seed) - 0.5) * 2 * amount;
+          pos.setXYZ(i, x + jx, y + jy, z + jz);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function applyPerFaceColors(geo, colorFn, jitter = 0.03) {
+        const nonIdx = geo.index ? geo.toNonIndexed() : geo.clone();
+        const pos = nonIdx.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const c = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i += 3) {
+          c.set(
+            (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3,
+            (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3,
+            (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3
+          );
+          const col = colorFn(c);
+          const j = (hash3(c.x * 13.7, c.y * 17.3, c.z * 19.1) - 0.5) * 2 * jitter;
+          const r = THREE.MathUtils.clamp(col.r + j, 0, 1);
+          const g = THREE.MathUtils.clamp(col.g + j, 0, 1);
+          const b = THREE.MathUtils.clamp(col.b + j, 0, 1);
+          for (let k = 0; k < 3; k++) {
+            colors[(i + k) * 3] = r;
+            colors[(i + k) * 3 + 1] = g;
+            colors[(i + k) * 3 + 2] = b;
+          }
+        }
+        nonIdx.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        nonIdx.computeVertexNormals();
+        return nonIdx;
+      }
+
+      function solidGeo(geo, hex, jitter = 0.03) {
+        const base = new THREE.Color(hex);
+        return applyPerFaceColors(geo, () => base, jitter);
+      }
+
+      function createTextSprite(text, color, fontSize = 96) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeText(text, 64, 68);
+        ctx.fillStyle = color;
+        ctx.fillText(text, 64, 68);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        return new THREE.Sprite(mat);
+      }
+
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+      // Exact same biomechanical avian wingstroke solver used in the birds!
+      // invertDirection = true for normal flight/takeoff/land/bank, false for flare & startle
+      function computeAvianStroke(phase, strokeTilt, amp, flexAmt, invertDirection = true) {
+        const p = invertDirection ? -phase : phase;
+        const s = Math.sin(p);
+        const c = Math.cos(p);
+        const lagPhase = p - 0.62;
+        const sLag = Math.sin(lagPhase);
+        const cLag = Math.cos(lagPhase);
+        const upstrokeMask = Math.max(0, Math.min(1, -c));
+
+        return {
+          shoulderFlap: s * amp + 0.14,
+          shoulderSweep: -c * (0.28 + Math.abs(strokeTilt) * 0.22) + strokeTilt * s * 0.45,
+          shoulderTwist: c * 0.26,
+          elbowFlex: upstrokeMask * flexAmt * 0.48,
+          wristFlap: (sLag - s) * amp * 0.40 - upstrokeMask * flexAmt * 0.22,
+          wristSweep: upstrokeMask * flexAmt * 0.30,
+          wristTwist: cLag * 0.34,
+          bodyHeave: -s * 0.048 * amp
+        };
+      }
+
+      // =========================================================================
+      // Reusable Factory: createDragao(options)
+      // Avian-ratio wingspan (~2.1× body length), articulated shoulder/elbow/wrist,
+      // elbow/knee legs, 4-segment lizard tail, all bird flight animations!
+      // =========================================================================
+      const DRAGON_ANIMATIONS = [
+        'idle', 'walk', 'run', 'jump', 'look', 'roar', 'takeoff', 'fly',
+        'glide', 'bank', 'dive', 'flare', 'startle', 'land', 'sleep'
+      ];
+
+      function createDragao(options = {}) {
+        const group = new THREE.Group();
+        const root = new THREE.Group();
+        root.scale.setScalar(options.scale || 1.0);
+        group.add(root);
+
+        const matGreenDark = mkMat({ color: '#1b7f3a', roughness: 0.76 });
+        const matCream = mkMat({ color: '#f2e5bd', roughness: 0.80 });
+        const matWingMem = mkMat({ color: '#24994a', roughness: 0.62, side: THREE.DoubleSide });
+        const matMouth = mkMat({ color: '#a83645', roughness: 0.72 });
+        const matTongue = mkMat({ color: '#e56f7e', roughness: 0.60 });
+        const matTooth = mkMat({ color: '#fbf7eb', roughness: 0.45 });
+        const matOrange = mkMat({ color: '#f08219', roughness: 0.28 });
+
+        const standY = 0.48;
+        const cruiseH = 2.0;
+        const bodyPivot = new THREE.Group();
+        bodyPivot.position.set(0, standY, 0);
+        root.add(bodyPivot);
+
+        // 1) Sleek cat-like emerald torso with continuous cream chest & belly plate
+        const tGeo = jitterGeo(new THREE.IcosahedronGeometry(0.41, 3), 0.011, 2.3);
+        tGeo.scale(0.69, 0.65, 1.44);
+        const tPos = tGeo.attributes.position;
+        for (let i = 0; i < tPos.count; i++) {
+          let x = tPos.getX(i), y = tPos.getY(i), z = tPos.getZ(i);
+          // Slight feline arch along back & slim waist near hind legs
+          const waist = Math.exp(-Math.pow((z + 0.12) / 0.34, 2));
+          y += waist * 0.025;
+          x *= 1 - waist * 0.08;
+          // Graceful taper at chest and rump
+          if (z > 0.22) {
+            y += (z - 0.22) * 0.08;
+          }
+          if (z < -0.28) {
+            const k = 1 - Math.min(0.32, (-z - 0.28) * 0.52);
+            x *= k;
+            y *= k;
+          }
+          tPos.setXYZ(i, x, y, z);
+        }
+        tGeo.computeVertexNormals();
+        const torsoMesh = new THREE.Mesh(
+          applyPerFaceColors(tGeo, (c) => {
+            const isChest = c.z > 0.22 && Math.abs(c.x) < 0.19 && c.y < 0.20;
+            const isBelly = c.y < -0.05 && Math.abs(c.x) < 0.19 && c.z > -0.44;
+            if (isChest || isBelly) return new THREE.Color('#f2e5bd');
+            return new THREE.Color(c.y > 0.14 ? '#2fc15a' : c.y > 0 ? '#26a84d' : '#1f8e40');
+          }, 0.034),
+          matV
+        );
+        torsoMesh.castShadow = true;
+        torsoMesh.receiveShadow = true;
+        bodyPivot.add(torsoMesh);
+
+        // Cream dorsal ridge bumps along sleek arched back
+        for (let i = 0; i < 4; i++) {
+          const bump = new THREE.Mesh(new THREE.ConeGeometry(0.030, 0.072, 4), matCream);
+          bump.position.set(0, 0.27 - i * 0.018, 0.24 - i * 0.18);
+          bump.rotation.x = -0.35;
+          bump.castShadow = true;
+          bodyPivot.add(bump);
+        }
+
+        // 2) Deep-seated seamless neck & Toothless/Banguela cat-like dragon head
+        const neckBasePos = new THREE.Vector3(0, 0.09, 0.37);
+        const neckPivot = new THREE.Group();
+        neckPivot.position.copy(neckBasePos);
+        bodyPivot.add(neckPivot);
+
+        // Rounded shoulder blend cap so neck never shows a hard rim when rotating
+        const neckBall = new THREE.Mesh(
+          applyPerFaceColors(new THREE.IcosahedronGeometry(0.23, 2), (c) => new THREE.Color(c.z > 0.06 && c.y < 0.08 ? '#f2e5bd' : '#26a84d'), 0.03),
+          matV
+        );
+        neckBall.scale.set(0.95, 0.88, 1.05);
+        neckPivot.add(neckBall);
+
+        const neckGeo = new THREE.CylinderGeometry(0.175, 0.245, 0.38, 8);
+        const neck = new THREE.Mesh(
+          applyPerFaceColors(neckGeo, (c) => new THREE.Color(c.z > 0.06 && Math.abs(c.x) < 0.14 ? '#f2e5bd' : '#26a84d'), 0.03),
+          matV
+        );
+        neck.position.set(0, 0.14, 0.05);
+        neck.rotation.x = 0.26;
+        neck.castShadow = true;
+        neckPivot.add(neck);
+
+        const headPivot = new THREE.Group();
+        headPivot.position.set(0, 0.31, 0.11);
+        neckPivot.add(headPivot);
+
+        // Wide, flat, sleek cat-dragon skull (Toothless/Banguela silhouette!)
+        const hGeo = jitterGeo(new THREE.IcosahedronGeometry(0.285, 2), 0.010, 4.4);
+        hGeo.scale(1.26, 0.78, 1.08);
+        const head = new THREE.Mesh(
+          applyPerFaceColors(hGeo, (c) => new THREE.Color(c.y > 0.10 ? '#34c960' : c.y < -0.10 ? '#229644' : '#29b352'), 0.032),
+          matV
+        );
+        head.castShadow = true;
+        headPivot.add(head);
+
+        // Smooth single-piece cute cat-dragon snout (no split jaw!)
+        const snoutGeo = jitterGeo(new THREE.IcosahedronGeometry(0.165, 2), 0.005, 6.2);
+        snoutGeo.scale(1.22, 0.56, 0.96);
+        const snout = new THREE.Mesh(solidGeo(snoutGeo, '#30bf5a', 0.028), matV);
+        snout.position.set(0, -0.048, 0.215);
+        snout.castShadow = true;
+        headPivot.add(snout);
+
+        // Wide-set gentle nostrils
+        [-1, 1].forEach((s) => {
+          const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), matGreenDark);
+          nostril.position.set(s * 0.068, -0.012, 0.345);
+          nostril.scale.set(0.95, 0.68, 1.1);
+          headPivot.add(nostril);
+        });
+
+        // Subtle hinged smile interior (tongue + dark mouth) without separate green chin block
+        const jawPivot = new THREE.Group();
+        jawPivot.position.set(0, -0.105, 0.16);
+        headPivot.add(jawPivot);
+
+        const mouthCavity = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.062, 0.095), matMouth);
+        mouthCavity.position.set(0, -0.008, 0.05);
+        jawPivot.add(mouthCavity);
+
+        const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.054, 8, 6), matTongue);
+        tongue.scale.set(1.18, 0.42, 1.0);
+        tongue.position.set(0, -0.028, 0.08);
+        jawPivot.add(tongue);
+
+        [-0.064, 0.064].forEach((fx) => {
+          const fang = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.028, 4), matTooth);
+          fang.rotation.x = Math.PI;
+          fang.position.set(fx, -0.092, 0.26);
+          headPivot.add(fang);
+        });
+
+        // Signature Toothless/Banguela swept-back ear-plates (long cat-like ears + small cheek fins!)
+        const openEyes = [];
+        const closedEyes = [];
+        const matEyeClosed = mkMat({ color: '#1b2028', roughness: 0.4 });
+        [-1, 1].forEach((s) => {
+          const earMain = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.36, 5), matGreenDark);
+          earMain.scale.set(1.0, 1.0, 0.55);
+          earMain.position.set(s * 0.22, 0.16, -0.18);
+          earMain.rotation.set(-1.12, s * -0.22, s * -0.44);
+          earMain.castShadow = true;
+          headPivot.add(earMain);
+
+          const earSide = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.22, 4), matGreenDark);
+          earSide.scale.set(1.0, 1.0, 0.52);
+          earSide.position.set(s * 0.30, 0.05, -0.14);
+          earSide.rotation.set(-0.98, s * -0.18, s * -1.08);
+          earSide.castShadow = true;
+          headPivot.add(earSide);
+
+          const browNub = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.095, 4), matCream);
+          browNub.position.set(s * 0.13, 0.20, -0.06);
+          browNub.rotation.set(-0.78, 0, s * -0.28);
+          headPivot.add(browNub);
+
+          const eg = new THREE.Group();
+          eg.position.set(s * 0.205, 0.042, 0.178);
+          eg.rotation.y = s * 0.48;
+          headPivot.add(eg);
+
+          const openG = new THREE.Group();
+          const iris = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 14), matOrange);
+          iris.scale.set(1.04, 0.94, 0.85);
+          openG.add(iris);
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), matPupil);
+          p.scale.set(0.86, 1.05, 0.85);
+          p.position.set(s * 0.005, 0, 0.036);
+          openG.add(p);
+          const gl1 = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), matGlint);
+          gl1.position.set(s * 0.018, 0.026, 0.072);
+          openG.add(gl1);
+          const gl2 = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 6), matGlint);
+          gl2.position.set(s * -0.016, -0.018, 0.070);
+          openG.add(gl2);
+          eg.add(openG);
+          openEyes.push(openG);
+
+          const arc = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.013, 6, 10, Math.PI), matEyeClosed);
+          arc.position.set(0, -0.01, 0.045);
+          arc.rotation.z = s * -0.15;
+          arc.visible = false;
+          eg.add(arc);
+          closedEyes.push(arc);
+        });
+
+        // 3) Thick 4-segment lizard tail sweeping back and gracefully UP
+        const tailSegs = [];
+        const segSpecs = [
+          { rFront: 0.180, rBack: 0.138, len: 0.30, yOff: -0.02, zOff: -0.46, basePitch: 0.12, hasBump: true },
+          { rFront: 0.165, rBack: 0.122, len: 0.30, yOff: 0.02, zOff: -0.28, basePitch: 0.24, hasBump: true },
+          { rFront: 0.122, rBack: 0.082, len: 0.29, yOff: 0.02, zOff: -0.28, basePitch: 0.30, hasBump: true },
+          { rFront: 0.082, rBack: 0.048, len: 0.28, yOff: 0.015, zOff: -0.27, basePitch: 0.28, hasBump: false }
+        ];
+        let parentTail = bodyPivot;
+        segSpecs.forEach((sp, idx) => {
+          const piv = new THREE.Group();
+          piv.position.set(0, sp.yOff, sp.zOff);
+          piv.rotation.x = sp.basePitch;
+          parentTail.add(piv);
+
+          const g = new THREE.CylinderGeometry(sp.rBack, sp.rFront, sp.len, 7, 1);
+          g.rotateX(Math.PI / 2);
+          g.scale(1.12, 0.88, 1.0);
+          g.translate(0, 0, -sp.len / 2 + 0.02);
+          const mesh = new THREE.Mesh(
+            applyPerFaceColors(g, (c) => new THREE.Color(c.y < -sp.rBack * 0.35 ? '#f2e5bd' : idx % 2 === 0 ? '#249b46' : '#29b352'), 0.032),
+            matV
+          );
+          mesh.castShadow = true;
+          piv.add(mesh);
+
+          if (sp.hasBump) {
+            const tb = new THREE.Mesh(new THREE.ConeGeometry(0.030 - idx * 0.004, 0.072 - idx * 0.01, 4), matCream);
+            tb.position.set(0, (sp.rFront + sp.rBack) * 0.44, -sp.len * 0.48);
+            tb.rotation.x = -0.32;
+            piv.add(tb);
+          }
+          piv.userData.basePitch = sp.basePitch;
+          tailSegs.push(piv);
+          parentTail = piv;
+        });
+
+        const spade = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.24, 4).rotateX(-Math.PI / 2), matGreenDark);
+        spade.scale.set(1.22, 0.38, 1.0);
+        spade.position.set(0, 0, -0.32);
+        spade.castShadow = true;
+        parentTail.add(spade);
+
+        const tipBump = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.055, 4), matCream);
+        tipBump.position.set(0, 0.032, -0.22);
+        tipBump.rotation.x = -0.25;
+        parentTail.add(tipBump);
+
+        // 4) Exact 3-Joint Dragon Wing matching user sketch (102196.jpg):
+        //    - Joint 1 (shoulder): narrow root segment attached to torso (BLUE part 1)
+        //    - Joint 2 (elbow):    flaring mid-wing segment to main hinge spar (BLUE part 2)
+        //    - Joint 3 (outerPivot): scalloped curved bat-wing tip with diagonal rib (YELLOW part 3)
+        //      -> at highest point of flap: rotates IDENTICALLY to inner wing (0° extra)
+        //      -> at lowest point of flap: bends +15° extra relative to inner wing!
+        function makeDragonWing(s) {
+          const shoulder = new THREE.Group();
+          shoulder.position.set(s * 0.16, 0.15, 0.16);
+          bodyPivot.add(shoulder);
+
+          // ---- SEGMENT 1 (BLUE 1: narrow root segment) ----
+          const span1 = 0.36;
+          const shape1 = new THREE.Shape();
+          shape1.moveTo(0, 0.02);
+          shape1.lineTo(s * span1, 0.02);
+          shape1.lineTo(s * span1, -0.28);
+          shape1.quadraticCurveTo(s * (span1 * 0.5), -0.30, 0, -0.34);
+          shape1.closePath();
+
+          const mem1 = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(shape1, { depth: 0.010, bevelEnabled: false }),
+            matWingMem
+          );
+          mem1.rotation.x = Math.PI / 2;
+          mem1.position.y = 0.005;
+          mem1.castShadow = true;
+          shoulder.add(mem1);
+
+          // Leading-edge bone 1
+          const bone1 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.036, 0.046, span1, 6).rotateZ(s * -Math.PI / 2),
+            matGreenDark
+          );
+          bone1.position.set(s * span1 / 2, 0, 0.02);
+          bone1.castShadow = true;
+          shoulder.add(bone1);
+
+          // ---- JOINT 2 (ELBOW): Flaring mid-wing segment (BLUE 2) ----
+          const elbow = new THREE.Group();
+          elbow.position.set(s * span1, 0, 0);
+          shoulder.add(elbow);
+
+          // Subtle elbow seam rib between segments 1 and 2
+          const elbowSpar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.022, 0.026, 0.30, 5).rotateX(Math.PI / 2),
+            matGreenDark
+          );
+          elbowSpar.position.set(0, 0, -0.13);
+          elbowSpar.castShadow = true;
+          elbow.add(elbowSpar);
+
+          const span2 = 0.52;
+          const shape2 = new THREE.Shape();
+          shape2.moveTo(s * 0.01, 0.012);
+          shape2.quadraticCurveTo(s * (span2 * 0.45), 0.032, s * (span2 - 0.01), 0.088);
+          shape2.lineTo(s * (span2 - 0.01), -0.76);
+          shape2.quadraticCurveTo(s * (span2 * 0.52), -0.43, s * 0.01, -0.27);
+          shape2.closePath();
+
+          const mem2 = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(shape2, { depth: 0.010, bevelEnabled: false }),
+            matWingMem
+          );
+          mem2.rotation.x = Math.PI / 2;
+          mem2.position.y = 0.004;
+          mem2.castShadow = true;
+          elbow.add(mem2);
+
+          // Leading-edge bone 2
+          const lp0 = new THREE.Vector3(0, 0, 0.02);
+          const lp1 = new THREE.Vector3(s * span2, 0, 0.10);
+          const lDir = new THREE.Vector3().subVectors(lp1, lp0);
+          const bone2 = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, lDir.length(), 6), matGreenDark);
+          bone2.position.copy(lp0).add(lp1).multiplyScalar(0.5);
+          bone2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lDir.normalize());
+          bone2.castShadow = true;
+          elbow.add(bone2);
+
+          // Hinge spar separating BLUE 2 and YELLOW 3
+          const hingeSpar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.024, 0.028, 0.88, 5).rotateX(Math.PI / 2),
+            matGreenDark
+          );
+          hingeSpar.position.set(s * span2, 0, -0.34);
+          hingeSpar.castShadow = true;
+          elbow.add(hingeSpar);
+
+          // Small thumb claw at front peak of hinge
+          const thumbClaw = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.09, 4), matCream);
+          thumbClaw.rotation.x = Math.PI / 2 - 0.35;
+          thumbClaw.position.set(s * span2, 0.02, 0.14);
+          elbow.add(thumbClaw);
+
+          // ---- JOINT 3 (OUTER PIVOT): Scalloped curved bat-wing tip (YELLOW 3) ----
+          const outerPivot = new THREE.Group();
+          outerPivot.position.set(s * span2, 0, 0);
+          elbow.add(outerPivot);
+
+          const yellowShape = new THREE.Shape();
+          yellowShape.moveTo(s * 0.008, 0.088);
+          yellowShape.quadraticCurveTo(s * 0.55, 0.01, s * 1.09, -0.45);
+          yellowShape.quadraticCurveTo(s * 0.82, -0.67, s * 0.61, -0.90);
+          yellowShape.quadraticCurveTo(s * 0.30, -0.77, s * 0.008, -0.76);
+          yellowShape.closePath();
+
+          const yellowMem = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(yellowShape, { depth: 0.009, bevelEnabled: false }),
+            matWingMem
+          );
+          yellowMem.rotation.x = Math.PI / 2;
+          yellowMem.position.y = 0.003;
+          yellowMem.castShadow = true;
+          outerPivot.add(yellowMem);
+
+          // Diagonal finger rib across yellow panel
+          const rib0 = new THREE.Vector3(0, 0, 0.10);
+          const rib1 = new THREE.Vector3(s * 0.62, 0, -0.92);
+          const ribDir = new THREE.Vector3().subVectors(rib1, rib0);
+          const diagRib = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.026, ribDir.length(), 5), matGreenDark);
+          diagRib.position.copy(rib0).add(rib1).multiplyScalar(0.5);
+          diagRib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ribDir.normalize());
+          diagRib.castShadow = true;
+          outerPivot.add(diagRib);
+
+          // Outer leading-edge bone curving out to wingtip
+          const tip0 = new THREE.Vector3(0, 0, 0.10);
+          const tip1 = new THREE.Vector3(s * 1.12, 0, -0.46);
+          const tipDir = new THREE.Vector3().subVectors(tip1, tip0);
+          const outerBone = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.028, tipDir.length(), 5), matGreenDark);
+          outerBone.position.copy(tip0).add(tip1).multiplyScalar(0.5);
+          outerBone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tipDir.normalize());
+          outerBone.castShadow = true;
+          outerPivot.add(outerBone);
+
+          return { shoulder, elbow, outerPivot, span2, side: s };
+        }
+        const wingL = makeDragonWing(1);
+        const wingR = makeDragonWing(-1);
+
+        const EXTRA_LOW_DEG = 15 * Math.PI / 180; // exact 15° extra bend at lowest point!
+        function applyDragonWing(wingOpen, stroke, bankTilt = 0) {
+          const o = clamp(wingOpen, 0, 1);
+          const lowMask = clamp((-stroke.shoulderFlap + 0.14) / 0.86, 0, 1);
+          const yellowExtra = EXTRA_LOW_DEG * lowMask;
+
+          [wingL, wingR].forEach((w) => {
+            const s = w.side;
+
+            // Pure Z-accordion fold keeping the glide orientation!
+            // Joint 1 (shoulder): sweeps back in Z-plane
+            w.shoulder.position.set(
+              s * lerp(0.18, 0.16, o),
+              lerp(0.15, 0.15, o),
+              lerp(0.18, 0.16, o)
+            );
+            w.shoulder.rotation.order = 'YXZ';
+            w.shoulder.rotation.y = s * lerp(1.28, stroke.shoulderSweep, o);
+            w.shoulder.rotation.z = s * lerp(0.24, stroke.shoulderFlap, o) + bankTilt;
+            w.shoulder.rotation.x = lerp(-0.20, stroke.shoulderTwist, o);
+
+            // Joint 2 (elbow): tighter 1st Z-fold crease pulling hinge closer to body
+            w.elbow.rotation.order = 'YXZ';
+            w.elbow.rotation.y = s * lerp(-2.18, stroke.elbowFlex * 0.45, o);
+            w.elbow.rotation.z = 0.0;
+            w.elbow.rotation.x = 0.0;
+
+            // Joint 3 (outerPivot): tighter 2nd Z-fold crease tucking tips snugly beside tail
+            // In flight (o=1): +15° extra at lowest point, 0° extra at highest point!
+            w.outerPivot.position.set(s * w.span2, lerp(0.018, 0.0, o), 0.0);
+            w.outerPivot.rotation.order = 'YXZ';
+            w.outerPivot.rotation.y = s * lerp(2.52, 0.0, o);
+            w.outerPivot.rotation.z = s * lerp(0.0, yellowExtra, o);
+            w.outerPivot.rotation.x = 0.0;
+            w.outerPivot.scale.set(
+              lerp(0.74, 1.0, o),
+              1.0,
+              lerp(0.64, 1.0, o)
+            );
+
+            w.shoulder.scale.set(
+              lerp(0.80, 1.0, o),
+              1.0,
+              lerp(0.68, 1.0, o)
+            );
+          });
+        }
+
+        // 5) 4 articulated quadruped legs with REAL elbow & knee joints
+        function makeDragLeg(x, z, isFront) {
+          const hip = new THREE.Group();
+          hip.position.set(x, -0.10, z);
+          bodyPivot.add(hip);
+
+          const upperRTop = isFront ? 0.108 : 0.128;
+          const upperRBot = isFront ? 0.090 : 0.100;
+
+          // Rounded hip/shoulder ball joint so no flat cylinder edge ever pokes out!
+          const hipCap = new THREE.Mesh(
+            solidGeo(new THREE.IcosahedronGeometry(upperRTop * 1.05, 1), '#249b46', 0.025),
+            matV
+          );
+          hipCap.castShadow = true;
+          hip.add(hipCap);
+
+          const upper = new THREE.Mesh(
+            solidGeo(new THREE.CylinderGeometry(upperRTop, upperRBot, 0.25, 6), '#229644', 0.03),
+            matV
+          );
+          upper.position.y = -0.105;
+          upper.castShadow = true;
+          hip.add(upper);
+
+          const joint = new THREE.Group();
+          joint.position.set(0, -0.18, 0);
+          hip.add(joint);
+
+          joint.add(new THREE.Mesh(solidGeo(new THREE.IcosahedronGeometry(upperRBot * 0.92, 1), '#27a94e', 0.02), matV));
+
+          const lower = new THREE.Mesh(
+            solidGeo(new THREE.CylinderGeometry(upperRBot * 0.96, 0.088, 0.20, 6), '#249b46', 0.03),
+            matV
+          );
+          lower.position.y = -0.085;
+          lower.castShadow = true;
+          joint.add(lower);
+
+          const paw = new THREE.Group();
+          paw.position.set(0, -0.17, 0.03);
+          joint.add(paw);
+
+          const foot = new THREE.Mesh(solidGeo(new THREE.IcosahedronGeometry(0.088, 1), '#1f8e40', 0.025), matV);
+          foot.scale.set(1.08, 0.55, 1.32);
+          foot.position.set(0, 0.005, 0.015);
+          foot.castShadow = true;
+          paw.add(foot);
+
+          [-0.048, 0, 0.048].forEach((cx) => {
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.068, 4).rotateX(Math.PI / 2), matCream);
+            claw.position.set(cx, -0.008, 0.11);
+            paw.add(claw);
+          });
+
+          return { hip, joint, paw, isFront };
+        }
+        const fl = makeDragLeg(0.16, 0.29, true),  fr = makeDragLeg(-0.16, 0.29, true);
+        const bl = makeDragLeg(0.17, -0.27, false), br = makeDragLeg(-0.17, -0.27, false);
+
+        function poseLeg(leg, hipX, jointX, pawX = 0) {
+          leg.hip.rotation.x = hipX;
+          leg.joint.rotation.x = jointX;
+          leg.paw.rotation.x = pawX;
+        }
+
+        // 6) Effects: Startle puff/scales burst, cute roar embers, sleep Zzz
+        const scaleBurstGroup = new THREE.Group();
+        scaleBurstGroup.visible = false;
+        root.add(scaleBurstGroup);
+        const scaleMatColors = ['#2fc15a', '#f2e5bd', '#24994a', '#1b7f3a'];
+        const scaleGeo = new THREE.OctahedronGeometry(0.055, 0);
+        const burstBits = [];
+        for (let i = 0; i < 16; i++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: scaleMatColors[i % scaleMatColors.length],
+            flatShading: true,
+            transparent: true,
+            opacity: 0.95
+          });
+          const m = new THREE.Mesh(scaleGeo, mat);
+          m.userData = {
+            angle: (i / 16) * Math.PI * 2,
+            elev: ((i % 4) - 1.2) * 0.35,
+            speed: 0.85 + (i % 4) * 0.25,
+            delay: (i % 5) * 0.025
+          };
+          scaleBurstGroup.add(m);
+          burstBits.push(m);
+        }
+
+        const emberGroup = new THREE.Group();
+        emberGroup.visible = false;
+        root.add(emberGroup);
+        const embers = [];
+        for (let i = 0; i < 10; i++) {
+          const m = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(0.048, 0),
+            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#ff922b' : '#ffd43b', transparent: true, opacity: 0.95 })
+          );
+          m.userData = { phase: i * 0.1, side: (i % 2 === 0 ? 1 : -1) * (0.04 + (i % 3) * 0.03) };
+          emberGroup.add(m);
+          embers.push(m);
+        }
+
+        const zzzGroup = new THREE.Group();
+        zzzGroup.visible = false;
+        root.add(zzzGroup);
+        const zzzSprites = [
+          { glyph: 'z', color: '#1b7f3a', phase: 0.0, size: 0.18, xOff: 0.18 },
+          { glyph: 'Z', color: '#166534', phase: 0.33, size: 0.24, xOff: 0.28 },
+          { glyph: 'Z', color: '#14532d', phase: 0.66, size: 0.30, xOff: 0.38 }
+        ].map((d) => {
+          const sp = createTextSprite(d.glyph, d.color, 92);
+          sp.scale.set(d.size, d.size, 1);
+          sp.userData = d;
+          zzzGroup.add(sp);
+          return sp;
+        });
+
+        // Contact shadow
+        const shadowMat = new THREE.MeshBasicMaterial({ color: '#3f5a75', transparent: true, opacity: 0.24, depthWrite: false });
+        const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.68, 32), shadowMat);
+        shadowBlob.rotation.x = -Math.PI / 2;
+        shadowBlob.position.y = 0.006;
+        group.add(shadowBlob);
+
+        let anim = options.initialAnimation || 'idle';
+        let t = 0, sT = 0;
+        let wingOpenFactor = 0;
+
+        function setAnimation(name) {
+          if (!DRAGON_ANIMATIONS.includes(name)) return false;
+          anim = name;
+          sT = 0;
+          return true;
+        }
+
+        function update(dt = 0.016, isViewer = false) {
+          t += dt;
+          sT += dt;
+
+          let y = standY, bPitch = 0, bRoll = 0, bYaw = 0;
+          let nX = 0, hX = 0, hY = 0, hZ = 0, jawOpen = 0;
+          let targetWingOpen = 0, bankTilt = 0;
+          let torsoScale = 1.0;
+          let tailWaveAmp = 0.22, tailWaveFreq = 2.0, tailCurlBoost = 0;
+          let stroke = { shoulderFlap: 0, shoulderSweep: 0, shoulderTwist: 0, elbowFlex: 0, wristFlap: 0, wristSweep: 0, wristTwist: 0, bodyHeave: 0 };
+
+          let flH = -0.10, flJ = 0.18, flP = -0.08;
+          let frH = -0.10, frJ = 0.18, frP = -0.08;
+          let blH =  0.14, blJ = -0.24, blP = 0.10;
+          let brH =  0.14, brJ = -0.24, brP = 0.10;
+
+          const sleeping = anim === 'sleep';
+          openEyes.forEach((e) => { e.visible = !sleeping; });
+          closedEyes.forEach((e) => { e.visible = sleeping; });
+          if (!sleeping) {
+            const bk = t % 4.4;
+            const b = bk > 4.22 ? Math.sin(((bk - 4.22) / 0.18) * Math.PI) : 0;
+            openEyes.forEach((e) => { e.scale.y = Math.max(0.08, 1 - b * 0.92); });
+          }
+
+          scaleBurstGroup.visible = (anim === 'startle');
+          emberGroup.visible = (anim === 'roar');
+          zzzGroup.visible = sleeping;
+
+          if (anim === 'idle') {
+            y = standY + Math.sin(t * 2.0) * 0.012;
+            hY = Math.sin(t * 0.9) * 0.26;
+            hX = Math.sin(t * 1.4) * 0.04;
+            targetWingOpen = 0.06;
+
+          } else if (anim === 'walk') {
+            const p = sT * 5.2;
+            const sA = Math.sin(p), cA = Math.max(0, Math.cos(p));
+            const sB = Math.sin(p + Math.PI), cB = Math.max(0, Math.cos(p + Math.PI));
+            y = standY + Math.abs(Math.sin(p)) * 0.028;
+            bPitch = Math.sin(p * 2) * 0.03;
+            nX = 0.05 + Math.sin(p * 2) * 0.04;
+            flH = -sA * 0.36 - 0.08; flJ = 0.18 + cA * 0.56; flP = -flH - flJ;
+            brH = -sA * 0.34 + 0.12; brJ = -0.24 - cA * 0.52; brP = -brH - brJ;
+            frH = -sB * 0.36 - 0.08; frJ = 0.18 + cB * 0.56; frP = -frH - frJ;
+            blH = -sB * 0.34 + 0.12; blJ = -0.24 - cB * 0.52; blP = -blH - blJ;
+            targetWingOpen = 0.05;
+            tailWaveAmp = 0.28; tailWaveFreq = 4.6;
+
+          } else if (anim === 'run') {
+            // Energetic feline bounding gallop!
+            const p = sT * 11.2;
+            const bound = Math.sin(p);
+            const air = Math.max(0, Math.cos(p));
+            y = standY + air * 0.14 - Math.max(0, -Math.cos(p)) * 0.05;
+            bPitch = Math.sin(p - 0.5) * 0.18;
+            nX = 0.14 - Math.sin(p - 0.3) * 0.10;
+            hX = -0.10;
+            // Front pair reaches forward together (slight natural offset), back pair drives behind!
+            const flP0 = Math.sin(p), frP0 = Math.sin(p + 0.26);
+            const blP0 = Math.sin(p + Math.PI), brP0 = Math.sin(p + Math.PI + 0.26);
+            flH = -flP0 * 0.62 - 0.10; flJ = 0.24 + Math.max(0, Math.cos(p)) * 0.72; flP = -flH - flJ;
+            frH = -frP0 * 0.62 - 0.10; frJ = 0.24 + Math.max(0, Math.cos(p + 0.26)) * 0.72; frP = -frH - frJ;
+            blH = -blP0 * 0.64 + 0.12; blJ = -0.22 - Math.max(0, Math.cos(p + Math.PI)) * 0.68; blP = -blH - blJ;
+            brH = -brP0 * 0.64 + 0.12; brJ = -0.22 - Math.max(0, Math.cos(p + Math.PI + 0.26)) * 0.68; brP = -brH - brJ;
+            targetWingOpen = 0.0;
+            tailCurlBoost = -0.26;
+            tailWaveAmp = 0.34; tailWaveFreq = 9.0;
+
+          } else if (anim === 'jump') {
+            // Anticipation crouch -> explosive leap -> apex wing balance -> soft landing!
+            const cycle = 1.65;
+            const u = (sT % cycle) / cycle;
+            if (u < 0.22) {
+              const c = easeInOutSine(u / 0.22);
+              y = standY - c * 0.12;
+              bPitch = 0.18 * c;
+              nX = 0.12 * c;
+              flH = -0.45 * c; flJ = 0.85 * c; flP = -0.40 * c;
+              frH = flH; frJ = flJ; frP = flP;
+              blH = 0.52 * c; blJ = -0.92 * c; blP = 0.40 * c;
+              brH = blH; brJ = blJ; brP = blP;
+              targetWingOpen = 0.0;
+            } else if (u < 0.76) {
+              const lu = (u - 0.22) / 0.54;
+              const arc = Math.sin(lu * Math.PI);
+              y = standY + arc * 0.92;
+              bPitch = lerp(-0.42, 0.34, lu);
+              nX = lerp(-0.12, 0.18, lu);
+              hX = -bPitch * 0.55;
+              // Wings flare partway for cute balance at jump peak!
+              targetWingOpen = arc * 0.55;
+              stroke.shoulderFlap = 0.28 * arc;
+              // Feline cat leap: front paws stretched clearly FORWARD, back legs pushing BACK!
+              const reach = Math.sin(lu * Math.PI);
+              flH = lerp(-0.92, -0.62, lu); flJ = lerp(0.18, 0.36, reach); flP = 0.16;
+              frH = flH; frJ = flJ; frP = flP;
+              blH = lerp(0.94, -0.38, lu); blJ = lerp(-0.18, -0.32, reach); blP = 0.20;
+              brH = blH; brJ = blJ; brP = blP;
+              tailCurlBoost = -0.18 * arc;
+            } else {
+              const rec = easeOutCubic((u - 0.76) / 0.24);
+              const squish = Math.sin(rec * Math.PI);
+              y = standY - squish * 0.10;
+              bPitch = squish * 0.14;
+              targetWingOpen = lerp(0.18, 0.0, rec);
+              flH = -squish * 0.36; flJ = squish * 0.72; flP = -squish * 0.36;
+              frH = flH; frJ = flJ; frP = flP;
+              blH = squish * 0.42; blJ = -squish * 0.78; blP = squish * 0.36;
+              brH = blH; brJ = blJ; brP = blP;
+            }
+
+          } else if (anim === 'look') {
+            const step = Math.floor(t / 1.15) % 5;
+            y = standY;
+            nX = -0.05;
+            targetWingOpen = 0.02;
+            if (step === 0) { hY = 0.72; hX = -0.05; hZ = -0.14; }
+            else if (step === 1) { hY = 0.30; hX = -0.40; hZ = -0.16; }
+            else if (step === 2) { hY = -0.72; hX = -0.08; hZ = 0.14; }
+            else if (step === 3) { hY = -0.24; hX = -0.46; hZ = 0.12; }
+            else { hY = 0.0; hX = -0.18; hZ = 0.06; }
+
+          } else if (anim === 'roar') {
+            // Subtle body, expressive neck lift + jaw open + cute floating warm embers
+            const pulse = 0.5 + 0.5 * Math.sin(t * 2.8);
+            y = standY + 0.008;
+            bPitch = -0.06 - pulse * 0.03;
+            torsoScale = 1 + pulse * 0.06;
+            nX = -0.26 - pulse * 0.14;
+            hX = -0.24 - pulse * 0.16;
+            jawOpen = 0.28 + pulse * 0.28;
+            targetWingOpen = 0.28 + pulse * 0.14;
+            stroke.shoulderFlap = 0.24;
+
+            embers.forEach((m) => {
+              const d = m.userData;
+              const u = (t * 0.95 + d.phase) % 1;
+              m.position.set(d.side + Math.sin(u * 10) * 0.06, standY + 0.42 + u * 0.32, 0.88 + u * 0.52);
+              const sc = Math.sin(u * Math.PI) * (0.7 + u * 0.5);
+              m.scale.setScalar(Math.max(0.01, sc));
+              m.material.opacity = Math.sin(u * Math.PI) * 0.95;
+            });
+
+          } else if (anim === 'takeoff') {
+            const u = clamp(sT / 1.5, 0, 1);
+            if (u < 0.24) {
+              const c = easeInOutSine(u / 0.24);
+              y = lerp(standY, standY - 0.14, c);
+              bPitch = lerp(0, -0.32, c);
+              targetWingOpen = lerp(0.05, 0.90, c);
+              stroke.shoulderFlap = lerp(0, 0.72, c);
+              flH = -0.32 * c; flJ = 0.52 * c;
+              frH = flH; frJ = flJ; blH = 0.32 * c; blJ = -0.58 * c; brH = blH; brJ = blJ;
+            } else {
+              const climb = easeOutCubic((u - 0.24) / 0.76);
+              stroke = computeAvianStroke(sT * 11.2, -0.78, 0.86, 0.9, true);
+              y = lerp(standY - 0.14, cruiseH, climb) + stroke.bodyHeave * 1.4;
+              bPitch = lerp(-0.42, 0.06, climb);
+              targetWingOpen = 1.0;
+              nX = 0.86 * climb; hX = -0.78 * climb;
+              flH = lerp(-0.1, 0.68, climb); flJ = lerp(0.2, 1.12, climb);
+              frH = flH; frJ = flJ;
+              blH = lerp(0.15, 0.92, climb); blJ = lerp(-0.2, -0.38, climb);
+              brH = blH; brJ = blJ;
+              tailCurlBoost = -0.20 * climb;
+            }
+            if (u >= 1) {
+              if (isViewer) window.__setDragonUIState('fly', true);
+              else setAnimation('fly');
+            }
+
+          } else if (anim === 'fly') {
+            // Mistura suave de bater asas e planar (como os pássaros!)
+            const cycleDur = 4.6;
+            const u = (sT % cycleDur) / cycleDur;
+            const trans = 0.09;
+            let glideBlend = 0;
+            if (u >= 0.48 && u < 0.48 + trans) glideBlend = easeInOutSine((u - 0.48) / trans);
+            else if (u >= 0.48 + trans && u < 1 - trans) glideBlend = 1;
+            else if (u >= 1 - trans) glideBlend = 1 - easeInOutSine((u - (1 - trans)) / trans);
+
+            const active = computeAvianStroke(sT * 8.6, -0.24, 0.86, 0.96, true);
+            const glideDihedral = 0.20 + Math.sin(t * 1.8) * 0.03;
+            stroke = {
+              shoulderFlap: lerp(active.shoulderFlap, glideDihedral, glideBlend),
+              shoulderSweep: lerp(active.shoulderSweep, -0.04, glideBlend),
+              shoulderTwist: lerp(active.shoulderTwist, 0.04, glideBlend),
+              elbowFlex: lerp(active.elbowFlex, 0.02, glideBlend),
+              wristFlap: lerp(active.wristFlap, -0.02 + Math.sin(t * 2.1) * 0.025, glideBlend),
+              wristSweep: lerp(active.wristSweep, 0, glideBlend),
+              wristTwist: lerp(active.wristTwist, 0, glideBlend),
+              bodyHeave: lerp(active.bodyHeave, Math.sin(t * 1.4) * 0.015, glideBlend)
+            };
+            y = cruiseH + Math.sin(u * Math.PI) * 0.18 * (1 - glideBlend * 0.3) + stroke.bodyHeave * 1.3;
+            bPitch = lerp(0.06, 0.03, glideBlend);
+            bRoll = Math.sin(t * 1.05) * lerp(0.06, 0.14, glideBlend);
+            targetWingOpen = 1.0;
+            nX = 0.88; hX = -0.82;
+            flH = 0.68; flJ = 1.12; flP = 0.32;
+            frH = 0.68; frJ = 1.12; frP = 0.32;
+            blH = 0.92; blJ = -0.38; blP = 0.42;
+            brH = 0.92; brJ = -0.38; brP = 0.42;
+            tailCurlBoost = -0.22;
+            tailWaveAmp = 0.16; tailWaveFreq = 3.0;
+
+          } else if (anim === 'glide') {
+            y = cruiseH + 0.1 + Math.sin(t * 1.4) * 0.12;
+            bPitch = 0.03;
+            bRoll = Math.sin(t * 0.9) * 0.12;
+            targetWingOpen = 1.0;
+            stroke.shoulderFlap = 0.22 + Math.sin(t * 1.7) * 0.03;
+            nX = 0.88; hX = -0.82;
+            flH = 0.72; flJ = 1.10; flP = 0.35;
+            frH = 0.72; frJ = 1.10; frP = 0.35;
+            blH = 0.98; blJ = -0.34; blP = 0.45;
+            brH = 0.98; brJ = -0.34; brP = 0.45;
+            tailCurlBoost = -0.24;
+            tailWaveAmp = 0.12; tailWaveFreq = 1.6;
+
+          } else if (anim === 'bank') {
+            const bankWave = Math.sin(t * 1.15);
+            stroke = computeAvianStroke(sT * 7.8, -0.18, 0.30, 0.68, true);
+            bankTilt = bankWave * 0.22;
+            y = cruiseH + Math.sin(t * 2.3) * 0.14 + stroke.bodyHeave * 0.8;
+            bRoll = bankWave * 0.60;
+            bYaw = bankWave * 0.24;
+            bPitch = 0.06;
+            targetWingOpen = 1.0;
+            nX = 0.88; hX = -0.82; hY = bankWave * 0.24; hZ = -bankWave * 0.22;
+            flH = 0.70; flJ = 1.10; frH = 0.70; frJ = 1.10;
+            blH = 0.94; blJ = -0.36; brH = 0.94; brJ = -0.36;
+            tailCurlBoost = -0.20;
+
+          } else if (anim === 'dive') {
+            // Cabeça esticada pra frente igual ao voo, parecendo um avião em mergulho!
+            y = cruiseH + 0.18 + Math.sin(t * 2.2) * 0.08;
+            bPitch = 0.92 + Math.sin(t * 14) * 0.02;
+            bRoll = Math.sin(t * 6.5) * 0.04;
+            targetWingOpen = 0.0;
+            nX = 0.94; hX = -0.90;
+            flH = 0.82; flJ = 1.18; frH = 0.82; frJ = 1.18;
+            blH = 1.05; blJ = -0.26; brH = 1.05; brJ = -0.26;
+            tailCurlBoost = -0.28;
+            tailWaveAmp = 0.08;
+
+          } else if (anim === 'flare') {
+            // Mantém sentido original da batida de asa (invertDirection = false)!
+            const u = (sT % 2.05) / 2.05;
+            if (u < 0.78) {
+              const d = easeOutCubic(u / 0.78);
+              stroke = computeAvianStroke(sT * 12.2, 0.68, 0.94, 0.78, false);
+              y = lerp(cruiseH * 1.02, standY + 0.02, d) + stroke.bodyHeave * (1 - d) * 0.6;
+              bPitch = lerp(-0.16, -0.78, Math.sin(clamp(d * 1.05, 0, 1) * Math.PI * 0.72));
+              targetWingOpen = 1.0;
+              const reach = easeOutCubic(clamp(u / 0.48, 0, 1));
+              flH = lerp(0.55, -0.75, reach); flJ = lerp(0.8, 0.22, reach); flP = 0.35;
+              frH = flH; frJ = flJ; frP = flP;
+              blH = lerp(0.75, -0.62, reach); blJ = lerp(-0.35, -0.18, reach); blP = 0.35;
+              brH = blH; brJ = blJ; brP = blP;
+            } else {
+              const rec = easeInOutSine((u - 0.78) / 0.22);
+              y = lerp(standY - 0.06, standY, rec);
+              bPitch = lerp(-0.38, 0, rec);
+              targetWingOpen = lerp(0.75, 0.06, rec);
+              stroke.shoulderFlap = lerp(0.32, 0, rec);
+            }
+
+          } else if (anim === 'startle') {
+            // Variante da freada (sentido original!) soltando escamas/faíscas low-poly
+            const u = (sT % 2.15) / 2.15;
+            const recoil = u < 0.45 ? Math.sin((u / 0.45) * Math.PI * 0.85) : Math.max(0, 1 - (u - 0.45) / 0.55);
+            stroke = computeAvianStroke(sT * 14.5, 0.74, 1.02, 0.86, false);
+            y = cruiseH * 0.88 - recoil * 0.24 + stroke.bodyHeave * 0.7;
+            bPitch = -0.32 - recoil * 0.56;
+            bRoll = Math.sin(t * 28) * 0.18 * recoil;
+            bYaw = Math.sin(t * 20) * 0.12 * recoil;
+            targetWingOpen = 1.0;
+            jawOpen = recoil * 0.48;
+            flH = lerp(0.5, -0.78, recoil); flJ = 0.28; frH = flH; frJ = flJ;
+            blH = lerp(0.6, -0.65, recoil); blJ = -0.22; brH = blH; brJ = brJ;
+
+            burstBits.forEach((fm) => {
+              const d = fm.userData;
+              const fu = clamp((u - d.delay) / (0.95 - d.delay), 0, 1);
+              if (fu <= 0) { fm.visible = false; return; }
+              fm.visible = true;
+              const spread = easeOutCubic(Math.min(1, fu * 1.45)) * (0.45 + d.speed * 0.95);
+              fm.position.set(
+                Math.cos(d.angle) * spread,
+                Math.max(0.05, cruiseH * 0.82 + Math.sin(Math.min(1, fu * 2) * Math.PI * 0.5) * (0.35 + d.elev * 0.5) - fu * fu * 1.3),
+                Math.sin(d.angle) * spread
+              );
+              fm.rotation.set(fu * 6, fu * 5, fu * 4);
+              const fade = fu > 0.7 ? 1 - (fu - 0.7) / 0.3 : 1;
+              fm.scale.setScalar(Math.max(0.01, fade * 1.15));
+              fm.material.opacity = fade * 0.95;
+            });
+
+          } else if (anim === 'land') {
+            const u = clamp(sT / 1.55, 0, 1);
+            if (u < 0.72) {
+              const d = easeInOutSine(u / 0.72);
+              stroke = computeAvianStroke(sT * 10.6, 0.34, lerp(0.84, 0.52, d), 0.72, true);
+              y = lerp(cruiseH, standY, d) + stroke.bodyHeave * (1 - d);
+              bPitch = lerp(0.04, -0.46, Math.sin(d * Math.PI * 0.85));
+              targetWingOpen = 1.0;
+              const reach = clamp((d - 0.15) / 0.65, 0, 1);
+              flH = lerp(0.68, -0.52, reach); flJ = lerp(1.1, 0.24, reach);
+              frH = flH; frJ = flJ;
+              blH = lerp(0.92, -0.42, reach); blJ = lerp(-0.36, -0.20, reach);
+              brH = blH; brJ = brJ;
+            } else {
+              const rec = easeOutCubic((u - 0.72) / 0.28);
+              y = standY - Math.sin(rec * Math.PI) * 0.06;
+              bPitch = lerp(-0.24, 0, rec);
+              targetWingOpen = lerp(0.80, 0.06, rec);
+              stroke.shoulderFlap = lerp(0.32, 0, rec);
+            }
+            if (u >= 1) {
+              if (isViewer) window.__setDragonUIState('idle', true);
+              else setAnimation('idle');
+            }
+
+          } else if (anim === 'sleep') {
+            y = 0.31 + Math.sin(t * 1.3) * 0.008;
+            nX = 0.26; hY = 0.48; hX = 0.28;
+            targetWingOpen = 0.0;
+            flH = -1.10; flJ = 1.35; flP = -0.25;
+            frH = -1.10; frJ = 1.35; frP = -0.25;
+            blH =  1.12; blJ = -1.28; blP = 0.16;
+            brH =  1.12; brJ = -1.28; brP = 0.16;
+            tailWaveAmp = 0.04;
+
+            zzzSprites.forEach((sp) => {
+              const d = sp.userData;
+              const u = (t * 0.45 + d.phase) % 1;
+              sp.position.set(d.xOff + Math.sin(u * Math.PI * 2) * 0.06 + u * 0.16, 0.78 + u * 0.65, 0.36);
+              const fade = u < 0.2 ? u / 0.2 : u > 0.72 ? (1 - u) / 0.28 : 1;
+              const sc = d.size * (0.75 + u * 0.45);
+              sp.scale.set(sc, sc, 1);
+              sp.material.opacity = fade * 0.92;
+            });
+          }
+
+          const smooth = 1 - Math.exp(-11 * Math.min(dt, 0.05));
+          bodyPivot.position.y = lerp(bodyPivot.position.y, y, smooth);
+          bodyPivot.rotation.x = lerp(bodyPivot.rotation.x, bPitch, smooth);
+          bodyPivot.rotation.z = lerp(bodyPivot.rotation.z, bRoll, smooth);
+          bodyPivot.rotation.y = lerp(bodyPivot.rotation.y, bYaw, smooth);
+          torsoMesh.scale.setScalar(lerp(torsoMesh.scale.x, torsoScale, smooth));
+
+          const flightFwd = (anim === 'fly' || anim === 'glide' || anim === 'bank' || anim === 'dive' || anim === 'takeoff') ? 1 : 0;
+          neckPivot.position.set(
+            0,
+            lerp(neckPivot.position.y, neckBasePos.y - flightFwd * 0.04, smooth),
+            lerp(neckPivot.position.z, neckBasePos.z + flightFwd * 0.08, smooth)
+          );
+          neckPivot.rotation.x = lerp(neckPivot.rotation.x, nX, smooth);
+          headPivot.rotation.set(
+            lerp(headPivot.rotation.x, hX, smooth),
+            lerp(headPivot.rotation.y, hY, smooth),
+            lerp(headPivot.rotation.z, hZ, smooth)
+          );
+          jawPivot.rotation.x = lerp(jawPivot.rotation.x, jawOpen, smooth * 1.5);
+
+          wingOpenFactor = lerp(wingOpenFactor, targetWingOpen, smooth * 1.35);
+          applyDragonWing(wingOpenFactor, stroke, bankTilt);
+
+          tailSegs.forEach((seg, idx) => {
+            const targetYaw = sleeping
+              ? 0.34 + idx * 0.10
+              : Math.sin(t * tailWaveFreq - idx * 0.75) * tailWaveAmp * (0.7 + idx * 0.18);
+            seg.rotation.y = lerp(seg.rotation.y, targetYaw, smooth);
+            seg.rotation.x = lerp(seg.rotation.x, seg.userData.basePitch + tailCurlBoost, smooth);
+          });
+
+          poseLeg(fl, flH, flJ, flP);
+          poseLeg(fr, frH, frJ, frP);
+          poseLeg(bl, blH, blJ, blP);
+          poseLeg(br, brH, brJ, brP);
+
+          const alt = Math.max(0, bodyPivot.position.y - standY);
+          shadowBlob.scale.setScalar(1 + alt * 0.28);
+          shadowMat.opacity = Math.max(0.05, 0.24 - alt * 0.045);
+        }
+
+        return {
+          group,
+          bodyPivot,
+          setAnimation,
+          update,
+          getAnimation: () => anim,
+          getAnimations: () => DRAGON_ANIMATIONS.slice(),
+          meta: 'Dragãozinho (~60 cm) — cotovelos, joelhos, cauda de lagarto e envergadura estilo ave'
+        };
+      }
+
+      window.createDragao = createDragao;
+
+      // ---- Instantiate viewer dragon ----
+      const dragon = createDragao({ initialAnimation: 'idle' });
+      scene.add(dragon.group);
+
+      const stateLabels = {
+        idle: { label: 'Parado', dot: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200/80' },
+        walk: { label: 'Andando', dot: 'bg-sky-500', badge: 'bg-sky-100 text-sky-800 border-sky-200/80' },
+        run: { label: 'Correndo', dot: 'bg-orange-500', badge: 'bg-orange-100 text-orange-800 border-orange-200/80' },
+        jump: { label: 'Saltando', dot: 'bg-violet-500', badge: 'bg-violet-100 text-violet-800 border-violet-200/80' },
+        look: { label: 'Olhando ao redor', dot: 'bg-teal-500', badge: 'bg-teal-100 text-teal-800 border-teal-200/80' },
+        roar: { label: 'Rugindo', dot: 'bg-amber-500', badge: 'bg-amber-100 text-amber-800 border-amber-200/80' },
+        takeoff: { label: 'Decolando', dot: 'bg-lime-500', badge: 'bg-lime-100 text-lime-800 border-lime-200/80' },
+        fly: { label: 'Voando', dot: 'bg-indigo-500', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200/80' },
+        glide: { label: 'Planando', dot: 'bg-cyan-500', badge: 'bg-cyan-100 text-cyan-800 border-cyan-200/80' },
+        bank: { label: 'Curva inclinada', dot: 'bg-blue-500', badge: 'bg-blue-100 text-blue-800 border-blue-200/80' },
+        dive: { label: 'Mergulho rápido', dot: 'bg-red-500', badge: 'bg-red-100 text-red-800 border-red-200/80' },
+        flare: { label: 'Freada / Flare', dot: 'bg-pink-500', badge: 'bg-pink-100 text-pink-800 border-pink-200/80' },
+        startle: { label: 'Susto / Batida', dot: 'bg-rose-600', badge: 'bg-rose-100 text-rose-900 border-rose-200/80' },
+        land: { label: 'Pousando', dot: 'bg-orange-500', badge: 'bg-orange-100 text-orange-800 border-orange-200/80' },
+        sleep: { label: 'Dormindo', dot: 'bg-purple-500', badge: 'bg-purple-100 text-purple-800 border-purple-200/80' }
+      };
+
+      let autoMode = false, autoTimer = 0, speed = 1.0, followCamera = true, isWireframe = false;
+
+      function updateAutoBtn() {
+        const btn = document.getElementById('btn-auto');
+        btn.className = autoMode
+          ? 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 border border-emerald-700 shadow-sm transition'
+          : 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition';
+      }
+
+      function setUIState(next, fromAuto = false) {
+        if (!fromAuto) {
+          autoMode = false;
+          updateAutoBtn();
+        }
+        dragon.setAnimation(next);
+        document.querySelectorAll('.btn-anim').forEach((b) => b.classList.toggle('active', b.dataset.state === next));
+        const info = stateLabels[next];
+        document.getElementById('state-badge').className = `inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${info.badge}`;
+        document.getElementById('state-dot').className = `w-1.5 h-1.5 rounded-full ${info.dot}`;
+        document.getElementById('state-label').textContent = info.label;
+      }
+      window.__setDragonUIState = setUIState;
+
+      document.querySelectorAll('.btn-anim').forEach((btn) => btn.addEventListener('click', () => setUIState(btn.dataset.state)));
+      document.getElementById('btn-auto').addEventListener('click', () => {
+        autoMode = !autoMode;
+        autoTimer = 0;
+        updateAutoBtn();
+        if (autoMode) setUIState('walk', true);
+      });
+
+      document.getElementById('speed-slider').addEventListener('input', (e) => {
+        speed = parseFloat(e.target.value);
+        document.getElementById('speed-value').textContent = speed.toFixed(2) + '×';
+      });
+
+      document.getElementById('btn-wireframe').addEventListener('click', () => {
+        isWireframe = !isWireframe;
+        allMaterials.forEach((m) => { m.wireframe = isWireframe; });
+        const btn = document.getElementById('btn-wireframe');
+        btn.classList.toggle('bg-emerald-900', isWireframe);
+        btn.classList.toggle('text-white', isWireframe);
+        btn.classList.toggle('text-slate-700', !isWireframe);
+      });
+
+      const followBtn = document.getElementById('btn-camera-follow');
+      followBtn.addEventListener('click', () => {
+        followCamera = !followCamera;
+        followBtn.className = followCamera
+          ? 'px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-900 text-white transition flex items-center gap-1.5'
+          : 'px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-900/10 transition flex items-center gap-1.5';
+      });
+
+      // ---- Orbit Camera ----
+      let camTheta = 0.72, camPhi = 1.22, camRadius = 4.55;
+      let targetCamTheta = camTheta, targetCamPhi = camPhi, targetCamRadius = camRadius;
+      const camTarget = new THREE.Vector3(0, 0.75, 0);
+      const desiredTarget = new THREE.Vector3(0, 0.75, 0);
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        targetCamTheta = 0.72;
+        targetCamPhi = 1.22;
+        targetCamRadius = 4.55;
+      });
+
+      let isDragging = false, lastX = 0, lastY = 0;
+      renderer.domElement.addEventListener('pointerdown', (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        targetCamTheta -= (e.clientX - lastX) * 0.0085;
+        targetCamPhi = Math.max(0.24, Math.min(Math.PI / 2 - 0.03, targetCamPhi - (e.clientY - lastY) * 0.007));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetCamRadius = Math.max(2.0, Math.min(14, targetCamRadius + e.deltaY * 0.005));
+      }, { passive: false });
+
+      let pinchDist = null;
+      renderer.domElement.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchDist !== null) {
+          const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          targetCamRadius = Math.max(2.0, Math.min(14, targetCamRadius - (dist - pinchDist) * 0.015));
+          pinchDist = dist;
+        }
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchend', () => { pinchDist = null; });
+
+      // ---- Main Loop ----
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const rawDt = Math.min(clock.getDelta(), 0.05);
+        const dt = rawDt * speed;
+
+        if (autoMode) {
+          autoTimer += dt;
+          const cur = dragon.getAnimation();
+          if (cur === 'walk' && autoTimer > 3.0) { autoTimer = 0; setUIState('takeoff', true); }
+          else if (cur === 'fly' && autoTimer > 4.2) { autoTimer = 0; setUIState('bank', true); }
+          else if (cur === 'bank' && autoTimer > 3.0) { autoTimer = 0; setUIState('land', true); }
+          else if (cur === 'idle' && autoTimer > 2.2) { autoTimer = 0; setUIState('walk', true); }
+        }
+
+        const cur = dragon.getAnimation();
+        const groundScroll = cur === 'walk' ? 0.65
+          : cur === 'run' ? 2.15
+          : cur === 'jump' ? 0.95
+          : cur === 'fly' || cur === 'glide' ? 2.5
+          : cur === 'bank' ? 2.8
+          : cur === 'dive' ? 6.2
+          : cur === 'flare' ? 1.35
+          : cur === 'startle' ? 0.45
+          : cur === 'takeoff' ? 1.4
+          : cur === 'land' ? 1.0
+          : 0;
+        if (groundScroll > 0) {
+          groundTexture.offset.y -= groundScroll * dt * 0.36;
+          crumbGroup.position.z -= groundScroll * dt * 1.1;
+          if (crumbGroup.position.z < -5.2) crumbGroup.position.z = 5.2;
+        }
+
+        dragon.update(dt, true);
+
+        camTheta = lerp(camTheta, targetCamTheta, 0.1);
+        camPhi = lerp(camPhi, targetCamPhi, 0.1);
+        camRadius = lerp(camRadius, targetCamRadius, 0.1);
+
+        if (followCamera) {
+          desiredTarget.set(0, dragon.bodyPivot.position.y + 0.1, 0);
+        } else {
+          desiredTarget.set(0, 0.75, 0);
+        }
+        camTarget.lerp(desiredTarget, 0.08);
+
+        camera.position.x = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+        camera.position.y = camTarget.y + camRadius * Math.cos(camPhi);
+        camera.position.z = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+        camera.lookAt(camTarget);
+
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    })();
+  </script>
+</body>
+</html>

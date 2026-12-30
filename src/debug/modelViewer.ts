@@ -20,6 +20,10 @@ import {
 import { createCarModel, spinCarWheels, applyCarColor, WHEEL_R } from '../gameplay/cars';
 import { createPedestrianGlb, type PedestrianModel } from '../gameplay/pedestrianModel';
 import {
+  createCatGemini, CAT_GROUND_SCROLL, CAT_SCALE,
+  type CatModel, type CatAnim,
+} from '../gameplay/catGeminiModel';
+import {
   assetMesh, cloneAsset, applyVariantUV, ASSET_METRICS, assetLoaded,
 } from '../assets/glbAssets';
 import { createFoodModel, foodAnimTransform } from '../gameplay/food';
@@ -84,6 +88,7 @@ export class ModelViewer {
   private bird: BirdModel | null = null;
   private creature: CreatureModel | null = null;
   private afk: PedestrianModel | null = null;
+  private cat: CatModel | null = null;
   private driver: BirdAnimationDriver | null = null;
   private lastBirdStep: any = null;
   private poopDrop: any = null;
@@ -275,6 +280,7 @@ export class ModelViewer {
       drawCalls: this.drawCalls,
       carSpin: this.carSpin,
       pedestrianClip: this.afk ? this.afk.player.clipName : null,
+      catAnimation: this.cat ? this.cat.getAnimation() : null,
       pedestrianTime: this.afk ? this.afk.player.time : null,
       parts: this.parts.map(p => p.id),
       partDetails: this.parts.map(p => ({
@@ -327,6 +333,7 @@ export class ModelViewer {
     this.bird = null; this.driver = null; this.lastBirdStep = null;
     this.creature = null;
     this.afk = null;
+    this.cat = null;
     this.poopDrop = null; this.poopSplash = null;
     this.animT = 0; this.animClock = 0; this.carSpin = 0; this.groundScroll = 0;
     this.clearEffects();
@@ -352,19 +359,16 @@ export class ModelViewer {
     switch (m.kind) {
       case 'bird': {
         const sp = speciesById(m.sourceId);
-        this.bird = createBirdModel(sp, {
-          lod: !!m.lod,
-          // Build 72: pombo construído, só aqui no debug.
-          pomboNovo: m.assetId === 'pombo-novo',
-        });
+        // Build 92: o palco monta o modelo principal, o mesmo
+        // do jogador e dos bots.
+        this.bird = createBirdModel(sp);
         this.obj = this.bird.group;
         this.driver = new BirdAnimationDriver(sp, this.animationId);
         break;
       }
       case 'creature': {
-        // Build 52: galinha/dragão só no debug (aprovação visual).
         this.creature = createCreatureModel(
-          m.sourceId as CreatureId, vi, !!m.lod);
+          m.sourceId as CreatureId, vi);
         this.obj = this.creature.group;
         break;
       }
@@ -405,6 +409,15 @@ export class ModelViewer {
         if (m.stageScale) this.obj.scale.setScalar(m.stageScale);
         if (m.animations.some(a => a.id === this.animationId))
           this.afk.player.setClip(this.animationId, 0);
+        break;
+      }
+      case 'cat': {
+        // Gato dos Telhados (build 94): mesma fábrica/escala
+        // da História, animações só as do Gemini.
+        this.cat = createCatGemini({
+          initialAnimation: this.animationId as CatAnim,
+        });
+        this.obj = this.cat.group;
         break;
       }
       case 'food':
@@ -452,6 +465,13 @@ export class ModelViewer {
       this.inner.position.set(0, 0, 0);
       this.baseInnerY = 0;
       this.targetY = 0.78;
+    } else if (m.kind === 'cat') {
+      // Patas no chão do palco (a fábrica já nasce com y=0 no
+      // chão); jump/startle sobem a partir da base.
+      this.radius = Math.max(this.radius, 0.55);
+      this.inner.position.set(0, 0, 0);
+      this.baseInnerY = 0;
+      this.targetY = Math.max(0.22, size.y / 2);
     } else if (m.kind === 'creature') {
       // Pés no chão na pose de repouso; a animação manda no lift
       // (bater asas/planar sobe a partir da base).
@@ -605,6 +625,8 @@ export class ModelViewer {
     }
     if (m.kind === 'pedestrian')
       extra += '<div><span>Esqueleto</span><strong>19 ossos próprios · 8 clips autorais</strong></div>';
+    if (m.kind === 'cat')
+      extra += '<div><span>Articulação</span><strong>cotovelos, joelhos, cauda de 4 segmentos · patas com trava FK no chão</strong></div>';
     if (m.kind === 'creature')
       extra += `<div><span>Esqueleto</span><strong>${CREATURE_BONES[m.sourceId as CreatureId].length} ossos próprios · animação por código</strong></div>`;
     if (m.kind === 'bird') {
@@ -759,19 +781,17 @@ export class ModelViewer {
     }
     if (this.model.kind === 'pedestrian' && this.afk)
       this.afk.player.setClip(id, 0);
+    if (this.model.kind === 'cat' && this.cat)
+      this.cat.setAnimation(id as CatAnim);
     this.renderAnimations();
     this.renderInfo();
     this.applyAnimation(1 / 60);
   }
   private selectVariant(id: string) {
-    // Pombo novo (build 72) não tem variante de espécie: o chip
-    // dele é só o rótulo, clicar não sai da tela de comparação.
-    if (this.model.assetId === 'pombo-novo') return;
     if (this.model.kind === 'bird') {
-      // Variante da ave = trocar de espécie sem sair da tela,
-      // preservando modelo cheio vs LOD.
+      // Variante da ave = trocar de espécie sem sair da tela.
       const keepAnim = this.animationId;
-      this.select('ave-' + id + (this.model.lod ? '-lod' : ''));
+      this.select(id === 'dragao' ? 'dragao' : 'ave-' + id);
       if (this.model.animations.some(a => a.id === keepAnim))
         this.selectAnimation(keepAnim);
       return;
@@ -945,6 +965,7 @@ export class ModelViewer {
         this.inner.position.y = step.y;
         this.inner.position.z = step.z;
         this.inner.rotation.y = step.heading;
+      this.inner.rotation.x = -step.pitch;
         this.groundScroll += step.groundScroll * dt;
         this.water.visible = step.water;
         if (step.feathers) this.spawnFeathers(speciesById(m.sourceId).colors.wing);
@@ -957,6 +978,10 @@ export class ModelViewer {
                                          this.animationId, dt);
       this.inner.position.y = this.baseInnerY + step.y;
       this.groundScroll += step.groundSpeed * dt;
+    } else if (m.kind === 'cat' && this.cat) {
+      this.cat.update(dt);
+      const scroll = CAT_GROUND_SCROLL[this.animationId as CatAnim] || 0;
+      this.groundScroll += scroll * CAT_SCALE * dt;
     } else if (m.kind === 'pedestrian' && this.afk) {
       this.afk.player.update(dt);
       const dur = this.afk.player.duration || 1;

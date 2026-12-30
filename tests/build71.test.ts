@@ -35,13 +35,14 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('cada grupo tem os modelos certos, na ordem certa', () => {
     expect(idsIn('Personagens')).toEqual([
-      // ave-pombo-novo entra na build 72, ao lado do pombo.
-      'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+      // Build 92: só os modelos principais (Hunyuan, pombo
+      // construído e LODs de personagem aposentados).
+      'ave-pombo', 'ave-corvo', 'ave-gaivota',
       'galinha', 'dragao', 'pedestre', 'olhos',
     ]);
     // farol e construções dos distritos entram na build 75.
     expect(idsIn('História')).toEqual([
-      'correio', 'carta', 'farol', 'dona-cida', 'neto',
+      'correio', 'carta', 'farol', 'dona-cida', 'neto', 'gato',
     ]);
     expect(idsIn('Cidade e props')).toEqual([
       'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
@@ -55,15 +56,15 @@ describe('catálogo do debug por assunto (build 69)', () => {
     ]);
     expect(idsIn('Cena e efeitos')).toEqual(['nuvem', 'coco']);
     expect(idsIn('LODs')).toEqual([
-      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
-      'galinha-lod', 'dragao-lod', 'predio-lod', 'casa-lod',
+      // Só LODs do mundo; personagem não tem LOD (build 92).
+      'predio-lod', 'casa-lod',
       'sobrado-lod', 'loja-lod', 'mercado-lod', 'galpao-lod',
       'fabrica-lod', 'barraca-lod',
       'guarda-sol-lod', 'banco-lod', 'poste-lod', 'arvore-lod',
       'palmeira-lod',
     ]);
     // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(57);
+    expect(DEBUG_MODELS.length).toBe(52); // build 94: +gato
   });
 
   test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
@@ -98,7 +99,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
     expect(hits('arvore')).toEqual(['arvore', 'arvore-lod']);
     expect(hits('predio')).toEqual(['predio', 'predio-lod']);
     // Id exato também casa.
-    expect(hits('ave-pombo-lod')).toEqual(['ave-pombo-lod']);
+    expect(hits('ave-pombo')).toEqual(['ave-pombo']);
     expect(hits('dona-cida')).toEqual(['dona-cida']);
     // Busca vazia mostra tudo; sem casamento, nada.
     expect(hits('').length).toBe(DEBUG_MODELS.length);
@@ -116,13 +117,13 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.40.0'");
-    expect(version).toContain('BUILD_NUMBER = 86');
-    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
+    expect(version).toContain("VERSION = '1.44.3'");
+    expect(version).toContain('BUILD_NUMBER = 94');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.1] - 2026-12-28');
     expect(changelog).toContain('Build 71');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
   });
 });

@@ -17,8 +17,7 @@ describe('catálogo do menu de debug (build 17)', () => {
     const ids = DEBUG_MODELS.map(m => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const expected of [
-      'ave-pombo', 'ave-corvo', 'ave-gaivota',
-      'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
+      'ave-pombo', 'ave-corvo', 'ave-gaivota', 'galinha', 'dragao',
       'barraca', 'palmeira', 'guarda-sol', 'carro', 'pedestre',
       'arvore', 'arbusto', 'banco', 'poste', 'lixeira',
       'guarda-corpo', 'predio', 'pier',
@@ -64,22 +63,24 @@ describe('catálogo do menu de debug (build 17)', () => {
   });
 
   test('aves: animações completas, nado só na gaivota', () => {
-    const required = ['voo-batendo', 'planeio', 'ciclo-automatico',
-      'flare-pouso', 'decolagem', 'susto', 'bonk', 'caminhada',
-      'pousado', 'idle-olhar', 'idle-cocar-barriga', 'idle-cocar-costas',
-      'idle-cocar-asa', 'idle-ciscar', 'idle-pulinho', 'idle-sacudir',
-      'sono', 'piscar'];
+    // Build 91/92: lista é a do Canvas do Gemini (sem gestos
+    // antigos; bicar/ciscar é uma animação só, o peck dele).
+    const required = ['parado', 'caminhada', 'bicar', 'decolagem',
+      'voo-batendo', 'planeio', 'ciclo-automatico', 'pousar',
+      'flare-pouso', 'susto', 'bonk', 'queda-resgate', 'mergulho',
+      'curva', 'coco-chao', 'coco-voo', 'idle-olhar', 'idle-canto',
+      'idle-banho', 'sono', 'piscar'];
     for (const sp of SPECIES.filter(s => s.kind === 'ave')) {
-      for (const suffix of ['', '-lod']) {
-        const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id + suffix)!;
-        const anims = m.animations.map(a => a.id);
-        for (const r of required) expect(anims, m.id).toContain(r);
-        expect(anims.includes('nado'), m.id).toBe(sp.waterLanding);
-        // Variante da ave = trocar de espécie na mesma tela.
-        expect(m.variants.map(v => v.id)).toEqual(SPECIES.map(s => s.id));
-        expect(m.assetId).toBe(sp.id + suffix);
-        expect(!!m.lod).toBe(suffix === '-lod');
-      }
+      const m = DEBUG_MODELS.find(x => x.id === 'ave-' + sp.id)!;
+      const anims = m.animations.map(a => a.id);
+      for (const r of required) expect(anims, m.id).toContain(r);
+      expect(anims, m.id).not.toContain('idle-ciscar');
+      expect(anims.includes('nado'), m.id).toBe(sp.waterLanding);
+      // Variante da ave = trocar de espécie na mesma tela.
+      expect(m.variants.map(v => v.id)).toEqual(SPECIES.map(s => s.id));
+      // Modelo principal procedural, sem GLB e sem LOD.
+      expect(m.assetId).toBeUndefined();
+      expect(m.lod).toBeUndefined();
     }
   });
 });
@@ -95,7 +96,8 @@ describe('animações do palco tocam em loop sem erro', () => {
         for (let i = 0; i < steps; i++) {
           const step = driver.step(1 / 60);
           for (const v of Object.values(step.pose))
-            expect(Number.isFinite(v), `${sp.id}/${anim.id}`).toBe(true);
+            if (typeof v === 'number')
+              expect(Number.isFinite(v), `${sp.id}/${anim.id}`).toBe(true);
           expect(Number.isFinite(step.y), `${sp.id}/${anim.id}`).toBe(true);
           expect(Number.isFinite(step.z), `${sp.id}/${anim.id}`).toBe(true);
           expect(step.y, `${sp.id}/${anim.id}`).toBeGreaterThan(-0.1);
@@ -104,9 +106,11 @@ describe('animações do palco tocam em loop sem erro', () => {
           if (step.zzz) zzz++;
           if (step.ripple) ripples++;
         }
+        // Build 91: penas do susto e Zzz são partículas do
+        // modelo (Canvas), não eventos do driver.
         if (anim.id === 'susto' || anim.id === 'bonk')
-          expect(feathers, `${sp.id}/${anim.id}`).toBeGreaterThanOrEqual(3);
-        if (anim.id === 'sono') expect(zzz).toBeGreaterThanOrEqual(3);
+          expect(feathers, `${sp.id}/${anim.id}`).toBe(0);
+        if (anim.id === 'sono') expect(zzz).toBe(0);
         if (anim.id === 'nado') expect(ripples).toBeGreaterThanOrEqual(6);
       }
     }

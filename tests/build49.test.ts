@@ -105,7 +105,7 @@ describe('menu inicial, cena, tutorial e pausa (build 49)', () => {
     expect(menu).toContain('id="btn-mode-livre"');
     expect(menu).toContain('id="btn-mode-historia"');
     expect(menu).toContain('id="btn-models"');
-    expect(menu).toContain('Modelos');
+    expect(menu).toContain('aria-label="Modelos e animações"');
     expect(menu).toContain("screen: 'home' | 'select' = 'home'");
     expect(menu).toContain('showSelect()');
     expect(menu).toContain('showHome()');

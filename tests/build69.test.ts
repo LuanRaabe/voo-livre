@@ -136,13 +136,13 @@ describe('regras do Luan na fatia (build 67)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.40.0'");
-    expect(version).toContain('BUILD_NUMBER = 86');
-    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
+    expect(version).toContain("VERSION = '1.44.3'");
+    expect(version).toContain('BUILD_NUMBER = 94');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.31.0] - 2026-12-28');
     expect(changelog).toContain('Build 69 — A carta pra casa');
     expect(changelog).toContain('| 69 | minor | v1.31.0 |');
-    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
+    expect(changelog).toContain('[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
   });
 });

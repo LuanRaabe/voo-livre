@@ -226,13 +226,13 @@ describe('NPCs obedecem à grid', () => {
     expect(near).not.toBeNull();
     expect(far).not.toBeNull();
     near = near!; far = far!;
-    const car = spawnCar(grid, near.center.x - 2, near.center.z - 34, 1, 10, 'z');
+    const car = spawnCar(grid!, near.center.x - 2, near.center.z - 34, 1, 10, 'z');
     expect(car).not.toBeNull();
     const ped = { x: car!.x, z: far.center.z, crosswalkId: far.id };
     const nearStop = near.stopLines.find(l => l.dir === 1)!;
     let stopped = false;
     for (let i = 0; i < 1200; i++) {
-      const scale = crosswalkBrakeScale(grid, car!, [ped]);
+      const scale = crosswalkBrakeScale(grid!, car!, [ped]);
       if (scale === 0) { stopped = true; break; }
       car!.z += car!.speed * scale * (1 / 30);
     }

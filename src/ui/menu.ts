@@ -376,7 +376,7 @@ export class Menu {
   }
   // Progresso salvo por modo na tela inicial (build 54 + 59).
   private renderHomeProgress() {
-    const wrap = this.el.querySelector('#home-progress');
+    const wrap = this.el.querySelector('#home-progress') as HTMLElement | null;
     if (!wrap) return;
     wrap.innerHTML = '';
     const data = this.getSaveData();

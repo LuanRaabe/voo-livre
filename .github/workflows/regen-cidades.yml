@@ -1,0 +1,45 @@
+name: Regenerar cidades oficiais (temporário PR #46)
+
+on:
+  push:
+    branches: [thes/zip-atualizado]
+    paths: [.github/workflows/regen-cidades.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (repo SHA-256)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "${{ github.ref }}"
+          git checkout FETCH_HEAD
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Instalar dependências
+        run: bun install --frozen-lockfile
+
+      - name: Regenerar cidades oficiais
+        run: |
+          bun tools/generate-city.ts
+          bun tools/generate-city.ts historia
+          bun run validate
+
+      - name: Commitar JSONs regenerados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/cities
+          if git diff --cached --quiet; then
+            echo "sem mudancas"
+          else
+            git commit -m "Regenera cidades oficiais (ilha do Livre, praia no nivel do mar, estrada sem inclinacao lateral)"
+            git push origin HEAD:refs/heads/thes/zip-atualizado
+          fi

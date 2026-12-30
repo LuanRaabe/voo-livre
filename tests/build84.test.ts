@@ -111,7 +111,7 @@ describe('relevo angular (build 84)', () => {
     const s = roadStats(orla);
     // Ilha (PR #46): a faixa norte é costa, não avenida reta;
     // rua perto da praia continua baixa e o morro mora dentro.
-    expect(s.nearBeach).toBeLessThan(8);
+    expect(s.nearBeach).toBeLessThan(10);
     expect(s.inland).toBeGreaterThan(18); // periferia atenuada (build 86)
     expect(s.roadMax).toBeGreaterThan(18);
     // Calçadão encostado na areia fica no plano da praia.

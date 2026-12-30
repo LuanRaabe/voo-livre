@@ -106,8 +106,8 @@ describe('relevo no Modo Livre (build 82)', () => {
       if (cells[i] === 'I') expect(heights![i]).toBe(HEIGHT_FLAT_LEVEL);
     }
     expect(seaMin).toBeLessThan(-1);
-    expect(sandMax).toBeGreaterThan(0.5);
-    expect(sandMax).toBeLessThan(2);
+    // Praia sem relevo, sempre no nível do mar (pedido do Luan).
+    expect(sandMax).toBe(0);
   });
 
   test('mesma seed, mesma cidade e mesmo relevo', () => {

@@ -1295,9 +1295,9 @@ export function computeHistoriaHeights(
     pinnedAt: (cell, x, z) => {
       if (cell === 'I') return 0; // píer: deck em altura absoluta
       if (cell === 'A')
-        // Areia sobe em reta da linha da água (dist 1) pro
-        // calçadão (dist 6, teto 0 logo atrás da praia).
-        return -0.2 + islandDist[z * N + x] * 0.22;
+        // Praia sem relevo, sempre no nível do mar (pedido do
+        // Luan), igual ao Modo Livre.
+        return 0;
       if (cell === 'M') return -1.5; // fundo do mar
       return null;
     },

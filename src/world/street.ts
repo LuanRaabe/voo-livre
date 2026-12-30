@@ -267,9 +267,14 @@ export class StreetNetwork {
       for (const i of vCells) {
         if (inter[i]) continue;
         const cx = i % n;
-        if (((i >= n && inter[i - n]) && (i + n < n * n && inter[i + n])) ||
-            ((cx > 0 && inter[i - 1]) && (cx < n - 1 && inter[i + 1])))
-          inter[i] = 1;
+        // Entre duas células de cruzamento (canteiro) ou na
+        // quina do miolo (2+ vizinhos de cruzamento): é miolo.
+        let nb = 0;
+        if (i >= n && inter[i - n]) nb++;
+        if (i + n < n * n && inter[i + n]) nb++;
+        if (cx > 0 && inter[i - 1]) nb++;
+        if (cx < n - 1 && inter[i + 1]) nb++;
+        if (nb >= 2) inter[i] = 1;
       }
     }
   }

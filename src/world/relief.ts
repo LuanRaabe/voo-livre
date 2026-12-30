@@ -450,6 +450,56 @@ export function computeReliefHeights(
             !pinned[z * n + x])
           field[z * n + x] = centerH;
   }
+  // Estrada só com inclinação de subida/descida, sem
+  // inclinação lateral (pedido do Luan): a seção transversal
+  // da pista fica plana — cada corrida de V/X atravessando a
+  // rua assume a altura média da corrida; cruzamento média
+  // os dois eixos. O declive longitudinal continua o do
+  // bairro/transição.
+  {
+    const flat = new Float32Array(field);
+    const isRoad = (i: number) => cells[i] === 'V' || cells[i] === 'X';
+    // Corridas por linha (seção de rua vertical) e por coluna
+    // (seção de rua horizontal), só corridas curtas de pista.
+    const rowAvg = new Float32Array(n * n).fill(NaN);
+    const colAvg = new Float32Array(n * n).fill(NaN);
+    for (let z = 0; z < n; z++) {
+      let x = 0;
+      while (x < n) {
+        if (!isRoad(z * n + x)) { x++; continue; }
+        let x1 = x;
+        while (x1 < n && isRoad(z * n + x1)) x1++;
+        if (x1 - x <= 9) {
+          let sum = 0;
+          for (let i = x; i < x1; i++) sum += field[z * n + i];
+          for (let i = x; i < x1; i++) rowAvg[z * n + i] = sum / (x1 - x);
+        }
+        x = x1;
+      }
+    }
+    for (let x = 0; x < n; x++) {
+      let z = 0;
+      while (z < n) {
+        if (!isRoad(z * n + x)) { z++; continue; }
+        let z1 = z;
+        while (z1 < n && isRoad(z1 * n + x)) z1++;
+        if (z1 - z <= 9) {
+          let sum = 0;
+          for (let i = z; i < z1; i++) sum += field[i * n + x];
+          for (let i = z; i < z1; i++) colAvg[i * n + x] = sum / (z1 - z);
+        }
+        z = z1;
+      }
+    }
+    for (let i = 0; i < n * n; i++) {
+      if (!isRoad(i) || pinned[i]) continue;
+      const r = rowAvg[i], c = colAvg[i];
+      if (!Number.isNaN(r) && !Number.isNaN(c)) flat[i] = (r + c) / 2;
+      else if (!Number.isNaN(r)) flat[i] = r;
+      else if (!Number.isNaN(c)) flat[i] = c;
+    }
+    field.set(flat);
+  }
   const heights = new Uint8Array(n * n);
   let maxHeight = 0;
   for (let i = 0; i < n * n; i++) {
@@ -785,9 +835,9 @@ export function computeFreeHeights(
     pinnedAt: (cell, x, z) => {
       if (cell === 'M') return -1.5; // fundo do mar
       if (cell === 'A')
-        // Areia sobe em reta da linha da água (dist 1) pro
-        // calçadão (dist 6, teto 0 logo atrás da praia).
-        return -0.2 + coastDist[z * n + x] * 0.22;
+        // Praia sem relevo, sempre no nível do mar (pedido do
+        // Luan): areia plana em 0, do mar ao calçadão.
+        return 0;
       if (cell === 'I') return 0; // píer: deck em altura absoluta
       return null;
     },

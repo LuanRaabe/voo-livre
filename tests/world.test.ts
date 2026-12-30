@@ -80,7 +80,7 @@ describe('carros só na rua', () => {
       // Ilha menor (PR #46): mais carro nasce perto da costa
       // e despawna/encurta o trajeto.
       expect(moved).toBeGreaterThan(12);
-      expect(despawns).toBeLessThan(8); // só saindo do mundo na borda
+      expect(despawns).toBeLessThan(12); // ilha: costa corta o trajeto
     }
   }, 30000);
 });

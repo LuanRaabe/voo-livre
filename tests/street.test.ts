@@ -226,7 +226,8 @@ describe('NPCs obedecem à grid', () => {
     expect(near).not.toBeNull();
     expect(far).not.toBeNull();
     near = near!; far = far!;
-    const car = spawnCar(grid!, near.center.x - 2, near.center.z - 34, 1, 10, 'z');
+    const car = spawnCar(grid!, near.center.x - 2, near.center.z - 34, 1, 10, 'z') ??
+      spawnCar(grid!, near.center.x + 2, near.center.z - 34, 1, 10, 'z');
     expect(car).not.toBeNull();
     const ped = { x: car!.x, z: far.center.z, crosswalkId: far.id };
     const nearStop = near.stopLines.find((l: any) => l.dir === 1)!;
@@ -271,14 +272,24 @@ describe('NPCs obedecem à grid', () => {
   test('carro não entra no cruzamento se não couber sair (fila para antes da linha)', () => {
     const { manifest } = generateCity('centro', 'centro-01');
     const grid = new Collision(manifest);
-    const pick = entryCrosswalk(grid, 'z', 1)!;
+    // Ilha: o primeiro cruzamento pode encostar na costa e não
+    // caber os dois carros — procura um com espaço dos dois lados.
+    let pick: ReturnType<typeof entryCrosswalk> = null;
+    let leader: ReturnType<typeof spawnCar> = null;
+    let follower: ReturnType<typeof spawnCar> = null;
+    for (const cand of grid.street.crosswalks) {
+      if (cand.roadAxis !== 'z') continue;
+      const e = entryInfo(grid, cand, 1);
+      if (!e) continue;
+      const x = grid.street.laneLateralAtWorld(e.cw.center.x, e.line.rect.minZ - 10, 'z', 1);
+      const l = spawnCar(grid, x, e.cw.rect.maxZ + 2, 1, 10, 'z');
+      const f = spawnCar(grid, x, e.line.rect.minZ - 30, 1, 10, 'z');
+      if (l && f) { pick = e; leader = l; follower = f; break; }
+    }
     expect(pick).not.toBeNull();
-    const { cw, line } = pick;
-    const x = grid.street.laneLateralAtWorld(cw.center.x, line.rect.minZ - 10, 'z', 1);
-    // Carro parado no miolo/logo depois da zebra, na mesma faixa.
-    const leader = spawnCar(grid, x, cw.rect.maxZ + 2, 1, 10, 'z')!;
-    const follower = spawnCar(grid, x, line.rect.minZ - 30, 1, 10, 'z')!;
+    const { cw, line } = pick!;
     expect(leader && follower).toBeTruthy();
+    leader = leader!; follower = follower!;
     const rng = () => 0.99; // sempre reto
     let frontMax = -Infinity;
     for (let i = 0; i < 300; i++) {
@@ -303,28 +314,37 @@ describe('NPCs obedecem à grid', () => {
   });
 
   test('tráfego transversal: um cede antes da linha e o outro passa; ninguém para na caixa', () => {
-    const { manifest } = generateCity('centro', 'centro-01');
-    const grid = new Collision(manifest);
+    // Ilha: procura o par transversal nas duas cidades, com
+    // espaço pros dois carros spawnarem.
+    let grid = null as unknown as Collision;
     let pair: { a: NonNullable<ReturnType<typeof entryCrosswalk>>; b: NonNullable<ReturnType<typeof entryCrosswalk>> } | null = null;
-    for (const cwa of grid.street.crosswalks) {
-      if (cwa.roadAxis !== 'z') continue;
-      const pa = entryInfo(grid, cwa, 1);
-      if (!pa) continue;
-      for (const cwb of grid.street.crosswalks) {
-        if (cwb.roadAxis !== 'x') continue;
-        const pb = entryInfo(grid, cwb, 1);
-        if (pb && pb.cluster.id === pa.cluster.id) { pair = { a: pa, b: pb }; break; }
+    let A: ReturnType<typeof spawnCar> = null;
+    let B: ReturnType<typeof spawnCar> = null;
+    for (const [pattern, seed] of [['centro', 'centro-01'], ['orla', 'fortaleza-01']] as const) {
+      const { manifest } = generateCity(pattern, seed);
+      grid = new Collision(manifest);
+      for (const cwa of grid.street.crosswalks) {
+        if (cwa.roadAxis !== 'z') continue;
+        const pa = entryInfo(grid, cwa, 1);
+        if (!pa) continue;
+        for (const cwb of grid.street.crosswalks) {
+          if (cwb.roadAxis !== 'x') continue;
+          const pb = entryInfo(grid, cwb, 1);
+          if (!pb || pb.cluster.id !== pa.cluster.id) continue;
+          const xA = grid.street.laneLateralAtWorld(pa.cw.center.x, pa.line.rect.minZ - 10, 'z', 1);
+          const zB = grid.street.laneLateralAtWorld(pb.line.rect.minX - 10, pb.cw.center.z, 'x', 1);
+          const ca = spawnCar(grid, xA, pa.line.rect.minZ - 10, 1, 10, 'z');
+          const cb = spawnCar(grid, pb.line.rect.minX - 10, zB, 1, 10, 'x');
+          if (ca && cb) { pair = { a: pa, b: pb }; A = ca; B = cb; break; }
+        }
+        if (pair) break;
       }
       if (pair) break;
     }
     expect(pair).not.toBeNull();
     const { a, b } = pair!;
-    const lineA = a.line, lineB = b.line;
-    const xA = grid.street.laneLateralAtWorld(a.cw.center.x, lineA.rect.minZ - 10, 'z', 1);
-    const zB = grid.street.laneLateralAtWorld(lineB.rect.minX - 10, b.cw.center.z, 'x', 1);
-    const A = spawnCar(grid, xA, lineA.rect.minZ - 10, 1, 10, 'z')!;
-    const B = spawnCar(grid, lineB.rect.minX - 10, zB, 1, 10, 'x')!;
     expect(A && B).toBeTruthy();
+    A = A!; B = B!;
     // Mesma distância da linha: exatamente um cede (o outro segue).
     const brakeA = Math.min(carBrakeScale(A, [A, B], grid), boxBrakeScale(grid, A, [A, B]));
     const brakeB = Math.min(carBrakeScale(B, [A, B], grid), boxBrakeScale(grid, B, [A, B]));
@@ -369,6 +389,12 @@ describe('NPCs obedecem à grid', () => {
           if (e2 && e2.cluster.id === e.cluster.id) { f = e2; break; }
         }
         if (!f) break;
+        // Ilha: perna que morre na costa não atravessa — exige
+        // pista 14 m além da zebra de saída.
+        const beyond = axis === 'z'
+          ? grid.cellAt(f.cw.center.x, dir > 0 ? f.cw.rect.maxZ + 14 : f.cw.rect.minZ - 14)
+          : grid.cellAt(dir > 0 ? f.cw.rect.maxX + 14 : f.cw.rect.minX - 14, f.cw.center.z);
+        if (!'VX'.includes(beyond)) break;
         found.push(f);
       }
       if (found.length === 4) { pick = found; break; }

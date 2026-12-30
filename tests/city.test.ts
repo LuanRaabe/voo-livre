@@ -24,15 +24,14 @@ describe('gerador de cidade', () => {
       expect(validateCity(manifest, chunks)).toEqual([]);
     }
   });
-  test('orla tem mar, areia e píer; centro não tem praia', () => {
-    const orla = generateCity('orla', 'x').manifest.cells;
-    expect(orla).toContain('M');
-    expect(orla).toContain('A');
-    expect(orla).toContain('I');
-    const centro = generateCity('centro', 'x').manifest.cells;
-    expect(centro).not.toContain('M');
-    expect(centro).not.toContain('A');
-    expect(centro).not.toContain('I');
+  test('Modo Livre é ilha: orla e centro têm mar, areia e píer', () => {
+    // PR #46: os dois padrões viraram ilha cercada de mar.
+    for (const p of ['orla', 'centro']) {
+      const cells = generateCity(p, 'x').manifest.cells;
+      expect(cells).toContain('M');
+      expect(cells).toContain('A');
+      expect(cells).toContain('I');
+    }
   });
 });
 describe('avenidas largas e rotatórias quadradas', () => {

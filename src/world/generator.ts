@@ -686,6 +686,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     paintRoundabout(pick.vx, pick.hz);
     rbCands.splice(rbCands.indexOf(pick), 1);
   }
+  // Rotatória cujo cruzamento a costa cortou nasce isolada
+  // (anel de 80 células sem rua chegando): mesma limpeza.
+  if (patternId !== 'historia') cleanupCoastRoads();
 
   // Pocket parks em lotes encostados na calçada (acesso garantido).
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {

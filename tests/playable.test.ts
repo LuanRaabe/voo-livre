@@ -51,7 +51,7 @@ describe('galinha e dragão jogáveis (build 56)', () => {
     expect(dragao.diet).toContain('peixe');
     expect(dragao.diet.length).toBe(6);
     expect(galinha.waterLanding).toBe(false);
-    expect(dragao.waterLanding).toBe(false);
+    expect(dragao.waterLanding).toBe(true); // PR #46: dragão nada
   });
 
   test('empuxo na direção do bico: galinha fraco, dragão forte', () => {

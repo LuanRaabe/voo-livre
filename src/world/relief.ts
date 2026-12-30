@@ -121,6 +121,11 @@ export interface UrbanPlanification {
   peripheryAngle: ReliefAngle;
   isUrban: (cell: string, x: number, z: number) => boolean;
   isPeriphery?: (blockCx: number, blockCz: number) => boolean;
+  // Quantil do campo que vira alvo do bairro (miolo/periferia).
+  // Default 0,5/0,85 (História); a ilha pequena do Livre lê
+  // mais alto pra o morro não achatar.
+  quantileCore?: number;
+  quantilePeriphery?: number;
   // Portão de bairro: bloco fora da cidade (ilha adjacente,
   // montanha) nunca é planificado, mesmo tendo calçada.
   urbanBlockAt?: (blockCx: number, blockCz: number) => boolean;
@@ -132,6 +137,10 @@ export interface ReliefPin { x: number; z: number; r: number }
 
 export interface ReliefEngineOptions {
   lots?: ReliefLot[];
+  // Pico do patamar do lote só da footprint (Livre-ilha: o
+  // quintal P/E mantém o campo cru das mesas e puxava o lote
+  // metros acima da rua). Default: lote+quintal (História).
+  lotPeakFootprintOnly?: boolean;
   // Teto reto de altura por célula (costa/borda): o campo é
   // cortado por esse plano, quina viva.
   capAt?: (x: number, z: number) => number;
@@ -178,10 +187,12 @@ export function urbanBlockTargets(
       return null;
     if (list.length < 60) return null;
     list.sort((a, b) => a - b);
-    // Miolo lê a mediana (a urbanização atenua); periferia lê
-    // o alto do bairro (morro forte mora lá).
+    // Miolo lê o quartil alto (a urbanização atenua, mas a
+    // ilha do Livre é pequena: mediana achatava o morro a
+    // ~14 m); periferia lê o topo do bairro (morro forte).
     const q = urban.isPeriphery?.((bx + 0.5) * B, (bz + 0.5) * B)
-      ? 0.85 : 0.5;
+      ? (urban.quantilePeriphery ?? 0.85)
+      : (urban.quantileCore ?? 0.5);
     const value = list[Math.floor(list.length * q)];
     return Math.max(0, Math.round(value / step));
   });
@@ -393,8 +404,9 @@ export function computeReliefHeights(
       return cell === 'P' || cell === 'E';
     };
     let peak = -Infinity, count = 0;
-    for (let z = lot.z - yard; z < lot.z + lot.d + yard; z++)
-      for (let x = lot.x - yard; x < lot.x + lot.w + yard; x++) {
+    const peakYard = options.lotPeakFootprintOnly ? 0 : yard;
+    for (let z = lot.z - peakYard; z < lot.z + lot.d + peakYard; z++)
+      for (let x = lot.x - peakYard; x < lot.x + lot.w + peakYard; x++) {
         if (x < 0 || z < 0 || x >= n || z >= n || !inLot(x, z)) continue;
         peak = Math.max(peak, field[z * n + x]); count++;
       }
@@ -593,14 +605,14 @@ export function buildFreeMesas(
     case 'colinas-suaves':
       // Miolo atenuado (build 86): mesa baixa a 10°; o morro
       // forte mora na mesa de periferia, abaixo.
-      scatter(6, 8, 16, [10]);
+      scatter(6, 12, 20, [10]);
       break;
     case 'morro-parque': {
       const park = largestPark(cells, n);
       if (park)
         mesa(park.cx, park.cz,
-          (park.x1 - park.x0) + 36, (park.z1 - park.z0) + 36, 13, 10);
-      scatter(3, 8, 14, [10]);
+          (park.x1 - park.x0) + 36, (park.z1 - park.z0) + 36, 16, 10);
+      scatter(3, 12, 18, [10]);
       break;
     }
     case 'encosta': {
@@ -649,7 +661,7 @@ export function buildFreeMesas(
     const off = n * 0.22;
     const cx = n / 2 + (dir === 1 ? off : dir === 3 ? -off : along);
     const cz = n / 2 + (dir === 0 ? off : dir === 2 ? -off : along);
-    mesa(cx, cz, 84, 64, 44, 20);
+    mesa(cx, cz, 84, 64, 48, 20);
   }
   return mesas;
 }
@@ -682,13 +694,45 @@ export function computeFreeHeights(
       }
     }
   }
+  // Terra da ilha principal (BFS do centro sem cruzar mar):
+  // ilhota satélite é parque baixo, mesa da cidade não vira
+  // montanha nela (praça sem montanha, build 86).
+  const mainLand = new Uint8Array(n * n);
+  {
+    let seedI = Math.floor(n / 2) * n + Math.floor(n / 2);
+    if (cells[seedI] === 'M') {
+      let best = Infinity;
+      for (let i = 0; i < n * n; i++) {
+        if (cells[i] === 'M') continue;
+        const d = Math.hypot(i % n - n / 2, Math.floor(i / n) - n / 2);
+        if (d < best) { best = d; seedI = i; }
+      }
+    }
+    const stack = [seedI];
+    mainLand[seedI] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      const x = i % n, z = Math.floor(i / n);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue;
+        const ni = nz * n + nx;
+        if (!mainLand[ni] && cells[ni] !== 'M') {
+          mainLand[ni] = 1; stack.push(ni);
+        }
+      }
+    }
+  }
   return computeReliefHeights(cells, n, buildFreeMesas(cells, n, patternId, plan), {
     lots,
+    lotPeakFootprintOnly: true,
     urban: {
       blockCells: 48,
       transitionCells: 8,
       angle: 10,
       peripheryAngle: 20,
+      quantileCore: 0.75,
+      quantilePeriphery: 0.95,
       isUrban: cell => 'CVXSE'.includes(cell),
       // Periferia: anel externo da ilha (a cidade acaba em
       // ~0,32n do centro; o anel de fora é onde o morro forte
@@ -707,7 +751,9 @@ export function computeFreeHeights(
       const edge = Math.min(x, z, n - 1 - x, n - 1 - z);
       const coast = Math.max(0, coastDist[z * n + x] - 6) *
         risePerCell(20);
-      return Math.min(edge * risePerCell(20), coast);
+      const cap = Math.min(edge * risePerCell(20), coast);
+      // Ilhota: morrinho de parque de no máximo 1 m.
+      return mainLand[z * n + x] ? cap : Math.min(cap, 1);
     },
     pinnedAt: (cell, x, z) => {
       if (cell === 'M') return -1.5; // fundo do mar

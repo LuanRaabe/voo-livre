@@ -554,22 +554,30 @@ export function buildFreeMesas(
 ): Mesa[] {
   const rng = new Rng('mesas:' + plan.noiseSeed + ':' + plan.type.id);
   const mesas: Mesa[] = [];
-  const inland = (cz: number) =>
-    patternId === 'orla' ? 0.3 + 0.7 * Math.max(0, (cz - 64) / (n - 64)) : 1;
+  // Modo Livre é ilha (PR #46): costa em 360°, então mesa nasce
+  // dentro da terra — centro clampado num raio do miolo e o
+  // teto da costa (computeFreeHeights) corta o resto. O antigo
+  // fator "longe da praia da Orla" (inland por z) saiu junto.
+  const clampIsland = (cx: number, cz: number, radius: number) => {
+    const dx = cx - n / 2, dz = cz - n / 2;
+    const d = Math.hypot(dx, dz);
+    if (d <= radius || d === 0) return [cx, cz] as const;
+    return [n / 2 + dx / d * radius, n / 2 + dz / d * radius] as const;
+  };
   const mesa = (cx: number, cz: number, w: number, d: number,
                 height: number, angle: ReliefAngle) => {
     mesas.push({
       x0: Math.round(cx - w / 2), z0: Math.round(cz - d / 2),
       x1: Math.round(cx + w / 2), z1: Math.round(cz + d / 2),
-      height: Math.round(height * inland(cz) * 2) / 2, angle,
+      height: Math.round(height * 2) / 2, angle,
     });
   };
   const scatter = (count: number, hMin: number, hMax: number,
                    angles: ReliefAngle[]) => {
     for (let i = 0; i < count; i++) {
-      const cz = patternId === 'orla'
-        ? rng.range(110, n - 40) : rng.range(50, n - 50);
-      mesa(rng.range(50, n - 50), cz,
+      const [cx, cz] = clampIsland(
+        rng.range(50, n - 50), rng.range(50, n - 50), n * 0.26);
+      mesa(cx, cz,
         rng.range(30, 72), rng.range(26, 60),
         rng.range(hMin, hMax), angles[i % angles.length]);
     }
@@ -630,20 +638,18 @@ export function buildFreeMesas(
     }
   }
   // Periferia (build 86): uma mesa alta a 20° bem fora do
-  // miolo — na Orla, fundo da cidade longe da praia; no
-  // Centro, encostada numa borda. É o trecho de morro forte,
-  // com transição de bairro a 20° e carro subindo inclinado.
+  // miolo — trecho de morro forte, com transição de bairro a
+  // 20° e carro subindo inclinado. Na ilha ela fica a 0,22n
+  // do centro na direção sorteada: longe do miolo, mas com
+  // terra bastante atrás pra altura não morrer no teto da
+  // costa (a borda do mapa agora é mar).
   if (plan.type.id === 'colinas-suaves' ||
       plan.type.id === 'morro-parque') {
-    if (patternId === 'orla')
-      mesa(rng.range(80, n - 80), rng.range(305, 330), 84, 64, 34, 20);
-    else {
-      const edge = dir; // 0 sul, 1 leste, 2 norte, 3 oeste
-      const along = rng.range(90, n - 90);
-      const cx = edge === 1 ? n - 42 : edge === 3 ? 42 : along;
-      const cz = edge === 0 ? n - 42 : edge === 2 ? 42 : along;
-      mesa(cx, cz, 84, 64, 34, 20);
-    }
+    const along = rng.range(-n * 0.08, n * 0.08);
+    const off = n * 0.22;
+    const cx = n / 2 + (dir === 1 ? off : dir === 3 ? -off : along);
+    const cz = n / 2 + (dir === 0 ? off : dir === 2 ? -off : along);
+    mesa(cx, cz, 84, 64, 34, 20);
   }
   return mesas;
 }
@@ -657,6 +663,25 @@ export function computeFreeHeights(
   cells: string[], n: number, patternId: string, plan: ReliefPlan,
   lots: ReliefLot[] = [],
 ): { heights: Uint8Array; maxHeight: number } {
+  // Distância à costa (BFS a partir do mar), igual à História:
+  // na ilha do Modo Livre a praia cerca a cidade inteira, então
+  // teto e pinos de areia/mar saem da distância, não do z.
+  const coastDist = new Int32Array(n * n).fill(-1);
+  const queue: number[] = [];
+  for (let i = 0; i < n * n; i++)
+    if (cells[i] === 'M') { coastDist[i] = 0; queue.push(i); }
+  for (let head = 0; head < queue.length; head++) {
+    const i = queue[head];
+    const x = i % n, z = Math.floor(i / n);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue;
+      const ni = nz * n + nx;
+      if (coastDist[ni] === -1) {
+        coastDist[ni] = coastDist[i] + 1; queue.push(ni);
+      }
+    }
+  }
   return computeReliefHeights(cells, n, buildFreeMesas(cells, n, patternId, plan), {
     lots,
     urban: {
@@ -675,24 +700,21 @@ export function computeFreeHeights(
     parkBonusCap: 1.5,
     capAt: (x, z) => {
       // Borda do mapa desce em rampa reta de 20° (sem penhasco
-      // no limite do mundo, onde o chão de fora é plano).
+      // no limite do mundo, onde o chão de fora é plano) e a
+      // costa idem: calçadão (dist 6) em 0, bairro sobe a 20°
+      // pra dentro da ilha — morro atrás da praia, sem parede
+      // de areia a 20 m (o declive fica dentro da paleta).
       const edge = Math.min(x, z, n - 1 - x, n - 1 - z);
-      let cap = edge * risePerCell(20);
-      if (patternId === 'orla')
-        // Beira-mar baixa sempre: teto de 10° a partir da
-        // avenida (z=71); quanto mais longe da praia, mais
-        // alto o bairro pode estar.
-        cap = Math.min(cap, Math.max(0, (z - 71)) * risePerCell(10));
-      return cap;
+      const coast = Math.max(0, coastDist[z * n + x] - 6) *
+        risePerCell(20);
+      return Math.min(edge * risePerCell(20), coast);
     },
-    pinnedAt: (cell, _x, z) => {
-      if (cell === 'M')
-        // Fundo do mar: desce em reta a partir da linha da
-        // água (z=48), sem easing.
-        return Math.max(-2, -0.35 - Math.max(0, 47 - z) * 0.055);
+    pinnedAt: (cell, x, z) => {
+      if (cell === 'M') return -1.5; // fundo do mar
       if (cell === 'A')
-        // Areia: sobe em reta da água (z=48) pro calçadão.
-        return -0.2 + Math.max(0, z - 47) * 0.085;
+        // Areia sobe em reta da linha da água (dist 1) pro
+        // calçadão (dist 6, teto 0 logo atrás da praia).
+        return -0.2 + coastDist[z * n + x] * 0.22;
       if (cell === 'I') return 0; // píer: deck em altura absoluta
       return null;
     },

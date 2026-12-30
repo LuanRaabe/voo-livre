@@ -38,7 +38,8 @@ describe('layout do kit de prédio (build 32)', () => {
         expect(lay.balconyProtrude).toBeLessThan(1.6);
         expect(lay.awningProtrude).toBeGreaterThan(lay.balconyProtrude);
       }
-      expect(buildings).toBeGreaterThan(1000);
+      // Ilha do Modo Livre (PR #46): ~449 prédios na seed oficial.
+      expect(buildings).toBeGreaterThan(400);
     }
   });
 

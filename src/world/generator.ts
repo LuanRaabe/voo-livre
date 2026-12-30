@@ -573,7 +573,18 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       pois.push({ kind: 'parque', name: 'Ilhota', x: cellToWorld(isl.ix), z: cellToWorld(isl.iz) });
     }
 
-    // Píer aleatório em N, S, L ou O partindo da costa real da ilha principal
+    // Píer aleatório em N, S, L ou O partindo da costa real da ilha principal.
+    // A raiz entra 6 células terra adentro: só carimba onde não
+    // encosta em rua/lote (vizinhança proibida I-V/I-C do
+    // validador) — a ponta sobre o mar nunca esbarra nisso.
+    const pierCellOk = (x: number, z: number) => {
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        if ('VXC'.includes(cells[idx(nx, nz)])) return false;
+      }
+      return true;
+    };
     const sides = ['N', 'S', 'L', 'O'] as const;
     const side = sides[Math.floor(islRng.next() * sides.length)];
     const pierLen = 28;
@@ -589,7 +600,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (z < 0 || z >= N) break;
         const halfW = k >= pierLen - 8 ? 3 : 1;
         for (let x = px - halfW; x <= px + halfW; x++) {
-          if (x >= 0 && x < N) cells[idx(x, z)] = 'I';
+          if (x >= 0 && x < N && pierCellOk(x, z)) cells[idx(x, z)] = 'I';
         }
       }
       pz = Math.max(2, Math.min(N - 3, startZ - step * (pierLen - 6)));
@@ -603,7 +614,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         if (x < 0 || x >= N) break;
         const halfW = k >= pierLen - 8 ? 3 : 1;
         for (let z = pz - halfW; z <= pz + halfW; z++) {
-          if (z >= 0 && z < N) cells[idx(x, z)] = 'I';
+          if (z >= 0 && z < N && pierCellOk(x, z)) cells[idx(x, z)] = 'I';
         }
       }
       px = Math.max(2, Math.min(N - 3, startX - step * (pierLen - 6)));

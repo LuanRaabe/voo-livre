@@ -81,7 +81,9 @@ describe('morros e ladeiras (build 83)', () => {
           for (let x = gx; x < gx + b.w; x++)
             expect(heights![z * 384 + x]).toBe(level);
       }
-      expect(lots).toBeGreaterThan(1000);
+      // Ilha do Modo Livre (PR #46): terra é ~31% do mapa,
+      // prédios caem de >1000 pra ~449 na seed oficial.
+      expect(lots).toBeGreaterThan(400);
     }
   });
 

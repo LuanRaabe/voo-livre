@@ -49,7 +49,7 @@ export class ChunkStreamer {
   // comportamento do Modo Livre). No mapa grande da História o main
   // liga a janela e ela rola junto com o jogador no update(): só
   // baixa o que está ao redor, nunca os 5.184 chunks de uma vez.
-  prefetchWindowChunks = 5;
+  prefetchWindowChunks = 0;
   private lastPrefetchChunk = '';
   lastError = '';
   updateCalls = 0; buildsAttempted = 0;

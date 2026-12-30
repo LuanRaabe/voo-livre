@@ -62,8 +62,8 @@ describe('gato dos telhados do Gemini (build 94)', () => {
   });
 
   test('versão build 94', () => {
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.44.3'");
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 94');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.45.1'");
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 96');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
   });
 });

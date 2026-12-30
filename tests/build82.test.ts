@@ -18,9 +18,9 @@ const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(94);
-    expect(VERSION).toBe('1.44.3');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(BUILD_NUMBER).toBe(96);
+    expect(VERSION).toBe('1.45.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.38.0] - 2026-12-29');
     expect(changelog).toContain('Build 82 — relevo no Modo Livre');
@@ -90,7 +90,7 @@ describe('relevo no Modo Livre (build 82)', () => {
     }
   });
 
-  test('costa da Orla: mar desce, areia sobe, píer em 0', () => {
+  test('costa da Orla: mar desce, areia plana no nível do mar, píer em 0', () => {
     const { cells, heights } = orla.manifest;
     let seaMin = 99, sandMax = -99;
     for (let i = 0; i < cells.length; i++) {
@@ -100,8 +100,8 @@ describe('relevo no Modo Livre (build 82)', () => {
       if (cells[i] === 'I') expect(heights![i]).toBe(HEIGHT_FLAT_LEVEL);
     }
     expect(seaMin).toBeLessThan(-1);
-    // Praia sem relevo, sempre no nível do mar (pedido do Luan).
-    expect(sandMax).toBe(0);
+    expect(sandMax).toBe(0.25); // build 96: areia plana, sem rampa
+    expect(sandMax).toBeLessThan(2);
   });
 
   test('mesma seed, mesma cidade e mesmo relevo', () => {

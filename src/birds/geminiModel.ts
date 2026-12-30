@@ -927,7 +927,7 @@ export function createGeminiBird(sp: Species,
     const smooth = 1 - Math.exp(-11 * Math.min(rawDt, 0.05));
     swimSm = lerp(swimSm, pose.swim, smooth);
     bodyPivot.position.y = lerp(bodyPivot.position.y,
-      standingY + (frame.targetY - frame.refY) - swimSm * 0.17, smooth);
+      standingY + (frame.targetY - frame.refY) - swimSm * 0.09, smooth); // build 96: metade do corpo fora
     bodyPivot.rotation.x = lerp(bodyPivot.rotation.x, frame.bodyPitch, smooth);
     bodyPivot.rotation.z = lerp(bodyPivot.rotation.z, frame.bodyRoll, smooth);
     bodyPivot.rotation.y = lerp(bodyPivot.rotation.y, frame.bodyYaw, smooth);

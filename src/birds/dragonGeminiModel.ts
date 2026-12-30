@@ -768,9 +768,10 @@ export function createDragonGemini(sp: Species,
     } else if (anim === 'swim') {
       // Nado overpower de peixe/jacaré: asas fechadas na dobra Z,
       // pernas coladas para trás e cauda ondulando rápido!
-      // Corpo bem fora da água (pedido do Luan: a 0,24 só
-      // aparecia o dorso; 0,40 mostra o corpo nadando).
-      f.y = 0.40 + Math.sin(t * 3.2) * 0.018;
+      // Metade do corpo fora da água (build 96): a superfície
+      // de nado subiu pra -0,12, então o corpo desce em relação
+      // ao 0,40 da PR pra não flutuar sobre a linha d'água.
+      f.y = 0.28 + Math.sin(t * 3.2) * 0.018;
       f.refY = standY;
       f.bPitch = 0.04;
       f.bYaw = Math.sin(t * 6.8) * 0.14;

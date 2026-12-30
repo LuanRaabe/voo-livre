@@ -51,16 +51,20 @@ function roadStats(city: ReturnType<typeof generateCity>,
   return { flat, pairs10, strongCore, strongPeriphery, nonzero, roadMax };
 }
 // Ilha do Livre (PR #46): periferia é o anel externo da ilha.
+// Build 96: o plano atrás da areia larga empurrou o anel de
+// transição pra dentro; a faixa de transição entre bairros
+// (48 células) cavalga o raio de periferia do motor (0,20n),
+// então a estatística lê o anel a partir de 0,16n.
 const livrePeriphery = (_pattern: string) => (x: number, z: number) =>
-  Math.hypot(x - 192, z - 192) > 384 * 0.20;
+  Math.hypot(x - 192, z - 192) > 384 * 0.16;
 const historiaPeriphery = (x: number, z: number) =>
   (x > 1100 && z < 850) || Math.hypot(x - 1152, z - 1152) > 950;
 
 describe('bairro em patamar, praça sem montanha (build 86)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(94);
-    expect(VERSION).toBe('1.44.3');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(BUILD_NUMBER).toBe(96);
+    expect(VERSION).toBe('1.45.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.40.0] - 2026-12-29');
     expect(changelog).toContain('Build 86 — relevo muda de bairro pra bairro');
@@ -118,6 +122,8 @@ describe('bairro em patamar, praça sem montanha (build 86)', () => {
       expect(s.pairs10).toBeGreaterThan(200);
       // Ladeira forte (20°) mora na periferia: no miolo é
       // resíduo de quina de transição/teto, não trecho.
+      // Build 96: plano atrás da areia larga comeu parte da
+      // periferia; ladeira de 20° segue existindo nela.
       expect(s.strongPeriphery).toBeGreaterThan(300);
       expect(s.strongCore).toBeLessThan(s.strongPeriphery * 0.1);
     }

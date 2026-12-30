@@ -434,7 +434,16 @@ export function computeReliefHeights(
         peak = Math.max(peak, field[z * n + x]); count++;
       }
     if (!count) continue;
-    const plateau = Math.ceil(peak / 0.25) * 0.25;
+    let plateau = Math.ceil(peak / 0.25) * 0.25;
+    // Build 96: platô respeita o teto da costa sem perder o
+    // plano — assume o menor teto do lote (o corte final por
+    // célula fatiava a footprint na diagonal da costa).
+    if (options.capAt)
+      for (let z = lot.z - yard; z < lot.z + lot.d + yard; z++)
+        for (let x = lot.x - yard; x < lot.x + lot.w + yard; x++) {
+          if (x < 0 || z < 0 || x >= n || z >= n || !inLot(x, z)) continue;
+          plateau = Math.min(plateau, options.capAt(x, z));
+        }
     for (let z = lot.z - yard; z < lot.z + lot.d + yard; z++)
       for (let x = lot.x - yard; x < lot.x + lot.w + yard; x++) {
         if (x < 0 || z < 0 || x >= n || z >= n || !inLot(x, z)) continue;
@@ -450,6 +459,20 @@ export function computeReliefHeights(
             !pinned[z * n + x])
           field[z * n + x] = centerH;
   }
+  // Build 96: o teto da costa/borda é a palavra final — bônus
+  // de praça e patamar de lote vinham depois dele e furavam o
+  // plano perto da praia (praça a 0,75 m colada na areia).
+  // Célula fixa (mar/areia/píer) fica fora, perfil próprio.
+  const applyCapFinal = () => {
+    if (!options.capAt) return;
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const i = z * n + x;
+      if (pinned[i]) continue;
+      const cap = options.capAt(x, z);
+      if (field[i] > cap) field[i] = cap;
+    }
+  };
+  applyCapFinal();
   // Estrada só com inclinação de subida/descida, sem
   // inclinação lateral (pedido do Luan): a seção transversal
   // da pista fica plana — cada corrida de V/X atravessando a
@@ -542,6 +565,8 @@ export function computeReliefHeights(
     }
     field.set(flat);
   }
+  // Média da seção da rua também não fura o teto da costa.
+  applyCapFinal();
   const heights = new Uint8Array(n * n);
   let maxHeight = 0;
   for (let i = 0; i < n * n; i++) {
@@ -775,7 +800,10 @@ export function buildFreeMesas(
     const off = n * 0.22;
     const cx = n / 2 + (dir === 1 ? off : dir === 3 ? -off : along);
     const cz = n / 2 + (dir === 0 ? off : dir === 2 ? -off : along);
-    mesa(cx, cz, 84, 64, 48, 20);
+    // Build 96: com o plano atrás da areia larga, a mesa de
+    // 48 m empurrava a rua da periferia a ~34 m; 36 m mantém
+    // o morro forte atenuado (~25 m na rua, build 86).
+    mesa(cx, cz, 84, 64, 36, 20);
   }
   return mesas;
 }
@@ -862,12 +890,17 @@ export function computeFreeHeights(
     parkBonusCap: 1.5,
     capAt: (x, z) => {
       // Borda do mapa desce em rampa reta de 20° (sem penhasco
-      // no limite do mundo, onde o chão de fora é plano) e a
-      // costa idem: calçadão (dist 6) em 0, bairro sobe a 20°
-      // pra dentro da ilha — morro atrás da praia, sem parede
-      // de areia a 20 m (o declive fica dentro da paleta).
+      // no limite do mundo, onde o chão de fora é plano).
+      // Build 96: perto da praia é TUDO nível do mar — areia
+      // larga (12 células), calçadão e os primeiros quarteirões
+      // planos em 0 até dist 28 (~110 m da água); só depois o
+      // teto sobe. Na ilha pequena o teto volta a 20° (senão o
+      // morro da periferia morre e some a ladeira de 20° das
+      // builds 84/86); quem segura o barranco é o plano atrás
+      // da areia + a atenuação por bairro. Antes o bairro de
+      // trás virava barranco colado na areia (prints do Luan).
       const edge = Math.min(x, z, n - 1 - x, n - 1 - z);
-      const coast = Math.max(0, coastDist[z * n + x] - 6) *
+      const coast = Math.max(0, coastDist[z * n + x] - 28) *
         risePerCell(20);
       const cap = Math.min(edge * risePerCell(20), coast);
       // Ilhota: morrinho de parque de no máximo 0,5 m.
@@ -876,9 +909,11 @@ export function computeFreeHeights(
     pinnedAt: (cell, x, z) => {
       if (cell === 'M') return -1.5; // fundo do mar
       if (cell === 'A')
-        // Praia sem relevo, sempre no nível do mar (pedido do
-        // Luan): areia plana em 0, do mar ao calçadão.
-        return 0;
+        // Areia PLANA no nível do mar (build 96): faixa larga
+        // de 48 m a 0,25 m (um nível acima da água visual),
+        // sem rampa — as duas primeiras fileiras são areia
+        // molhada em 0, onde a espuma bate.
+        return coastDist[z * n + x] <= 2 ? 0 : 0.25;
       if (cell === 'I') return 0; // píer: deck em altura absoluta
       return null;
     },

@@ -24,7 +24,13 @@ const GRAVITY = 22;
 const MAX_FALL = 30;
 const BODY_RADIUS = 0.22; // margem do corpo contra a parede
 const PUSH_SPEED = 16;    // empurrão horizontal pra sair de dentro de parede
-const MIN_FEET = -0.35;   // nível da água: piso absoluto dos pés
+// Água visual em y=0,07 (chunkBuilder/environment). A superfície
+// de nado fica abaixo dela de propósito (build 96): pés a -0,12
+// põem a linha d'água no meio do torso — metade do corpo fora,
+// cabeça/asa secas. Antes era -0,35 e o bicho nadava submerso.
+export const WATER_Y = 0.07;
+export const SWIM_SURFACE_Y = -0.12;
+const MIN_FEET = SWIM_SURFACE_Y; // piso absoluto dos pés (nado)
 
 // Contato voo->superfície: só é pouso se no frame anterior os pés já
 // estavam na altura da superfície ou acima dela (veio de cima, descendo

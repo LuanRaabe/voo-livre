@@ -447,7 +447,7 @@ describe('pouso em telhado (build 12)', () => {
       ({ contact, surface } = sea.resolveFlightSurface(p, prevY, 0.55));
     }
     expect(contact).toBe('land');
-    expect(surface).toBeCloseTo(-0.35, 5); // nível do mar
+    expect(surface).toBeCloseTo(-0.12, 5); // superfície de nado (build 96: metade do corpo fora)
     expect(speciesById('gaivota').waterLanding).toBe(true);
     expect(speciesById('corvo').waterLanding).toBe(false);
     expect(speciesById('pombo').waterLanding).toBe(false);

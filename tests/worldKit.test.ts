@@ -12,7 +12,7 @@ import type { ChunkData } from '../src/world/cityTypes';
 describe('layout do kit de prédio (build 32)', () => {
   test('todas as alturas/footprints das cidades oficiais fecham sem distorcer', () => {
     for (const [pattern, seed] of [['orla', 'fortaleza-01'],
-                                   ['centro', 'centro-01']] as const) {
+                                   ['orla', 'centro-01']] as const) {
       const { chunks } = generateCity(pattern, seed);
       let buildings = 0;
       for (const chunk of chunks) for (const b of chunk.buildings) {
@@ -38,7 +38,8 @@ describe('layout do kit de prédio (build 32)', () => {
         expect(lay.balconyProtrude).toBeLessThan(1.6);
         expect(lay.awningProtrude).toBeGreaterThan(lay.balconyProtrude);
       }
-      expect(buildings).toBeGreaterThan(1000);
+      // Ilha do Modo Livre (PR #46): ~449/263 prédios nas seeds oficiais.
+      expect(buildings).toBeGreaterThan(200);
     }
   });
 
@@ -57,7 +58,7 @@ describe('layout do kit de prédio (build 32)', () => {
 
 describe('varanda e toldo do kit são pousáveis (build 32)', () => {
   const manifest: any = {
-    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'centro',
+    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'orla',
     name: 'Teste', seed: 'teste', cellSize: 4, size: 384, chunkCells: 32,
     spawn: { x: 0, y: 40, z: 0, heading: 0 },
     cells: 'S'.repeat(384 * 384), pois: [],

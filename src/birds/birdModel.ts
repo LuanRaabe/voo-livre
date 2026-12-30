@@ -12,6 +12,7 @@ import type { BirdPose } from './animation';
 import { createCreatureBird } from './creatureModel';
 import { createGeminiBird, GEMINI_CONFIGS } from './geminiModel';
 import { createDragonGemini } from './dragonGeminiModel';
+import { createChickenGemini } from './chickenGeminiModel';
 
 export interface BirdModel {
   group: any; wingL: any; wingR: any; head: any; body: any;
@@ -36,6 +37,7 @@ export function birdModelKindForSpecies(id: string): string {
 
 export function createBird(sp: Species, opts: BirdModelOptions = {}): BirdModel {
   if (sp.id === 'dragao') return createDragonGemini(sp, opts);
+  if (sp.id === 'galinha') return createChickenGemini(sp, opts);
   if (sp.kind === 'criatura') return createCreatureBird(sp, opts);
   return createGeminiBird(sp, opts);
 }

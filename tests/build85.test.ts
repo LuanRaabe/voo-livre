@@ -1,9 +1,9 @@
 // Build 85: base em toda estrutura + chão sem afundar. Prints
 // do Luan na build 84: prédio com a ladeira entrando pelo
-// térreo, poste/árvore assentados no ponto do centro e o
+// térreo, poste/árvore assentados no ponto do outra e o
 // pássaro entrando no chão andando na ladeira. Causas: patamar
 // do lote na altura média, cada peça assentando pela altura do
-// centro dela e colisão bilinear até 2,4 m abaixo da malha do
+// outra dela e colisão bilinear até 2,4 m abaixo da malha do
 // chão desenhada na borda do patamar.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
@@ -24,7 +24,7 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const orla = generateCity('orla', 'fortaleza-01');
-const centro = generateCity('centro', 'centro-01');
+const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 
 // Amostra densa do chão desenhado num retângulo do mundo.
 function groundRange(manifest: any, minX: number, maxX: number,
@@ -40,16 +40,16 @@ function groundRange(manifest: any, minX: number, maxX: number,
 
 describe('base em toda estrutura (build 85)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(94);
-    expect(VERSION).toBe('1.44.3');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(BUILD_NUMBER).toBe(96);
+    expect(VERSION).toBe('1.45.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.1] - 2026-12-29');
     expect(changelog).toContain('Build 85 — base em toda estrutura');
     expect(changelog).toContain(
       '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
     expect(validateCity(orla.manifest, orla.chunks)).toEqual([]);
-    expect(validateCity(centro.manifest, centro.chunks)).toEqual([]);
+    expect(validateCity(outra.manifest, outra.chunks)).toEqual([]);
   });
 
   test('terrainHeightAt é a superfície exata da malha do chão', () => {
@@ -122,7 +122,7 @@ describe('base em toda estrutura (build 85)', () => {
   });
 
   test('todo prédio assenta acima do chão da pegada, com base', () => {
-    for (const city of [orla, centro]) {
+    for (const city of [orla, outra]) {
       const { manifest, chunks } = city;
       const N = manifest.size, CS = 4, CH = 32;
       let sloped = 0, total = 0;
@@ -153,7 +153,7 @@ describe('base em toda estrutura (build 85)', () => {
           expect(fb.y + fb.h).toBeGreaterThanOrEqual(g.hi);
         }
       }
-      expect(total).toBeGreaterThan(1000);
+      expect(total).toBeGreaterThan(200); // ilha do Livre: 449/263
       expect(sloped).toBeGreaterThan(100); // base de verdade na ladeira
     }
   }, 60000);
@@ -199,7 +199,7 @@ describe('base em toda estrutura (build 85)', () => {
       // Pouso no telhado acima do piso da base.
       expect(b.surfaceY).toBeGreaterThan(b.baseY);
     }
-    // Parapeito acompanha o piso (não a altura do centro dele).
+    // Parapeito acompanha o piso (não a altura do outra dele).
     for (const p of collision.parapetBoxes)
       expect(p.surfaceY - p.baseY).toBeCloseTo(
         PARAPET_TOP - 0.055, 6);

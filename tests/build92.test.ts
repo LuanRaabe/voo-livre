@@ -32,9 +32,8 @@ describe('só animações/modelos do Gemini (build 92)', () => {
       expect(ASSET_NAMES as readonly string[], name).not.toContain(name);
     expect(existsSync('src/birds/generatedModel.ts')).toBe(false);
     expect(existsSync('src/birds/pigeonModel.ts')).toBe(false);
-    // Originais preservados fora do bundle.
-    expect(existsSync('referencias/pombo-hunyuan.glb.b64')).toBe(true);
-    expect(existsSync('referencias/dragao-hunyuan.glb.b64')).toBe(true);
+    // Arquivos base antigos fora do repo de vez.
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('bots usam os modelos principais, sem LOD', () => {
@@ -80,9 +79,9 @@ describe('só animações/modelos do Gemini (build 92)', () => {
 
   test('versão build 92 / v1.44.2', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.3'");
-    expect(version).toContain('BUILD_NUMBER = 94');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(version).toContain("VERSION = '1.45.1'");
+    expect(version).toContain('BUILD_NUMBER = 96');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     expect(src('CHANGELOG.md')).toContain('Build 92');
   });
 });

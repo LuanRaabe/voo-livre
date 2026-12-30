@@ -331,7 +331,7 @@ export class ChunkBuilder {
     // a ter cara de relevo real.
     const ground = new THREE.Mesh(groundGeo,
       new THREE.MeshLambertMaterial({ map: tex, flatShading: hasRelief }));
-    ground.receiveShadow = true; ground.name = 'chunk-ground';
+    ground.receiveShadow = level === 2; ground.name = 'chunk-ground';
     group.add(ground);
     // Altura do terreno em coordenadas locais do chunk.
     const groundY = (lx: number, lz: number) =>
@@ -400,7 +400,7 @@ export class ChunkBuilder {
         const mesh = new THREE.Mesh(mergeGeos(baseGeos[material]),
           new THREE.MeshLambertMaterial({ color: colors[material] }));
         mesh.name = 'base-' + material;
-        mesh.receiveShadow = true;
+        mesh.receiveShadow = level === 2;
         mesh.castShadow = level >= 1;
         group.add(mesh);
       }
@@ -423,25 +423,61 @@ export class ChunkBuilder {
       if (cell === 'I') pierCells.push([x, z]);
     }
     if (waterCells.length) {
-      const planes = waterCells.map(([x, z]) => {
-        const p = new THREE.PlaneGeometry(CS + 0.4, CS + 0.4);
-        p.rotateX(-Math.PI / 2); p.translate((x + 0.5) * CS, 0.07, (z + 0.5) * CS);
-        return p;
-      });
+      // Greedy meshing 2D: funde retângulos contíguos de água em X e Z
+      // (um chunk inteiro de mar vira 1 único quad em vez de CH faixas).
+      const grid = new Uint8Array(CH * CH);
+      const used = new Uint8Array(CH * CH);
+      for (const [x, z] of waterCells) grid[z * CH + x] = 1;
+      const planes: any[] = [];
+      for (let z = 0; z < CH; z++) {
+        for (let x = 0; x < CH; x++) {
+          const idx = z * CH + x;
+          if (!grid[idx] || used[idx]) continue;
+          let w = 1;
+          while (x + w < CH && grid[z * CH + x + w] && !used[z * CH + x + w]) w++;
+          let h = 1;
+          expandZ: while (z + h < CH) {
+            for (let dx = 0; dx < w; dx++) {
+              const ni = (z + h) * CH + x + dx;
+              if (!grid[ni] || used[ni]) break expandZ;
+            }
+            h++;
+          }
+          for (let dz = 0; dz < h; dz++) {
+            for (let dx = 0; dx < w; dx++) used[(z + dz) * CH + x + dx] = 1;
+          }
+          const p = new THREE.PlaneGeometry(w * CS + 0.4, h * CS + 0.4);
+          p.rotateX(-Math.PI / 2);
+          p.translate((x + w * 0.5) * CS, 0.07, (z + h * 0.5) * CS);
+          planes.push(p);
+        }
+      }
       const sea = new THREE.Mesh(mergeGeos(planes), this.mats.water);
       sea.name = 'agua';
       sea.receiveShadow = false;
       group.add(sea);
     }
     if (foamCells.length) {
-      const planes = foamCells.map(([x, z]) => {
-        const p = new THREE.PlaneGeometry(CS + 0.4, CS * 0.85);
-        p.rotateX(-Math.PI / 2);
-        p.translate((x + 0.5) * CS,
-          Math.max(0.1, groundY((x + 0.5) * CS, z * CS) + 0.06),
-          z * CS + CS * 0.32);
-        return p;
-      });
+      const foamRows = new Map<number, number[]>();
+      for (const [x, z] of foamCells) {
+        const list = foamRows.get(z);
+        if (list) list.push(x); else foamRows.set(z, [x]);
+      }
+      const planes: any[] = [];
+      for (const [z, xs] of foamRows) {
+        xs.sort((a, b) => a - b);
+        let start = xs[0], prev = xs[0];
+        for (let i = 1; i <= xs.length; i++) {
+          if (i < xs.length && xs[i] === prev + 1) { prev = xs[i]; continue; }
+          const span = prev - start + 1;
+          const cx = ((start + prev + 1) * 0.5) * CS;
+          const p = new THREE.PlaneGeometry(span * CS + 0.4, CS * 0.85);
+          p.rotateX(-Math.PI / 2);
+          p.translate(cx, Math.max(0.1, groundY(cx, z * CS) + 0.06), z * CS + CS * 0.32);
+          planes.push(p);
+          if (i < xs.length) { start = xs[i]; prev = xs[i]; }
+        }
+      }
       const foam = new THREE.Mesh(mergeGeos(planes), this.mats.foam);
       foam.name = 'espuma';
       group.add(foam);
@@ -462,7 +498,7 @@ export class ChunkBuilder {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
       }
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = level === 2;
       group.add(mesh);
     };
     const addAsset = (name: string, places: Place[], shadow: boolean,

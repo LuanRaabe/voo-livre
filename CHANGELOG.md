@@ -12,6 +12,32 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 96 — orla plana, areia larga e nado com metade do corpo
+fora (patch, v1.45.1).** Prints do Luan: árvore nascendo dentro
+da água, dragão embaixo da água e barranco colado na praia. A
+faixa de areia fica bem maior (48 m em volta das ilhas dos dois
+modos), plana no nível do mar (0,25 m, areia molhada em 0 na
+beira), e tudo atrás da praia fica plano por vários metros
+(até ~110 m da água no Livre, ~160 m na História) antes do
+relevo subir.
+Árvore/palmeira ganha guarda na célula final: nunca em mar nem
+areia molhada, e guarda-sol só na areia seca. Quem nada fica
+com metade do corpo fora da água: superfície de nado a -0,12
+(era -0,35), ave afunda menos e o dragão ajusta o nado pra não
+flutuar. Portada da build 96 do jogo pra ilha desta PR.
+
+**Build 95 — cidade única no Modo Livre (minor, v1.45.0).**
+Pedido do Luan: "Remove a escolha de centro e orla no modo
+livre. Pode removar os arquivos bases do github tbm". O Livre
+fica com uma cidade só, a ilha cercada de mar: menu mostra um
+cartão fixo (sem escolha), seed nova continua no botão de
+dados, padrão e dados do Centro (`data/cities/centro`,
+`tools/patterns/centro.ts`) saem e save antigo do Centro não
+restaura mais (gerar com padrão desconhecido cai na ilha). Os
+arquivos base de `referencias/` também saem do repo; os GLBs
+finais são versionados direto em `assets/` e o build/testes só
+conferem que estão lá.
+
 **Build 94 — Gato dos Telhados do Gemini (patch, v1.44.3).**
 Pedido do Luan: "Agora o gato" (HTML anexo). O modelo e as 9
 animações são os do Canvas dele, sem retoque: sleep em loaf

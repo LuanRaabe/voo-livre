@@ -19,16 +19,9 @@ describe('assets da história (build 68)', () => {
     expect(ASSET_METRICS.carta.tris).toBeLessThanOrEqual(1300);
     expect(existsSync('assets/correio.glb')).toBe(true);
     expect(existsSync('assets/carta.glb')).toBe(true);
-    // Clone limpo restaura os dois de referencias/.
-    expect(existsSync('referencias/correio.glb.gz.b64')).toBe(true);
-    expect(existsSync('referencias/carta.glb.gz.b64')).toBe(true);
-    expect(existsSync('referencias/correio-hunyuan.glb.gz.b64')).toBe(true);
-  });
-
-  test('referências dos próximos GLBs prontas (carta, Cida, neto)', () => {
-    expect(existsSync('referencias/carta-referencia.png.b64')).toBe(true);
-    expect(existsSync('referencias/dona-cida-referencia.png.b64')).toBe(true);
-    expect(existsSync('referencias/neto-referencia.png.b64')).toBe(true);
+    // GLBs finais versionados em assets/; arquivos base antigos
+    // de referencias/ saíram do repo.
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('correio no Parque do Ninho, objetivo na frente, telhado pousável', () => {
@@ -72,9 +65,9 @@ describe('assets da história (build 68)', () => {
 
   test('versão build 68 / v1.30.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.3'");
-    expect(version).toContain('BUILD_NUMBER = 94');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(version).toContain("VERSION = '1.45.1'");
+    expect(version).toContain('BUILD_NUMBER = 96');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     expect(src('CHANGELOG.md')).toContain('Build 68');
   });
 });

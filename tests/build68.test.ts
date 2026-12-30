@@ -23,7 +23,7 @@ interface CityStats {
 }
 
 const cache = new Map<string, CityStats>();
-function cityStats(pattern: 'orla' | 'centro'): CityStats {
+function cityStats(pattern: 'orla'): CityStats {
   const hit = cache.get(pattern);
   if (hit) return hit;
   const seed = PATTERNS[pattern].officialSeed;
@@ -122,12 +122,12 @@ describe('comida por área do mapa (build 68)', () => {
     expect(counts.fruta).toBeGreaterThan(counts.peixe + counts.resto);
   });
 
-  test('as cidades oficiais continuam válidas com as três áreas', () => {
-    for (const pattern of ['orla', 'centro'] as const) {
+  test('a cidade oficial continua válida com as três áreas', () => {
+    for (const pattern of ['orla'] as const) {
       const s = cityStats(pattern);
       expect(s.errors).toEqual([]);
       // Telhado: comida na laje, acima do prédio, processada em maioria.
-      expect(s.roof.total).toBeGreaterThan(50);
+      expect(s.roof.total).toBeGreaterThan(20); // ilha: menos prédio
       expect(s.roof.processed).toBeGreaterThan(s.roof.total / 2);
       // Barraca: muito mais comida por célula andável que o resto.
       expect(s.stallDensity.nextToStall).toBeGreaterThan(s.stallDensity.elsewhere * 10);
@@ -143,8 +143,6 @@ describe('comida por área do mapa (build 68)', () => {
       expect(['fruta', 'peixe', 'resto']).toContain(kind);
       expect(isProcessed(kind)).toBe(false);
     }
-    // Centro não tem praia.
-    expect(cityStats('centro').beach.total).toBe(0);
   });
 
   test('constantes e integração do gerador estão no lugar', () => {
@@ -169,9 +167,9 @@ describe('comida por área do mapa (build 68)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.3'");
-    expect(version).toContain('BUILD_NUMBER = 94');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(version).toContain("VERSION = '1.45.1'");
+    expect(version).toContain('BUILD_NUMBER = 96');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.30.0] - 2026-12-28');
     expect(changelog).toContain('| 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia');

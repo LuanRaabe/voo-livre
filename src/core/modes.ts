@@ -1,8 +1,8 @@
 // Build 59: o jogo se divide em dois modos.
 //
-// Modo Livre — o jogo de sempre: cidades dinâmicas por seed
-// (Orla/Centro, 384x384 células = 1.536 m, 144 chunks), fome,
-// exploração pra relaxar. Nada muda aqui.
+// Modo Livre — o jogo de sempre: uma cidade só, a Orla, dinâmica
+// por seed (384x384 células = 1.536 m, 144 chunks), fome,
+// exploração pra relaxar. A escolha Centro/Orla saiu.
 //
 // Modo História (principal) — mapa FIXO e muito grande: uma
 // cidade única autoral ("Cidade Grande", 2.304x2.304 células =
@@ -38,7 +38,7 @@ export const MODE_INFO: Record<GameMode, ModeInfo> = {
   livre: {
     id: 'livre',
     name: 'Modo Livre',
-    tagline: 'Cidades por seed, fome e exploração pra relaxar. O voo de sempre, sem compromisso.',
+    tagline: 'Uma cidade ilha por seed, fome e exploração pra relaxar. O voo de sempre, sem compromisso.',
   },
   historia: {
     id: 'historia',

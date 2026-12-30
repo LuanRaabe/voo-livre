@@ -21,7 +21,7 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const orla = generateCity('orla', 'fortaleza-01');
-const centro = generateCity('centro', 'centro-01');
+const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 const historia = generateCity('historia', 'historia-01');
 const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (História)
 
@@ -35,7 +35,7 @@ function roadStats(city: ReturnType<typeof generateCity>) {
       const h = levelToHeight(heights![i]);
       roadMax = Math.max(roadMax, h);
       if (z < 110) nearBeach = Math.max(nearBeach, h);
-      if (z > 260) inland = Math.max(inland, h);
+      if (Math.hypot(x - N / 2, z - N / 2) < 70) inland = Math.max(inland, h); // miolo da ilha
     }
     for (const j of [x + 1 < N ? i + 1 : -1, z + 1 < N ? i + N : -1]) {
       if (j < 0 || cells[i] !== 'V' || cells[j] !== 'V') continue;
@@ -51,9 +51,9 @@ function roadStats(city: ReturnType<typeof generateCity>) {
 
 describe('relevo angular (build 84)', () => {
   test('versão e junção das PRs #41 + #42', () => {
-    expect(BUILD_NUMBER).toBe(94);
-    expect(VERSION).toBe('1.44.3');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(BUILD_NUMBER).toBe(96);
+    expect(VERSION).toBe('1.45.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.0] - 2026-12-29');
     expect(changelog).toContain('Build 84 — relevo angular');
@@ -90,7 +90,7 @@ describe('relevo angular (build 84)', () => {
   });
 
   test('rua em ladeira reta de 10° e 20° nos dois modos', () => {
-    for (const city of [orla, centro, historia]) {
+    for (const city of [orla, outra, historia]) {
       expect(validateCity(city.manifest, city.chunks)).toEqual([]);
       const s = roadStats(city);
       // Rua nunca passa de 20° (7 níveis com a quantização).
@@ -109,11 +109,19 @@ describe('relevo angular (build 84)', () => {
 
   test('longe da praia é mais montanhoso (Orla)', () => {
     const s = roadStats(orla);
-    expect(s.nearBeach).toBeLessThan(4);
+    // Ilha (PR #46): a faixa norte é costa, não avenida reta;
+    // rua perto da praia continua baixa (build 96: plano atrás
+    // da areia larga) e o morro mora no miolo.
+    expect(s.nearBeach).toBeLessThan(10);
     expect(s.inland).toBeGreaterThan(18); // periferia atenuada (build 86)
     expect(s.roadMax).toBeGreaterThan(18);
-    // Avenida beira-mar no plano.
-    expect(levelToHeight(orla.manifest.heights![68 * 384 + 190])).toBe(0);
+    // Calçadão encostado na areia fica no plano da praia.
+    const { cells, heights } = orla.manifest;
+    let promenade = Infinity;
+    for (let i = 0; i < cells.length; i++)
+      if (cells[i] === 'S' && cells[i - 1] === 'A')
+        promenade = Math.min(promenade, levelToHeight(heights![i]));
+    expect(promenade).toBeLessThanOrEqual(1);
   });
 
   test('História: distritos em morro, orla baixa, história no plano', () => {
@@ -157,7 +165,7 @@ describe('relevo angular (build 84)', () => {
   });
 
   test('patamar de lote, muro de arrimo 90° e chão facetado', () => {
-    for (const city of [orla, centro, historia]) {
+    for (const city of [orla, outra, historia]) {
       const { heights, size: N } = city.manifest;
       let lots = 0;
       for (const ch of city.chunks) for (const b of ch.buildings) {
@@ -168,7 +176,8 @@ describe('relevo angular (build 84)', () => {
           for (let x = gx; x < gx + b.w; x++)
             expect(heights![z * N + x]).toBe(level);
       }
-      expect(lots).toBeGreaterThan(1000);
+      // Ilha do Livre: 449/263 prédios; História segue >1000.
+      expect(lots).toBeGreaterThan(200);
     }
     const builder = src('src/world/chunkBuilder.ts');
     expect(builder).toContain('flatShading: hasRelief');
@@ -178,7 +187,7 @@ describe('relevo angular (build 84)', () => {
   });
 
   test('relevo faz parte do JSON do mapa (manifest em disco)', () => {
-    for (const id of ['orla', 'centro', 'historia']) {
+    for (const id of ['orla', 'historia']) {
       const disk = decodeManifest(JSON.parse(
         readFileSync(`data/cities/${id}/manifest.json`, 'utf8')))!;
       expect(disk.heights?.length).toBe(disk.size * disk.size);

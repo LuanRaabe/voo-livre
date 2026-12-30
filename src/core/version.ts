@@ -164,7 +164,20 @@
 // ele dorme na cumeeira do galpão do industrial e acorda
 // (susto → espreguiça → olha) se o pombo chegar perto.
 // Entrada própria no debug (grupo História), mesma fábrica.
-export const VERSION = '1.44.3';
-export const BUILD_NUMBER = 94;
+// A build 95 (v1.45.0, minor) remove a escolha Centro/Orla no
+// Modo Livre: fica uma cidade só, a ilha cercada de mar, com
+// cartão fixo no menu e seed nova pelo botão de dados. Padrão/
+// dados do Centro saem; save antigo dele não restaura. Os
+// arquivos base de referencias/ também saem do repo — GLBs
+// finais versionados direto em assets/.
+// A build 96 (v1.45.1, patch) arruma a orla dos prints do
+// Luan: faixa de areia bem maior (48 m em volta das ilhas dos
+// dois modos), plana no nível do mar e tudo plano por vários
+// metros atrás da praia antes do relevo subir; árvore/
+// palmeira não nasce mais dentro da água nem na areia
+// molhada; e quem nada fica com metade do corpo fora da água
+// (superfície de nado a -0,12, dragão incluído).
+export const VERSION = '1.45.1';
+export const BUILD_NUMBER = 96;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

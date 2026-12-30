@@ -132,8 +132,8 @@ export const mat4 = (px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0,
   new THREE.Vector3(px, py, pz),
   new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
   new THREE.Vector3(sx, sy, sz));
-export const solidGeo = (geo: any, hex: string): any =>
-  applyPerFaceColors(geo, () => new THREE.Color(hex), 0);
+export const solidGeo = (geo: any, hex: string, jitter = 0): any =>
+  applyPerFaceColors(geo, () => new THREE.Color(hex), jitter);
 
 // Materiais compartilhados (vertexColors em tudo que é fundido).
 let MATS: any = null;
@@ -927,7 +927,7 @@ export function createGeminiBird(sp: Species,
     const smooth = 1 - Math.exp(-11 * Math.min(rawDt, 0.05));
     swimSm = lerp(swimSm, pose.swim, smooth);
     bodyPivot.position.y = lerp(bodyPivot.position.y,
-      standingY + (frame.targetY - frame.refY) - swimSm * 0.17, smooth);
+      standingY + (frame.targetY - frame.refY) - swimSm * 0.09, smooth); // build 96: metade do corpo fora
     bodyPivot.rotation.x = lerp(bodyPivot.rotation.x, frame.bodyPitch, smooth);
     bodyPivot.rotation.z = lerp(bodyPivot.rotation.z, frame.bodyRoll, smooth);
     bodyPivot.rotation.y = lerp(bodyPivot.rotation.y, frame.bodyYaw, smooth);

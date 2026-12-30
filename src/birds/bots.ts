@@ -36,6 +36,7 @@ interface Bot {
   flapCycle: FlapGlideState;          // ciclo bater/planar (build 15)
   spIndex: number;
   yOff: number; yVel: number;         // sobe na rajada, desce no planeio
+  animAccum: number;                  // throttle de animação para bots distantes
 }
 export interface BotGround {
   surfaceAt(x: number, z: number, refY?: number): number;
@@ -71,6 +72,7 @@ export class Bots {
         idle: createIdleState(this.rng), cycleT: 14 + i * 9, swimming: false,
         flapCycle: createFlapGlide(i * 13 + 3), spIndex: i % SPECIES.length,
         yOff: 0, yVel: 0,
+        animAccum: 0,
       });
     }
   }
@@ -99,7 +101,13 @@ export class Bots {
       b.model.group.position.set(x, y, z);
       const heading = Math.atan2(-Math.sin(b.a) * b.dir, Math.cos(b.a) * b.dir);
       b.model.group.rotation.set(0, heading, 0);
-      b.model.animate(t, flightPose(cycle.envelope, -0.35 * b.dir), dt);
+      const distXZ = Math.hypot(x - px, z - pz);
+      const stepMin = distXZ > 60 ? 0.1 : distXZ > 28 ? 0.05 : 0;
+      b.animAccum += dt;
+      if (b.animAccum >= stepMin) {
+        b.model.animate(t, flightPose(cycle.envelope, -0.35 * b.dir), b.animAccum);
+        b.animAccum = 0;
+      }
     }
   }
   private updateGroundBot(b: Bot, dt: number, t: number, px: number, pz: number, ground: BotGround) {
@@ -129,11 +137,17 @@ export class Bots {
     });
     b.heading -= step.turnRate * dt;
     b.model.group.rotation.set(0, b.heading, 0);
-    b.model.animate(t, playerPose({
-      mode: 'landed', flapping: false, bank: 0, flare: 0, crouch: 0,
-      burst: 0, burstProgress: 0, startle: 0, squash: 0, legStep: 0,
-      peck: 0, swimming: b.swimming, idlePose: step.pose,
-    }), dt);
+    const distXZ = Math.hypot(b.gx - px, b.gz - pz);
+    const stepMin = distXZ > 60 ? 0.1 : distXZ > 28 ? 0.05 : 0;
+    b.animAccum += dt;
+    if (b.animAccum >= stepMin) {
+      b.model.animate(t, playerPose({
+        mode: 'landed', flapping: false, bank: 0, flare: 0, crouch: 0,
+        burst: 0, burstProgress: 0, startle: 0, squash: 0, legStep: 0,
+        peck: 0, swimming: b.swimming, idlePose: step.pose,
+      }), b.animAccum);
+      b.animAccum = 0;
+    }
   }
   positions() { return this.bots.map(b => b.model.group.position); }
   // Corpos pra colisão suave; push desvia o bot pro lado oposto.

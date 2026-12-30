@@ -3,7 +3,7 @@
 // batida 2,3 Hz, asa direita espelhada, câmera perto e dragão
 // de 3 segmentos reaplicados da build 90 que nunca subiu.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import {
   GEMINI_ANIMATIONS, GEMINI_FLAP_FREQ, computeAvianStroke,
   geminiFrame, geminiFlapRate, geminiBlink,
@@ -17,13 +17,12 @@ import { DRAGON_WING_SEGMENTS } from '../src/birds/dragonGeminiModel';
 const src = (p: string) => readFileSync(p, 'utf8');
 
 describe('animações do Gemini de verdade (build 91)', () => {
-  test('todos os estados do Canvas existem no módulo e no original', () => {
-    const html = src('referencias/aves-gemini-animacoes-original.html');
+  test('todos os estados do Canvas existem no módulo', () => {
+    const anim = src('src/birds/geminiAnimations.ts');
     for (const state of GEMINI_ANIMATIONS)
-      expect(html, state).toContain(`data-state="${state}"`);
+      expect(anim, state).toContain(`'${state}'`);
     expect(GEMINI_ANIMATIONS.length).toBe(16);
-    const dragon = src('referencias/dragao-gemini-original.html');
-    expect(dragon).toContain('Dragãozinho');
+    expect(existsSync('referencias')).toBe(false);
   });
 
   test('frames finitos em todo estado/espécie, poses do Canvas', () => {
@@ -136,9 +135,9 @@ describe('animações do Gemini de verdade (build 91)', () => {
 
   test('versão build 91 / v1.44.2', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.3'");
-    expect(version).toContain('BUILD_NUMBER = 94');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(version).toContain("VERSION = '1.45.1'");
+    expect(version).toContain('BUILD_NUMBER = 96');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     expect(src('CHANGELOG.md')).toContain('Build 91');
   });
 });

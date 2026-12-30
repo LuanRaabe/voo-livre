@@ -45,9 +45,9 @@ describe('carros só na rua', () => {
     expect(spawnCar(vertical, 40, 3, 1, 10)).toBeNull(); // fora da rua não spawna
   });
 
-  test('simulação longa nas duas cidades: pegada só sobre V/X', () => {
-    for (const pattern of ['orla', 'centro']) {
-      const { manifest } = generateCity(pattern, pattern === 'orla' ? 'fortaleza-01' : 'centro-01');
+  test('simulação longa nas duas seeds: pegada só sobre V/X', () => {
+    for (const citySeed of ['fortaleza-01', 'centro-01']) {
+      const { manifest } = generateCity('orla', citySeed);
       const grid = new Collision(manifest);
       let seed = 12345;
       const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -77,8 +77,10 @@ describe('carros só na rua', () => {
       }
       // Andaram de verdade (não ficaram travados) e quase nunca despawnam.
       const moved = cars.filter(e => e.dist > 150).length;
-      expect(moved).toBeGreaterThan(18);
-      expect(despawns).toBeLessThan(8); // só saindo do mundo na borda
+      // Ilha menor (PR #46): mais carro nasce perto da costa
+      // e despawna/encurta o trajeto.
+      expect(moved).toBeGreaterThan(12);
+      expect(despawns).toBeLessThan(12); // ilha: costa corta o trajeto
     }
   }, 30000);
 });
@@ -308,7 +310,7 @@ describe('pouso em telhado (build 12)', () => {
   // de pouso e expulsava o pássaro da footprint ao descer sobre o
   // telhado. Agora resolveFlightSurface classifica o contato antes.
   const manifest: any = {
-    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'centro',
+    schemaVersion: 2, legend: {}, id: 'teste', pattern: 'orla',
     name: 'Teste', seed: 'teste', cellSize: 4, size: 384, chunkCells: 32,
     spawn: { x: 0, y: 40, z: 0, heading: 0 },
     cells: 'S'.repeat(384 * 384), pois: [],
@@ -445,7 +447,7 @@ describe('pouso em telhado (build 12)', () => {
       ({ contact, surface } = sea.resolveFlightSurface(p, prevY, 0.55));
     }
     expect(contact).toBe('land');
-    expect(surface).toBeCloseTo(-0.35, 5); // nível do mar
+    expect(surface).toBeCloseTo(-0.12, 5); // superfície de nado (build 96: metade do corpo fora)
     expect(speciesById('gaivota').waterLanding).toBe(true);
     expect(speciesById('corvo').waterLanding).toBe(false);
     expect(speciesById('pombo').waterLanding).toBe(false);

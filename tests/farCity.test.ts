@@ -57,7 +57,7 @@ describe('silhueta distante (build 43)', () => {
   });
 
   test('streamer pré-lê todos os chunks do cache (sem fetch extra no raio)', async () => {
-    const { manifest, chunks } = generateCity('centro', 'centro-01');
+    const { manifest, chunks } = generateCity('orla', 'centro-01');
     const byKey = new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c]));
     let calls = 0;
     const city = {
@@ -207,7 +207,7 @@ describe('silhueta incremental + upload parcial (build 45)', () => {
   });
 
   test('histerese: entra no raio 2, só desmonta além do raio 3', async () => {
-    const { manifest, chunks } = generateCity('centro', 'centro-01');
+    const { manifest, chunks } = generateCity('orla', 'centro-01');
     const byKey = new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c]));
     const city = {
       manifest, source: 'json' as const,
@@ -229,7 +229,9 @@ describe('silhueta incremental + upload parcial (build 45)', () => {
       }
       streamer.update(x, z, 0);
     };
-    const { x, z } = manifest.spawn;
+    // Centro da cidade (spawn da Orla é sobre o mar, na borda:
+    // raio 2 ali não fecha os 25 chunks).
+    const x = 0, z = 0;
     await settle(x, z);
     expect(streamer.activeCount).toBe(25);
     // 1 chunk pro lado: a coluna que saiu do raio 2 fica retida no 3
@@ -249,7 +251,7 @@ describe('silhueta incremental + upload parcial (build 45)', () => {
   });
 
   test('pré-leitura direcional avisa chunk a chunk antes de terminar', async () => {
-    const { manifest, chunks } = generateCity('centro', 'centro-01');
+    const { manifest, chunks } = generateCity('orla', 'centro-01');
     const byKey = new Map(chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c]));
     const order: string[] = [];
     const city = {

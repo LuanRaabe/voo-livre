@@ -50,7 +50,8 @@ describe('dois modos (build 63)', () => {
   });
 
   test('Cidade Grande não entra na escolha de cidade do Livre', () => {
-    expect(Object.keys(PATTERNS).sort()).toEqual(['centro', 'orla']);
+    // Cidade única no Livre: só a Orla (Centro saiu).
+    expect(Object.keys(PATTERNS)).toEqual(['orla']);
     expect(ALL_PATTERNS.historia.name).toBe('Cidade Grande');
     expect(ensureGeneratedCity('historia', 'outra-seed')).toBeNull();
   });
@@ -136,8 +137,8 @@ describe('Cidade Grande gerada (build 63)', () => {
     expect(CONFIG.cityCells).toBe(384);
   });
 
-  test('Orla e Centro geram iguais aos JSONs oficiais (Livre intacto)', () => {
-    for (const [id, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+  test('Orla gera igual ao JSON oficial (Livre intacto)', () => {
+    for (const [id, seed] of [['orla', 'fortaleza-01']] as const) {
       const { manifest, chunks } = generateCity(id, seed);
       const official = JSON.parse(src(`data/cities/${id}/manifest.json`));
       expect(decodeManifest(official)).toEqual(manifest);
@@ -245,9 +246,9 @@ describe('ligação menu/main (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.3'");
-    expect(version).toContain('BUILD_NUMBER = 94');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(version).toContain("VERSION = '1.45.1'");
+    expect(version).toContain('BUILD_NUMBER = 96');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 63 — dois modos');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');
@@ -479,9 +480,9 @@ describe('cor do prédio e varanda encostada (build 63)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.3'");
-    expect(version).toContain('BUILD_NUMBER = 94');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
+    expect(version).toContain("VERSION = '1.45.1'");
+    expect(version).toContain('BUILD_NUMBER = 96');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('prédios com cor de verdade na sombra e varandas');
     expect(changelog).toContain('| 63 | minor | v1.27.0 |');

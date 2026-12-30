@@ -8,7 +8,7 @@ import { CONFIG } from '../config';
 import type { ChunkData, CityManifest } from './cityTypes';
 import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes, seatFloor, BUILDING_BASE_MARGIN, BUILDING_BASE_LIP } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
-import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT } from '../birds/ground';
+import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT, SWIM_SURFACE_Y } from '../birds/ground';
 import { terrainHeightAt } from './terrain';
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 export type Box = SolidBox;
@@ -189,7 +189,7 @@ export class Collision {
   }
   cellAt(x: number, z: number): string {
     const cx = Math.floor(x / CS + N() / 2), cz = Math.floor(z / CS + N() / 2);
-    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return (this.manifest.pattern === 'orla' || this.manifest.pattern === 'historia') && z < 0 ? 'M' : 'P';
+    if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return (this.manifest.pattern === 'orla' || this.manifest.pattern === 'historia') ? 'M' : 'P';
     return this.manifest.cells[cz * N() + cx];
   }
   // Altura da superfície embaixo do ponto (telhado, prop ou chão/água).
@@ -202,7 +202,7 @@ export class Collision {
     // andar seguem o morro; nadando fica na linha da água).
     const terrain = this.terrainAt(x, z);
     let best = cell === 'M'
-      ? (this.manifest.heights && terrain > 0 ? terrain : -0.35)
+      ? (this.manifest.heights && terrain > 0 ? terrain : SWIM_SURFACE_Y)
       : cell === 'I' ? Math.max(1.2, terrain) : terrain;
     for (const b of this.near(x, z))
       if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ &&

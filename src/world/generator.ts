@@ -21,7 +21,6 @@ import {
   type ReliefLot,
 } from './relief';
 import { ORLA } from '../../tools/patterns/orla';
-import { CENTRO } from '../../tools/patterns/centro';
 import { HISTORIA } from '../../tools/patterns/historia';
 
 export interface CityPattern {
@@ -31,8 +30,9 @@ export interface CityPattern {
   palette: number[]; foods: string[];
   size?: number; // células por lado (padrão 384; História 2.304)
 }
-// Cidades do Modo Livre (escolha no menu, seed nova quando quiser).
-export const PATTERNS: Record<string, CityPattern> = { orla: ORLA, centro: CENTRO };
+// Cidade do Modo Livre: uma só, a Orla (ilha de praia; seed nova
+// quando quiser). A escolha Centro/Orla saiu — sem segundo padrão.
+export const PATTERNS: Record<string, CityPattern> = { orla: ORLA };
 // Todos os padrões geráveis, incluindo o mapa fixo da História
 // (build 59), que NÃO entra na escolha de cidade do Livre.
 export const ALL_PATTERNS: Record<string, CityPattern> = { ...PATTERNS, historia: HISTORIA };
@@ -81,7 +81,10 @@ interface RoadLine {
 }
 
 export function generateCity(patternId: string, seed: string): { manifest: CityManifest; chunks: ChunkData[] } {
-  const pat = ALL_PATTERNS[patternId] || ORLA;
+  // Padrão desconhecido (ex.: 'centro' de save antigo) cai na
+  // cidade única do Livre, a Orla, com a seed pedida.
+  if (!ALL_PATTERNS[patternId]) patternId = 'orla';
+  const pat = ALL_PATTERNS[patternId];
   const N = pat.size ?? 384;
   const cellToWorld = (c: number) => (c - N / 2 + 0.5) * CS;
   // StreetNetwork lê o tamanho de CONFIG: gera no tamanho do
@@ -107,9 +110,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // norte — a Cidade Grande vira uma ilha gordinha de costa
   // irregular (máscara de ruído aplicada depois das ruas, seção
   // "ilha da História" abaixo), com praia em volta de tudo.
-  const beach = patternId === 'orla'
-    ? { sea: 48, sand: 64, avenue: 64, verticalFrom: 71, restFrom: 72, wideFrom: 136, pierX: 190 }
-    : null;
+  // Modo Livre unificado como ilha cercada de mar em 360° (máscara BFS aplicada abaixo,
+  // junto das 1–3 ilhotas satélites e do píer aleatório pela seed).
+  const beach = null as { sea: number; sand: number; avenue: number; verticalFrom: number; restFrom: number; wideFrom: number; pierX: number } | null;
   if (beach) {
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       if (z < beach.sea) cells[idx(x, z)] = 'M';
@@ -140,14 +143,12 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // nova da Orla não podem cair em cima deles.
   const poiRects: [number, number, number, number][] = patternId === 'orla'
     ? [[164, 72, 20, 8], [68, 100, 16, 16], [224, 72, 20, 12], [196, 164, 24, 24]]
-    : patternId === 'historia'
-      ? HISTORIA_POI_RECTS
-      : [[168, 168, 16, 16], [52, 52, 16, 16], [264, 264, 20, 16], [264, 72, 24, 20], [96, 288, 16, 12]];
+    : HISTORIA_POI_RECTS;
 
-  // Linhas da grade: todas as bandas viram rua; no Centro, a cada 4
-  // bandas a linha vira avenida, que pode ser larga (seção 9) por
-  // sorteio da seed. Na Orla, a beira-mar é a avenida e uma rua
-  // horizontal longe dos POIs vira avenida larga.
+  // Linhas da grade: todas as bandas viram rua. Na Orla, a
+  // beira-mar é a avenida e uma rua horizontal longe dos POIs vira
+  // avenida larga; na História, a cada 4 bandas a linha vira
+  // avenida, que pode ser larga (seção 9) por sorteio da seed.
   const makeLines = (lo: number, avenueEvery: number, wideChance: number): RoadLine[] => {
     const roads: RoadLine[] = [];
     for (let k = 0; ; k++) {
@@ -244,13 +245,96 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // baía funda a leste e orla/píer ao sul — mais três ilhas
   // adjacentes maiores a leste/sul: Descanso, Ninho (final) e
   // Farol. O mar é a fronteira natural: fora da máscara é M,
-  // a costa ganha anel de praia A (5 células = 20 m) e calçadão
+  // a costa ganha anel de praia A (12 células = 48 m, build 96) e calçadão
   // S logo atrás, então nenhuma pista encosta na areia e rua
   // que chegaria ao mar termina no calçadão. Gerado aqui, fora
   // do runtime: o jogo só carrega o grid JSON por chunks, como
   // sempre. Distritos (historiaDistrictAt) mandam em altura,
   // densidade e parque; as ilhas adjacentes são parque puro,
   // sem rua nem prédio — voo sobre o mar pra chegar.
+  // Limpeza pós-máscara de ilha (build 74, reusada na ilha do
+  // Modo Livre da PR #46): pista isolada pela costa vira
+  // calçada e zebra cujo braço a costa cortou volta a pista.
+  const cleanupCoastRoads = () => {
+  // Pista que a costa cortou e ficou isolada do resto vira
+  // calçada: carro não nasce em beco sem saída no mar.
+  const seenRoad = new Uint8Array(N * N);
+  let mainRoad: number[] = [];
+  const roadComps: number[][] = [];
+  for (let start = 0; start < N * N; start++) {
+    if (!'VX'.includes(cells[start]) || seenRoad[start]) continue;
+    const comp: number[] = [];
+    const stack = [start];
+    seenRoad[start] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      comp.push(i);
+      const x = i % N, z = Math.floor(i / N);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const ni = nz * N + nx;
+        if (!seenRoad[ni] && 'VX'.includes(cells[ni])) { seenRoad[ni] = 1; stack.push(ni); }
+      }
+    }
+    roadComps.push(comp);
+    if (comp.length > mainRoad.length) mainRoad = comp;
+  }
+  for (const comp of roadComps)
+    if (comp !== mainRoad) for (const i of comp) cells[i] = 'S';
+  // Zebra de cruzamento cujo braço a costa cortou não liga
+  // calçada a calçada: volta a ser pista. O critério é o do
+  // StreetNetwork: componente de X, eixo pelo lado maior da
+  // caixa, pontas logo fora da caixa têm que ser andáveis.
+  // Repete até estabilizar (converter uma pode quebrar a
+  // vizinha que encostava nela).
+  for (let pass = 0; pass < 12; pass++) {
+    const seenX = new Uint8Array(N * N);
+    let changed = 0;
+    for (let start = 0; start < N * N; start++) {
+      if (cells[start] !== 'X' || seenX[start]) continue;
+      const comp: number[] = [];
+      const stack = [start];
+      seenX[start] = 1;
+      let minX = N, maxX = -1, minZ = N, maxZ = -1;
+      while (stack.length) {
+        const i = stack.pop()!;
+        comp.push(i);
+        const x = i % N, z = Math.floor(i / N);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+          const ni = nz * N + nx;
+          if (!seenX[ni] && cells[ni] === 'X') { seenX[ni] = 1; stack.push(ni); }
+        }
+      }
+      const midX = Math.floor((minX + maxX) / 2);
+      const midZ = Math.floor((minZ + maxZ) / 2);
+      const ends: [number, number][] = (maxX - minX) >= (maxZ - minZ)
+        ? [[minX - 1, midZ], [maxX + 1, midZ]]
+        : [[midX, minZ - 1], [midX, maxZ + 1]];
+      const ok = ends.every(([x, z]) =>
+        x >= 0 && z >= 0 && x < N && z < N && 'SPAEI'.includes(cells[idx(x, z)]));
+      if (!ok) for (const i of comp) { cells[i] = 'V'; changed++; continue; }
+      // Componente só de refúgio (X encostado no verde do
+      // parque dos dois lados, sem listra sobre pista): vira
+      // caminho, senão a zebra nasce sem trecho de pista.
+      const axisZ = (maxX - minX) >= (maxZ - minZ);
+      const allRefuge = comp.every(i => {
+        const x = i % N, z = Math.floor(i / N);
+        return axisZ
+          ? cells[idx(x, z - 1)] === 'P' || cells[idx(x, z + 1)] === 'P'
+          : cells[idx(x - 1, z)] === 'P' || cells[idx(x + 1, z)] === 'P';
+      });
+      if (allRefuge) for (const i of comp) { cells[i] = 'S'; changed++; }
+    }
+    if (!changed) break;
+  }
+  };
   let islandDist: Int32Array | null = null; // distância ao mar, em células
   if (patternId === 'historia') {
     const land = new Uint8Array(N * N);
@@ -301,8 +385,8 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       const i = idx(x, z);
       const d = islandDist[i];
       if (!land[i]) { cells[i] = 'M'; continue; }
-      if (d <= 5) { cells[i] = 'A'; continue; }        // praia em volta da ilha
-      if (d === 6) { cells[i] = 'S'; continue; }       // calçadão da costa
+      if (d <= 12) { cells[i] = 'A'; continue; }       // praia larga em volta da ilha (48 m, build 96)
+      if (d === 13) { cells[i] = 'S'; continue; }      // calçadão da costa
       const district = historiaDistrictAt(x, z);
       // Parque do Ninho e ilhas adjacentes: verde puro entre as
       // ruas (quarteirão vira parque; rua que cruza continua).
@@ -315,96 +399,19 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       if (district === 'parque' && cells[i] === 'V') cells[i] = 'P';
       if (district === 'parque' && cells[i] === 'X') cells[i] = 'S';
       // Ilha adjacente não tem rua: pista/calçada viram parque
-      // (o calçadão da costa, d === 6, fica pra pousar e andar).
+      // (o calçadão da costa, d === 13, fica pra pousar e andar).
       if (district === 'ilha' && 'VXS'.includes(cells[i])) cells[i] = 'P';
     }
     // Caminhos em cruz pelo meio de cada ilha adjacente.
     for (const [cx, cz] of HISTORIA_ISLAND_CENTERS) {
       for (let x = cx - 260; x <= cx + 260; x++)
         for (const z of [cz, cz + 1])
-          if (x >= 0 && x < N && islandDist[idx(x, z)] > 6) cells[idx(x, z)] = 'S';
+          if (x >= 0 && x < N && islandDist[idx(x, z)] > 13) cells[idx(x, z)] = 'S';
       for (let z = cz - 240; z <= cz + 240; z++)
         for (const x of [cx, cx + 1])
-          if (z >= 0 && z < N && islandDist[idx(x, z)] > 6) cells[idx(x, z)] = 'S';
+          if (z >= 0 && z < N && islandDist[idx(x, z)] > 13) cells[idx(x, z)] = 'S';
     }
-    // Pista que a costa cortou e ficou isolada do resto vira
-    // calçada: carro não nasce em beco sem saída no mar.
-    const seenRoad = new Uint8Array(N * N);
-    let mainRoad: number[] = [];
-    const roadComps: number[][] = [];
-    for (let start = 0; start < N * N; start++) {
-      if (!'VX'.includes(cells[start]) || seenRoad[start]) continue;
-      const comp: number[] = [];
-      const stack = [start];
-      seenRoad[start] = 1;
-      while (stack.length) {
-        const i = stack.pop()!;
-        comp.push(i);
-        const x = i % N, z = Math.floor(i / N);
-        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx, nz = z + dz;
-          if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-          const ni = nz * N + nx;
-          if (!seenRoad[ni] && 'VX'.includes(cells[ni])) { seenRoad[ni] = 1; stack.push(ni); }
-        }
-      }
-      roadComps.push(comp);
-      if (comp.length > mainRoad.length) mainRoad = comp;
-    }
-    for (const comp of roadComps)
-      if (comp !== mainRoad) for (const i of comp) cells[i] = 'S';
-    // Zebra de cruzamento cujo braço a costa cortou não liga
-    // calçada a calçada: volta a ser pista. O critério é o do
-    // StreetNetwork: componente de X, eixo pelo lado maior da
-    // caixa, pontas logo fora da caixa têm que ser andáveis.
-    // Repete até estabilizar (converter uma pode quebrar a
-    // vizinha que encostava nela).
-    for (let pass = 0; pass < 12; pass++) {
-      const seenX = new Uint8Array(N * N);
-      let changed = 0;
-      for (let start = 0; start < N * N; start++) {
-        if (cells[start] !== 'X' || seenX[start]) continue;
-        const comp: number[] = [];
-        const stack = [start];
-        seenX[start] = 1;
-        let minX = N, maxX = -1, minZ = N, maxZ = -1;
-        while (stack.length) {
-          const i = stack.pop()!;
-          comp.push(i);
-          const x = i % N, z = Math.floor(i / N);
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const nx = x + dx, nz = z + dz;
-            if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-            const ni = nz * N + nx;
-            if (!seenX[ni] && cells[ni] === 'X') { seenX[ni] = 1; stack.push(ni); }
-          }
-        }
-        const midX = Math.floor((minX + maxX) / 2);
-        const midZ = Math.floor((minZ + maxZ) / 2);
-        const ends: [number, number][] = (maxX - minX) >= (maxZ - minZ)
-          ? [[minX - 1, midZ], [maxX + 1, midZ]]
-          : [[midX, minZ - 1], [midX, maxZ + 1]];
-        const ok = ends.every(([x, z]) =>
-          x >= 0 && z >= 0 && x < N && z < N && 'SPAEI'.includes(cells[idx(x, z)]));
-        if (!ok) for (const i of comp) { cells[i] = 'V'; changed++; continue; }
-        // Componente só de refúgio (X encostado no verde do
-        // parque dos dois lados, sem listra sobre pista): vira
-        // caminho, senão a zebra nasce sem trecho de pista.
-        const axisZ = (maxX - minX) >= (maxZ - minZ);
-        const allRefuge = comp.every(i => {
-          const x = i % N, z = Math.floor(i / N);
-          return axisZ
-            ? cells[idx(x, z - 1)] === 'P' || cells[idx(x, z + 1)] === 'P'
-            : cells[idx(x - 1, z)] === 'P' || cells[idx(x + 1, z)] === 'P';
-        });
-        if (allRefuge) for (const i of comp) { cells[i] = 'S'; changed++; }
-      }
-      if (!changed) break;
-    }
+    cleanupCoastRoads();
   }
 
   // Pontos de interesse sobre os quarteirões (nunca sobre a rua).
@@ -476,20 +483,148 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     pois.push({ kind: 'historia-ninho', name: 'Ninho final (reservado)', x: cellToWorld(2020), z: cellToWorld(1540) });
     pois.push({ kind: 'historia-missao', name: 'Farol', x: cellToWorld(1620), z: cellToWorld(2090) });
   } else if (patternId === 'orla') {
-    // Píer: deck I sobre mar e areia, ponta alargada, ligando no calçadão.
-    for (let z = 20; z < 64; z++) for (let x = 189; x <= 191; x++) cells[idx(x, z)] = 'I';
-    for (let z = 16; z < 24; z++) for (let x = 188; x <= 192; x++) cells[idx(x, z)] = 'I';
-    pois.push({ kind: 'pier', name: 'Píer', x: cellToWorld(190), z: cellToWorld(22) });
+    // Píer agora é posicionado aleatoriamente na costa da ilha pela seed (ver bloco da ilha abaixo).
     stamp(164, 72, 20, 8, 'E', { kind: 'mercado', name: 'Mercado de peixe', x: cellToWorld(174), z: cellToWorld(76) });
     stampPark(68, 100, 16, 16, { kind: 'praca', name: 'Praça do bairro', x: cellToWorld(76), z: cellToWorld(108) });
     stamp(224, 72, 20, 12, 'E', { kind: 'feira', name: 'Feirinha da orla', x: cellToWorld(234), z: cellToWorld(78) });
     stampPark(196, 164, 24, 24, { kind: 'parque', name: 'Parque', x: cellToWorld(208), z: cellToWorld(176) });
-  } else {
-    stamp(168, 168, 16, 16, 'E', { kind: 'praca-alimentacao', name: 'Praça de alimentação', x: cellToWorld(176), z: cellToWorld(176) });
-    stampPark(52, 52, 16, 16, { kind: 'praca', name: 'Praça central', x: cellToWorld(60), z: cellToWorld(60) });
-    stamp(264, 264, 20, 16, 'E', { kind: 'mercado', name: 'Mercadão', x: cellToWorld(274), z: cellToWorld(272) });
-    stampPark(264, 72, 24, 20, { kind: 'parque', name: 'Parque do centro', x: cellToWorld(276), z: cellToWorld(82) });
-    stamp(96, 288, 16, 12, 'E', { kind: 'feira', name: 'Feira livre', x: cellToWorld(104), z: cellToWorld(294) });
+  }
+
+  // ---------- ilha única do Modo Livre + ilhotas satélites + píer aleatório ----------
+  if (patternId !== 'historia') {
+    const islRng = new Rng('island:' + patternId + ':' + seed);
+    const a1 = islRng.range(0, Math.PI * 2);
+    const a2 = islRng.range(0, Math.PI * 2);
+    const a3 = islRng.range(0, Math.PI * 2);
+    const rx = N * islRng.range(0.30, 0.34);
+    const rz = N * islRng.range(0.29, 0.33);
+    const cx0 = N / 2, cz0 = N / 2;
+
+    const land = new Uint8Array(N * N);
+    const isMain = new Uint8Array(N * N);
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const dx = (x - cx0) / rx, dz = (z - cz0) / rz;
+      const ang = Math.atan2(dz, dx);
+      const wobble = 0.12 * Math.sin(ang * 2 + a1) + 0.08 * Math.cos(ang * 3 + a2) + 0.04 * Math.sin(ang * 5 + a3);
+      if (x > 8 && x < N - 9 && z > 8 && z < N - 9 && Math.hypot(dx, dz) < 0.92 + wobble) {
+        const i = idx(x, z);
+        land[i] = 1;
+        isMain[i] = 1;
+      }
+    }
+
+    // 1 a 3 ilhotas satélites de parque dentro do mapa limitado (mesmo esquema da História)
+    const isletCount = 1 + Math.floor(islRng.next() * 3);
+    const baseAngle = islRng.range(0, Math.PI * 2);
+    const islets: { ix: number; iz: number; ir: number }[] = [];
+    for (let k = 0; k < isletCount; k++) {
+      const ang = baseAngle + k * ((Math.PI * 2) / isletCount) + islRng.range(-0.28, 0.28);
+      const rPlace = N * islRng.range(0.39, 0.43);
+      const ix = Math.round(cx0 + Math.cos(ang) * rPlace);
+      const iz = Math.round(cz0 + Math.sin(ang) * rPlace);
+      const ir = N * islRng.range(0.055, 0.082);
+      if (ix < 10 || ix >= N - 10 || iz < 10 || iz >= N - 10) continue;
+      const phase = islRng.range(0, Math.PI * 2);
+      islets.push({ ix, iz, ir });
+      for (let z = Math.max(4, Math.floor(iz - ir - 6)); z <= Math.min(N - 5, Math.ceil(iz + ir + 6)); z++) {
+        for (let x = Math.max(4, Math.floor(ix - ir - 6)); x <= Math.min(N - 5, Math.ceil(ix + ir + 6)); x++) {
+          const d = Math.hypot(x - ix, z - iz);
+          const w = ir * 0.14 * Math.sin(Math.atan2(z - iz, x - ix) * 3 + phase);
+          const i = idx(x, z);
+          if (d < ir + w && !isMain[i]) {
+            const dMain = Math.hypot((x - cx0) / rx, (z - cz0) / rz);
+            if (dMain > 1.18) land[i] = 1;
+          }
+        }
+      }
+    }
+
+    // BFS único a partir do mar para praia (A) e calçadão (S) em volta de TODAS as ilhas
+    islandDist = new Int32Array(N * N).fill(-1);
+    const q: number[] = [];
+    for (let i = 0; i < N * N; i++) if (!land[i]) { islandDist[i] = 0; q.push(i); }
+    let head = 0;
+    while (head < q.length) {
+      const i = q[head++];
+      const x = i % N, z = (i / N) | 0;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const ni = nz * N + nx;
+        if (islandDist[ni] === -1) { islandDist[ni] = islandDist[i] + 1; q.push(ni); }
+      }
+    }
+
+    for (let i = 0; i < N * N; i++) {
+      const d = islandDist[i];
+      if (d === 0) { cells[i] = 'M'; continue; }
+      if (d <= 12) { cells[i] = 'A'; continue; } // areia larga 48 m (build 96)
+      if (isMain[i] && d === 13) { cells[i] = 'S'; continue; }
+      if (!isMain[i]) cells[i] = 'P';
+    }
+
+    // Caminhos em cruz nas ilhotas (igual à História)
+    for (const isl of islets) {
+      const span = Math.max(4, Math.floor(isl.ir * 0.8));
+      for (let d = -span; d <= span; d++) {
+        const x = isl.ix + d, z = isl.iz + d;
+        if (x >= 0 && x < N && islandDist[idx(x, isl.iz)] > 12) cells[idx(x, isl.iz)] = 'S';
+        if (z >= 0 && z < N && islandDist[idx(isl.ix, z)] > 12) cells[idx(isl.ix, z)] = 'S';
+      }
+      pois.push({ kind: 'parque', name: 'Ilhota', x: cellToWorld(isl.ix), z: cellToWorld(isl.iz) });
+    }
+
+    // Píer aleatório em N, S, L ou O partindo da costa real da ilha principal.
+    // A raiz entra 14 células terra adentro (atravessa a areia
+    // larga da build 96 até o calçadão): só carimba onde não
+    // encosta em rua/lote (vizinhança proibida I-V/I-C do
+    // validador) — a ponta sobre o mar nunca esbarra nisso.
+    const pierCellOk = (x: number, z: number) => {
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        if ('VXC'.includes(cells[idx(nx, nz)])) return false;
+      }
+      return true;
+    };
+    const sides = ['N', 'S', 'L', 'O'] as const;
+    const side = sides[Math.floor(islRng.next() * sides.length)];
+    const pierLen = 28;
+    const jitter = Math.round(islRng.range(-N * 0.14, N * 0.14));
+    let px = Math.round(cx0), pz = Math.round(cz0);
+    if (side === 'N' || side === 'S') {
+      px = Math.max(16, Math.min(N - 17, Math.round(cx0 + jitter)));
+      const step = side === 'S' ? -1 : 1;
+      let startZ = side === 'S' ? N - 1 : 0;
+      while (startZ >= 0 && startZ < N && !isMain[idx(px, startZ)]) startZ += step;
+      for (let k = -14; k < pierLen; k++) {
+        const z = startZ - step * k;
+        if (z < 0 || z >= N) break;
+        const halfW = k >= pierLen - 8 ? 3 : 1;
+        for (let x = px - halfW; x <= px + halfW; x++) {
+          if (x >= 0 && x < N && pierCellOk(x, z)) cells[idx(x, z)] = 'I';
+        }
+      }
+      pz = Math.max(2, Math.min(N - 3, startZ - step * (pierLen - 6)));
+    } else {
+      pz = Math.max(16, Math.min(N - 17, Math.round(cz0 + jitter)));
+      const step = side === 'L' ? -1 : 1;
+      let startX = side === 'L' ? N - 1 : 0;
+      while (startX >= 0 && startX < N && !isMain[idx(startX, pz)]) startX += step;
+      for (let k = -14; k < pierLen; k++) {
+        const x = startX - step * k;
+        if (x < 0 || x >= N) break;
+        const halfW = k >= pierLen - 8 ? 3 : 1;
+        for (let z = pz - halfW; z <= pz + halfW; z++) {
+          if (z >= 0 && z < N && pierCellOk(x, z)) cells[idx(x, z)] = 'I';
+        }
+      }
+      px = Math.max(2, Math.min(N - 3, startX - step * (pierLen - 6)));
+    }
+    pois.push({ kind: 'pier', name: 'Píer', x: cellToWorld(px), z: cellToWorld(pz) });
+    // Mesma limpeza da História: a máscara cortou rua/zebra
+    // na costa nova (zebra V/S e pista isolada no mar).
+    cleanupCoastRoads();
   }
 
   // ---------- rotatórias (sorteadas pela seed) ----------
@@ -527,7 +662,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     if (beach && hz < beach.avenue + 31) continue; // longe da beira-mar e do píer
     // Na ilha, rotatória só no miolo: o anel não pode comer a
     // praia nem o calçadão da costa.
-    if (islandDist && islandDist[idx(vx, hz)] < 14) continue;
+    if (islandDist && islandDist[idx(vx, hz)] < 22) continue;
     // Parque e ilha adjacente não têm pista, logo não têm
     // rotatória (o anel reintroduziria V no verde).
     if (patternId === 'historia' &&
@@ -547,6 +682,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     paintRoundabout(pick.vx, pick.hz);
     rbCands.splice(rbCands.indexOf(pick), 1);
   }
+  // Rotatória cujo cruzamento a costa cortou nasce isolada
+  // (anel de 80 células sem rua chegando): mesma limpeza.
+  if (patternId !== 'historia') cleanupCoastRoads();
 
   // Pocket parks em lotes encostados na calçada (acesso garantido).
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
@@ -615,8 +753,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const perches: { x: number; z: number; y: number }[] = [];
   const heightAt = (x: number, z: number) => {
     let base: number;
-    if (patternId === 'orla') base = Math.max(9, 62 - Math.max(0, z - 72) * 0.22);
-    else if (patternId === 'historia') {
+    if (patternId === 'historia') {
       // Altura lê o distrito de longe (build 74): comercial
       // alto no centro-leste, orla média de frente pro mar,
       // residencial baixo, galpão industrial baixinho e largo.
@@ -626,8 +763,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       else if (district === 'orla') base = 36;
       else if (district === 'industrial') base = 15;
       else base = 20; // residencial (parque/ilha não têm prédio)
-    }
-    else { const d = Math.hypot(x - N / 2, z - N / 2); base = Math.max(14, 78 - d * 0.27); }
+    } else base = Math.max(9, 62 - Math.max(0, z - 72) * 0.22); // Orla: alto na beira-mar, baixando pra dentro
     return Math.round(base * rng.range(0.55, 1.25));
   };
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
@@ -714,8 +850,28 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   const nextToStall = (cx: number, cz: number): boolean =>
     stallCells.has(idx(cx - 1, cz)) || stallCells.has(idx(cx + 1, cz)) ||
     stallCells.has(idx(cx, cz - 1)) || stallCells.has(idx(cx, cz + 1));
-  const prop = (kind: string, gx: number, gz: number, seed = rng.int(0, 999)) =>
+  const prop = (kind: string, gx: number, gz: number, seed = rng.int(0, 999)) => {
+    // Build 96: árvore/palmeira nunca nasce dentro da água nem
+    // na areia molhada (prints do Luan: fileira de árvore no
+    // mar). O jitter/companheira do bosque podia empurrar a
+    // candidata pra célula vizinha M/A; a guarda lê a célula
+    // FINAL do prop. Palmeira na areia só na parte seca, perto
+    // do calçadão (vizinho S ou dist > 8 da água).
+    if (kind === 'arvore' || kind === 'palmeira') {
+      const cx = Math.floor(gx), cz = Math.floor(gz);
+      const cell = charAt(cx, cz);
+      if (kind === 'arvore' && !'SPE'.includes(cell)) return;
+      if (kind === 'palmeira' && !'SPA'.includes(cell)) return;
+      if (cell === 'A') {
+        const dry = charAt(cx, cz + 1) === 'S' ||
+          charAt(cx, cz - 1) === 'S' || charAt(cx + 1, cz) === 'S' ||
+          charAt(cx - 1, cz) === 'S' ||
+          (islandDist ? islandDist[idx(cx, cz)] > 8 : false);
+        if (!dry) return;
+      }
+    }
     props.push({ kind, gx, gz, seed });
+  };
   const food = (kind: string, gx: number, gz: number, y = 0.4) =>
     foods.push({ kind, gx, gz, y });
 
@@ -816,7 +972,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
           food(rng.pick(pat.foods), gx, gz);
       }
     } else if (char === 'A') {
-      if (cx % 4 === 2 && cz % 4 === 2)
+      // Guarda-sol só na areia seca (build 96), longe da água.
+      const drySand = islandDist ? islandDist[idx(cx, cz)] > 3 : true;
+      if (drySand && cx % 4 === 2 && cz % 4 === 2)
         prop('guarda-sol', gx + rng.range(-0.15, 0.15), gz + rng.range(-0.15, 0.15));
       if (s === 'S' && cx % 8 === 4) prop('palmeira', gx, gz - 0.1);
       // Praia: mais fruta e comida leve (sem fritura).
@@ -980,11 +1138,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
     });
   }
 
-  const spawn = patternId === 'orla'
-    ? { x: cellToWorld(190), y: 56, z: cellToWorld(32), heading: 0 } // sobre o mar, rumo ao píer e à cidade (build 83: morro atrás da orla)
-    : patternId === 'historia'
-      ? { x: cellToWorld(560), y: 64, z: cellToWorld(1360), heading: Math.PI } // ninho no Parque do Ninho; o main acorda pousado nele
-      : { x: cellToWorld(190), y: 92, z: cellToWorld(240), heading: Math.PI }; // build 83: acima dos morros
+  const spawn = patternId === 'historia'
+    ? { x: cellToWorld(560), y: 64, z: cellToWorld(1360), heading: Math.PI } // ninho no Parque do Ninho; o main acorda pousado nele
+    : { x: cellToWorld(190), y: 56, z: cellToWorld(32), heading: 0 }; // sobre o mar, rumo ao píer e à cidade (build 83: morro atrás da orla)
   const manifest: CityManifest = {
     schemaVersion: CITY_SCHEMA_VERSION,
     legend: { ...CELL_LEGEND },
@@ -1144,18 +1300,21 @@ export function computeHistoriaHeights(
       const box = HISTORIA_MOUNTAIN_BOX;
       const mountain = x >= box.x0 && x < box.x1 &&
         z >= box.z0 && z < box.z1;
-      // Build 86: teto da costa a 10° (perto da praia é baixo
-      // e suave; 20° só na transição de periferia). Montanha
-      // segue podendo nascer perto da praia, a 60°.
-      return Math.max(0, dist - 6) *
-        risePerCell(mountain ? 60 : 10);
+      // Build 96: perto da praia é tudo nível do mar — areia
+      // (12 células), calçadão e mais ~110 m planos em 0
+      // (dist <= 40); só depois o teto sobe a 10°. A ilha
+      // montanhosa mantém terraço perto da praia, mas também
+      // ganha respiro plano atrás da areia (dist <= 20).
+      return mountain
+        ? Math.max(0, dist - 20) * risePerCell(60)
+        : Math.max(0, dist - 40) * risePerCell(10);
     },
     pinnedAt: (cell, x, z) => {
       if (cell === 'I') return 0; // píer: deck em altura absoluta
       if (cell === 'A')
-        // Areia sobe em reta da linha da água (dist 1) pro
-        // calçadão (dist 6, teto 0 logo atrás da praia).
-        return -0.2 + islandDist[z * N + x] * 0.22;
+        // Areia plana no nível do mar (build 96): 0,25 m na
+        // faixa larga inteira; dist <= 2 é areia molhada em 0.
+        return islandDist[z * N + x] <= 2 ? 0 : 0.25;
       if (cell === 'M') return -1.5; // fundo do mar
       return null;
     },
@@ -1164,7 +1323,7 @@ export function computeHistoriaHeights(
 
 // Prop sólido só no tipo permitido; nada sólido em V/X/M/C.
 const PROP_CELLS: Record<string, string> = {
-  'arvore': 'SPE',
+  'arvore': 'SPE', // build 96: nunca M/A (água/areia molhada)
   'palmeira': 'SPA',
   'poste': 'SI',
   'banco': 'SPE',
@@ -1303,28 +1462,40 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
 
   // Pista conectada (carro atravessa a cidade) e calçada conectada.
   const connectivity = (types: string, label: string, minRatio: number) => {
-    const start = [...cells].findIndex(c => types.includes(c));
-    if (start < 0) { errors.push(`sem células ${label}`); return; }
-    const seen = new Set<number>([start]);
-    const queue = [start];
-    while (queue.length) {
-      const i = queue.pop()!;
-      const x = i % N, z = Math.floor(i / N);
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, nz = z + dz;
-        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-        const ni = nz * N + nx;
-        if (!seen.has(ni) && types.includes(cells[ni])) { seen.add(ni); queue.push(ni); }
+    // Maior componente (a primeira célula pode cair numa ilhota).
+    const seenAll = new Uint8Array(N * N);
+    let largest = 0, total = 0;
+    for (let start = 0; start < N * N; start++) {
+      if (!types.includes(cells[start])) continue;
+      total++;
+      if (seenAll[start]) continue;
+      let size = 0;
+      const queue = [start];
+      seenAll[start] = 1;
+      while (queue.length) {
+        const i = queue.pop()!;
+        size++;
+        const x = i % N, z = Math.floor(i / N);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+          const ni = nz * N + nx;
+          if (!seenAll[ni] && types.includes(cells[ni])) {
+            seenAll[ni] = 1; queue.push(ni);
+          }
+        }
       }
+      if (size > largest) largest = size;
     }
-    const total = [...cells].filter(c => types.includes(c)).length;
-    if (seen.size < total * minRatio)
-      errors.push(`${label} desconectada: ${seen.size}/${total}`);
+    if (!total) { errors.push(`sem células ${label}`); return; }
+    if (largest < total * minRatio)
+      errors.push(`${label} desconectada: ${largest}/${total}`);
   };
   connectivity('VX', 'pista', 0.99);
-  // Na ilha da História as três ilhas adjacentes são separadas
-  // pelo mar de propósito (chega voando): a calçada da ilha
-  // principal é o componente grande, o resto é ilha.
-  connectivity('SPAIEX', 'calçada', manifest.pattern === 'historia' ? 0.6 : 0.95);
+  // Ilha principal + ilhotas separadas pelo mar de propósito
+  // (chega voando), na História e no Modo Livre (PR #46): a
+  // calçada da ilha principal é o componente grande, o resto
+  // é ilhota.
+  connectivity('SPAIEX', 'calçada', 0.6);
   return errors;
 }

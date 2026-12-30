@@ -12,8 +12,8 @@ testes e servidor local. Sem framework de UI e sem engine extra.
 
 ## Dois modos (build 60)
 
-- **Modo Livre:** o jogo de sempre — cidades dinâmicas por seed (Orla/Centro,
-  384×384 células, ~1,5 km, 144 chunks), fome e exploração pra relaxar.
+- **Modo Livre:** o jogo de sempre — uma cidade só, a Orla, dinâmica por seed
+  (384×384 células, ~1,5 km, 144 chunks), fome e exploração pra relaxar.
 - **Modo História (principal):** mapa **fixo e muito grande**, a **Cidade
   Grande** (2.304×2.304 células, **9.216 m de lado, 72×72 = 5.184 chunks**,
   36× a área do Livre), gerada uma vez e servida como JSON em
@@ -29,8 +29,8 @@ testes e servidor local. Sem framework de UI e sem engine extra.
   - **Pombo:** equilibrado; come pizza e batata frita.
   - **Corvo:** ágil; come de tudo.
   - **Gaivota:** rápida, plana muito e pousa na água; come peixe e resto de praia.
-- **2 padrões de cidade:** **Orla** (estilo Fortaleza: praia, mar, píer, mercado de
-  peixe) e **Centro** (grid denso, prédios altos, praças de alimentação).
+- **Cidade única no Livre:** a **Orla** (estilo Fortaleza: praia, mar, píer,
+  mercado de peixe) — sem escolha Centro/Orla.
 - **Cidade em grid JSON (schema v2):** célula de 4 m, mapa de 384×384 (~1,5 km),
   gerada por seed com padrões urbanos e pontos de interesse fixos. Streaming de
   chunks de 32×32 células (128 m) em raio 2 (até 25 chunks na cena), com LODs.
@@ -78,16 +78,16 @@ O `vercel.json` da raiz fixa o build estático: framework `null` (Other),
 Com o projeto da Vercel ligado a este repositório e a **Production Branch**
 em `main`, todo push/merge na `main` gera um deploy de produção automaticamente.
 A Vercel detecta o `bun.lock` e disponibiliza o Bun no ambiente de build; os
-GLBs são restaurados de `referencias/*.glb.gz.b64` pelo próprio build, sem
-depender de `assets/`, `node_modules/` ou `dist-space/` commitados.
+GLBs finais são versionados direto em `assets/`; o build não depende de
+`node_modules/` ou `dist-space/` commitados.
 
 ### De onde vêm os arquivos binários?
 
-Os binários `assets/*.glb` **não são commitados** (estão no `.gitignore`). Eles já
-estão versionados comprimidos em `referencias/*.glb.gz.b64`; o script
-`tools/restore-assets.ts` os decodifica automaticamente para `assets/` antes do
-build e dos testes (`bunfig.toml` → `tests/setup.ts`). O `three` também sai do
-pacote npm instalado — nenhum caminho externo de máquina é necessário.
+Os binários `assets/*.glb` finais **são commitados** direto em `assets/` (os
+arquivos base antigos de `referencias/` saíram do repo). O script
+`tools/restore-assets.ts` só confere que estão todos lá antes do build e dos
+testes (`bunfig.toml` → `tests/setup.ts`). O `three` sai do pacote npm
+instalado — nenhum caminho externo de máquina é necessário.
 
 ## Controles
 
@@ -163,12 +163,12 @@ src/
   ui/              # menu, HUD, estilos, template HTML, controles touch
   debug/           # catálogo, visualizador de modelos e animações de debug
   audio/           # sons procedurais
-data/cities/       # cidades oficiais pré-geradas (manifest + 144 chunks por padrão)
+data/cities/       # cidades oficiais pré-geradas (Orla do Livre + Cidade Grande)
 pwa/               # manifesto, service worker sem cache e ícones (.png.b64)
 tools/             # build, servidor local, restore-assets, gerador/validador,
                    # gerador da cidade e pipelines Python atuais de GLB
 tests/             # testes em bun:test
-referencias/       # referências visuais, GLBs originais/compactados em .b64 e previews
+assets/            # GLBs finais versionados (jogo e debug, fonte única)
 ```
 
 ## Releases

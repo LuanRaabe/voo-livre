@@ -10,7 +10,7 @@ export class Hud {
   private comboEl: HTMLElement;
   private pinEl: HTMLElement; private pinArrowEl: HTMLElement; private pinTextEl: HTMLElement;
   private debugEl: HTMLElement; private toastUntil = 0;
-  private hintEl: HTMLElement; private landedLabel = 'pousado';
+  private hintEl: HTMLElement; private landedLabel = 'Pousado';
   constructor(parent: HTMLElement, onPause: () => void, onPinCycle?: () => void) {
     this.el = document.createElement('div');
     this.el.id = 'hud';
@@ -21,9 +21,9 @@ export class Hud {
           <div class="bar-row" id="row-hunger"><span>Fome</span><div class="bar"><div id="bar-hunger"></div></div></div>
         </div>
         <div id="hud-score">0 pts</div>
-        <div id="hud-buttons">
-          <button id="btn-pause" aria-label="Pausar">❚❚</button>
-        </div>
+      </div>
+      <div id="hud-buttons">
+        <button id="btn-pause" aria-label="Pausar"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg></button>
       </div>
       <div id="hud-bottom">
         <div id="hud-speed">0 km/h · 0 m</div>

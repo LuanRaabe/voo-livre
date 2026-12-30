@@ -35,8 +35,8 @@ function stats(city: ReturnType<typeof generateCity>) {
 
 describe('morros e ladeiras (build 83)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(97);
-    expect(VERSION).toBe('1.45.2');
+    expect(BUILD_NUMBER).toBe(98);
+    expect(VERSION).toBe('1.45.3');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 83 — morros e ladeiras');
     expect(src('docs/RELEVO-LIVRE.md')).toContain('ângulos predefinidos');

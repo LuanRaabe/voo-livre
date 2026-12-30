@@ -47,7 +47,7 @@ import {
   createFlapGlide, stepFlapGlide,
   createBonkState, triggerBonk, stepBonk,
 } from './birds/animation';
-import { createIdleState, stepIdle, forceSleep } from './birds/idle';
+import { createIdleState, stepIdle, forceSleep, triggerGesture } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
 import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCity, parseCityKey } from './world/cityLoader';
 import { createLightingAndSky, createHeroEnvironment, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
@@ -76,7 +76,7 @@ import { BirdPreview } from './ui/birdPreview';
 import { wireFullscreenButtons } from './ui/fullscreen';
 import { registerServiceWorker } from './ui/pwa';
 import { canPeckCell, rollWorm, peckPoseAmount, PECK_DURATION, PECK_COOLDOWN, WORM_SCORE, WORM_HUNGER } from './gameplay/peck';
-import { TouchControls } from './ui/touchControls';
+import { TouchControls, TouchActionId } from './ui/touchControls';
 import {
   preloadAssets, assetsError, ASSET_NAMES, assetLoaded, setWindTime,
   instancedAssetMesh, finishInstanced,
@@ -361,7 +361,18 @@ function closeMap() {
   else if (state.state === 'paused') resumeGame();
   input.clearPressed();
 }
-const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle(), () => tryPeck());
+const triggerManualAction = (id: TouchActionId) => {
+  if (id === 'poop') { tryPoop(); return; }
+  if (id === 'sleep') {
+    if (idle.sleeping) { idle.sleeping = false; hud.toast('Acordou!', simTime); }
+    else { forceSleep(idle); }
+    return;
+  }
+  if (id === 'sing') sound.chirp();
+  if (id === 'peck') { tryPeck(); if (peckT < 0) triggerGesture(idle, 'peck', 2.0); return; }
+  triggerGesture(idle, id, 2.8);
+};
+const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle(), () => tryPeck(), triggerManualAction);
 // Controle (build 48): conectou, os botões da tela somem;
 // desconectou, voltam. Poll a cada passo da simulação (update).
 const gamepad = new GamepadInput(connected => {
@@ -1082,7 +1093,7 @@ function update(dt: number) {
         // Ciscando ele fica no lugar bicando o chão (build 49).
         mode = peckT >= 0
           ? stepGround(flight, mode, 0, 0, groundSurface, dt, species.walkSpeed)
-          : stepGround(flight, mode, input.turn, input.walk, groundSurface, dt, species.walkSpeed);
+          : stepGround(flight, mode, input.turn, input.walk, groundSurface, dt, species.walkSpeed * (input.boost ? 1.75 : 1));
         if (was === 'falling' && mode === 'landed') {
           sound.thud();
           settleDuration = 0.36; settleRemaining = settleDuration; settleSpeed = 2.5;
@@ -1181,6 +1192,7 @@ function update(dt: number) {
       pitch: input.pitch * controlScale,
       flap: flapPhysics as boolean | number,
       dive: input.dive && controlScale > 0.8,
+      boost: input.boost && controlScale > 0.8,
     };
     if (takeoffStep.burst > 0) // rajada da decolagem empina
       fi.pitch = Math.max(fi.pitch, 0.62 * takeoffStep.burst);
@@ -1262,9 +1274,10 @@ function update(dt: number) {
         if (input.flap) flapTakeoffArmed = false;
         mode = 'landed'; flight.y = s2 + STAND_HEIGHT; flight.pitch = 0; flight.vy = 0;
         score += 5;
-        hud.toast(cell === 'M' ? 'Pousou na água. Classe.'
-          : s2 > 8 ? 'Pousou no telhado (+5)'
-          : s2 > 1.2 ? 'Pousou num poleiro (+5)' : 'Pousou (+5)', simTime);
+        const landKind = cell === 'M' ? 'water' : collision.landingKindAt(flight.x, flight.z, s2);
+        hud.toast(landKind === 'water' ? 'Pousou na água. Classe.'
+          : landKind === 'roof' ? 'Pousou no telhado (+5)'
+          : landKind === 'perch' ? 'Pousou num poleiro (+5)' : 'Pousou (+5)', simTime);
         sound.chirp();
         saveCurrentBest(); // pousou: o +5 já entra no recorde salvo
       } else {
@@ -1350,7 +1363,7 @@ function update(dt: number) {
     prevGroundX = flight.x; prevGroundZ = flight.z;
     const along = dt > 0
       ? (dx * Math.sin(flight.heading) + dz * Math.cos(flight.heading)) / dt : 0;
-    const target = mode === 'landed' ? Math.max(-2.2, Math.min(4.2, along)) : 0;
+    const target = mode === 'landed' ? Math.max(-2.8, Math.min(7.4, along)) : 0;
     groundSpeed += (target - groundSpeed) * Math.min(1, dt * 14);
     if (Math.abs(groundSpeed) < 0.04) groundSpeed = 0;
     walkPhase = stepWalkPhase(walkPhase, groundSpeed, dt);
@@ -1609,10 +1622,7 @@ function render(dt: number, alpha = 1) {
   {
     const peckable = canPeckNow();
     touch.setPeckVisible(peckable);
-    const situation = mode === 'landed' ? (peckable ? 'landed-peck' : 'landed') : 'flying';
-    hud.setHint(controlHint(input.device, situation),
-      `pousado · ${actionLabel(input.device, 'land')} ou ${actionLabel(input.device, 'flap')} decola` +
-      (peckable ? ` · ${actionLabel(input.device, 'peck')} cisca` : ''));
+    hud.setHint('', 'Pousado');
   }
   if (intro.active) {
     // Cena de entrada: câmera de frente e um pouco abaixo — atrás

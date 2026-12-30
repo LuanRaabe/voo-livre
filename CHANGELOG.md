@@ -12,6 +12,17 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 98 — pedestres do Gemini, controles touch com menu radial e
+impulso (minor, v1.45.3).** Zip 4 do Luan: pedestres procedurais do
+Gemini (adulto, idoso e criança; 4 roupas, 8 cabelos, pele, olhos e
+cores próprias) substituem o GLB; controles touch só com ícones, com
+botão de acelerar (segurar acelera no voo e corre no solo; Shift faz
+o mesmo) e botão de ações (toque rápido faz a ação contextual;
+segurar abre menu radial com cocô, ciscar/bicar, olhar, cantar/rugir,
+banho/sacudir e dormir); o aviso de pouso classifica telhado, poleiro
+ou chão pela colisão real; o relevo nivela avenida larga com canteiro
+e copia a altura da pista pra calçada vizinha.
+
 **Build 97 — galinha do Gemini alinhada ao visualizador e
 chunks mais leves (patch, v1.45.2).** Zip 2 do Luan: a galinha
 ganha corpo em ovo inclinado pra frente, pescoço articulado

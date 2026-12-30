@@ -234,7 +234,7 @@ describe('controle / gamepad (build 48)', () => {
     const css = readFileSync('src/ui/styles.css', 'utf8');
     const touch = readFileSync('src/ui/touchControls.ts', 'utf8');
     expect(css).toContain('@media (orientation: landscape) and (pointer: coarse)');
-    expect(css).toContain('#btn-flap { width: 98px; height: 98px');
+    expect(css).toContain('#btn-flap { grid-area: flap; width: 88px; height: 88px;');
     expect(touch).toContain('Bater asas');
     expect(touch).not.toContain('btn-dive');
     expect(touch).toContain('setGamepadConnected'); // conectou, botões somem

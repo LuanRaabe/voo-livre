@@ -9,7 +9,8 @@
 import { CONFIG } from '../config';
 import type { Collision } from '../world/collision';
 import { PedestrianWalker, CrossingPosition } from './pedestrianRoutes';
-import { createPedestrianGlb, pedestrianClipRate, type PedestrianModel } from './pedestrianModel';
+import { pedestrianClipRate, type PedestrianModel } from './pedestrianModel';
+import { createPedestrianGemini } from './pedestrianGeminiModel';
 export const PEDESTRIAN_HEIGHT = 1.73;
 export const PEDESTRIAN_RADIUS = 0.38;
 // Combos fechados de repintura (cache de geometria limitado).
@@ -68,7 +69,7 @@ export class Pedestrians {
   constructor(private collision: Collision, private count = 22) {}
   private makePed(walker: PedestrianWalker): Ped {
     const variant = Math.floor(Math.random() * PEDESTRIAN_VARIANTS.length);
-    const afk = createPedestrianGlb(variant);
+    const afk = createPedestrianGemini(variant);
     // Metade anda de Walk, metade de Walk_Female.
     const walkClip = Math.random() < 0.5 ? 'Walk' : 'Walk_Female';
     afk.player.setClip(walkClip, 0);
@@ -107,7 +108,7 @@ export class Pedestrians {
       if (mode !== p.mode) {
         p.mode = mode;
         p.afk.player.setClip(
-          mode === 'splat' ? 'Idle_A'
+          mode === 'splat' ? 'Splat'
             : mode === 'scared' ? 'Jog' : p.walkClip, 0.22);
       }
       // Cadência casada com a velocidade da rota pela velocidade

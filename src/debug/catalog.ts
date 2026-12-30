@@ -136,13 +136,13 @@ const dragonModels: DebugModel[] = [
   {
     id: 'dragao', name: 'Dragãozinho (Gemini)',
     group: 'Personagens',
-    origin: 'Procedural do Gemini (HTML colado pelo Luan, build 90/91) + animações do Canvas dele',
+    origin: 'Procedural do Gemini (HTML novo colado pelo Luan, build 93) + animações do Canvas dele',
     kind: 'bird', sourceId: 'dragao',
     note: 'Modelo principal (jogador e bots usam o mesmo): ' +
       'corpo verde facetado, cabeça larga de gato, orelhas ' +
       'varridas, cauda de lagarto e asa de membrana em 3 ' +
-      'segmentos articulados dobrando em Z (o HTML tinha 2 ' +
-      'dobras; o Luan pediu 3).',
+      'segmentos articulados dobrando em Z, as 3 juntas do ' +
+      'HTML novo dele (0,36 + 0,52 + 1,12).',
     animations: dragonAnimations, variants: dragonVariants,
   },
 ];

@@ -12,6 +12,28 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.41.0] - 2026-12-29
+
+**Build 87 — pombo, corvo e gaivota procedurais do Gemini
+(minor).** O Luan colou no chat o HTML que o Gemini gerou com as
+três aves procedurais em escala real (asa articulada em 3
+segmentos com dobra em Z, cauda em leque de 11 penas, cera do
+pombo, cerdas nasais do corvo, mancha vermelha e pés de membrana
+da gaivota) e pediu pra trazer pro jogo. O original ficou
+preservado em `referencias/aves-gemini-original.html`.
+
+Agora pombo, corvo e gaivota jogáveis (jogador, parceiro, bots,
+menu e debug) são esses modelos por código
+(`src/birds/geminiModel.ts`), dirigidos pela mesma máquina de
+animações do jogo — segurar Bater asas bate sempre, planeio,
+flare, decolagem, susto, caminhada com balanço de cabeça,
+ciscar, idle/coçar, dormir e nadar seguem iguais; a batida usa o
+solver do Gemini na frequência de cada espécie. Cada ave é
+normalizada pra envergadura que o jogo já usava, pra câmera e
+colisão não mudarem. Os modelos antigos do Hunyuan continuam no
+menu de debug, logo abaixo de cada ave, pra comparar lado a lado
+antes de aposentar. Galinha e dragãozinho não mudam.
+
 ## [1.40.0] - 2026-12-29
 
 **Build 86 — relevo muda de bairro pra bairro, base de árvore
@@ -967,7 +989,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD
+[1.41.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.41.0
 [1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
 [1.39.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.1
 [1.39.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.0

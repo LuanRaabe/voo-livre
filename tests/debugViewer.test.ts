@@ -77,8 +77,14 @@ describe('catálogo do menu de debug (build 17)', () => {
         expect(anims.includes('nado'), m.id).toBe(sp.waterLanding);
         // Variante da ave = trocar de espécie na mesma tela.
         expect(m.variants.map(v => v.id)).toEqual(SPECIES.map(s => s.id));
-        expect(m.assetId).toBe(sp.id + suffix);
+        // Build 87: ave do jogo é procedural (sem GLB); o
+        // Hunyuan anterior guarda o assetId pra comparar.
+        expect(m.assetId).toBeUndefined();
         expect(!!m.lod).toBe(suffix === '-lod');
+        const hun = DEBUG_MODELS.find(
+          x => x.id === 'ave-' + sp.id + '-hunyuan' + suffix)!;
+        expect(hun.assetId).toBe(sp.id + suffix);
+        expect(!!hun.lod).toBe(suffix === '-lod');
       }
     }
   });

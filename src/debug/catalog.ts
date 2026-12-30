@@ -73,6 +73,9 @@ export function metricsNote(asset: string): string {
 
 // Aves do elenco (galinha/dragão têm entradas próprias de
 // criatura abaixo, com as animações deles — build 56).
+// Build 87: o modelo do jogo é o procedural do Gemini
+// (geminiModel.ts); o GLB do Hunyuan fica logo abaixo de cada
+// ave, só pra comparar lado a lado antes de aposentar.
 const birdModels: DebugModel[] = SPECIES
   .filter(sp => sp.kind === 'ave').flatMap(sp => {
   const animations = BIRD_ANIMATION_DEFS
@@ -84,12 +87,27 @@ const birdModels: DebugModel[] = SPECIES
       id: 'ave-' + sp.id,
       name: sp.name,
       group: 'Personagens',
+      origin: 'Procedural do Gemini (HTML colado pelo Luan, build 87) + animação por código do jogo',
+      kind: 'bird' as const,
+      sourceId: sp.id,
+      note: sp.tagline + ' Modelo jogável atual: corpo facetado ' +
+        'com cor por face, asa de 3 segmentos com primárias/' +
+        'secundárias/coberturas, cauda em leque de 11 penas e ' +
+        'batida com dobra em Z, dirigido pela mesma BirdPose do ' +
+        'jogo. Bots usam o LOD procedural.',
+      animations,
+      variants,
+    },
+    {
+      id: 'ave-' + sp.id + '-hunyuan',
+      name: sp.name + ' (Hunyuan, anterior)',
+      group: 'Personagens',
       origin: 'GLB decimado do original (Hunyuan3D) + animação por código',
       kind: 'bird' as const,
       sourceId: sp.id,
       assetId: sp.id,
-      note: sp.tagline + ' Mesmo modelo do jogador; bots usam o LOD. ' +
-        metricsNote(sp.id),
+      note: 'Modelo anterior, só pra comparar com o procedural ' +
+        'do Gemini nas mesmas animações. ' + metricsNote(sp.id),
       animations,
       variants,
     },
@@ -97,13 +115,25 @@ const birdModels: DebugModel[] = SPECIES
       id: 'ave-' + sp.id + '-lod',
       name: sp.name + ' (LOD dos bots)',
       group: 'LODs',
+      origin: 'Procedural do Gemini reduzido (menos penas) + animação por código',
+      kind: 'bird' as const,
+      sourceId: sp.id,
+      lod: true,
+      note: 'Versão leve que os outros pássaros usam no mundo, ' +
+        'com o mesmo rig de 3 segmentos e as mesmas animações.',
+      animations,
+      variants,
+    },
+    {
+      id: 'ave-' + sp.id + '-hunyuan-lod',
+      name: sp.name + ' (LOD Hunyuan, anterior)',
+      group: 'LODs',
       origin: 'GLB LOD decimado do original + animação por código',
       kind: 'bird' as const,
       sourceId: sp.id,
       assetId: sp.id + '-lod',
       lod: true,
-      note: 'Versão leve que os outros pássaros usam no mundo, com ' +
-        'a mesma skin de 9 ossos e as mesmas animações. ' +
+      note: 'LOD anterior dos bots, só pra comparar. ' +
         metricsNote(sp.id + '-lod'),
       animations,
       variants,
@@ -604,7 +634,9 @@ export const DEBUG_GROUPS = [
 ] as const;
 const DEBUG_ORDER: string[] = [
   // Personagens
-  'ave-pombo', 'ave-pombo-novo', 'ave-corvo', 'ave-gaivota',
+  'ave-pombo', 'ave-pombo-hunyuan', 'ave-pombo-novo',
+  'ave-corvo', 'ave-corvo-hunyuan',
+  'ave-gaivota', 'ave-gaivota-hunyuan',
   'galinha', 'dragao',
   'pedestre', 'olhos',
   // História
@@ -621,7 +653,9 @@ const DEBUG_ORDER: string[] = [
   // Cena e efeitos
   'nuvem', 'coco',
   // LODs
-  'ave-pombo-lod', 'ave-corvo-lod', 'ave-gaivota-lod',
+  'ave-pombo-lod', 'ave-pombo-hunyuan-lod',
+  'ave-corvo-lod', 'ave-corvo-hunyuan-lod',
+  'ave-gaivota-lod', 'ave-gaivota-hunyuan-lod',
   'galinha-lod', 'dragao-lod',
   'predio-lod', 'casa-lod', 'sobrado-lod', 'loja-lod',
   'mercado-lod', 'galpao-lod', 'fabrica-lod',

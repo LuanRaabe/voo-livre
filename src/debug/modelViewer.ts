@@ -356,6 +356,8 @@ export class ModelViewer {
           lod: !!m.lod,
           // Build 72: pombo construído, só aqui no debug.
           pomboNovo: m.assetId === 'pombo-novo',
+          // Build 87: Hunyuan anterior, só aqui pra comparar.
+          hunyuan: m.id.endsWith('-hunyuan') || m.id.endsWith('-hunyuan-lod'),
         });
         this.obj = this.bird.group;
         this.driver = new BirdAnimationDriver(sp, this.animationId);

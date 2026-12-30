@@ -120,7 +120,13 @@
 // máximo 1,5 m acima do bairro), casa no campo planifica o
 // lote inteiro (quintal junto) e a base da árvore/palmeira
 // vira redonda (a de prédio, aprovada, segue quadrada).
-export const VERSION = '1.40.0';
-export const BUILD_NUMBER = 86;
+// A build 87 (v1.41.0, minor) traz os modelos procedurais do
+// Gemini que o Luan colou no chat: pombo, corvo e gaivota por
+// código (corpo facetado com cor por face, asa de 3 segmentos,
+// cauda em leque de 11 penas, batida com dobra em Z), dirigidos
+// pela mesma BirdPose do jogo e normalizados pra envergadura de
+// cada espécie. Os GLBs do Hunyuan seguem no debug pra comparar.
+export const VERSION = '1.41.0';
+export const BUILD_NUMBER = 87;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

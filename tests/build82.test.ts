@@ -18,14 +18,14 @@ const centro = generateCity('centro', 'centro-01');
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(86);
-    expect(VERSION).toBe('1.40.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.40.0');
+    expect(BUILD_NUMBER).toBe(87);
+    expect(VERSION).toBe('1.41.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.41.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.38.0] - 2026-12-29');
     expect(changelog).toContain('Build 82 — relevo no Modo Livre');
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.40.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
     expect(src('docs/RELEVO-LIVRE.md')).toContain('Morro no parque');
   });
 

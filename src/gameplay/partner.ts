@@ -144,17 +144,11 @@ export class Partner {
     const flaring = target.landed && dist < 13 && drop > 1.2
       ? Math.min(1, (13 - dist) / 8) : 0;
     model.animate(t, flightPose(
-      flaring > 0 ? 1.18 : cycle.envelope * (1 - diving * 0.9), bank, {
-        dive: diving * (1 - flaring),
-        fold: diving * 0.95 * (1 - flaring),
-        flapRate: 1 + flaring * 1.15,
-        bodyPitch: flaring * 0.82,
-        legs: flaring,
-        tailSpread: flaring > 0 ? 1 : diving > 0 ? 0.05
-          : Math.max(0.25, Math.min(1, 1.05 - cycle.envelope * 0.8)),
-        tailLift: flaring * 0.85,
-        headLook: flaring * 0.5,
-      }), dt);
+      flaring > 0 ? 1.18 : cycle.envelope * (1 - diving * 0.9), bank,
+      flaring > 0
+        ? { animState: 'flare', animAmount: Math.min(1, flaring * 1.4),
+            animProgress: flaring * 0.78, dive: 0 }
+        : { dive: diving }), dt);
     this.sync(bank);
   }
 

@@ -63,9 +63,11 @@ describe('animações novas das aves (build 89)', () => {
   test('curva: bank atravessa a pose (modelo inclina asa e cabeça)', () => {
     expect(flightPose(0.3, 0.8).bank).toBe(0.8);
     expect(flying({ bank: -0.8 }).bank).toBe(-0.8);
-    const model = src('src/birds/geminiModel.ts');
-    expect(model).toContain('sm.bank * 0.24'); // asa de dentro baixa
-    expect(model).toContain('sm.bank * 0.28'); // cabeça contra-inclina
+    // Build 91: a curva é a do Canvas (bankWave), não mais sm.bank.
+    const anims = src('src/birds/geminiAnimations.ts');
+    expect(anims).toContain('bankWave * 0.24'); // asa de dentro baixa
+    expect(anims).toContain('headZ = -bankWave * 0.28'); // cabeça contra-inclina
+    expect(flying({ bank: 0.8 }).animState).toBe('bank');
   });
 
   test('idle: canto abre o bico, banho só na água, olhar pula', () => {
@@ -121,7 +123,8 @@ describe('animações novas das aves (build 89)', () => {
       for (let t = 0; t < driver.def.duration * 2; t += 1 / 60) {
         const step = driver.step(1 / 60);
         for (const v of Object.values(step.pose))
-          expect(Number.isFinite(v as number), id).toBe(true);
+          if (typeof v === 'number')
+            expect(Number.isFinite(v), id).toBe(true);
         peak = Math.max(peak, step.pose.dive, step.pose.poop,
           step.pose.sing, step.pose.bath, Math.abs(step.pose.bank));
       }

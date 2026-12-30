@@ -50,9 +50,9 @@ describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.42.0'");
-    expect(version).toContain('BUILD_NUMBER = 89');
-    expect(JSON.parse(src('package.json')).version).toBe('1.42.0');
+    expect(version).toContain("VERSION = '1.44.0'");
+    expect(version).toContain('BUILD_NUMBER = 91');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 65 — água, mar e nuvens pelo tamanho do mundo');
     expect(changelog).toContain('| 65 | patch | v1.27.2 |');

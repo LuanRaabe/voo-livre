@@ -33,7 +33,7 @@ export class FollowCamera {
   dragging = false;
   constructor(private camera: any) {}
   snap(x: number, y: number, z: number, heading: number) {
-    this.pos.set(x - Math.sin(heading) * 5.2, y + 2.1, z - Math.cos(heading) * 5.2);
+    this.pos.set(x - Math.sin(heading) * 3.9, y + 1.6, z - Math.cos(heading) * 3.9);
     this.look.set(x, y + 0.45, z);
     this.resetOrbit();
   }
@@ -63,7 +63,9 @@ export class FollowCamera {
       if (Math.abs(this.orbitPitch) < 0.001) this.orbitPitch = 0;
     }
     const now = opts.now ?? 0;
-    const baseDist = landed ? 3.4 : 5.2;
+    // Build 90: personagem maior em tela (pedido do Luan, "tá
+    // muito pequeno") — voo 5,2 -> 3,9 m, chão 3,4 -> 2,7 m.
+    const baseDist = landed ? 2.7 : 3.9;
     const dist = baseDist * this.zoom;
     const azimuth = heading + Math.PI + this.orbitYaw;
     const baseElev = landed ? 0.36 : 0.37 - pitch * 0.32;

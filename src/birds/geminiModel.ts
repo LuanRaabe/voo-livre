@@ -1,35 +1,45 @@
-// Aves procedurais do Gemini (build 87): pombo, corvo e gaivota
-// gerados por código a partir do HTML que o Luan colou no chat
-// (original preservado em referencias/aves-gemini-original.html).
-// A geometria é a do Gemini — SPECIES_CONFIG com proporções por
-// espécie, corpo facetado com cor por face, asa articulada em 3
-// segmentos (ombro/cotovelo/pulso) com primárias/secundárias/
-// coberturas, cauda em leque de 11 penas, pernas com dedos (e
-// membrana na gaivota), cera do pombo, cerdas nasais do corvo e
-// mancha vermelha no bico da gaivota. O que muda é o motorista:
-// em vez dos estados do HTML (idle/walk/peck/takeoff/fly/land/
-// sleep) e das novas (bath/sing/poop/dive/flare/bank/look, build
-// 89), quem manda é a BirdPose do jogo (animation.ts), a mesma
-// que dirigia os GLBs do Hunyuan — batida pelo botão, planeio,
-// flare, decolagem, susto, caminhada com balanço de cabeça,
-// ciscar, idle/coçar, dormir, nadar. A batida usa o
-// computeAvianStroke do Gemini (dobra em Z na subida, atraso do
-// pulso), com a frequência da espécie no jogo (flapHz).
+// Aves procedurais do Gemini (builds 87-91): pombo, corvo e
+// gaivota gerados por código a partir do HTML que o Luan colou
+// no chat (original em referencias/aves-gemini-animacoes-
+// original.html). Geometria E animação são as dele: o rig é o
+// createBirdRig do Canvas (corpo facetado com cor por face, asa
+// articulada em 3 segmentos ombro/cotovelo/pulso com primárias/
+// secundárias/coberturas, cauda em leque de 11 penas, pernas com
+// dedos e membrana na gaivota, cera do pombo, cerdas nasais do
+// corvo, mancha vermelha no bico da gaivota) e a pose vem do
+// updateBird dele, portado em geminiAnimations.ts.
 //
-// Escala: o HTML usa escala real entre espécies (1,00/1,39/1,82);
-// aqui cada ave é normalizada pra envergadura que o jogo já usa
-// (species.wingspan × species.scale), pra câmera, colisão e
-// STAND_HEIGHT seguirem iguais — as proporções internas de cada
-// espécie (asa mais longa da gaivota etc.) são as do Gemini.
-// Os GLBs do Hunyuan seguem no debug pra comparar (birdModel.ts).
+// Build 91, diagnóstico do Luan: "vc não pegou as animações
+// dele, vc está usando as antigas". A build 87 tinha trazido só
+// a geometria e dirigido pela BirdPose antiga do jogo; a 89
+// mapeou as 7 novas por cima dela. Agora não: o jogo só diz o
+// estado (pose.animState/animAmount/animProgress) e a pose,
+// os tempos, a suavização (smooth = 1-exp(-11dt)) e a batida
+// (14,5/11,2/9,2 rad/s = 2,3/1,8/1,5 Hz) são os do Canvas,
+// sem ler campo nenhum da pose antiga. Asa direita espelhada
+// como no original (posições e ângulos por lado, wingAngle) —
+// o grupo com scale.x=-1 da build 87 fazia a asa direita se
+// debater, porque as rotações de cotovelo/pulso eram aplicadas
+// dentro do espelho com o sinal do lado de novo.
 //
-// Draw calls: o HTML tem ~105 meshes por ave; aqui as peças
-// rígidas de cada segmento são fundidas (coberturas, bico+cera,
-// dedos+unhas, olho) e a geometria é cacheada por espécie/LOD,
-// então o jogador fica em ~63 e o bot LOD em ~40.
+// Escala: o HTML usa escala real entre espécies (1,00/1,39/
+// 1,82); aqui cada ave é normalizada pra envergadura que o jogo
+// já usa (species.wingspan × species.scale), pra câmera,
+// colisão e STAND_HEIGHT seguirem iguais. Os GLBs do Hunyuan
+// seguem no debug pra comparar (birdModel.ts).
+//
+// Draw calls: peças rígidas de cada segmento fundidas
+// (coberturas, bico+cera, dedos+unhas, olho) e geometria
+// cacheada por espécie/LOD — jogador ~63, bot LOD ~40.
 import type { Species } from './species';
-import type { BirdPose } from './animation';
-import { blinkAmount } from './animation';
+import type { BirdPose, GeminiAnimState } from './animation';
+import {
+  geminiFrame, blendGeminiFrames, geminiBlink, geminiFlapRate,
+  geminiWalkFreq, GEMINI_FLAP_FREQ, GEMINI_PHASE_OFFSET,
+  DROPLET_DEFS, FEATHER_DEFS, NOTE_DEFS, ZZZ_DEFS,
+  type GeminiFrame, type WingStroke,
+} from './geminiAnimations';
+export { computeAvianStroke } from './geminiAnimations';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { STAND_HEIGHT } from './ground';
 
@@ -37,14 +47,14 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // ---- utilidades facetadas do Gemini ----
-function hash3(x: number, y: number, z: number): number {
+export function hash3(x: number, y: number, z: number): number {
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
   return s - Math.floor(s);
 }
 
 // Cor por face (flat) com jitter determinístico — o visual
 // facetado low-poly do original.
-function applyPerFaceColors(geometry: any, colorFn: (c: any) => any,
+export function applyPerFaceColors(geometry: any, colorFn: (c: any) => any,
                             jitterAmount = 0.04): any {
   const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   const pos = g.attributes.position;
@@ -69,7 +79,7 @@ function applyPerFaceColors(geometry: any, colorFn: (c: any) => any,
   return g;
 }
 
-function jitterGeo(geo: any, amount: number, seed: number): any {
+export function jitterGeo(geo: any, amount: number, seed: number): any {
   const pos = geo.attributes.position;
   const seen = new Map<string, number[]>();
   for (let i = 0; i < pos.count; i++) {
@@ -89,7 +99,7 @@ function jitterGeo(geo: any, amount: number, seed: number): any {
 
 // Funde geometrias já coloridas por vértice aplicando a matriz de
 // cada peça — peças rígidas do mesmo segmento viram 1 draw call.
-function mergeColored(parts: { geo: any; matrix?: any }[]): any {
+export function mergeColored(parts: { geo: any; matrix?: any }[]): any {
   let total = 0;
   const prepared = parts.map(({ geo, matrix }) => {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -117,17 +127,17 @@ function mergeColored(parts: { geo: any; matrix?: any }[]): any {
   out.setAttribute('color', new THREE.BufferAttribute(color, 3));
   return out;
 }
-const mat4 = (px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0,
+export const mat4 = (px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0,
               sx = 1, sy = 1, sz = 1): any => new THREE.Matrix4().compose(
   new THREE.Vector3(px, py, pz),
   new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
   new THREE.Vector3(sx, sy, sz));
-const solidGeo = (geo: any, hex: string): any =>
+export const solidGeo = (geo: any, hex: string): any =>
   applyPerFaceColors(geo, () => new THREE.Color(hex), 0);
 
 // Materiais compartilhados (vertexColors em tudo que é fundido).
 let MATS: any = null;
-function materials(): any {
+export function geminiMaterials(): any {
   if (MATS) return MATS;
   const std = (opts: any) => new THREE.MeshStandardMaterial(
     { flatShading: true, ...opts });
@@ -143,7 +153,7 @@ function materials(): any {
 // Notinhas do canto (build 89): sprite de texto como no HTML,
 // textura cacheada por glifo+cor (uma por combinação, não por ave).
 const NOTE_TEX = new Map<string, any>();
-function noteTexture(glyph: string, color: string): any {
+export function noteTexture(glyph: string, color: string): any {
   const key = glyph + color;
   if (NOTE_TEX.has(key)) return NOTE_TEX.get(key);
   const c = document.createElement('canvas');
@@ -233,34 +243,19 @@ export function geminiSpanUnits(cfg: GeminiSpeciesConfig): number {
   return 2 * (0.185 + 0.18 * span + 0.25 * span + 0.88 * span);
 }
 
-// Solver da batida do Gemini: ombro varre/gira, cotovelo dobra na
-// subida (dobra em Z) e o pulso atrasa em relação ao ombro.
-export function computeAvianStroke(phase: number, strokeTilt: number,
-                                   amp: number, flexAmt: number) {
-  const s = Math.sin(phase), c = Math.cos(phase);
-  const sLag = Math.sin(phase - 0.62), cLag = Math.cos(phase - 0.62);
-  const upstrokeMask = clamp(-c, 0, 1);
-  return {
-    shoulderFlap: s * amp + 0.16,
-    shoulderSweep: -c * (0.28 + Math.abs(strokeTilt) * 0.22) + strokeTilt * s * 0.45,
-    shoulderTwist: c * 0.26,
-    elbowFlex: upstrokeMask * flexAmt * 0.48,
-    wristFlap: (sLag - s) * amp * 0.42 - upstrokeMask * flexAmt * 0.22,
-    wristSweep: upstrokeMask * flexAmt * 0.34,
-    wristTwist: cLag * 0.36,
-    bodyHeave: -s * 0.045 * amp,
-  };
-}
-
 // ---- construção da geometria (cacheada por espécie + LOD) ----
 interface WingGeos {
-  humerus: any; arm: any; armCoverts: any; wristCap: any; wristCoverts: any;
+  humerus: any; arm: any; wristCap: any;
+  // Coberturas fundidas por lado (ângulos espelhados, wingAngle
+  // do Canvas); primárias/secundárias são individuais e giram
+  // na abertura da asa, como no original.
+  armCoverts: Record<number, any>; wristCoverts: Record<number, any>;
   secondaries: { geo: any; theta: number; t: number; x: number; y: number; z: number }[];
   primaries: { geo: any; theta: number; y: number; x: number; z: number }[];
 }
 interface BirdGeos {
   torso: any; neck: any; head: any; beak: any; lowerBeak: any;
-  eye: any; tailFeather: any;
+  eye: Record<number, any>; tailFeather: any;
   thigh: any; shin: any; foot: any; wing: WingGeos; // asa esquerda; direita espelha no mesh
 }
 const GEO_CACHE = new Map<string, BirdGeos>();
@@ -397,24 +392,28 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   const beak = mergeColored(beakParts);
   const lowerBeak = mergeColored(lowerParts);
 
-  // Olho aberto fundido (íris + pupila + brilhos), origem no centro.
-  const eyeParts: { geo: any; matrix?: any }[] = [
-    { geo: solidGeo(new THREE.SphereGeometry(0.044, lod ? 10 : 16, lod ? 8 : 14), cfg.colors.iris) },
-    {
-      geo: solidGeo(new THREE.SphereGeometry(0.031, 14, 12), '#0f1216'),
-      matrix: mat4(0.004, 0, 0.02),
-    },
-  ];
-  if (!lod) {
-    eyeParts.push({
-      geo: solidGeo(new THREE.SphereGeometry(0.011, 8, 8), '#ffffff'),
-      matrix: mat4(0.011, 0.014, 0.042),
-    }, {
-      geo: solidGeo(new THREE.SphereGeometry(0.005, 6, 6), '#ffffff'),
-      matrix: mat4(-0.008, -0.01, 0.044),
-    });
-  }
-  const eye = mergeColored(eyeParts);
+  // Olho aberto fundido (íris + pupila + brilhos), origem no
+  // centro, um por lado com os offsets espelhados do Canvas.
+  const buildEye = (side: number): any => {
+    const parts: { geo: any; matrix?: any }[] = [
+      { geo: solidGeo(new THREE.SphereGeometry(0.044, lod ? 10 : 16, lod ? 8 : 14), cfg.colors.iris) },
+      {
+        geo: solidGeo(new THREE.SphereGeometry(0.031, 14, 12), '#0f1216'),
+        matrix: mat4(side * 0.004, 0, 0.02),
+      },
+    ];
+    if (!lod) {
+      parts.push({
+        geo: solidGeo(new THREE.SphereGeometry(0.011, 8, 8), '#ffffff'),
+        matrix: mat4(side * 0.011, 0.014, 0.042),
+      }, {
+        geo: solidGeo(new THREE.SphereGeometry(0.005, 6, 6), '#ffffff'),
+        matrix: mat4(side * -0.008, -0.01, 0.044),
+      });
+    }
+    return mergeColored(parts);
+  };
+  const eye: Record<number, any> = { 1: buildEye(1), [-1]: buildEye(-1) };
 
   // Pena da cauda (leque radial de 11 no rig).
   const tL = cfg.tailLen;
@@ -473,9 +472,9 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   };
   const pigeonBar = cfg.key === 'pigeon';
 
-  // Asa esquerda (side=+1); a direita reusa as geometrias com
-  // escala x=-1 no grupo do ombro (espelho exato, como no HTML
-  // os ângulos eram espelhados por wingAngle).
+  // Asa esquerda (side=+1) como referência de geometria; a
+  // direita é construída espelhada no rig (posições x e
+  // ângulos por lado), igual ao createWing(-1) do Canvas.
   const rawHumerus = new THREE.IcosahedronGeometry(0.16, lod ? 1 : 2);
   rawHumerus.scale(1.0 * span, 0.34, 0.72);
   jitterGeo(rawHumerus, 0.006, 1.9);
@@ -499,18 +498,25 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
       x: (-0.08 + t * 0.32) * span, y: -0.004 - i * 0.0025, z: 0.03 - t * 0.01,
     });
   }
-  // Coberturas fundidas no segmento (ângulo aberto; a dobra é do ombro).
-  const armCovParts: { geo: any; matrix?: any }[] = [];
-  const armCovCount = lod ? 3 : 6;
-  for (let i = 0; i < armCovCount; i++) {
-    const t = i / (armCovCount - 1);
-    armCovParts.push({
-      geo: featherBlade(0.30 + t * 0.05, 0.145, col.wingBar, col.light,
-        pigeonBar ? 0.68 : undefined, pigeonBar ? 0.95 : undefined),
-      matrix: mat4((-0.06 + t * 0.30) * span, 0.022 - i * 0.0015,
-        0.04 - t * 0.01, 0, 1.38 - t * 0.5, 0),
-    });
-  }
+  // Coberturas fundidas no segmento, por lado: posição x e
+  // ângulo espelhados (wingAngle: theta na esquerda, pi-theta
+  // na direita), igual ao createWing do Canvas.
+  const wingAngle = (side: number, theta: number) =>
+    side > 0 ? theta : Math.PI - theta;
+  const buildArmCoverts = (side: number): any => {
+    const parts: { geo: any; matrix?: any }[] = [];
+    const count = lod ? 3 : 6;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      parts.push({
+        geo: featherBlade(0.30 + t * 0.05, 0.145, col.wingBar, col.light,
+          pigeonBar ? 0.68 : undefined, pigeonBar ? 0.95 : undefined),
+        matrix: mat4(side * (-0.06 + t * 0.30) * span, 0.022 - i * 0.0015,
+          0.04 - t * 0.01, 0, wingAngle(side, 1.38 - t * 0.5), 0),
+      });
+    }
+    return mergeColored(parts);
+  };
   const wristCap = applyPerFaceColors(
     new THREE.IcosahedronGeometry(0.115, 1), () => col.light, 0.03);
   const primLengthsAll = [0.80, 0.88, 0.86, 0.81, 0.74, 0.68, 0.62, 0.56];
@@ -527,16 +533,19 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
       x: 0.02 + (1 - t) * 0.04, y: -pi * 0.0028, z: 0.02 - t * 0.04,
     };
   });
-  const wristCovParts: { geo: any; matrix?: any }[] = [];
-  const wristCovCount = lod ? 2 : 5;
-  for (let i = 0; i < wristCovCount; i++) {
-    const t = i / (wristCovCount - 1);
-    wristCovParts.push({
-      geo: featherBlade(0.36 - t * 0.04, 0.132, col.primaryMid, col.light),
-      matrix: mat4(0.02 + (1 - t) * 0.03, 0.024 - i * 0.0018,
-        0.025 - t * 0.025, 0, 0.14 + t * 0.68, 0),
-    });
-  }
+  const buildWristCoverts = (side: number): any => {
+    const parts: { geo: any; matrix?: any }[] = [];
+    const count = lod ? 2 : 5;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      parts.push({
+        geo: featherBlade(0.36 - t * 0.04, 0.132, col.primaryMid, col.light),
+        matrix: mat4(side * (0.02 + (1 - t) * 0.03), 0.024 - i * 0.0018,
+          0.025 - t * 0.025, 0, wingAngle(side, 0.14 + t * 0.68), 0),
+      });
+    }
+    return mergeColored(parts);
+  };
 
   // Perna: coxa, canela e pé fundido (dedos+unhas+membrana).
   const thigh = applyPerFaceColors(
@@ -583,21 +592,23 @@ function buildGeos(cfg: GeminiSpeciesConfig, lod: boolean): BirdGeos {
   const geos: BirdGeos = {
     torso, neck, head, beak, lowerBeak, eye, tailFeather, thigh, shin, foot,
     wing: {
-      humerus, arm, armCoverts: mergeColored(armCovParts), wristCap,
-      wristCoverts: mergeColored(wristCovParts), secondaries, primaries,
+      humerus, arm, wristCap,
+      armCoverts: { 1: buildArmCoverts(1), [-1]: buildArmCoverts(-1) },
+      wristCoverts: { 1: buildWristCoverts(1), [-1]: buildWristCoverts(-1) },
+      secondaries, primaries,
     },
   };
   GEO_CACHE.set(cacheKey, geos);
   return geos;
 }
 
-// ---- rig + animação pela BirdPose do jogo ----
+// ---- rig do Canvas + pose do updateBird dele (build 91) ----
 export function createGeminiBird(sp: Species,
                                  opts: BirdModelOptions = {}): BirdModel {
   const cfg = GEMINI_CONFIGS[sp.id] ?? GEMINI_CONFIGS.pombo;
   const lod = !!opts.lod;
   const geos = buildGeos(cfg, lod);
-  const mats = materials();
+  const mats = geminiMaterials();
   const bodyMat = cfg.gloss ? mats.gloss : mats.facet;
   const shadow = opts.shadow !== false;
   const mesh = (geo: any, mat: any = bodyMat): any => {
@@ -610,16 +621,17 @@ export function createGeminiBird(sp: Species,
   const group = new THREE.Group();
   const scale = (sp.wingspan * sp.scale) / geminiSpanUnits(cfg);
   group.scale.setScalar(scale);
-  const body = new THREE.Group(); // bank/roll/escala (como generatedModel)
+  const body = new THREE.Group();
   body.position.y = -STAND_HEIGHT / scale; // pés em -STAND_HEIGHT pousado
   group.add(body);
   const standingY = 0.335 + cfg.legLen;
   const bodyPivot = new THREE.Group();
   bodyPivot.position.set(0, standingY, 0);
   body.add(bodyPivot);
-  bodyPivot.add(mesh(geos.torso));
+  const torsoMesh = mesh(geos.torso);
+  bodyPivot.add(torsoMesh);
 
-  // Pescoço e cabeça.
+  // Pescoço e cabeça (pivôs do createBirdRig).
   const neckPivot = new THREE.Group();
   neckPivot.position.set(0, 0.13, 0.31);
   bodyPivot.add(neckPivot);
@@ -649,13 +661,13 @@ export function createGeminiBird(sp: Species,
     arc.visible = false;
     anchor.add(arc);
     happyEyes.push(arc);
-    const open = mesh(geos.eye, mats.eye);
+    const open = mesh(geos.eye[side], mats.eye);
     open.castShadow = false;
     anchor.add(open);
     openEyes.push(open);
   }
 
-  // Cauda em leque.
+  // Cauda em leque radial.
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, -0.02, -0.37);
   bodyPivot.add(tailPivot);
@@ -672,55 +684,59 @@ export function createGeminiBird(sp: Species,
     tailFeathers.push(f);
   }
 
-  // Asas de 3 segmentos; direita é espelho (scale.x=-1 no ombro).
+  // Asa de 3 segmentos por lado, espelhada como no Canvas:
+  // posições x com o sinal do lado e ângulo das penas por
+  // wingAngle (theta na esquerda, pi-theta na direita). Nada de
+  // grupo com scale.x=-1 — era isso que fazia a asa direita se
+  // debater (build 90/91).
   const span = cfg.wingSpanMul;
+  const wingAngle = (side: number, theta: number) =>
+    side > 0 ? theta : Math.PI - theta;
   const createWing = (side: number) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.185, 0.08, 0.21);
     bodyPivot.add(shoulder);
-    const mirror = new THREE.Group();
-    mirror.scale.x = side;
-    shoulder.add(mirror);
     const spreadGroup = new THREE.Group();
-    mirror.add(spreadGroup);
+    shoulder.add(spreadGroup);
     const humerus = mesh(geos.wing.humerus);
-    humerus.position.set(0.09 * span, 0.015, 0);
+    humerus.position.set(side * 0.09 * span, 0.015, 0);
     spreadGroup.add(humerus);
     const elbow = new THREE.Group();
-    elbow.position.set(0.18 * span, 0, 0.01);
+    elbow.position.set(side * 0.18 * span, 0, 0.01);
     spreadGroup.add(elbow);
     const armMesh = mesh(geos.wing.arm);
-    armMesh.position.set(0.12 * span, 0.02, 0);
+    armMesh.position.set(side * 0.12 * span, 0.02, 0);
     elbow.add(armMesh);
     const secondaries = geos.wing.secondaries.map((s) => {
       const m = mesh(s.geo);
-      m.position.set(s.x, s.y, s.z);
-      m.rotation.y = s.theta;
+      m.position.set(side * s.x, s.y, s.z);
+      m.rotation.y = wingAngle(side, s.theta);
       elbow.add(m);
       return { mesh: m, theta: s.theta, t: s.t };
     });
-    elbow.add(mesh(geos.wing.armCoverts));
+    elbow.add(mesh(geos.wing.armCoverts[side]));
     const wrist = new THREE.Group();
-    wrist.position.set(0.25 * span, 0.014, 0.03);
+    wrist.position.set(side * 0.25 * span, 0.014, 0.03);
     elbow.add(wrist);
     const cap = mesh(geos.wing.wristCap);
     cap.scale.set(1.25, 0.42, 0.78);
-    cap.position.set(0.04, 0.012, 0.01);
+    cap.position.set(side * 0.04, 0.012, 0.01);
     wrist.add(cap);
     const primaries = geos.wing.primaries.map((p, idx) => {
       const m = mesh(p.geo);
-      m.position.set(p.x, p.y, p.z);
-      m.rotation.y = p.theta;
+      m.position.set(side * p.x, p.y, p.z);
+      m.rotation.y = wingAngle(side, p.theta);
       wrist.add(m);
       return { mesh: m, theta: p.theta, idx };
     });
-    wrist.add(mesh(geos.wing.wristCoverts));
+    wrist.add(mesh(geos.wing.wristCoverts[side]));
     return { shoulder, elbow, wrist, spreadGroup, secondaries, primaries, side };
   };
   const wingL = createWing(1);
   const wingR = createWing(-1);
+  const wings = [wingL, wingR];
 
-  // Pernas.
+  // Pernas (quadril/joelho/tornozelo do Canvas).
   const createLeg = (side: number) => {
     const hip = new THREE.Group();
     hip.position.set(side * 0.095, -0.20, 0.02);
@@ -743,9 +759,9 @@ export function createGeminiBird(sp: Species,
   const legL = createLeg(1);
   const legR = createLeg(-1);
 
-  // Respingos do banho + notinhas do canto (build 89), presos ao
-  // corpo como no HTML: seguem a ave em qualquer cena (jogador,
-  // parceiro, bot, debug) e só aparecem no gesto.
+  // Partículas do Canvas presas ao corpo: respingos do banho,
+  // penas do susto, notinhas do canto, Zzz do sono e a gotinha
+  // do cocô. Posições vêm do frame (geminiAnimations.ts).
   const splashGroup = new THREE.Group();
   splashGroup.visible = false;
   body.add(splashGroup);
@@ -753,292 +769,267 @@ export function createGeminiBird(sp: Species,
     color: 0x7dd3fc, roughness: 0.25, metalness: 0.05,
     transparent: true, opacity: 0.85, flatShading: true,
   });
-  const dropGeo = new THREE.IcosahedronGeometry(0.062, 0); // maior que o HTML: na escala do jogo a gota original some
-  const droplets: any[] = [];
-  const dropCount = lod ? 7 : 14;
-  for (let i = 0; i < dropCount; i++) {
+  // Maior que o HTML (0,036): na escala do jogo a gota original some.
+  const dropGeo = new THREE.IcosahedronGeometry(0.062, 0);
+  const droplets = DROPLET_DEFS.map(() => {
     const m = new THREE.Mesh(dropGeo, dropMat);
-    m.userData = {
-      angle: (i / dropCount) * Math.PI * 2 + (i % 3) * 0.25,
-      phase: (i * 0.23) % 1, speed: 0.85 + (i % 4) * 0.22,
-      height: 0.34 + (i % 3) * 0.14,
-    };
     splashGroup.add(m);
-    droplets.push(m);
-  }
+    return m;
+  });
+  const featherGroup = new THREE.Group();
+  featherGroup.visible = false;
+  body.add(featherGroup);
+  const featherPalette = cfg.key === 'crow'
+    ? [cfg.colors.mid, cfg.colors.head, cfg.colors.light]
+    : cfg.key === 'gull'
+      ? [cfg.colors.belly, cfg.colors.light, cfg.colors.primaryDark]
+      : [cfg.colors.light, cfg.colors.mid, cfg.colors.primaryDark,
+         cfg.colors.neckBot];
+  const fShape = new THREE.Shape();
+  fShape.moveTo(0, 0);
+  fShape.quadraticCurveTo(0.045, 0.08, 0.0, 0.20);
+  fShape.quadraticCurveTo(-0.045, 0.08, 0, 0);
+  const fGeo = new THREE.ExtrudeGeometry(fShape, { depth: 0.008, bevelEnabled: false });
+  fGeo.center();
+  const featherMeshes = FEATHER_DEFS.map((_, i) => {
+    const m = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({
+      color: featherPalette[i % featherPalette.length],
+      roughness: 0.72, metalness: 0, flatShading: true,
+      transparent: true, opacity: 0.96, side: THREE.DoubleSide,
+    }));
+    featherGroup.add(m);
+    return m;
+  });
+  const textSprite = (glyph: string, color: string) =>
+    new THREE.Sprite(new THREE.SpriteMaterial({
+      map: noteTexture(glyph, color), transparent: true, depthTest: false,
+    }));
   const musicGroup = new THREE.Group();
   musicGroup.visible = false;
   body.add(musicGroup);
-  const musicNotes = [
-    { glyph: '♪', color: '#f59e0b', phase: 0, side: -0.3, size: 0.52 },
-    { glyph: '♫', color: '#ec4899', phase: 0.34, side: 0.28, size: 0.58 },
-    { glyph: '♪', color: '#6366f1', phase: 0.67, side: 0.02, size: 0.48 },
-  ].map((d) => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: noteTexture(d.glyph, d.color), transparent: true, depthTest: false,
-    }));
-    sp.scale.set(d.size, d.size, 1);
-    sp.userData = d;
+  const musicNotes = NOTE_DEFS.map((d) => {
+    const sp = textSprite(d.glyph, d.color);
     musicGroup.add(sp);
     return sp;
   });
+  const zzzGroup = new THREE.Group();
+  zzzGroup.visible = false;
+  body.add(zzzGroup);
+  const zzzSprites = ZZZ_DEFS.map((d) => {
+    const sp = textSprite(d.glyph, d.color);
+    zzzGroup.add(sp);
+    return sp;
+  });
+  const poopDropMesh = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.032, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9, roughness: 0.7, metalness: 0,
+      transparent: true, opacity: 0.92, flatShading: true,
+    }));
+  poopDropMesh.scale.set(0.85, 1.35, 0.85);
+  poopDropMesh.visible = false;
+  body.add(poopDropMesh);
 
-  const seed = Math.random() * 100;
-  let flapPhase = Math.random() * 6;
-  // Suavização de todos os campos da pose (mesmos ritmos do
-  // generatedModel, pra transição não dar tranco).
-  const sm = {
-    flap: 0, rate: 1, fold: 1, spread: 0.3, pitch: 0, legs: 1,
-    crouch: 0, recoil: 0, look: 0, swim: 0, sleep: 0,
-    liftL: 0, liftR: 0, walk: 0, sweep: 0, eye: 0,
-    headYaw: 0, headTilt: 0, headDrop: 0, headReach: 0,
-    tailWag: 0, fluff: 0, hop: 0, shake: 0, roll: 0, bob: 0,
-    bank: 0, squash: 0, peck: 0, legStep: 0,
-    dive: 0, poop: 0, beakOpen: 0, bath: 0, sing: 0, headUp: 0,
-    tailLift: 0,
-  };
-  const approach = (cur: number, target: number, rate: number, dt: number) =>
-    cur + (target - cur) * (1 - Math.exp(-rate * dt));
-
-  const animate = (t: number, pose: BirdPose, dt = 1 / 60) => {
-    const step = Math.max(0, Math.min(dt, 0.05));
-    sm.flap = approach(sm.flap, pose.flapAmount, 14, step);
-    sm.rate = approach(sm.rate, pose.flapRate, 7, step);
-    sm.fold = approach(sm.fold, pose.fold, 8, step);
-    sm.spread = approach(sm.spread, pose.tailSpread, 6, step);
-    sm.pitch = approach(sm.pitch, pose.bodyPitch, 8, step);
-    sm.legs = approach(sm.legs, pose.legs, 11, step);
-    sm.crouch = approach(sm.crouch, pose.crouch, 22, step);
-    sm.recoil = approach(sm.recoil, pose.headRecoil, 18, step);
-    sm.look = approach(sm.look, pose.headLook, 12, step);
-    sm.swim = approach(sm.swim, pose.swim, 5, step);
-    sm.sleep = approach(sm.sleep, pose.sleep, 2.2, step);
-    sm.liftL = approach(sm.liftL, pose.wingLiftL, 8, step);
-    sm.liftR = approach(sm.liftR, pose.wingLiftR, 8, step);
-    sm.walk = approach(sm.walk, pose.walkAmount, 9, step);
-    sm.sweep = approach(sm.sweep, pose.sweep, 4, step);
-    sm.eye = approach(sm.eye, pose.eyeClose, 6, step);
-    sm.headYaw = approach(sm.headYaw, pose.headYaw, 13, step);
-    sm.headTilt = approach(sm.headTilt, pose.headTilt, 11, step);
-    sm.headDrop = approach(sm.headDrop, pose.headDrop, 11, step);
-    sm.headReach = approach(sm.headReach, pose.headReach, 11, step);
-    sm.tailWag = approach(sm.tailWag, pose.tailWag, 14, step);
-    sm.fluff = approach(sm.fluff, pose.fluff, 7, step);
-    sm.hop = approach(sm.hop, pose.hop, 26, step);
-    sm.shake = approach(sm.shake, pose.shake, 30, step);
-    sm.roll = approach(sm.roll, pose.bodyRoll, 10, step);
-    sm.bob = approach(sm.bob, pose.bodyBob, 12, step);
-    sm.bank = approach(sm.bank, pose.bank, 10, step);
-    sm.squash = approach(sm.squash, pose.squash, 20, step);
-    sm.peck = approach(sm.peck, pose.peck, 16, step);
-    sm.legStep = approach(sm.legStep, pose.legStep, 18, step);
-    sm.dive = approach(sm.dive, pose.dive, 7, step);
-    sm.poop = approach(sm.poop, pose.poop, 16, step);
-    sm.beakOpen = approach(sm.beakOpen, pose.beakOpen, 22, step);
-    sm.bath = approach(sm.bath, pose.bath, 9, step);
-    sm.sing = approach(sm.sing, pose.sing, 7, step);
-    sm.headUp = approach(sm.headUp, pose.headUp, 11, step);
-    sm.tailLift = approach(sm.tailLift, pose.tailLift, 12, step);
-
-    const fold = sm.fold;
-    const openness = 1 - fold;
-    // Batida: fase na frequência da espécie do jogo; amplitude pelo
-    // envelope (botão segurado bate sempre — regra da build 16).
-    flapPhase += step * Math.PI * 2 * sp.flapHz * sm.rate;
-    const env = clamp(sm.flap, 0, 1.3) * openness;
-    const envBlend = clamp(env, 0, 1);
-    const glide = openness * clamp(1.15 - sm.flap * 1.7, 0, 1);
-    // Tilt do solver: flare/susto varrem pra frente, planeio pra trás.
-    const strokeTilt = -0.24 + sm.pitch * 0.7 - sm.sweep * 0.8;
-    const stroke = computeAvianStroke(flapPhase, strokeTilt,
-      cfg.flapAmp * env, 0.85);
-    // No planeio a asa assenta no V leve do solver (+0,16) com
-    // correçãozinha de rumo, sem depender de onde a fase parou.
-    const correction = Math.sin(t * 1.9 + seed) * 0.03 * glide;
-
-    const setWing = (w: ReturnType<typeof createWing>, lift: number) => {
-      const s = w.side;
-      const liftK = lift * (0.35 + 0.65 * fold); // coçar levanta a asa
-      const o = clamp(openness + liftK * 0.9, 0, 1);
-      w.spreadGroup.scale.set(lerp(0.62, 1, o), lerp(0.96, 1, o), lerp(0.8, 1, o));
-      // Penas alinham ao fechar (dobra do Gemini), abrem em leque ao voar.
-      w.primaries.forEach((p) => {
-        const tt = p.idx / Math.max(1, w.primaries.length - 1);
-        p.mesh.rotation.y = lerp(0.02 + tt * 0.10, p.theta, o);
+  // applyWingOpenness / setWingFlap / setTailFan / setLegPose
+  // do Canvas, transcritos. (As coberturas são fundidas por
+  // segmento, então não giram pena a pena como no HTML; as
+  // primárias e secundárias giram igual.)
+  const applyWingOpenness = (openness: number) => {
+    const o = clamp(openness, 0, 1);
+    for (const w of wings) {
+      w.spreadGroup.visible = true;
+      w.spreadGroup.scale.set(lerp(0.62, 1.0, o), lerp(0.96, 1.0, o),
+        lerp(0.80, 1.0, o));
+      w.primaries.forEach((p, idx) => {
+        const t = idx / Math.max(1, w.primaries.length - 1);
+        const closedTheta = 0.02 + t * 0.10;
+        p.mesh.rotation.y = wingAngle(w.side, lerp(closedTheta, p.theta, o));
+        p.mesh.position.y = -idx * lerp(0.005, 0.0028, o);
       });
       w.secondaries.forEach((sec) => {
-        sec.mesh.rotation.y = lerp(0.06 + (1 - sec.t) * 0.12, sec.theta, o);
+        sec.mesh.rotation.y = wingAngle(w.side,
+          lerp(0.06 + (1 - sec.t) * 0.12, sec.theta, o));
       });
-      w.shoulder.position.set(s * lerp(0.20, 0.185, o),
-        lerp(0.105, 0.08, o), lerp(0.27, 0.21, o));
+    }
+  };
+  const setWingFlap = (stroke: WingStroke, openness: number) => {
+    const o = clamp(openness, 0, 1);
+    for (const w of wings) {
+      const s = w.side;
+      w.shoulder.position.set(
+        s * lerp(0.20, 0.185, o), lerp(0.105, 0.08, o), lerp(0.27, 0.21, o));
       w.shoulder.rotation.order = 'YXZ';
-      w.shoulder.rotation.y = s * lerp(1.58,
-        stroke.shoulderSweep + sm.sweep * 0.5, o) * (1 - liftK * 0.85);
-      w.shoulder.rotation.z = s * (lerp(0, stroke.shoulderFlap + correction, o)
-        + liftK * 0.95)
-        // Curva inclinada do Gemini: as duas asas inclinam juntas
-        // pro lado da curva (asa de dentro mais baixa que a de fora).
-        + sm.bank * 0.24 * o;
-      w.shoulder.rotation.x = lerp(Math.PI / 2, stroke.shoulderTwist, o)
-        * (1 - liftK * 0.7);
+      w.shoulder.rotation.y = s * lerp(1.58, stroke.shoulderSweep, o);
+      w.shoulder.rotation.z = s * lerp(0.0, stroke.shoulderFlap, o);
+      w.shoulder.rotation.x = lerp(Math.PI / 2, stroke.shoulderTwist, o);
       w.elbow.rotation.order = 'YXZ';
-      w.elbow.rotation.y = s * lerp(0.02, stroke.elbowFlex, o) * (1 - liftK * 0.8);
+      w.elbow.rotation.y = s * lerp(0.02, stroke.elbowFlex, o);
       w.elbow.rotation.z = 0;
       w.elbow.rotation.x = 0;
       w.wrist.rotation.order = 'YXZ';
       w.wrist.rotation.y = s * lerp(0.02, stroke.wristSweep, o);
-      w.wrist.rotation.z = s * lerp(0, stroke.wristFlap, o);
-      w.wrist.rotation.x = lerp(0, stroke.wristTwist, o);
-    };
-    setWing(wingL, sm.liftL);
-    setWing(wingR, sm.liftR);
-
-    // Corpo: pitch da pose (flare/susto empinam, agachamento
-    // inclina), bank/roll, squash/fluff, sobe-e-desce da batida.
-    const breathe = fold > 0.55
-      ? Math.sin(t * (sm.sleep > 0.5 ? 1.5 : 2.7) + seed)
-        * (0.011 + sm.sleep * 0.018) : 0;
-    bodyPivot.rotation.order = 'YXZ';
-    bodyPivot.rotation.x = lerp(-0.05 - sm.pitch * 0.5, -0.02, sm.swim)
-      + Math.sin(flapPhase - 0.5) * 0.035 * envBlend;
-    bodyPivot.rotation.z = sm.bank * 0.62 + sm.roll + sm.shake * 0.07
-      + Math.sin(t * 1.4 + seed) * 0.02 * glide
-      + Math.sin(t * 6.5 + seed) * 0.04 * sm.dive;
-    bodyPivot.rotation.x += Math.sin(t * 14 + seed) * 0.022 * sm.dive;
-    bodyPivot.rotation.y = sm.shake * 0.05;
-    const squash = sm.squash;
-    bodyPivot.scale.set(
-      1 + squash * 0.14 + sm.fluff * 0.1 + breathe,
-      1 - squash * 0.22 - sm.sleep * 0.09 + sm.fluff * 0.06,
-      1 + squash * 0.1 + sm.fluff * 0.07 + breathe * 0.6);
-    bodyPivot.position.y = standingY
-      + stroke.bodyHeave * envBlend * 1.4
-      - sm.crouch * 0.16 - squash * 0.06 - sm.sleep * 0.21 - sm.swim * 0.17
-      + Math.abs(sm.legStep) * 0.03 + sm.bob * 0.05 * sm.walk
-      + sm.hop * 0.38
-      + (sm.swim > 0.05 ? Math.sin(t * 1.9 + pose.walkPhase * 0.4) * 0.045 * sm.swim : 0);
-    bodyPivot.position.z = -sm.recoil * 0.07 + sm.shake * 0.02;
-    bodyPivot.position.x = sm.shake * 0.025;
-
-    // Pescoço/cabeça: voando o pescoço deita pra frente (0,88 do
-    // Gemini) e a cabeça compensa; no chão, balanço de caminhada,
-    // ciscada, gestos idle, susto e sono vêm da pose do jogo.
-    const walking = sm.walk > 0.05 && fold > 0.5;
-    const bobAmp = cfg.key === 'pigeon' ? 0.24 : 0.11;
-    const bob = walking ? Math.sin(pose.walkPhase * 2 - 0.4) : 0;
-    const headThrust = walking
-      ? Math.max(0, Math.sin(pose.walkPhase * 2 + 0.6)) * 0.05 * sm.walk
-      : fold > 0.5 && sm.peck < 0.05 && pose.sleep < 0.3 && Math.abs(sm.headYaw) < 0.05
-        ? Math.max(0, Math.sin(t * 5.2 + seed)) * 0.015 : 0;
-    const neckRotX = openness * 0.88
-      + Math.max(0, bob) * bobAmp * sm.walk
-      + sm.peck * 0.72 + sm.look * 0.3 + sm.headDrop * 0.5
-      - sm.sleep * 0.18 - sm.crouch * 0.1
-      - sm.headUp * 0.42 * fold; // canto/olhar: pescoço ergue pra trás
-    neckPivot.rotation.x = neckRotX;
-    neckPivot.position.z = 0.31 + openness * 0.16 + headThrust
-      + sm.headReach * 0.3 - sm.recoil * 0.08 - sm.peck * 0.02;
-    neckPivot.position.y = 0.13 - openness * 0.09 - sm.peck * 0.06
-      - sm.headDrop * 0.25 + sm.recoil * 0.03
-      - stroke.bodyHeave * envBlend * 0.8
-      + sm.headUp * 0.055 * fold;
-    headPivot.rotation.order = 'YXZ';
-    // Na curva a cabeça compensa: vira pra dentro e contra-inclina.
-    headPivot.rotation.y = sm.headYaw * 0.88 + sm.sleep * 0.68
-      + sm.bank * 0.26 * openness;
-    headPivot.rotation.z = sm.headTilt + sm.shake * 0.16 - sm.sleep * 0.18
-      - sm.bank * 0.28 * openness;
-    headPivot.rotation.x = -openness * 0.84
-      - bob * bobAmp * 0.58 * sm.walk
-      + sm.peck * 0.3 + sm.look * 0.4 - sm.recoil * 0.35
-      + sm.sleep * 0.28 + headThrust * 1.2
-      - sm.headUp * 0.5 * fold; // bico apontando pra cima no canto/olhar
-    lowerBeakPivot.rotation.x = sm.beakOpen * 0.42;
-
-    // Olhos: piscar do jogo; dormindo vira o arco feliz do Gemini.
-    const blink = fold > 0.4 || sm.flap < 0.4 ? blinkAmount(t, seed) : 0;
-    const eyeClose = Math.max(sm.eye, blink * (1 - sm.sleep));
-    const sleeping = sm.sleep > 0.5;
-    for (const arc of happyEyes) arc.visible = sleeping;
-    for (const eye of openEyes) {
-      eye.visible = !sleeping;
-      eye.scale.y = Math.max(0.08, 1 - eyeClose * 0.92);
-    }
-
-    // Cauda: leque pelo tailSpread, abano andando/idle.
-    const fan = Math.max(sm.spread, glide * 0.75);
-    tailPivot.rotation.x = lerp(0.04, -0.16, fold) + fan * 0.18
-      + Math.sin(flapPhase - 1.1) * 0.045 * envBlend
-      + sm.swim * 0.2 - sm.sleep * 0.08 + sm.crouch * 0.3
-      + sm.tailLift * 0.55; // rabinho levantando (cocô/freada)
-    tailPivot.rotation.y = sm.tailWag * 0.4 + sm.shake * 0.14
-      + Math.sin(t * 1.6 + seed) * 0.03 * glide;
-    tailPivot.rotation.z = sm.tailWag * 0.15 - sm.bank * 0.12 * openness;
-    for (const f of tailFeathers) {
-      const norm = f.userData.norm;
-      f.rotation.y = norm * (0.08 + fan * 0.72);
-      f.position.x = norm * (0.006 + fan * 0.022);
-    }
-
-    // Pernas: recolhidas voando (pose do Gemini), prontas no flare,
-    // passo alternado andando, encolhidas dormindo.
-    const legsEff = Math.max(sm.legs, fold);
-    const setLeg = (leg: ReturnType<typeof createLeg>, phaseOff: number,
-                    stepSign: number) => {
-      const ph = pose.walkPhase + phaseOff;
-      const swing = Math.sin(ph) * 0.46 * sm.walk * fold;
-      const lift = Math.max(0, Math.cos(ph)) * sm.walk * fold;
-      const hipX = lerp(1.52, 0, legsEff) - swing - lift * 0.24
-        + sm.legStep * 0.5 * stepSign - sm.hop * 0.4
-        + sm.crouch * 0.45 + sm.peck * -0.19 * fold;
-      const kneeX = lerp(0.10, 0, legsEff) + lift * 0.68
-        + sm.crouch * 0.85 + sm.peck * 0.08 * fold;
-      const ankleX = lerp(1.08, 0, legsEff) + swing - lift * 0.44
-        - sm.legStep * 0.5 * stepSign - sm.crouch * 0.4
-        + sm.peck * 0.11 * fold;
-      leg.hip.rotation.x = hipX;
-      leg.knee.rotation.x = kneeX;
-      leg.ankle.rotation.x = ankleX;
-      const legScale = lerp(1, 0.1, sm.sleep);
-      leg.hip.scale.setScalar(legScale);
-    };
-    setLeg(legR, 0, 1);
-    setLeg(legL, Math.PI, -1);
-
-    // Respingos do banho: gotas voando em arco ao redor do corpo.
-    splashGroup.visible = sm.bath > 0.03;
-    if (splashGroup.visible) {
-      const burst = 0.55 + 0.45 * Math.sin(t * 2.4 + seed);
-      for (const m of droplets) {
-        const d = m.userData;
-        const u = (t * d.speed + d.phase + seed * 0.03) % 1;
-        const r = 0.26 + u * 0.92;
-        const y = standingY + 0.05 + Math.sin(u * Math.PI) * d.height
-          - u * u * 0.36;
-        m.position.set(Math.cos(d.angle) * r, Math.max(0.03, y),
-          Math.sin(d.angle) * r);
-        m.rotation.set(t * 4 + d.phase * 5, t * 3, 0);
-        const sc = Math.sin(u * Math.PI) * (0.7 + 0.6 * burst) * sm.bath;
-        m.scale.setScalar(Math.max(0.01, sc));
-      }
-    }
-    // Notinhas do canto subindo sobre a cabeça, com fade nas pontas.
-    musicGroup.visible = sm.sing > 0.03;
-    if (musicGroup.visible) {
-      for (const sp of musicNotes) {
-        const d = sp.userData;
-        const u = (t * 0.72 + d.phase + seed * 0.02) % 1;
-        sp.position.set(
-          d.side + Math.sin(u * Math.PI * 2.2 + d.phase * 5) * 0.11,
-          standingY + 0.66 + u * 0.68,
-          0.32 + Math.cos(u * Math.PI * 2) * 0.04);
-        const fade = u < 0.18 ? u / 0.18 : u > 0.72 ? (1 - u) / 0.28 : 1;
-        const sc = d.size * (0.78 + Math.sin(u * Math.PI) * 0.34);
-        sp.scale.set(sc, sc, 1);
-        sp.material.opacity = fade * 0.96 * sm.sing;
-      }
+      w.wrist.rotation.z = s * lerp(0.0, stroke.wristFlap, o);
+      w.wrist.rotation.x = lerp(0.0, stroke.wristTwist, o);
     }
   };
+  const setTailFan = (fanAmount: number, pitch: number) => {
+    tailPivot.rotation.x = pitch;
+    for (const f of tailFeathers) {
+      const norm = f.userData.norm;
+      const maxAngle = 0.08 + fanAmount * 0.72;
+      f.rotation.y = norm * maxAngle;
+      f.position.x = norm * (0.006 + fanAmount * 0.022);
+    }
+  };
+
+  // Relógios da ave: estado atual + tempo nele, fase contínua
+  // da batida e do passo (frequências do Canvas, sem salto ao
+  // trocar de estado). phaseOffset: o da espécie no jogador/
+  // parceiro/menu/debug; bots LOD dessincronizam com semente.
+  const phaseOffset = (GEMINI_PHASE_OFFSET[cfg.key] ?? 0)
+    + (lod ? Math.random() * Math.PI * 2 : 0);
+  const flapFreq = GEMINI_FLAP_FREQ[cfg.key] ?? 14.5;
+  let curState: GeminiAnimState = 'idle';
+  let stateTime = 0;
+  let flapPhase = phaseOffset;
+  let walkPhase = phaseOffset;
+  let wingOpenFactor = 0;
+  let swimSm = 0;
+
+  const AIRBORNE: GeminiAnimState[] = [
+    'fly', 'bank', 'dive', 'flare', 'startle', 'poopFly', 'land',
+  ];
+  const animate = (t: number, pose: BirdPose, dt = 1 / 60) => {
+    const rawDt = Math.max(0, Math.min(dt, 0.05));
+    const state = pose.animState ?? 'idle';
+    if (state !== curState) { curState = state; stateTime = 0; }
+    stateTime += rawDt;
+    // A fase avança na frequência do Canvas, com o multiplicador
+    // do estado (decolagem 1,48x, freada 1,55x, susto 1,85x...).
+    flapPhase += rawDt * flapFreq * geminiFlapRate(state);
+    if (state === 'walk') walkPhase += rawDt * geminiWalkFreq(cfg.key);
+
+    const opts = {
+      progress: pose.animProgress >= 0 ? pose.animProgress : undefined,
+      // Botão/envelope do jogo manda no planeio (build 16):
+      // envelope cheio = batendo, sem o ciclo do Canvas planar.
+      glideBlend: clamp(1 - pose.flapAmount, 0, 1),
+      bankWave: clamp(pose.bank, -1, 1),
+      flapPhase, walkPhase, phaseOffset,
+    };
+    let frame: GeminiFrame = geminiFrame(cfg, state, stateTime, t, opts);
+    const amount = clamp(pose.animAmount ?? 1, 0, 1);
+    if (amount < 1) {
+      const baseState: GeminiAnimState =
+        AIRBORNE.includes(state) || state === 'takeoff' ? 'fly' : 'idle';
+      if (baseState !== state) {
+        const base = geminiFrame(cfg, baseState, stateTime, t, opts);
+        frame = blendGeminiFrames(base, frame, amount);
+      }
+    }
+
+    // Suavização do Canvas: smooth = 1-exp(-11*dt) em tudo,
+    // asa abrindo a 1,35x, bico a 1,8x, torso a 1,4x.
+    const smooth = 1 - Math.exp(-11 * Math.min(rawDt, 0.05));
+    swimSm = lerp(swimSm, pose.swim, smooth);
+    bodyPivot.position.y = lerp(bodyPivot.position.y,
+      standingY + (frame.targetY - frame.refY) - swimSm * 0.17, smooth);
+    bodyPivot.rotation.x = lerp(bodyPivot.rotation.x, frame.bodyPitch, smooth);
+    bodyPivot.rotation.z = lerp(bodyPivot.rotation.z, frame.bodyRoll, smooth);
+    bodyPivot.rotation.y = lerp(bodyPivot.rotation.y, frame.bodyYaw, smooth);
+    neckPivot.position.z = lerp(neckPivot.position.z, 0.31 + frame.neckZ, smooth);
+    neckPivot.position.y = lerp(neckPivot.position.y, 0.13 + frame.neckY, smooth);
+    neckPivot.rotation.x = lerp(neckPivot.rotation.x, frame.neckRotX, smooth);
+    headPivot.rotation.x = lerp(headPivot.rotation.x, frame.headX, smooth);
+    headPivot.rotation.y = lerp(headPivot.rotation.y, frame.headY, smooth);
+    headPivot.rotation.z = lerp(headPivot.rotation.z, frame.headZ, smooth);
+    lowerBeakPivot.rotation.x = lerp(lowerBeakPivot.rotation.x,
+      frame.beakOpen, Math.min(1, smooth * 1.8));
+    torsoMesh.scale.set(
+      lerp(torsoMesh.scale.x, frame.torsoScaleX, Math.min(1, smooth * 1.4)),
+      lerp(torsoMesh.scale.y, frame.torsoScaleY, Math.min(1, smooth * 1.4)),
+      lerp(torsoMesh.scale.z, frame.torsoScaleZ, Math.min(1, smooth * 1.4)));
+    wingOpenFactor = lerp(wingOpenFactor, frame.wingOpen,
+      Math.min(1, smooth * 1.35));
+    applyWingOpenness(wingOpenFactor);
+    setWingFlap(frame.stroke, wingOpenFactor);
+    if (Math.abs(frame.wingBankTilt) > 0.001) {
+      wingL.shoulder.rotation.z += frame.wingBankTilt;
+      wingR.shoulder.rotation.z += frame.wingBankTilt;
+    }
+    setTailFan(frame.tailFan, frame.tailPitch);
+    legL.hip.scale.setScalar(lerp(legL.hip.scale.x, frame.legScale, smooth));
+    legR.hip.scale.setScalar(lerp(legR.hip.scale.x, frame.legScale, smooth));
+    legL.hip.rotation.x = frame.lHip;
+    legL.knee.rotation.x = frame.lKnee;
+    legL.ankle.rotation.x = frame.lAnkle;
+    legR.hip.rotation.x = frame.rHip;
+    legR.knee.rotation.x = frame.rKnee;
+    legR.ankle.rotation.x = frame.rAnkle;
+
+    // Olhos: dormindo vira o arco feliz; piscar no ciclo de
+    // 4,3 s do Canvas.
+    const sleeping = frame.sleeping;
+    for (const arc of happyEyes) arc.visible = sleeping;
+    const blink = sleeping ? 0 : geminiBlink(t, phaseOffset);
+    for (const eye of openEyes) {
+      eye.visible = !sleeping;
+      eye.scale.y = Math.max(0.08, 1 - blink * 0.92);
+    }
+
+    // Partículas nas posições do frame. Notas/Zzz ampliados
+    // (na escala do jogo o tamanho do Canvas some); penas e
+    // gotinha trazidas do referencial de cruzeiro pro corpo.
+    splashGroup.visible = frame.droplets.some(d => d.visible);
+    if (splashGroup.visible) frame.droplets.forEach((d, i) => {
+      const m = droplets[i];
+      m.visible = d.visible;
+      m.position.set(d.x, d.y, d.z);
+      m.rotation.set(d.rx, d.ry, d.rz);
+      m.scale.setScalar(Math.max(0.01, d.scale));
+    });
+    featherGroup.visible = frame.feathers.some(f => f.visible);
+    if (featherGroup.visible) frame.feathers.forEach((f, i) => {
+      const m = featherMeshes[i];
+      m.visible = f.visible;
+      m.position.set(f.x, f.y - 1.7 + standingY, f.z);
+      m.rotation.set(f.rx, f.ry, f.rz);
+      m.scale.setScalar(Math.max(0.01, f.scale));
+      m.material.opacity = f.opacity;
+    });
+    musicGroup.visible = frame.notes.some(n => n.visible);
+    if (musicGroup.visible) frame.notes.forEach((n, i) => {
+      const sp = musicNotes[i];
+      sp.visible = n.visible;
+      sp.position.set(n.x, n.y, n.z);
+      const sc = n.scale * 2.2;
+      sp.scale.set(sc, sc, 1);
+      sp.material.opacity = n.opacity;
+    });
+    zzzGroup.visible = frame.zzz.some(z => z.visible);
+    if (zzzGroup.visible) frame.zzz.forEach((z, i) => {
+      const sp = zzzSprites[i];
+      sp.visible = z.visible;
+      sp.position.set(z.x, z.y, z.z);
+      const sc = z.scale * 2;
+      sp.scale.set(sc, sc, 1);
+      sp.material.opacity = z.opacity;
+    });
+    poopDropMesh.visible = frame.poopDrop.visible;
+    if (frame.poopDrop.visible) {
+      const d = frame.poopDrop;
+      poopDropMesh.position.set(d.x,
+        state === 'poopFly' ? d.y - 2.0 + standingY : d.y, d.z);
+      poopDropMesh.scale.set(d.sx, d.sy, d.sz);
+      poopDropMesh.material.opacity = d.opacity;
+    }
+  };
+
+  // Pose inicial parada, como o Canvas abre.
+  animate(0, {
+    animState: 'idle', animAmount: 1, animProgress: -1,
+    flapAmount: 0, bank: 0, swim: 0,
+  } as BirdPose, 0);
 
   return {
     group, wingL: wingL.shoulder, wingR: wingR.shoulder,

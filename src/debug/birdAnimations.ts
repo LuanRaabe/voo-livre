@@ -1,12 +1,17 @@
 // Driver de animações das aves pro menu de debug (build 17):
-// toca em loop cada animação do jogo usando as MESMAS máquinas
-// de estado puras da simulação (playerPose, ciclo bater/planar,
+// toca em loop cada animação usando as MESMAS máquinas de
+// estado puras da simulação (playerPose, ciclo bater/planar,
 // decolagem, susto, bonk, idle/sono) — nada de pose copiada que
-// desatualiza. Lógica pura, testável sem navegador: o viewer só
-// aplica pose/posição e spawna penas/Zzz/marolas dos eventos.
+// desatualiza. Build 91: a lista é a do Canvas do Gemini
+// (idle/walk/peck/takeoff/fly/land/sleep/bath/sing/poop/
+// poopFly/dive/flare/startle/bank/look) mais planeio, ciclo
+// automático, bonk, queda, piscar e nado do jogo. Penas do
+// susto e Zzz do sono são do modelo (partículas do Canvas),
+// não mais spawn do viewer. Lógica pura, testável sem
+// navegador: o viewer só aplica pose/posição e marolas.
 import type { Species } from '../birds/species';
 import {
-  BirdPose, playerPose, blinkAmount, stepWalkPhase,
+  BirdPose, playerPose, makePose, stepWalkPhase,
   createFlapGlide, stepFlapGlide, FlapGlideState,
   createTakeoffState, startTakeoff, stepTakeoff, TakeoffState,
   createStartleState, triggerStartle, stepStartle, StartleState,
@@ -24,58 +29,52 @@ export interface BirdAnimationDef {
   gesture?: IdleGesture; gullOnly?: boolean;
 }
 export const BIRD_ANIMATION_DEFS: BirdAnimationDef[] = [
-  { id: 'voo-batendo', name: 'Voo batendo', duration: 2,
-    description: 'Botão segurado: bate sem parar, sem o ciclo interromper (build 16).' },
-  { id: 'planeio', name: 'Planeio', duration: 3,
-    description: 'Asas abertas em V, rabo em leque, varredura pra trás na velocidade.' },
+  { id: 'parado', name: 'Parado (idle)', duration: 3,
+    description: 'Idle do Canvas do Gemini: respiração, cabeça olhando pros lados, cauda balançando.' },
+  { id: 'caminhada', name: 'Andar (walk)', duration: 2.4,
+    description: 'Walk do Canvas: passinhos com vai-e-vem de cabeça (pombo 0,24 rad), balanço de corpo e rabo.' },
+  { id: 'bicar', name: 'Bicar (peck)', duration: 2.4,
+    description: 'Peck do Canvas: pescoço e cabeça fazem a bicada, corpo quase parado.' },
+  { id: 'decolagem', name: 'Decolar (takeoff)', duration: 3.4,
+    description: 'Takeoff do Canvas (1,65 s): agacha com asa abrindo, pula e sai em rajada 1,48x, pernas recolhendo.' },
+  { id: 'voo-batendo', name: 'Voar (fly)', duration: 2,
+    description: 'Fly do Canvas batendo sem parar (botão segurado, build 16): dobra em Z, pulso atrasado, 2,3 Hz no pombo.' },
+  { id: 'planeio', name: 'Planeio (fly glide)', duration: 3,
+    description: 'Fly do Canvas no planeio: asa em V leve, cauda em leque, correçãozinha de rumo.' },
   { id: 'ciclo-automatico', name: 'Ciclo automático', duration: 8,
     description: 'Voando sozinho: alterna rajada e planeio só como animação de vida.' },
-  { id: 'flare-pouso', name: 'Flare / pouso', duration: 4.2,
-    description: 'Freia com as asas perto do chão, pernas prontas, toque com squash.' },
-  { id: 'decolagem', name: 'Decolagem', duration: 3.4,
-    description: 'Agacha, pula e sai em rajada de batidas rápidas.' },
-  { id: 'susto', name: 'Susto', duration: 2.6,
-    description: 'Parede de frente e rápido: recua assustado antes de bater, penas voam.' },
+  { id: 'pousar', name: 'Pousar (land)', duration: 3.2,
+    description: 'Land do Canvas (1,75 s): desce batendo 1,32x, empina, pernas alcançam o chão e a asa fecha.' },
+  { id: 'flare-pouso', name: 'Freada / flare', duration: 4.2,
+    description: 'Flare do Canvas: batida ampla 1,55x no sentido original, corpo bem empinado, pernas pra frente, cauda em leque levantada.' },
+  { id: 'susto', name: 'Susto (startle)', duration: 2.6,
+    description: 'Startle do Canvas: recua empinado batendo 1,85x, bico abrindo e penas voando.' },
   { id: 'bonk', name: 'Bonk (impacto)', duration: 2.6,
-    description: 'Bateu mesmo assim: cabeça recua, amassa, penas, recupera batendo asa.' },
+    description: 'Bateu mesmo assim: mesma reação do susto, recupera batendo asa.' },
   { id: 'queda-resgate', name: 'Queda / resgate', duration: 2.4,
-    description: 'Cai de asas abertas e se salva na rajada.' },
-  { id: 'caminhada', name: 'Caminhada', duration: 2.4,
-    description: 'Passinhos com vai-e-vem de cabeça, balanço de corpo e rabo.' },
-  { id: 'pousado', name: 'Pousado (asa dobrada)', duration: 2,
-    description: 'Asas fechadas sobre o flanco, respiração e piscadas.' },
-  { id: 'mergulho', name: 'Mergulho', duration: 3,
-    description: 'Asas fechadas junto ao corpo, cauda fechada, cabeça alinhada (build 89).' },
-  { id: 'curva', name: 'Curva inclinada', duration: 4,
-    description: 'Banking: corpo inclina, asa de dentro baixa, cabeça compensa (build 89).' },
-  { id: 'coco-voo', name: 'Cocô (voo)', duration: 2.6,
-    description: 'Rabinho levanta e o leque abre no F (build 89).' },
-  { id: 'idle-olhar', name: 'Idle: olhar', duration: 3.6, gesture: 'look',
-    description: 'Olhar alerta: cabeça pula entre lados e pra cima (build 89).' },
-  { id: 'idle-canto', name: 'Idle: canto', duration: 3.2, gesture: 'sing',
-    description: 'Peito estufado, cabeça erguida, bico abrindo e notinhas (build 89).' },
-  { id: 'idle-banho', name: 'Idle: banho', duration: 3.2, gesture: 'bath',
-    description: 'Sacudida do corpo todo com respingos, na água (build 89).' },
-  { id: 'idle-cocar-barriga', name: 'Idle: coçar a barriga', duration: 2.6, gesture: 'belly',
-    description: 'Bico esfregando as penas do peito/barriga.' },
-  { id: 'idle-cocar-costas', name: 'Idle: coçar as costas', duration: 2.6, gesture: 'back',
-    description: 'Cabeça virada pra trás arrumando as penas.' },
-  { id: 'idle-cocar-asa', name: 'Idle: coçar sob a asa', duration: 3.2, gesture: 'underwing',
-    description: 'Levanta uma asa e enfia a cabeça embaixo.' },
+    description: 'Cai de asas abertas (land) e se salva na rajada da decolagem.' },
+  { id: 'mergulho', name: 'Mergulho (dive)', duration: 3,
+    description: 'Dive do Canvas: asas fechadas junto ao corpo, cauda fechada, cabeça alinhada parecendo avião.' },
+  { id: 'curva', name: 'Curva (bank)', duration: 4,
+    description: 'Bank do Canvas: corpo inclina 0,62 rad, asa de dentro baixa, cabeça compensa.' },
+  { id: 'coco-chao', name: 'Cocô (poop)', duration: 2.6,
+    description: 'Poop do Canvas: agacha rapidinho, rabinho levanta e a gotinha cai.' },
+  { id: 'coco-voo', name: 'Cocô em voo (poopFly)', duration: 2.6,
+    description: 'PoopFly do Canvas: voo normal, rabinho levanta e a gota cai com arrasto pra trás.' },
+  { id: 'idle-olhar', name: 'Olhar (look)', duration: 3.6, gesture: 'look',
+    description: 'Look do Canvas: corpo parado, cabeça pula entre lados e pra cima a cada 1,15 s.' },
+  { id: 'idle-canto', name: 'Canto (sing)', duration: 3.2, gesture: 'sing',
+    description: 'Sing do Canvas: peito estufado, cabeça erguida, bico abrindo no trinado e notinhas subindo.' },
+  { id: 'idle-banho', name: 'Banho (bath)', duration: 3.2, gesture: 'bath',
+    description: 'Bath do Canvas: sacudida do corpo todo, asas meio abertas batendo rápido e respingando (na água).' },
   { id: 'idle-ciscar', name: 'Idle: ciscar', duration: 2.1, gesture: 'peck',
-    description: 'Bicadas no chão com passinho de ajuste.' },
-  { id: 'idle-pulinho', name: 'Idle: pulinho', duration: 1.7, gesture: 'hop',
-    description: 'Pulinho girando, asas abrindo no ar.' },
-  { id: 'idle-sacudir', name: 'Idle: sacudir as penas', duration: 1.8, gesture: 'shake',
-    description: 'Sacudida com penas afofadas.' },
-  { id: 'idle-abanar', name: 'Idle: abanar o rabo', duration: 2, gesture: 'tailwag',
-    description: 'Rabo abanando de um lado pro outro.' },
-  { id: 'sono', name: 'Sono (Zzz)', duration: 4.5,
-    description: 'Encolhe, fecha os olhos, Zzz subindo; acorda com sustinho no fim.' },
-  { id: 'piscar', name: 'Piscar', duration: 2.4,
-    description: 'Piscada ocasional (aqui acelerada pra enxergar).' },
+    description: 'Gesto idle de bicar no chão, com passinho de ajuste.' },
+  { id: 'sono', name: 'Dormir (sleep)', duration: 4.5,
+    description: 'Sleep do Canvas: encolhe, cabeça virada, olhos em arco, Zzz subindo; acorda no fim.' },
+  { id: 'piscar', name: 'Piscar', duration: 4.6,
+    description: 'Piscada do Canvas: ciclo de 4,3 s, fecha em 0,18 s no fim.' },
   { id: 'nado', name: 'Nado', duration: 3, gullOnly: true,
-    description: 'Só a gaivota pousa na água: flutua remando, marolinhas atrás.' },
+    description: 'Só a gaivota pousa na água: flutua no idle, marolinhas atrás.' },
 ];
 export const birdAnimationDef = (id: string) =>
   BIRD_ANIMATION_DEFS.find(a => a.id === id) || BIRD_ANIMATION_DEFS[0];
@@ -140,10 +139,11 @@ export class BirdAnimationDriver {
     this.woke = false;
     const id = this.def.id;
     this.y = id === 'mergulho' ? 1.5
-      : id === 'flare-pouso' ? 1.55
+      : id === 'flare-pouso' || id === 'pousar' ? 1.55
       : id === 'queda-resgate' ? 1.25
       : id.startsWith('idle-') || id === 'sono' || id === 'piscar' ||
-        id === 'pousado' || id === 'caminhada' || id === 'decolagem'
+        id === 'parado' || id === 'caminhada' || id === 'decolagem' ||
+        id === 'bicar' || id === 'coco-chao'
         ? STAND_HEIGHT
         : id === 'nado' ? 0.16 : 0.9;
     this.z = id === 'susto' || id === 'bonk' ? -0.7 : 0;
@@ -298,7 +298,6 @@ export class BirdAnimationDriver {
               normalX: 0, normalZ: -1, timeToImpact: 0.3,
             }, dummy);
             this.triggered = true;
-            out.feathers = true;
           }
           const step = stepStartle(this.startle, dt);
           this.z += this.startle.recoilZ * dt * 0.14;
@@ -319,7 +318,6 @@ export class BirdAnimationDriver {
             const dummy = dummyFlight();
             triggerBonk(this.bonk, 18, 0, -1, dummy);
             this.triggered = true;
-            out.feathers = true;
           }
           const step = stepBonk(this.bonk, dt);
           this.z += this.bonk.recoilZ * dt * 0.12;
@@ -372,6 +370,40 @@ export class BirdAnimationDriver {
         out.y = 0.9;
         break;
       }
+      case 'parado': {
+        out.pose = landed();
+        out.y = STAND_HEIGHT;
+        break;
+      }
+      case 'bicar': {
+        out.pose = landed({ peck: 1 });
+        out.y = STAND_HEIGHT;
+        break;
+      }
+      case 'coco-chao': {
+        const u = (t % 2.0) / 2.0;
+        out.pose = makePose({
+          animState: 'poop', animAmount: 1, animProgress: u,
+          flapAmount: 0, fold: 1, legs: 1,
+        });
+        out.y = STAND_HEIGHT;
+        break;
+      }
+      case 'pousar': {
+        // Land do Canvas em loop: desce, toca, assenta e volta.
+        const u = t < 2.2 ? t / 1.75 : 1;
+        this.y = t < 2.2
+          ? lerp(1.55, STAND_HEIGHT, smooth(Math.min(1, t / 1.9)))
+          : lerp(STAND_HEIGHT, 1.55, smooth((t - 2.2) / 1.0));
+        out.pose = t < 2.2
+          ? makePose({
+              animState: 'land', animAmount: 1,
+              animProgress: Math.min(1, u), flapAmount: 1,
+            })
+          : flying({ flapAmount: 1, burst: 0.6, burstProgress: (t - 2.2) / 1.0 });
+        out.y = this.y;
+        break;
+      }
       case 'caminhada': {
         const speed = 2.2;
         this.walkPhase = stepWalkPhase(this.walkPhase, speed, dt);
@@ -380,16 +412,8 @@ export class BirdAnimationDriver {
         out.y = STAND_HEIGHT;
         break;
       }
-      case 'pousado': {
-        out.pose = landed();
-        out.y = STAND_HEIGHT;
-        break;
-      }
       case 'piscar': {
-        const pose = landed();
-        pose.eyeClose = blinkAmount(t * 2.4, 7);
-        pose.headYaw = Math.sin(t * 1.4) * 0.25;
-        out.pose = pose;
+        out.pose = landed();
         out.y = STAND_HEIGHT;
         break;
       }
@@ -401,10 +425,7 @@ export class BirdAnimationDriver {
         });
         out.pose = landed({ idlePose: step.pose });
         out.y = STAND_HEIGHT;
-        if (step.sleeping && t > this.eventAt) {
-          out.zzz = true;
-          this.eventAt = t + 1.15;
-        }
+        void step;
         break;
       }
       case 'nado': {

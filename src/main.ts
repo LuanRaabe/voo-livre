@@ -1147,7 +1147,7 @@ function update(dt: number) {
         startleStep = stepStartle(startle, 0);
         sound.startle();
         followCam.shake = Math.max(followCam.shake, 0.35);
-        effects.spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
+        if (species.id === 'galinha') effects.spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
       }
     }
     const controlScale = Math.min(
@@ -1241,7 +1241,7 @@ function update(dt: number) {
         bonkStep = stepBonk(bonk, 0);
         followCam.shake = Math.max(followCam.shake, 0.35 + 0.55 * strength);
         sound.thud(); sound.startle();
-        effects.spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
+        if (species.id === 'galinha') effects.spawnFeathers(flight.x, flight.y, flight.z, flight.heading, species.colors.wing);
         hud.toast('Bonk! Ai…', simTime);
       } else {
         flight.speed *= 0.85;
@@ -1371,7 +1371,7 @@ function update(dt: number) {
     // Dormindo recupera energia devagar; a fome não zera no sono.
     hunger.energy = Math.min(100, hunger.energy + 4.5 * dt);
     hunger.hunger = Math.max(9, hunger.hunger);
-    if (simTime > zzzAt) { effects.spawnZzz(flight.x, flight.y, flight.z); zzzAt = simTime + 1.15; }
+    if (species.id === 'galinha' && simTime > zzzAt) { effects.spawnZzz(flight.x, flight.y, flight.z); zzzAt = simTime + 1.15; }
   }
   if (swimmingNow && simTime > rippleAt) {
     const moving = Math.abs(groundSpeed) > 0.4;

@@ -40,7 +40,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
       'ave-pombo', 'ave-pombo-hunyuan', 'ave-pombo-novo',
       'ave-corvo', 'ave-corvo-hunyuan',
       'ave-gaivota', 'ave-gaivota-hunyuan',
-      'galinha', 'dragao', 'pedestre', 'olhos',
+      'galinha', 'dragao', 'dragao-hunyuan', 'pedestre', 'olhos',
     ]);
     // farol e construções dos distritos entram na build 75.
     expect(idsIn('História')).toEqual([
@@ -61,14 +61,15 @@ describe('catálogo do debug por assunto (build 69)', () => {
       'ave-pombo-lod', 'ave-pombo-hunyuan-lod',
       'ave-corvo-lod', 'ave-corvo-hunyuan-lod',
       'ave-gaivota-lod', 'ave-gaivota-hunyuan-lod',
-      'galinha-lod', 'dragao-lod', 'predio-lod', 'casa-lod',
+      'galinha-lod', 'dragao-lod', 'dragao-hunyuan-lod',
+      'predio-lod', 'casa-lod',
       'sobrado-lod', 'loja-lod', 'mercado-lod', 'galpao-lod',
       'fabrica-lod', 'barraca-lod',
       'guarda-sol-lod', 'banco-lod', 'poste-lod', 'arvore-lod',
       'palmeira-lod',
     ]);
     // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(63); // build 87: +6 Hunyuan pra comparar
+    expect(DEBUG_MODELS.length).toBe(65); // build 87: +6 Hunyuan pra comparar
   });
 
   test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
@@ -121,9 +122,9 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.42.0'");
-    expect(version).toContain('BUILD_NUMBER = 89');
-    expect(JSON.parse(src('package.json')).version).toBe('1.42.0');
+    expect(version).toContain("VERSION = '1.44.0'");
+    expect(version).toContain('BUILD_NUMBER = 91');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.1] - 2026-12-28');
     expect(changelog).toContain('Build 71');

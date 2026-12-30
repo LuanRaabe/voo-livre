@@ -27,7 +27,7 @@ describe('aves GLB (build 30)', () => {
     expect(SKIN_BONES.length).toBe(9);
     // Build 56: criaturas jogáveis roteiam pro adaptador.
     expect(birdModelKindForSpecies('galinha')).toBe('galinha-hunyuan');
-    expect(birdModelKindForSpecies('dragao')).toBe('dragao-hunyuan');
+    expect(birdModelKindForSpecies('dragao')).toBe('dragao-novo');
   });
 
   test('pivôs e olhos assados: finitos e simétricos', () => {

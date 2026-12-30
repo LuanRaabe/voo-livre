@@ -18,7 +18,7 @@ describe('aves procedurais do Gemini (build 87)', () => {
     expect(birdModelKindForSpecies('corvo')).toBe('corvo-gemini');
     expect(birdModelKindForSpecies('gaivota')).toBe('gaivota-gemini');
     expect(birdModelKindForSpecies('galinha')).toBe('galinha-hunyuan');
-    expect(birdModelKindForSpecies('dragao')).toBe('dragao-hunyuan');
+    expect(birdModelKindForSpecies('dragao')).toBe('dragao-novo'); // build 90/91
   });
 
   test('config do Gemini: escala real, leque de 11, marcas da espécie', () => {
@@ -93,9 +93,9 @@ describe('aves procedurais do Gemini (build 87)', () => {
 
   test('versão build 87 / v1.41.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.42.0'");
-    expect(version).toContain('BUILD_NUMBER = 89');
-    expect(JSON.parse(src('package.json')).version).toBe('1.42.0');
+    expect(version).toContain("VERSION = '1.44.0'");
+    expect(version).toContain('BUILD_NUMBER = 91');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain(

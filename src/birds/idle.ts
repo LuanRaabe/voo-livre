@@ -1,10 +1,14 @@
-// Idle + sono do pássaro pousado/nadando (build 8): máquina de
-// estados pura, sem Three.js. Sem input por ~2,5 s ele sorteia
-// gestos com pesos e pausas naturais (olhar pros lados, coçar
-// barriga/costas, levantar uma asa e coçar embaixo, ciscar,
-// pulinhos, sacudir as penas, abanar o rabo); qualquer input
-// interrompe na hora. Após 120 s parado dorme (encolhe, fecha os
-// olhos); input acorda com sustinho. birdModel só desenha a pose.
+// Idle + sono do pássaro pousado/nadando: máquina de estados
+// pura, sem Three.js. Sem input por ~2,5 s ele sorteia gestos
+// com pesos e pausas naturais; qualquer input interrompe na
+// hora. Após 120 s parado dorme; input acorda com sustinho.
+//
+// Build 91: os gestos são os do Canvas do Gemini (look, sing,
+// bath, peck + sleep) — os antigos do jogo (coçar barriga/
+// costas/sob a asa, pulinho, sacudir, abanar o rabo) saíram,
+// porque a pose agora é a dele (geminiAnimations.ts), não uma
+// aproximação por campos. O gesto devolve animState/animAmount;
+// os campos numéricos seguem só pra galinha/Hunyuan do debug.
 import type { BirdPose } from './animation';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -13,10 +17,7 @@ const smoothstep = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 
 const envelope = (p: number, edge = 0.22) =>
   smoothstep(p / edge) * smoothstep((1 - p) / edge);
 
-export type IdleGesture =
-  | 'look' | 'belly' | 'back' | 'underwing' | 'peck' | 'hop' | 'shake' | 'tailwag'
-  // Build 89 (Gemini): canto e banho; look refeito no olhar alerta dele.
-  | 'sing' | 'bath';
+export type IdleGesture = 'look' | 'sing' | 'bath' | 'peck';
 
 export const IDLE_START_DELAY = 2.5;   // s sem input até o 1º gesto
 export const SLEEP_AFTER = 120;        // 2 minutos parado -> dorme
@@ -27,13 +28,7 @@ const GESTURES: { id: IdleGesture; weight: number; dur: [number, number];
   { id: 'sing', weight: 1.8, dur: [2.4, 3.6] },
   // Banho só na água (gaivota nadando): sacode e respinga.
   { id: 'bath', weight: 2.6, dur: [2.2, 3.2], wetOnly: true },
-  { id: 'belly', weight: 2.0, dur: [1.8, 2.8] },
-  { id: 'back', weight: 2.0, dur: [1.8, 2.8] },
-  { id: 'underwing', weight: 1.6, dur: [2.4, 3.4] },
   { id: 'peck', weight: 2.4, dur: [1.4, 2.2], dryOnly: true },
-  { id: 'hop', weight: 1.1, dur: [0.55, 0.8], dryOnly: true },
-  { id: 'shake', weight: 1.0, dur: [0.9, 1.3] },
-  { id: 'tailwag', weight: 1.4, dur: [1.2, 2.0] },
 ];
 
 export interface IdleState {
@@ -97,6 +92,7 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       const [yaw, up, tilt] = steps[idx];
       const k = envelope(p, 0.07);
       return { pose: {
+        animState: 'look', animAmount: k, animProgress: -1,
         headYaw: side * yaw * k, headUp: up * k,
         headTilt: side * tilt * k, headReach: 0.04 * k,
       }, turnRate: 0 };
@@ -108,6 +104,7 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       const phrase = 0.5 + 0.5 * Math.sin(p * Math.PI * 2 * 0.72);
       const noteOpen = Math.max(0, trill) * (0.45 + 0.55 * phrase) * env;
       return { pose: {
+        animState: 'sing', animAmount: env, animProgress: -1,
         sing: env, beakOpen: noteOpen,
         headUp: env * (0.72 + noteOpen * 0.28),
         headYaw: Math.sin(p * Math.PI * 3.1) * 0.18 * env,
@@ -123,6 +120,7 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       const t = p * state.gestureDur;
       const burst = (0.55 + 0.45 * Math.sin(t * 2.4)) * env;
       return { pose: {
+        animState: 'bath', animAmount: env, animProgress: -1,
         bath: env, shake: Math.sin(t * 29) * burst,
         bodyRoll: Math.sin(t * 29) * 0.24 * burst,
         fluff: 0.55 * burst + 0.2 * env,
@@ -134,60 +132,6 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
         crouch: 0.3 * env,
       }, turnRate: 0 };
     }
-    case 'belly':
-      return { pose: {
-        headDrop: 0.34 * env, headReach: -0.16 * env,
-        headLook: 0.95 * env, headYaw: rub * 0.22, headTilt: rub * 0.3,
-        bodyPitch: 0.18 * env,
-      }, turnRate: 0 };
-    case 'back':
-      return { pose: {
-        headYaw: side * 2.15 * env, headDrop: 0.1 * env,
-        headReach: -0.2 * env, headLook: 0.55 * env + rub * 0.18,
-        headTilt: side * 0.5 * env, bodyRoll: side * 0.1 * env,
-      }, turnRate: 0 };
-    case 'underwing': {
-      // Asa levanta, cabeça entra embaixo, fecha e sacode no fim.
-      const lift = envelope(p, 0.3);
-      const shake = p > 0.82 ? Math.sin(p * Math.PI * 22) * (1 - p) * 2.2 : 0;
-      return { pose: {
-        wingLiftL: side < 0 ? lift : 0, wingLiftR: side > 0 ? lift : 0,
-        headYaw: side * 1.15 * env, headDrop: 0.22 * env,
-        headReach: -0.1 * env, headLook: 0.5 * env + rub * 0.15,
-        headTilt: side * 0.65 * env, bodyRoll: -side * 0.14 * env,
-        shake: clamp(shake, -1, 1) * 0.7,
-      }, turnRate: 0 };
-    }
-    case 'peck': {
-      // 2-4 bicadas: picos de peck + passinho de ajuste entre elas.
-      const pecks = 3;
-      const cycle = (p * pecks) % 1;
-      const hit = Math.pow(Math.sin(Math.PI * clamp(cycle, 0, 1)), 1.6);
-      return { pose: {
-        peck: hit * envelope(p, 0.12), headLook: hit * 0.9,
-        legStep: Math.sin(p * Math.PI * pecks) * 0.35 * env,
-        bodyPitch: -0.12 * hit,
-      }, turnRate: 0 };
-    }
-    case 'hop': {
-      const air = Math.sin(Math.PI * p);
-      return { pose: {
-        hop: air, crouch: Math.max(0, 1 - p * 5) * 0.7 + Math.max(0, (p - 0.85) * 6) * 0.5,
-        fold: 1 - air * 0.55, flapAmount: air * 0.55, flapRate: 2.2,
-        tailSpread: 0.55 + air * 0.4, legs: 1,
-      }, turnRate: side * air * 1.5 };
-    }
-    case 'shake':
-      return { pose: {
-        shake: Math.sin(p * Math.PI * 16) * env,
-        fluff: env * 0.9, headYaw: Math.sin(p * Math.PI * 16 + 0.6) * 0.3 * env,
-        tailWag: Math.sin(p * Math.PI * 12) * env,
-      }, turnRate: 0 };
-    case 'tailwag':
-      return { pose: {
-        tailWag: Math.sin(p * Math.PI * 6) * env,
-        headYaw: side * 0.35 * env, bodyPitch: 0.1 * env,
-      }, turnRate: 0 };
     default:
       return { pose: {}, turnRate: 0 };
   }
@@ -240,13 +184,16 @@ export function stepIdle(state: IdleState, dt: number, ctx: IdleContext): IdleSt
   }
   if (state.sleepBlend > 0.001) {
     const s = state.sleepBlend;
-    pose = { ...pose, sleep: s, eyeClose: s, fluff: Math.max(pose.fluff ?? 0, s * 0.85),
+    pose = { ...pose, animState: 'sleep', animAmount: s, animProgress: -1,
+      sleep: s, eyeClose: s, fluff: Math.max(pose.fluff ?? 0, s * 0.85),
       headDrop: (pose.headDrop ?? 0) + s * 0.17, headReach: (pose.headReach ?? 0) - s * 0.2,
       headYaw: (pose.headYaw ?? 0) + s * 0.9 * state.side, headLook: Math.max(pose.headLook ?? 0, s * 0.55) };
   }
   if (state.wakeHop > 0) {
     const air = Math.sin(Math.PI * (1 - state.wakeHop));
-    pose = { ...pose, hop: Math.max(pose.hop ?? 0, air * 0.8),
+    pose = { ...pose, animState: 'takeoff', animAmount: air,
+      animProgress: 0.3 + air * 0.3,
+      hop: Math.max(pose.hop ?? 0, air * 0.8),
       fold: Math.min(pose.fold ?? 1, 1 - air * 0.5), flapAmount: Math.max(pose.flapAmount ?? 0, air * 0.6),
       flapRate: 2.3, eyeClose: 0 };
   }

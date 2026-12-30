@@ -136,7 +136,14 @@
 // cocô, mergulho, freada/flare, curva inclinada e olhar alerta,
 // ligadas aos estados reais — mergulho no dive, curva no banking,
 // freada no pouso, cocô no F, canto/banho/olhar no idle/chão.
-export const VERSION = '1.42.0';
-export const BUILD_NUMBER = 89;
+// A build 90 (v1.43.0) só existiu no bundle publicado (dragão
+// do Gemini, batida 2,3 Hz, câmera perto) e nunca subiu pra
+// fonte/GitHub. A build 91 (v1.44.0, minor) reaplica a 90 e
+// troca o sistema de animação das aves pelo updateBird do
+// Canvas do Gemini de verdade: poses/tempos dele estado a
+// estado, asa direita espelhada sem scale.x=-1, gestos antigos
+// fora do idle; dragão com asa de 3 segmentos em Z.
+export const VERSION = '1.44.0';
+export const BUILD_NUMBER = 91;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -12,6 +12,30 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 91 — animações das aves são as do Gemini, de verdade (minor, v1.44.0).**
+O Luan diagnosticou: "vc não pegou as animações dele, vc está
+usando as antigas" — certo. A build 87 trouxe a geometria do
+Canvas e a 89 mapeou as 7 novas por cima da pose antiga; quem
+dirigia era o sistema velho. Agora o `updateBird()` do Canvas
+(`referencias/aves-gemini-animacoes-original.html`, arquivo novo
+idêntico ao anterior) foi portado estado a estado pra
+`src/birds/geminiAnimations.ts` — idle, walk, peck, takeoff,
+fly, land, sleep, bath, sing, poop, poopFly, dive, flare,
+startle, bank, look, com poses, tempos, partículas (respingos,
+penas, notinhas, Zzz, gotinha) e o `invertDirection` dele
+(voo/decolagem/pouso/curva invertem a fase; freada e susto não).
+O jogo só escolhe o estado; gestos antigos (coçar, pulinho,
+sacudir, abanar) saíram do idle. Batida nas frequências dele:
+pombo 14,5 rad/s = 2,3 Hz, corvo 1,8 Hz, gaivota 1,5 Hz (era
+5,4 Hz, o "mosquito"). Asa direita espelhada de verdade por
+lado (sem grupo `scale.x = -1` com sinal dobrado, que fazia ela
+se debater). Câmera perto reaplicada da build 90 (2,7 m no chão,
+3,9 m voando — a 90 só existiu no bundle publicado, nunca subiu
+pra fonte). Dragãozinho do Gemini reaplicado com a asa em 3
+segmentos dobrando em Z como o Luan desenhou (o HTML tinha 2
+dobras); Hunyuan dele só no debug. Debug lista as animações do
+Canvas. Sem merge: PR #45 pra teste.
+
 **Build 89 — animações novas das aves do Gemini (minor, v1.42.0).**
 O Luan mandou o Canvas atualizado das aves ("tá perfeito") com as
 7 animações que faltavam e pediu pra pegar esse último. Original

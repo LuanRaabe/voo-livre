@@ -245,8 +245,7 @@ const spanOf = (pts: number[][]) =>
 
 describe('criaturas jogáveis (build 58)', () => {
   test('catálogo: galinha e dragão + LODs, jogáveis', () => {
-    for (const id of ['galinha', 'galinha-lod', 'dragao',
-                      'dragao-lod']) {
+    for (const id of ['galinha', 'galinha-lod']) {
       const m = DEBUG_MODELS.find(x => x.id === id)!;
       expect(m, id).toBeDefined();
       expect(m.kind, id).toBe('creature');
@@ -256,14 +255,26 @@ describe('criaturas jogáveis (build 58)', () => {
         .toContain(m.assetId!);
       expect(m.variants.length, id).toBe(3);
     }
+    // Build 90/91: dragão jogável é o procedural do Gemini
+    // (kind bird, sem GLB); Hunyuan só pra comparar.
+    for (const id of ['dragao', 'dragao-lod', 'dragao-hunyuan',
+                      'dragao-hunyuan-lod']) {
+      const m = DEBUG_MODELS.find(x => x.id === id)!;
+      expect(m, id).toBeDefined();
+      expect(m.kind, id).toBe('bird');
+      expect(m.group, id).toBe(id.endsWith('-lod') ? 'LODs' : 'Personagens');
+      if (id.includes('hunyuan'))
+        expect(ASSET_NAMES as readonly string[], id).toContain(m.assetId!);
+      else expect(m.assetId, id).toBeUndefined();
+    }
     expect(SPECIES.map(s => s.id))
       .toEqual(['pombo', 'corvo', 'gaivota', 'galinha', 'dragao']);
     const galinha = DEBUG_MODELS.find(x => x.id === 'galinha')!;
     expect(galinha.animations.map(a => a.id))
       .toEqual(['idle', 'andar', 'bater-asas', 'ciscar']);
     const dragao = DEBUG_MODELS.find(x => x.id === 'dragao')!;
-    expect(dragao.animations.map(a => a.id))
-      .toEqual(['idle', 'andar', 'bater-asas', 'planar']);
+    expect(dragao.animations.map(a => a.id)).toContain('voo-batendo');
+    expect(dragao.animations.map(a => a.id)).toContain('parado');
   });
 
   test('textura contínua no GLB: UV por charts, 3 tiles, mipmaps', () => {

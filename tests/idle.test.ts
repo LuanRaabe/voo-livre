@@ -34,7 +34,7 @@ function run(state: ReturnType<typeof createIdleState>, seconds: number,
     last = stepIdle(state, 1 / 30, ctx(over));
     if (state.gesture) gestures.add(state.gesture);
     for (const v of Object.values(last.pose))
-      expect(Number.isFinite(v as number)).toBe(true);
+      if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true);
   }
   return { last, gestures };
 }
@@ -45,7 +45,7 @@ describe('idle no chão', () => {
     run(st, IDLE_START_DELAY - 0.2);
     expect(st.gesture).toBeNull();
     const { gestures } = run(st, 90);
-    expect(gestures.size).toBeGreaterThanOrEqual(4); // variedade de verdade
+    expect(gestures.size).toBeGreaterThanOrEqual(3); // só gestos do Canvas (build 91)
   });
   test('gestos só pousado/nadando: voando nunca dispara e zera o relógio', () => {
     const st = createIdleState(seeded(3));

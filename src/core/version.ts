@@ -156,7 +156,15 @@
 // dele (0,36 + 0,52 + 1,12, dobra em Z sanfona), sem a nossa
 // adaptação da parte azul das builds 90–92. Modelo e animações
 // seguem só os dele; bots no modelo principal.
-export const VERSION = '1.44.2';
-export const BUILD_NUMBER = 93;
+// A build 94 (v1.44.3, patch) traz o Gato dos Telhados do
+// HTML do Gemini que o Luan colou: modelo e as 9 animações
+// dele (sleep em loaf com Zzz e um olho abrindo, idle, walk,
+// run, jump, stretch com trava FK, look, roar/miar, startle)
+// substituem o dragãozinho placeholder do gato na História —
+// ele dorme na cumeeira do galpão do industrial e acorda
+// (susto → espreguiça → olha) se o pombo chegar perto.
+// Entrada própria no debug (grupo História), mesma fábrica.
+export const VERSION = '1.44.3';
+export const BUILD_NUMBER = 94;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

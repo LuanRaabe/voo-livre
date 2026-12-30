@@ -42,7 +42,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
     ]);
     // farol e construções dos distritos entram na build 75.
     expect(idsIn('História')).toEqual([
-      'correio', 'carta', 'farol', 'dona-cida', 'neto',
+      'correio', 'carta', 'farol', 'dona-cida', 'neto', 'gato',
     ]);
     expect(idsIn('Cidade e props')).toEqual([
       'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
@@ -64,7 +64,7 @@ describe('catálogo do debug por assunto (build 69)', () => {
       'palmeira-lod',
     ]);
     // Nenhum modelo ficou fora da tabela de ordem.
-    expect(DEBUG_MODELS.length).toBe(51); // build 92: -14 aposentados
+    expect(DEBUG_MODELS.length).toBe(52); // build 94: +gato
   });
 
   test('Dona Cida e neto: pedestre com roupa/escala/clip do mundo', () => {
@@ -117,9 +117,9 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.2'");
-    expect(version).toContain('BUILD_NUMBER = 93');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.2');
+    expect(version).toContain("VERSION = '1.44.3'");
+    expect(version).toContain('BUILD_NUMBER = 94');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.1] - 2026-12-28');
     expect(changelog).toContain('Build 71');

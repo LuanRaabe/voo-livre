@@ -498,6 +498,7 @@ setupOrbitControls({
     progress: storyProgress, partnerVisible: partner.visible,
     partner: { x: partner.x, y: partner.y, z: partner.z, landed: partner.landed },
     cardOpen: storyCard.cardOpen,
+    gato: storyAssets.catState(),
     saturation: (renderer.domElement as HTMLElement).style.filter,
   }),
   // Build 49: cena/tutorial/ciscar/menu inicial inspecionáveis.
@@ -1439,7 +1440,7 @@ function update(dt: number) {
     const stage: StoryStage = isStoryStage(storyProgress.stage)
       ? storyProgress.stage : 'acorda';
     const surfY = (x: number, z: number) => collision!.surfaceAt(x, z);
-    storyAssets.update(dt);
+    storyAssets.update(dt, flight);
     // Balão de fala (build 68): quem está perto e tem o que dizer
     // na etapa atual. Cartão aberto esconde o balão.
     {

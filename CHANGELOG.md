@@ -12,6 +12,22 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 94 — Gato dos Telhados do Gemini (patch, v1.44.3).**
+Pedido do Luan: "Agora o gato" (HTML anexo). O modelo e as 9
+animações são os do Canvas dele, sem retoque: sleep em loaf
+com Zzz e um olho abrindo pra espiar a cada ~6,2 s, idle
+sentado, walk, run, jump, stretch com as patas travadas no
+chão pelo solver FK dele, look, roar (miar) e startle
+(susto com puffs). Na História ele substitui o dragãozinho
+placeholder do gato: dorme na cumeeira do galpão do
+industrial (POI "Galpões do gato"); pombo a menos de 6,5 m
+acorda ele — susto, espreguiça e fica olhando, longe de
+novo volta a dormir. Entrada própria no debug (grupo
+História) com as 9 animações, mesma fábrica/escala do mundo
+(ombro ~0,26 m). HTML original em
+`referencias/gato-gemini-original.html`. Sem merge: PR #45
+pra teste.
+
 **Build 93 — dragãozinho do HTML novo do Gemini (patch, v1.44.2).**
 O Luan trouxe o arquivo novo do dragãozinho: a asa já vem com
 as 3 juntas que ele desenhou (segmento estreito 0,36, segmento

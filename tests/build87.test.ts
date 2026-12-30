@@ -90,9 +90,9 @@ describe('aves procedurais do Gemini (build 87)', () => {
 
   test('versão build 87 / v1.41.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.44.2'");
-    expect(version).toContain('BUILD_NUMBER = 93');
-    expect(JSON.parse(src('package.json')).version).toBe('1.44.2');
+    expect(version).toContain("VERSION = '1.44.3'");
+    expect(version).toContain('BUILD_NUMBER = 94');
+    expect(JSON.parse(src('package.json')).version).toBe('1.44.3');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain(

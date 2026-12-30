@@ -24,7 +24,8 @@ import {
 } from '../birds/creatureModel';
 
 export type DebugModelKind =
-  'bird' | 'creature' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect';
+  'bird' | 'creature' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect'
+  | 'cat';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
 }
@@ -549,6 +550,42 @@ const storyPeopleModels: DebugModel[] = [
   },
 ];
 
+// Gato dos Telhados (build 94): procedural do Gemini, mora
+// dormindo na cumeeira do galpão do industrial na História.
+// Animações são as 9 dele, durações dos ciclos do Canvas.
+const catModels: DebugModel[] = [{
+  id: 'gato', name: 'Gato dos Telhados (Gemini)', group: 'História',
+  origin: 'Procedural do Gemini (HTML colado pelo Luan, build 94) + animações do Canvas dele',
+  kind: 'cat', sourceId: 'gato',
+  note: 'Tabby laranja facetado com peito/pata creme, cauda ' +
+    'de 4 segmentos, cotovelos/joelhos articulados e patas ' +
+    'com trava FK no chão. Na História dorme em loaf na ' +
+    'cumeeira do galpão do industrial (Zzz, um olho abrindo ' +
+    'a cada ~6,2 s); pombo perto acorda ele (susto, ' +
+    'espreguiça, olha). Mesma fábrica/escala do mundo.',
+  animations: [
+    { id: 'sleep', name: 'Dormir', duration: 6.2,
+      description: 'Loaf enrolado com Zzz; um olho abre pra espiar entre 4,4 s e 5,3 s do ciclo — o estado dele no telhado.' },
+    { id: 'idle', name: 'Parado (sentado)', duration: 6.28,
+      description: 'Sentado, cabeça virando devagar e rabo balançando.' },
+    { id: 'walk', name: 'Andar', duration: 1.43,
+      description: 'Passo diagonal a 4,4 rad/s, corpo balançando.' },
+    { id: 'run', name: 'Correr', duration: 0.55,
+      description: 'Galope a 11,4 rad/s com fase aérea.' },
+    { id: 'jump', name: 'Pular', duration: 1.55,
+      description: 'Agacha, salta em arco e amortece na queda.' },
+    { id: 'stretch', name: 'Espreguiçar', duration: 4.65,
+      description: 'Espreguiçada clássica: patas da frente esticadas e traseiro empinado, patas travadas no chão pelo solver FK.' },
+    { id: 'look', name: 'Olhar', duration: 5.75,
+      description: 'Cabeça alerta virando pra 5 direções, uma a cada 1,15 s.' },
+    { id: 'roar', name: 'Miar', duration: 2.09,
+      description: 'Cabeça pra cima, boca aberta miando, peito pulsando.' },
+    { id: 'startle', name: 'Susto', duration: 1.85,
+      description: 'Pulo de susto com pelo eriçado e puffs voando — quando o pombo acorda ele.' },
+  ],
+  variants: [{ id: '0', name: 'Tabby laranja (do jogo)', color: 0xe88b3a }],
+}];
+
 // Build 69: ordem dos grupos na lista do debug — quem joga e
 // quem conta a história primeiro, cenário depois, LODs por
 // último (são as versões leves dos de cima). A ordem dentro de
@@ -564,7 +601,7 @@ const DEBUG_ORDER: string[] = [
   'galinha', 'dragao',
   'pedestre', 'olhos',
   // História
-  'correio', 'carta', 'farol', 'dona-cida', 'neto',
+  'correio', 'carta', 'farol', 'dona-cida', 'neto', 'gato',
   // Cidade e props
   'predio', 'casa', 'sobrado', 'loja', 'mercado', 'galpao',
   'fabrica', 'barraca', 'guarda-sol', 'banco', 'poste', 'lixeira',
@@ -586,7 +623,7 @@ const allModels: DebugModel[] = [
   ...birdModels, ...creatureModels, ...dragonModels,
   ...glbModels,
   ...lodModels,
-  ...extraGlbModels, farolModel, ...storyPeopleModels,
+  ...extraGlbModels, farolModel, ...storyPeopleModels, ...catModels,
   ...foodModels, ...effectModels,
 ];
 export const DEBUG_MODELS: DebugModel[] = [

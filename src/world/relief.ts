@@ -649,7 +649,7 @@ export function buildFreeMesas(
     const off = n * 0.22;
     const cx = n / 2 + (dir === 1 ? off : dir === 3 ? -off : along);
     const cz = n / 2 + (dir === 0 ? off : dir === 2 ? -off : along);
-    mesa(cx, cz, 84, 64, 34, 20);
+    mesa(cx, cz, 84, 64, 44, 20);
   }
   return mesas;
 }
@@ -690,11 +690,11 @@ export function computeFreeHeights(
       angle: 10,
       peripheryAngle: 20,
       isUrban: cell => 'CVXSE'.includes(cell),
-      // Periferia: anel de fora da cidade; na Orla, o fundo
-      // (longe da praia) também é periferia.
+      // Periferia: anel externo da ilha (a cidade acaba em
+      // ~0,32n do centro; o anel de fora é onde o morro forte
+      // mora, com transição a 20°).
       isPeriphery: (cx, cz) =>
-        Math.hypot(cx - n / 2, cz - n / 2) > n * 0.36 ||
-        (patternId === 'orla' && cz > n * 0.70),
+        Math.hypot(cx - n / 2, cz - n / 2) > n * 0.20,
     },
     parkAngle: 10,
     parkBonusCap: 1.5,

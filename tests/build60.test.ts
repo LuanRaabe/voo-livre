@@ -140,8 +140,8 @@ describe('acesso ao teto com colisão (build 60)', () => {
         buildings++;
         boxes += boxes2.length;
       }
-      // Ilha do Modo Livre (PR #46): ~449 prédios na seed oficial.
-      expect(buildings).toBeGreaterThan(400);
+      // Ilha do Modo Livre (PR #46): ~449/263 prédios nas seeds oficiais.
+      expect(buildings).toBeGreaterThan(200);
       expect(boxes).toBeGreaterThanOrEqual(buildings);
     }
   });

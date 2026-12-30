@@ -3,20 +3,20 @@
 // chão base escalados, nuvens reciclando ao redor do jogador.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
-import { shorelineZ, wrapCloudCoord, CLOUD_BOX } from '../src/world/environment';
+import { shorelineZ, islandSeaRadius, wrapCloudCoord, CLOUD_BOX } from '../src/world/environment';
 import { generateCity } from '../src/world/generator';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
-  test('linha da praia da Orla deriva exatamente os -576 cravados', () => {
-    const { manifest } = generateCity('orla', 'fortaleza-01');
-    expect(shorelineZ(manifest)).toBe(-576);
-  });
-
-  test('cidade sem mar não tem linha da praia', () => {
-    const { manifest } = generateCity('centro', 'centro-01');
-    expect(shorelineZ(manifest)).toBeNull();
+  test('Modo Livre é ilha: sem linha de praia, com raio de costa', () => {
+    // PR #46: Orla e Centro viraram ilha cercada de mar — a
+    // linha reta de -576 saiu, o gradiente do mar é radial.
+    for (const [id, seed] of [['orla', 'fortaleza-01'], ['centro', 'centro-01']] as const) {
+      const { manifest } = generateCity(id, seed);
+      expect(shorelineZ(manifest)).toBeNull();
+      expect(islandSeaRadius(manifest)).toBe(384 * 4 * 0.30);
+    }
   });
 
   test('praia em outro z (mapa grande) deriva do manifest', () => {
@@ -31,7 +31,8 @@ describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
   test('shader usa uShoreZ e o ambiente escala pelo mundo', () => {
     const mats = src('src/world/materials.ts');
     expect(mats).toContain('uShoreZ: { value: -576 }');
-    expect(mats).toContain('float depth = clamp((uShoreZ - vWorld.z) / 420.0');
+    expect(mats).toContain('clamp((uShoreZ - vWorld.z) / 420.0, 0.0, 1.0)');
+    expect(mats).toContain('clamp((length(vWorld.xz) - uIslandR) / 420.0, 0.0, 1.0)');
     expect(mats).not.toContain('(-576.0 - vWorld.z)');
     const env = src('src/world/environment.ts');
     expect(env).toContain('const span = Math.max(4600, worldSize * 1.7);');

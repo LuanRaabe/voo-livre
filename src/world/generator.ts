@@ -251,6 +251,89 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   // sempre. Distritos (historiaDistrictAt) mandam em altura,
   // densidade e parque; as ilhas adjacentes são parque puro,
   // sem rua nem prédio — voo sobre o mar pra chegar.
+  // Limpeza pós-máscara de ilha (build 74, reusada na ilha do
+  // Modo Livre da PR #46): pista isolada pela costa vira
+  // calçada e zebra cujo braço a costa cortou volta a pista.
+  const cleanupCoastRoads = () => {
+  // Pista que a costa cortou e ficou isolada do resto vira
+  // calçada: carro não nasce em beco sem saída no mar.
+  const seenRoad = new Uint8Array(N * N);
+  let mainRoad: number[] = [];
+  const roadComps: number[][] = [];
+  for (let start = 0; start < N * N; start++) {
+    if (!'VX'.includes(cells[start]) || seenRoad[start]) continue;
+    const comp: number[] = [];
+    const stack = [start];
+    seenRoad[start] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      comp.push(i);
+      const x = i % N, z = Math.floor(i / N);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const ni = nz * N + nx;
+        if (!seenRoad[ni] && 'VX'.includes(cells[ni])) { seenRoad[ni] = 1; stack.push(ni); }
+      }
+    }
+    roadComps.push(comp);
+    if (comp.length > mainRoad.length) mainRoad = comp;
+  }
+  for (const comp of roadComps)
+    if (comp !== mainRoad) for (const i of comp) cells[i] = 'S';
+  // Zebra de cruzamento cujo braço a costa cortou não liga
+  // calçada a calçada: volta a ser pista. O critério é o do
+  // StreetNetwork: componente de X, eixo pelo lado maior da
+  // caixa, pontas logo fora da caixa têm que ser andáveis.
+  // Repete até estabilizar (converter uma pode quebrar a
+  // vizinha que encostava nela).
+  for (let pass = 0; pass < 12; pass++) {
+    const seenX = new Uint8Array(N * N);
+    let changed = 0;
+    for (let start = 0; start < N * N; start++) {
+      if (cells[start] !== 'X' || seenX[start]) continue;
+      const comp: number[] = [];
+      const stack = [start];
+      seenX[start] = 1;
+      let minX = N, maxX = -1, minZ = N, maxZ = -1;
+      while (stack.length) {
+        const i = stack.pop()!;
+        comp.push(i);
+        const x = i % N, z = Math.floor(i / N);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+          const ni = nz * N + nx;
+          if (!seenX[ni] && cells[ni] === 'X') { seenX[ni] = 1; stack.push(ni); }
+        }
+      }
+      const midX = Math.floor((minX + maxX) / 2);
+      const midZ = Math.floor((minZ + maxZ) / 2);
+      const ends: [number, number][] = (maxX - minX) >= (maxZ - minZ)
+        ? [[minX - 1, midZ], [maxX + 1, midZ]]
+        : [[midX, minZ - 1], [midX, maxZ + 1]];
+      const ok = ends.every(([x, z]) =>
+        x >= 0 && z >= 0 && x < N && z < N && 'SPAEI'.includes(cells[idx(x, z)]));
+      if (!ok) for (const i of comp) { cells[i] = 'V'; changed++; continue; }
+      // Componente só de refúgio (X encostado no verde do
+      // parque dos dois lados, sem listra sobre pista): vira
+      // caminho, senão a zebra nasce sem trecho de pista.
+      const axisZ = (maxX - minX) >= (maxZ - minZ);
+      const allRefuge = comp.every(i => {
+        const x = i % N, z = Math.floor(i / N);
+        return axisZ
+          ? cells[idx(x, z - 1)] === 'P' || cells[idx(x, z + 1)] === 'P'
+          : cells[idx(x - 1, z)] === 'P' || cells[idx(x + 1, z)] === 'P';
+      });
+      if (allRefuge) for (const i of comp) { cells[i] = 'S'; changed++; }
+    }
+    if (!changed) break;
+  }
+  };
   let islandDist: Int32Array | null = null; // distância ao mar, em células
   if (patternId === 'historia') {
     const land = new Uint8Array(N * N);
@@ -327,84 +410,7 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
         for (const x of [cx, cx + 1])
           if (z >= 0 && z < N && islandDist[idx(x, z)] > 6) cells[idx(x, z)] = 'S';
     }
-    // Pista que a costa cortou e ficou isolada do resto vira
-    // calçada: carro não nasce em beco sem saída no mar.
-    const seenRoad = new Uint8Array(N * N);
-    let mainRoad: number[] = [];
-    const roadComps: number[][] = [];
-    for (let start = 0; start < N * N; start++) {
-      if (!'VX'.includes(cells[start]) || seenRoad[start]) continue;
-      const comp: number[] = [];
-      const stack = [start];
-      seenRoad[start] = 1;
-      while (stack.length) {
-        const i = stack.pop()!;
-        comp.push(i);
-        const x = i % N, z = Math.floor(i / N);
-        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx, nz = z + dz;
-          if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-          const ni = nz * N + nx;
-          if (!seenRoad[ni] && 'VX'.includes(cells[ni])) { seenRoad[ni] = 1; stack.push(ni); }
-        }
-      }
-      roadComps.push(comp);
-      if (comp.length > mainRoad.length) mainRoad = comp;
-    }
-    for (const comp of roadComps)
-      if (comp !== mainRoad) for (const i of comp) cells[i] = 'S';
-    // Zebra de cruzamento cujo braço a costa cortou não liga
-    // calçada a calçada: volta a ser pista. O critério é o do
-    // StreetNetwork: componente de X, eixo pelo lado maior da
-    // caixa, pontas logo fora da caixa têm que ser andáveis.
-    // Repete até estabilizar (converter uma pode quebrar a
-    // vizinha que encostava nela).
-    for (let pass = 0; pass < 12; pass++) {
-      const seenX = new Uint8Array(N * N);
-      let changed = 0;
-      for (let start = 0; start < N * N; start++) {
-        if (cells[start] !== 'X' || seenX[start]) continue;
-        const comp: number[] = [];
-        const stack = [start];
-        seenX[start] = 1;
-        let minX = N, maxX = -1, minZ = N, maxZ = -1;
-        while (stack.length) {
-          const i = stack.pop()!;
-          comp.push(i);
-          const x = i % N, z = Math.floor(i / N);
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const nx = x + dx, nz = z + dz;
-            if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-            const ni = nz * N + nx;
-            if (!seenX[ni] && cells[ni] === 'X') { seenX[ni] = 1; stack.push(ni); }
-          }
-        }
-        const midX = Math.floor((minX + maxX) / 2);
-        const midZ = Math.floor((minZ + maxZ) / 2);
-        const ends: [number, number][] = (maxX - minX) >= (maxZ - minZ)
-          ? [[minX - 1, midZ], [maxX + 1, midZ]]
-          : [[midX, minZ - 1], [midX, maxZ + 1]];
-        const ok = ends.every(([x, z]) =>
-          x >= 0 && z >= 0 && x < N && z < N && 'SPAEI'.includes(cells[idx(x, z)]));
-        if (!ok) for (const i of comp) { cells[i] = 'V'; changed++; continue; }
-        // Componente só de refúgio (X encostado no verde do
-        // parque dos dois lados, sem listra sobre pista): vira
-        // caminho, senão a zebra nasce sem trecho de pista.
-        const axisZ = (maxX - minX) >= (maxZ - minZ);
-        const allRefuge = comp.every(i => {
-          const x = i % N, z = Math.floor(i / N);
-          return axisZ
-            ? cells[idx(x, z - 1)] === 'P' || cells[idx(x, z + 1)] === 'P'
-            : cells[idx(x - 1, z)] === 'P' || cells[idx(x + 1, z)] === 'P';
-        });
-        if (allRefuge) for (const i of comp) { cells[i] = 'S'; changed++; }
-      }
-      if (!changed) break;
-    }
+    cleanupCoastRoads();
   }
 
   // Pontos de interesse sobre os quarteirões (nunca sobre a rua).
@@ -620,6 +626,9 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       px = Math.max(2, Math.min(N - 3, startX - step * (pierLen - 6)));
     }
     pois.push({ kind: 'pier', name: 'Píer', x: cellToWorld(px), z: cellToWorld(pz) });
+    // Mesma limpeza da História: a máscara cortou rua/zebra
+    // na costa nova (zebra V/S e pista isolada no mar).
+    cleanupCoastRoads();
   }
 
   // ---------- rotatórias (sorteadas pela seed) ----------
@@ -1433,28 +1442,40 @@ function validateCityInner(manifest: CityManifest, chunks: ChunkData[], N: numbe
 
   // Pista conectada (carro atravessa a cidade) e calçada conectada.
   const connectivity = (types: string, label: string, minRatio: number) => {
-    const start = [...cells].findIndex(c => types.includes(c));
-    if (start < 0) { errors.push(`sem células ${label}`); return; }
-    const seen = new Set<number>([start]);
-    const queue = [start];
-    while (queue.length) {
-      const i = queue.pop()!;
-      const x = i % N, z = Math.floor(i / N);
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, nz = z + dz;
-        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-        const ni = nz * N + nx;
-        if (!seen.has(ni) && types.includes(cells[ni])) { seen.add(ni); queue.push(ni); }
+    // Maior componente (a primeira célula pode cair numa ilhota).
+    const seenAll = new Uint8Array(N * N);
+    let largest = 0, total = 0;
+    for (let start = 0; start < N * N; start++) {
+      if (!types.includes(cells[start])) continue;
+      total++;
+      if (seenAll[start]) continue;
+      let size = 0;
+      const queue = [start];
+      seenAll[start] = 1;
+      while (queue.length) {
+        const i = queue.pop()!;
+        size++;
+        const x = i % N, z = Math.floor(i / N);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+          const ni = nz * N + nx;
+          if (!seenAll[ni] && types.includes(cells[ni])) {
+            seenAll[ni] = 1; queue.push(ni);
+          }
+        }
       }
+      if (size > largest) largest = size;
     }
-    const total = [...cells].filter(c => types.includes(c)).length;
-    if (seen.size < total * minRatio)
-      errors.push(`${label} desconectada: ${seen.size}/${total}`);
+    if (!total) { errors.push(`sem células ${label}`); return; }
+    if (largest < total * minRatio)
+      errors.push(`${label} desconectada: ${largest}/${total}`);
   };
   connectivity('VX', 'pista', 0.99);
-  // Na ilha da História as três ilhas adjacentes são separadas
-  // pelo mar de propósito (chega voando): a calçada da ilha
-  // principal é o componente grande, o resto é ilha.
-  connectivity('SPAIEX', 'calçada', manifest.pattern === 'historia' ? 0.6 : 0.95);
+  // Ilha principal + ilhotas separadas pelo mar de propósito
+  // (chega voando), na História e no Modo Livre (PR #46): a
+  // calçada da ilha principal é o componente grande, o resto
+  // é ilhota.
+  connectivity('SPAIEX', 'calçada', 0.6);
   return errors;
 }

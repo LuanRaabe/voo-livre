@@ -13,18 +13,37 @@ export const CLOUD_GROUPS = 64;
 export const CLOUD_BOX = 2400;
 
 // Linha da praia derivada do manifest (build 64): borda sul da
-// última fileira de células de mar (M), em metros de mundo. Na
-// Orla dá exatamente os -576 que estavam cravados no shader; num
-// mapa grande com praia em outro z, o gradiente raso/fundo e o
-// mar aberto acompanham. Sem mar (Centro), null.
+// última fileira de células de mar (M), em metros de mundo —
+// pra mapa de praia reta. Ilha cercada de mar (História e Modo
+// Livre, PR #46) não tem linha: shorelineZ é null e quem manda
+// é o raio da costa (islandSeaRadius). Sem mar, null também.
 export function shorelineZ(manifest: CityManifest): number | null {
   const { cells, size, cellSize } = manifest;
   if (!cells || cells.length !== size * size) return null;
+  if (islandSeaRadius(manifest) !== null) return null;
   for (let gz = size - 1; gz >= 0; gz--) {
     if (cells.slice(gz * size, (gz + 1) * size).includes('M'))
       return (gz + 1 - size / 2) * cellSize;
   }
   return null;
+}
+
+// Ilha cercada de mar: M nas quatro bordas do mapa. Retorna o
+// raio aproximado da costa (m de mundo) pro gradiente raso/
+// fundo do shader ser radial; mapa sem mar em volta, null.
+export function islandSeaRadius(manifest: CityManifest): number | null {
+  const { cells, size, cellSize } = manifest;
+  if (!cells || cells.length !== size * size) return null;
+  const rowHasSea = (gz: number) =>
+    cells.slice(gz * size, (gz + 1) * size).includes('M');
+  let colWest = false, colEast = false;
+  for (let gz = 0; gz < size; gz++) {
+    if (cells[gz * size] === 'M') colWest = true;
+    if (cells[gz * size + size - 1] === 'M') colEast = true;
+  }
+  if (!rowHasSea(0) || !rowHasSea(size - 1) || !colWest || !colEast)
+    return null;
+  return size * cellSize * 0.30;
 }
 
 // Enrola uma coordenada pra caixa de nuvens centrada no jogador.
@@ -240,7 +259,14 @@ export class WorldEnvironment {
       new THREE.MeshBasicMaterial({ color: new THREE.Color(silhouetteColor(manifest.fog)), fog: true }));
     base.rotation.x = -Math.PI / 2; base.position.y = -0.55; envGroup.add(base);
     const shoreZ = shorelineZ(manifest);
-    if (shoreZ !== null) {
+    const islandR = islandSeaRadius(manifest);
+    if (islandR !== null) {
+      // Ilha: mar aberto em volta de tudo (plano inteiro sob a
+      // ilha, gradiente radial a partir da costa).
+      mats.setShoreZ(0, islandR);
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(span, span), mats.water);
+      sea.rotation.x = -Math.PI / 2; sea.position.y = -0.28; envGroup.add(sea);
+    } else if (shoreZ !== null) {
       mats.setShoreZ(shoreZ);
       // Mar aberto além dos chunks, mesmo shader da água da praia.
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(span, 2500), mats.water);

@@ -126,7 +126,11 @@
 // cauda em leque de 11 penas, batida com dobra em Z), dirigidos
 // pela mesma BirdPose do jogo e normalizados pra envergadura de
 // cada espécie. Os GLBs do Hunyuan seguem no debug pra comparar.
-export const VERSION = '1.41.0';
-export const BUILD_NUMBER = 87;
+// A build 88 (v1.41.1, patch) reduz o texto do menu principal
+// igual à pausa da build 86: ações viram ícones (nome no
+// aria-label/title), descrições saem da tela e só o essencial
+// fica legível — título, nome do modo/ave/cidade e recorde/voos.
+export const VERSION = '1.41.1';
+export const BUILD_NUMBER = 88;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

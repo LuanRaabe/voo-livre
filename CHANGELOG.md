@@ -12,6 +12,19 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 88 — menu principal só com ícones (patch, v1.41.1).**
+Pedido do Luan: reduzir o texto do menu igual ao menu de pausa
+(build 86). Na tela inicial saem o subtítulo, as descrições dos
+modos, os rótulos Modelos/Tela cheia/Exportar/Importar/Apagar
+save e o parágrafo de controles — modos viram cartões grandes
+com ícone (bússola × envelope), nome e recorde/voos, e as ações
+secundárias viram uma grade de ícones com o nome no
+aria-label/title; os controles abrem pelo ícone de ajuda. Na
+seleção, ave é nome + barras com ícone, cidade é nome, seed,
+relevo e recorde/voos, voltar/nova cidade/voar são ícones e as
+descrições longas moram no title de cada cartão. Progresso
+detalhado (refeições/acertos) segue no title dos cartões.
+
 ## [1.41.0] - 2026-12-29
 
 **Build 87 — pombo, corvo e gaivota procedurais do Gemini

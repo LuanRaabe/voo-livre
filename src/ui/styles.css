@@ -539,3 +539,76 @@ html:fullscreen #game { inset: 0; }
   #story-dialog-text { font-size: .9rem; }
   #story-objective { top: calc(max(env(safe-area-inset-top, 0px), 0px) + 58px); font-size: .8rem; }
 }
+
+/* ---------- build 88: menu só com ícones, igual à pausa ----------
+   Texto visível só no essencial: título, nome do modo/ave/cidade
+   e recorde/voos. Ação secundária é ícone em grade (nome no
+   aria-label/title); controles abrem pelo ícone de ajuda. */
+#menu-home { margin-top: 12vh; text-align: center; }
+#mode-cards { margin-top: 18px; }
+.mode-card { align-items: center; text-align: center; gap: 6px;
+  padding: 18px 14px; min-height: 150px; justify-content: center; }
+.mode-icon { display: flex; color: #2a6f8f; }
+#btn-mode-historia .mode-icon { color: #7a5b00; }
+.mode-icon svg { width: 46px; height: 46px; pointer-events: none; }
+.mode-progress { font-variant-numeric: tabular-nums; }
+#home-actions { display: grid; grid-template-columns: repeat(6, 1fr);
+  gap: 10px; margin-top: 14px; }
+.menu-icon-btn { background: rgba(255,255,255,.16); color: #fff;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 16px;
+  min-height: 64px; padding: 10px; display: flex; align-items: center;
+  justify-content: center; flex: none; }
+.menu-icon-btn svg { width: 28px; height: 28px; pointer-events: none; }
+.menu-icon-btn:active { transform: scale(.96); }
+.menu-icon-btn[aria-expanded="true"] { background: #ffd23f; color: #173042;
+  border-color: #ffd23f; }
+#btn-delete-save { color: #ffb4a2 !important; }
+.menu-controls { text-align: left; background: rgba(16,42,60,.55);
+  border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
+#menu-home .menu-save { text-align: center; }
+#assets-progress:empty, #save-status:empty { display: none; }
+#flight-summary { text-align: left; }
+#home-progress { flex-direction: row; flex-wrap: wrap;
+  justify-content: center; margin-top: 14px; }
+.progress-row { border-radius: 999px; padding: 6px 13px; gap: 8px;
+  align-items: baseline; font-variant-numeric: tabular-nums; }
+#menu .build-tag { text-align: center; margin-top: 16px; }
+#select-top { gap: 12px; }
+#select-top .select-title { flex: 1; text-align: center; margin: 0; }
+#bird-section, #city-section, #story-section { margin-top: 16px; }
+.bird-card { align-items: center; text-align: center; }
+.bird-card .bird-stage { width: 100%; }
+.bird-card .stat { width: 100%; gap: 7px; }
+.bird-card .stat > .stat-icon { width: 20px; flex: none; display: flex; color: #2a6f8f; }
+.stat-icon svg { width: 16px; height: 16px; pointer-events: none; }
+.city-card canvas { width: 84px; height: 84px; }
+.city-progress { font-variant-numeric: tabular-nums; }
+#menu-actions { align-items: stretch; }
+#btn-new-city { width: 76px; }
+#btn-fly { display: flex; align-items: center; justify-content: center;
+  min-height: 76px; padding: 10px; }
+#btn-fly svg { width: 42px; height: 42px; pointer-events: none; }
+@media (max-width: 640px) {
+  #menu-home { margin-top: 10vh; }
+  #mode-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mode-card { min-height: 138px; padding: 14px 8px; }
+  .mode-card strong { font-size: 1.08rem; }
+  .mode-icon svg { width: 40px; height: 40px; }
+  #home-actions { gap: 7px; }
+  .menu-icon-btn { min-height: 54px; padding: 7px; border-radius: 13px; }
+  .menu-icon-btn svg { width: 24px; height: 24px; }
+  #bird-cards { grid-template-columns: 1fr 1fr; }
+  .bird-card { flex-direction: column; flex-wrap: nowrap; padding: 10px; }
+  .bird-3d { max-height: 96px; }
+  .city-card canvas { width: 72px; height: 72px; }
+  #btn-new-city { width: 64px; }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  #menu-home { margin-top: 0; max-width: 720px; }
+  #menu-home h1 { font-size: 2.4rem; }
+  .mode-card { min-height: 116px; padding: 12px; }
+  .mode-icon svg { width: 34px; height: 34px; }
+  #home-actions { margin-top: 10px; }
+  .menu-icon-btn { min-height: 52px; }
+  .city-card canvas { width: 64px; height: 64px; }
+}

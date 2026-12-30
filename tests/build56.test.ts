@@ -82,7 +82,7 @@ describe('menu e main (build 56)', () => {
     expect(menu).toContain('style="display:none"');
     expect(menu).toContain('id="flight-summary-title"');
     expect(menu).toContain('id="flight-summary-lines"');
-    expect(menu).toContain('Fim de voo');
+    expect(menu).toContain('aria-label="Resumo do último voo"'); // build 88: sem o título "Fim de voo"
   });
 
   test('menu mostra o resumo com textContent e esconde ao voar', () => {
@@ -124,9 +124,9 @@ describe('menu e main (build 56)', () => {
 describe('build 56', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.41.0'");
-    expect(version).toContain('BUILD_NUMBER = 87');
-    expect(JSON.parse(src('package.json')).version).toBe('1.41.0');
+    expect(version).toContain("VERSION = '1.41.1'");
+    expect(version).toContain('BUILD_NUMBER = 88');
+    expect(JSON.parse(src('package.json')).version).toBe('1.41.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');

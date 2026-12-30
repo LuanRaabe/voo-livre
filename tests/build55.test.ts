@@ -97,7 +97,8 @@ describe('menu e main (build 55)', () => {
   test('menu tem botão "Apagar save" nas ações de save', () => {
     expect(menu).toContain('id="btn-delete-save"');
     expect(menu).toContain('Apagar save');
-    const actions = menu.slice(menu.indexOf('id="save-actions"'), menu.indexOf('id="import-save-file"'));
+    // Build 88: save virou ícone na grade de ações da home.
+    const actions = menu.slice(menu.indexOf('id="home-actions"'), menu.indexOf('id="import-save-file"'));
     expect(actions).toContain('btn-delete-save');
   });
 
@@ -148,9 +149,9 @@ describe('menu e main (build 55)', () => {
 describe('build 55', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.41.0'");
-    expect(version).toContain('BUILD_NUMBER = 87');
-    expect(JSON.parse(src('package.json')).version).toBe('1.41.0');
+    expect(version).toContain("VERSION = '1.41.1'");
+    expect(version).toContain('BUILD_NUMBER = 88');
+    expect(JSON.parse(src('package.json')).version).toBe('1.41.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 52 | minor | v1.19.0 |');

@@ -100,7 +100,7 @@ describe('tela cheia (build 50)', () => {
   });
   test('botão no menu inicial e na pausa, ligados no main', () => {
     expect(src('src/ui/menu.ts')).toContain('id="btn-fullscreen-menu"');
-    expect(src('src/ui/menu.ts')).toContain('⛶ Tela cheia');
+    expect(src('src/ui/menu.ts')).toContain('aria-label="Tela cheia"'); // build 88: só ícone
     const html = src('src/ui/index.template.html');
     expect(html).toContain('id="btn-fullscreen-pause"');
     const main = src('src/main.ts');
@@ -192,7 +192,7 @@ describe('tutorial fora do analógico (build 50)', () => {
     expect(src('src/ui/tutorial.ts')).toContain("this.el.style.display = 'flex'");
   });
   test('build 63', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 87');
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.41.0'");
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 88');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.41.1'");
   });
 });

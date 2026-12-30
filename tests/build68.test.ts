@@ -127,7 +127,7 @@ describe('comida por área do mapa (build 68)', () => {
       const s = cityStats(pattern);
       expect(s.errors).toEqual([]);
       // Telhado: comida na laje, acima do prédio, processada em maioria.
-      expect(s.roof.total).toBeGreaterThan(50);
+      expect(s.roof.total).toBeGreaterThan(20); // ilha: menos prédio
       expect(s.roof.processed).toBeGreaterThan(s.roof.total / 2);
       // Barraca: muito mais comida por célula andável que o resto.
       expect(s.stallDensity.nextToStall).toBeGreaterThan(s.stallDensity.elsewhere * 10);
@@ -143,8 +143,8 @@ describe('comida por área do mapa (build 68)', () => {
       expect(['fruta', 'peixe', 'resto']).toContain(kind);
       expect(isProcessed(kind)).toBe(false);
     }
-    // Centro não tem praia.
-    expect(cityStats('centro').beach.total).toBe(0);
+    // Centro também é ilha (PR #46): praia com comida leve.
+    expect(cityStats('centro').beach.total).toBeGreaterThan(50);
   });
 
   test('constantes e integração do gerador estão no lugar', () => {

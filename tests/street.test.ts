@@ -205,6 +205,7 @@ describe('NPCs obedecem à grid', () => {
       const cws = grid.street.crosswalks;
       for (const a of cws) {
       if (a.roadAxis !== 'z' || a.segments.length !== 1) continue;
+      if (Math.hypot(a.center.x, a.center.z) > 300) continue;
       if (a.segments[0].maxX - a.segments[0].minX < 6) continue;
       // Zebra da mesma rua mais adiante (lado de saída do cruzamento).
       for (const b of cws) {
@@ -226,8 +227,9 @@ describe('NPCs obedecem à grid', () => {
     expect(near).not.toBeNull();
     expect(far).not.toBeNull();
     near = near!; far = far!;
-    const car = spawnCar(grid!, near.center.x - 2, near.center.z - 34, 1, 10, 'z') ??
-      spawnCar(grid!, near.center.x + 2, near.center.z - 34, 1, 10, 'z');
+    const laneX = grid!.street.laneLateralAtWorld(
+      near.center.x, near.center.z - 34, 'z', 1);
+    const car = spawnCar(grid!, laneX, near.center.z - 34, 1, 10, 'z');
     expect(car).not.toBeNull();
     const ped = { x: car!.x, z: far.center.z, crosswalkId: far.id };
     const nearStop = near.stopLines.find((l: any) => l.dir === 1)!;
@@ -397,7 +399,10 @@ describe('NPCs obedecem à grid', () => {
         if (!'VX'.includes(beyond)) break;
         found.push(f);
       }
-      if (found.length === 4) { pick = found; break; }
+      // Miolo da ilha: cruzamento perto da costa tem perna
+      // curta e o carro não atravessa no tempo do teste.
+      if (found.length === 4 &&
+          Math.hypot(cw.center.x, cw.center.z) < 250) { pick = found; break; }
     }
     expect(pick).not.toBeNull();
     const entries = pick!;

@@ -259,6 +259,7 @@ let bird: BirdModel | null = null;
 let flight: FlightState = newFlight(0, 40, 0, 0);
 let mode: 'flying' | 'landing' | 'landed' | 'falling' = 'flying';
 let hovering = false;
+let landingApproach = false;
 let landedOnPerch = false;
 let honkAt = 6;
 let batHanging = false;
@@ -989,10 +990,11 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     partner.hide();
   }
   hud.setHungerVisible(sel.mode === 'livre');
+  hud.setStatsVisible(sel.mode !== 'historia');
   applyStorySaturation();
   combo = createComboState(); hud.setCombo(null);
   clearMapPins();
-  flare = 0; takeoff.phase = 'idle'; takeoff.t = 0;
+  flare = 0; landingApproach = false; takeoff.phase = 'idle'; takeoff.t = 0;
   startle.active = 0; startle.cooldown = 0; startle.armed = true; startle.lastBoxKey = null;
   bonk.active = 0; bonk.cooldown = 0; bonk.recoilX = 0; bonk.recoilZ = 0;
   flapCycle.phase = 'burst'; flapCycle.t = 0; flapCycle.envelope = 1;
@@ -1135,7 +1137,7 @@ function tryLandToggle() {
     hunger.energy = Math.max(0, hunger.energy - 6);
     sound.playAction(species.id, hovering ? 'hover' : 'flap');
   } else if (mode === 'landing') {
-    mode = 'flying'; hud.toast('Arrependeu-se. Segue o voo!', simTime);
+    mode = 'flying'; landingApproach = false; hud.toast('Arrependeu-se. Segue o voo!', simTime);
   } else {
     if (batHanging) {
       batHanging = false;
@@ -1150,11 +1152,12 @@ function tryLandToggle() {
     const heightAbove = flight.y - surf;
     if (hovering) {
       hovering = false;
-      if (heightAbove >= -0.6 && heightAbove < 22) { mode = 'landing'; hud.toast('Pousando…', simTime); }
+      if (heightAbove >= -0.6 && heightAbove < 22) { mode = 'landing'; landingApproach = true; hud.toast('Pousando…', simTime); }
       else hud.toast('Voltando ao voo', simTime);
     } else {
-      hovering = true;
-      hud.toast('Pairando (Acelerar volta ao voo)', simTime);
+      // Pousar: voa e desacelera até parar antes de pairar.
+      mode = 'landing'; landingApproach = true;
+      hud.toast('Pousando…', simTime);
     }
   }
 }
@@ -1499,7 +1502,7 @@ function update(dt: number) {
     } else if (takeoff.phase === 'idle') {
       takeoffStep = stepTakeoff(takeoff, 0);
     }
-    if (mode === 'landing' && input.flap && flight.y - surf > 6) mode = 'flying'; // aborta o pouso
+    if (mode === 'landing' && input.flap && flight.y - surf > 6) { mode = 'flying'; landingApproach = false; } // aborta o pouso
     // Flare: blend suave conforme aproxima da superfície (só pousando).
     const heightAbove = flight.y - surf;
     const flareTarget = mode === 'landing' && heightAbove > -1
@@ -1551,6 +1554,7 @@ function update(dt: number) {
       flap: flapPhysics as boolean | number,
       dive: input.dive && controlScale > 0.8,
       boost: input.boost && controlScale > 0.8,
+      landing: landingApproach && mode === 'landing',
     };
     if (takeoffStep.burst > 0) // rajada da decolagem empina
       fi.pitch = Math.max(fi.pitch, 0.62 * takeoffStep.burst);
@@ -1632,6 +1636,13 @@ function update(dt: number) {
       }
     }
     if (mode === 'landing') applyLandingFlare(flight, flare, dt);
+    if (mode === 'landing' && landingApproach && flight.speed <= 0.05) {
+      // Parou de desacelerar: aí sim entra em pairar (twin-stick já paira sozinho no zero).
+      landingApproach = false;
+      mode = 'flying';
+      if (controlPrefs.preset !== 'twin-stick') hovering = true;
+      hud.toast('Pairando (Acelerar volta ao voo)', simTime);
+    }
     if (takeoffVertical > 0) { // impulso do pulo, decaindo na rajada
       flight.y += takeoffVertical * dt;
       flight.speed += Math.max(0, species.cruise - flight.speed) * dt * 1.7;

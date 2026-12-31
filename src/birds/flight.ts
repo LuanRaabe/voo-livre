@@ -3,7 +3,7 @@ import type { Species } from './species';
 // flap: envelope FÍSICO da batida (build 16) — 1 = botão segurado
 // batendo sem parar, 0 = planeio (o ciclo automático sem botão é
 // só animação e não entra aqui). Boolean antigo ainda aceito.
-export interface FlightInput { turn: number; pitch: number; flap: boolean | number; dive: boolean; boost?: boolean; strafe?: number; brake?: number; throttle?: number; }
+export interface FlightInput { turn: number; pitch: number; flap: boolean | number; dive: boolean; boost?: boolean; strafe?: number; brake?: number; throttle?: number; landing?: boolean; }
 export interface FlightState {
   x: number; y: number; z: number;
   heading: number; pitch: number; bank: number; speed: number; vy: number;
@@ -72,7 +72,10 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
     // - Se speed > 0.05 (indo pra frente): esquerda/direita têm efeito ZERO
     const thr = clamp(input.throttle ?? 0, -1, 1);
     const maxSpd = sp.maxSpeed + (input.dive || thr > 0.7 ? 9 : 0);
-    if (thr > 0.02) {
+    if (input.landing) {
+      // Modo pouso: desacelera até parar, sem aceitar throttle.
+      s.speed = Math.max(0, s.speed - 9 * dt);
+    } else if (thr > 0.02) {
       accel = gravityAccel + thr * (sp.flapPower * 1.45 + 6.5);
       if (input.dive) accel += 4;
       s.speed = clamp(s.speed + accel * dt, -6.5, maxSpd);
@@ -95,17 +98,22 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
         s.speed += (0 - s.speed) * damp(3.5);
       }
     }
-    if (s.speed <= 0.05) {
+    if (!input.landing && s.speed <= 0.05) {
       const sIn = clamp(input.strafe ?? 0, -1, 1);
-      latVel = sIn * 8.5;
+      latVel = sIn * 5.0;
     } else {
       latVel = 0; // velocidade pra frente > 0: lateral tem efeito ZERO
     }
   } else {
-    const brake = !flapping ? clamp(input.brake ?? 0, 0, 1) : 0;
-    if (brake > 0) accel -= 11.5 * brake;
-    const minSpd = !flapping && brake > 0.15 ? -6.5 : 4;
-    s.speed = clamp(s.speed + accel * dt, minSpd, sp.maxSpeed + (input.dive || input.boost ? 9 : 0));
+    if (input.landing) {
+      // Modo pouso: desacelera até parar (físico antigo perde o piso de 4 m/s).
+      s.speed = Math.max(0, s.speed - 9 * dt);
+    } else {
+      const brake = !flapping ? clamp(input.brake ?? 0, 0, 1) : 0;
+      if (brake > 0) accel -= 11.5 * brake;
+      const minSpd = !flapping && brake > 0.15 ? -6.5 : 4;
+      s.speed = clamp(s.speed + accel * dt, minSpd, sp.maxSpeed + (input.dive || input.boost ? 9 : 0));
+    }
   }
   // Sustentação: no twin-stick, diminuir velocidade ou zerar NÃO faz o pássaro cair:
   // ele bate mais as asas para sustentar a altitude e entra em pairar quando speed <= 0.05.
@@ -147,7 +155,7 @@ export function stepHover(s: FlightState, input: FlightInput, sp: Species, dt: n
   s.vy += (targetVy - s.vy) * damp(6);
   const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
   const rx = -Math.cos(s.heading), rz = Math.sin(s.heading);
-  const strafe = input.turn * 2.4;
+  const strafe = input.turn * 1.5;
   const fwd = input.dive ? 3.2 : 0;
   s.x += (fx * fwd + rx * strafe) * dt;
   s.z += (fz * fwd + rz * strafe) * dt;

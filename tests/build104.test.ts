@@ -8,6 +8,8 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 import { CAR_BODY_LENGTHS, CAR_BODY_WHEEL_R } from '../src/gameplay/carGeminiModel';
 import { carLen, CAR_LENGTH } from '../src/gameplay/carTraffic';
 import { createFlapGlide, stepFlapGlide } from '../src/birds/animation';
+import { newFlight, stepFlight } from '../src/birds/flight';
+import { speciesById } from '../src/birds/species';
 
 const RHYTHM = { flapHz: 2.3, burstBeats: [4, 5] as [number, number], glideTime: [1.1, 1.6] as [number, number] };
 
@@ -176,5 +178,42 @@ describe('som de cidade, buzina e poleiro (build 104)', () => {
   test('mantém BirdPose (build 101) e Menu.onOpenControls', () => {
     expect(src('src/birds/animation.ts')).toContain('startle?: number;');
     expect(src('src/ui/menu.ts')).toContain('onOpenControls: (() => void) | null = null;');
+  });
+
+  test('botão de pouso desacelera até parar antes de pairar', () => {
+    const main = src('src/main.ts');
+    expect(main).toContain("mode = 'landing'; landingApproach = true;");
+    expect(main).toContain("landing: landingApproach && mode === 'landing',");
+    expect(main).toContain("if (mode === 'landing' && landingApproach && flight.speed <= 0.05)");
+    const pombo = speciesById('pombo');
+    const s = newFlight(0, 40, 0, 0); s.speed = 16;
+    for (let i = 0; i < 120; i++)
+      stepFlight(s, { turn: 0, pitch: 0, flap: false, dive: false, landing: true }, pombo, 1 / 60, 100);
+    expect(s.speed).toBeLessThanOrEqual(0.05);
+    const t = newFlight(0, 40, 0, 0); t.speed = 16;
+    for (let i = 0; i < 120; i++)
+      stepFlight(t, { turn: 0, pitch: 0, flap: false, dive: false, throttle: 1, strafe: 1, landing: true }, pombo, 1 / 60, 100);
+    expect(t.speed).toBeLessThanOrEqual(0.05);
+    expect(t.x).toBeCloseTo(0, 6);
+  });
+
+  test('voo lateral mais devagar', () => {
+    const flightSrc = src('src/birds/flight.ts');
+    expect(flightSrc).toContain('latVel = sIn * 5.0;');
+    expect(flightSrc).toContain('const strafe = input.turn * 1.5;');
+    const pombo = speciesById('pombo');
+    const s = newFlight(0, 40, 0, 0); s.speed = 0.02;
+    for (let i = 0; i < 120; i++)
+      stepFlight(s, { turn: 0, pitch: 0, flap: false, dive: false, throttle: 0, strafe: 0 }, pombo, 1 / 60, 100);
+    const x0 = s.x;
+    for (let i = 0; i < 60; i++)
+      stepFlight(s, { turn: 0, pitch: 0, flap: false, dive: false, throttle: 0, strafe: 1 }, pombo, 1 / 60, 100);
+    expect(x0 - s.x).toBeGreaterThan(2);
+    expect(x0 - s.x).toBeLessThan(5.2);
+  });
+
+  test('modo história esconde velocidade, altura e pontos', () => {
+    expect(src('src/ui/hud.ts')).toContain('setStatsVisible(v: boolean)');
+    expect(src('src/main.ts')).toContain("hud.setStatsVisible(sel.mode !== 'historia');");
   });
 });

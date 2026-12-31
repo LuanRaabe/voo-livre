@@ -25,7 +25,7 @@ const fly = (id: string, pitchIn: number, flap: boolean,
 describe('galinha e dragão jogáveis (build 56)', () => {
   test('elenco de 5 personagens com parâmetros próprios', () => {
     expect(SPECIES.map(s => s.id)).toEqual(
-      ['pombo', 'corvo', 'gaivota', 'galinha', 'dragao']);
+      ['pombo', 'corvo', 'gaivota', 'galinha', 'dragao', 'morcego', 'gato']);
     const galinha = speciesById('galinha');
     const dragao = speciesById('dragao');
     const pombo = speciesById('pombo');

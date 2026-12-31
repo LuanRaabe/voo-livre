@@ -16,9 +16,9 @@ const manifest = historia.manifest;
 
 describe('build 81 — relevo/parceiro/silhueta', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(100);
-    expect(VERSION).toBe('1.45.5');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.5');
+    expect(BUILD_NUMBER).toBe(101);
+    expect(VERSION).toBe('1.46.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.46.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.37.1] - 2026-12-29');
     expect(changelog).toContain('Build 81 — relevo, parceiro e silhueta corrigidos');

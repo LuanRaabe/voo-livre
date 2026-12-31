@@ -72,6 +72,10 @@ export interface BirdPose {
   animState: GeminiAnimState;
   animAmount: number;
   animProgress: number;
+  // Build 101: estado do jogador repassado pros adaptadores (gato).
+  startle?: number;
+  groundSpeed?: number;
+  mode?: 'flying' | 'landing' | 'landed' | 'falling';
 }
 
 export function makePose(partial: Partial<BirdPose> = {}): BirdPose {
@@ -429,6 +433,14 @@ export interface PlayerPoseInput {
   poop?: number;                     // envelope do cocô no F (build 89)
 }
 export function playerPose(p: PlayerPoseInput): BirdPose {
+  const pose = playerPoseCore(p);
+  pose.startle = p.startle;
+  pose.groundSpeed = p.groundSpeed ?? 0;
+  pose.mode = p.mode;
+  return pose;
+}
+
+function playerPoseCore(p: PlayerPoseInput): BirdPose {
   if (p.mode === 'landed') {
     const swimming = !!p.swimming;
     const pose = landedPose(p.bank, swimming);

@@ -53,9 +53,9 @@ function treeCells(city: ReturnType<typeof generateCity>) {
 
 describe('orla plana e nado (build 96)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(100);
-    expect(VERSION).toBe('1.45.5');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.5');
+    expect(BUILD_NUMBER).toBe(101);
+    expect(VERSION).toBe('1.46.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.46.0');
     expect(src('CHANGELOG.md')).toContain('Build 96 — orla plana');
   });
 

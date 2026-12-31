@@ -42,8 +42,8 @@ describe('dragãozinho do Gemini com asa de 3 juntas (build 93)', () => {
   });
 
   test('versão build 93', () => {
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.45.5'");
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 100');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.5');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.46.0'");
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 101');
+    expect(JSON.parse(src('package.json')).version).toBe('1.46.0');
   });
 });

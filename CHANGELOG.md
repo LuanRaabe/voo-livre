@@ -12,6 +12,19 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 101 — morcego e gato jogáveis, pairar e escalar prédios, sons
+por espécie (minor, v1.46.0).** Zip 13 do Luan: duas criaturas novas
+para jogar. O Morcego paira no ar (inclinado quase vertical, sem stall)
+e se pendura de cabeça pra baixo ao chegar embaixo de varandas, toldos e
+guarda-sóis — o botão Decolar solta. O Gato não voa: corre rápido no
+chão, pula e escala as paredes dos prédios pelo lado de fora, agarrando
+na alvenaria e subindo até o telhado. O dragão fica mais ágil
+(agilidade 5). O áudio ganha sons procedurais próprios por espécie e
+ação: voz (pombo, corvo, gaivota, galinha, dragão, morcego e gato),
+passo, corrida, asa, pairar, bicada, banho, nado, sono, pulo, escalada,
+arranhão, ronronar e pendurar. O botão de controles do menu abre o
+modal de controles e a seção de cidade do menu fica oculta.
+
 **Build 100 — modal de controles sobre a pausa (patch, v1.45.5).**
 Zip 6 do Luan: o botão de controles na pausa abre um modal
 próprio por cima da pausa, com o aparelho detectado no

@@ -38,7 +38,7 @@ import { MapView } from './ui/mapView';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
 import { createBirdModel } from './birds/birdModel';
-import { newFlight, stepFlight, lerpAngle, FlightState } from './birds/flight';
+import { newFlight, stepFlight, stepHover, lerpAngle, FlightState } from './birds/flight';
 import { stepGround, STAND_HEIGHT } from './birds/ground';
 import {
   flareAmountFor, applyLandingFlare, createTakeoffState, startTakeoff, stepTakeoff,
@@ -218,6 +218,20 @@ let species: Species = speciesById('pombo');
 let bird: BirdModel | null = null;
 let flight: FlightState = newFlight(0, 40, 0, 0);
 let mode: 'flying' | 'landing' | 'landed' | 'falling' = 'flying';
+let hovering = false;
+let batHanging = false;
+const isCat = () => species.id === 'gato';
+const catClimb = { active: false, nx: 0, nz: 1, roofY: 0, yaw: 0, wallX: 0, wallZ: 0, minX: 0, maxX: 0, minZ: 0, maxZ: 0, idleT: 0, sliding: false };
+const catTrans = {
+  active: false, kind: 'mount' as 'mount' | 'mantle', t: 0, dur: 0.2,
+  p0: new THREE.Vector3(), p1: new THREE.Vector3(), p2: new THREE.Vector3(),
+  q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
+};
+const catWallQuat = (nx: number, nz: number) => new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(-nz, 0, nx), new THREE.Vector3(nx, 0, nz), new THREE.Vector3(0, 1, 0))
+);
+const catYawQuat = (yaw: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0, 'YXZ'));
+const catEaseOut = (t: number) => 1 - Math.pow(1 - t, 3);
 let hunger = new Hunger();
 let score = 0, meals = 0, poopHits = 0;
 let combo = createComboState();
@@ -227,7 +241,7 @@ let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
 let currentSel: MenuSelection | null = null;
 let currentManifest: CityManifest | null = null;
-let simTime = 0, flapSoundAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
+let simTime = 0, flapSoundAt = 0, stepSoundAt = 0, scratchSoundAt = 0, sleepSoundAt = 0, swimSoundAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
 let flappingNow = false;
 let envTime = 0;
 // Estados de animação (build 5): flare de pouso, decolagem com pulo,
@@ -368,7 +382,8 @@ const triggerManualAction = (id: TouchActionId) => {
     else { forceSleep(idle); }
     return;
   }
-  if (id === 'sing') sound.chirp();
+  if (id === 'sing') sound.voice(species.id);
+      if (id === 'bath') sound.playAction(species.id, 'shake');
   if (id === 'peck') { tryPeck(); if (peckT < 0) triggerGesture(idle, 'peck', 2.0); return; }
   triggerGesture(idle, id, 2.8);
 };
@@ -429,7 +444,8 @@ menu.onChooseMode = mode => { if (mode === 'historia') requestStoryManifest(); }
 if (save.data.mode === 'historia') requestStoryManifest();
 // Ave 3D animada nos cartões de escolha (build 49).
 const birdPreview = new BirdPreview();
-menu.onBirdCards = canvases => { if (assetLoaded('pombo')) birdPreview.attach(canvases); };
+menu.onBirdCards = canvases => { birdPreview.attach(canvases); };
+menu.refreshBirdCards();
 assetsReady.then(() => menu.refreshBirdCards());
 // Mini tutorial pós-cena (build 49), uma ação por vez.
 const tutorial = new Tutorial(document.body);
@@ -522,7 +538,8 @@ setupOrbitControls({
   device: () => input.device,
   teleport: (x: number, y: number, z: number, heading = 0) => {
     flight.x = x; flight.y = y; flight.z = z; flight.heading = heading;
-    prevFlight = { ...flight };
+    hovering = false; batHanging = false;
+  prevFlight = { ...flight };
     followCam.resetOrbit();
     followCam.snap(x, y, z, heading);
     return { x, y, z, heading };
@@ -661,13 +678,15 @@ $('btn-pause-map').addEventListener('click', () => openMap());
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
   };
-  ctrlBtn.addEventListener('click', () => {
+  const openControlsModal = () => {
     const dev = input.device;
     badgeEl.textContent = controlsDeviceLabel(dev);
     bodyEl.innerHTML = controlsModalHtml(dev);
     backdrop.classList.add('open');
     backdrop.setAttribute('aria-hidden', 'false');
-  });
+  };
+  ctrlBtn.addEventListener('click', openControlsModal);
+  menu.onOpenControls = openControlsModal;
   closeBtn.addEventListener('click', closeModal);
   backdrop.addEventListener('click', e => {
     if (e.target === backdrop) closeModal();
@@ -783,11 +802,21 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
 
+  catClimb.active = false;
+  catTrans.active = false;
   bird = createBirdModel(species); scene.add(bird.group);
   const sp = manifest.spawn;
   flight = newFlight(sp.x, sp.y, sp.z, sp.heading);
   flight.speed = species.cruise;
-  mode = 'flying'; hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
+  mode = 'flying';
+  if (isCat()) {
+    const gyCat = collision.surfaceAt(sp.x, sp.z);
+    flight.y = gyCat + STAND_HEIGHT;
+    flight.speed = 0;
+    mode = 'landed';
+    hud.toast('Gato! Corra, pule e encoste em prédios para escalar.', simTime);
+  }
+  hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
   if (sel.mode === 'historia') {
     // Acorda pousado no Parque do Ninho, parceiro do lado.
     const nest = STORY_POINTS.ninho;
@@ -914,6 +943,25 @@ function tryPoop() {
 function tryLandToggle() {
   if (state.state !== 'flying' || !collision) return;
   if (takeoff.phase === 'crouch') return; // já agachando pra pular
+  if (isCat()) {
+    if (catClimb.active) {
+      catClimb.active = false;
+      bird?.setShadowVisible?.(true);
+      flight.x += catClimb.nx * 0.45;
+      flight.z += catClimb.nz * 0.45;
+      flight.vy = 4.6;
+      mode = 'falling';
+      sound.jump();
+      return;
+    }
+    if (mode === 'landed') {
+      flight.vy = 5.6;
+      mode = 'falling';
+      sound.jump();
+      flight.speed = Math.max(flight.speed, species.walkSpeed * 0.8);
+    }
+    return;
+  }
   if (mode === 'landed') {
     tutorial.complete('takeoff');
     peckT = -1; // decolar cancela a ciscada
@@ -928,16 +976,29 @@ function tryLandToggle() {
     flight.speed = Math.max(flight.speed, species.cruise * 0.8);
     flight.pitch = Math.max(flight.pitch, 0.34); flight.vy = 0;
     hunger.energy = Math.max(0, hunger.energy - 6);
-    sound.flap();
+    sound.playAction(species.id, hovering ? 'hover' : 'flap');
   } else if (mode === 'landing') {
     mode = 'flying'; hud.toast('Arrependeu-se. Segue o voo!', simTime);
   } else {
+    if (batHanging) {
+      batHanging = false;
+      mode = 'flying';
+      flight.y -= 0.4;
+      flight.speed = species.cruise * 0.7;
+      flight.pitch = 0.05;
+      sound.playAction(species.id, hovering ? 'hover' : 'flap');
+      return;
+    }
     const surf = surfaceWithCars(flight.x, flight.z, flight.y);
     const heightAbove = flight.y - surf;
-    // Superfície acima do pássaro (dentro da footprint, abaixo do
-    // telhado) não é pouso: é parede.
-    if (heightAbove >= -0.6 && heightAbove < 22) { mode = 'landing'; hud.toast('Pousando…', simTime); }
-    else hud.toast('Desce mais um pouco pra pousar', simTime);
+    if (hovering) {
+      hovering = false;
+      if (heightAbove >= -0.6 && heightAbove < 22) { mode = 'landing'; hud.toast('Pousando…', simTime); }
+      else hud.toast('Voltando ao voo', simTime);
+    } else {
+      hovering = true;
+      hud.toast('Pairando (Acelerar volta ao voo)', simTime);
+    }
   }
 }
 
@@ -1088,13 +1149,120 @@ function update(dt: number) {
       flight.speed = Math.max(flight.speed, species.cruise * 0.72);
       flight.pitch = 0.38; flight.y += 0.16; flight.vy = 0;
       hunger.energy = Math.max(0, hunger.energy - 6);
-      sound.flap();
+      sound.playAction(species.id, hovering ? 'hover' : 'flap');
       takeoffVertical = takeoffStep.verticalVelocity;
       jumpedThisFrame = true;
     }
   }
 
-  if (mode === 'landed' || mode === 'falling') {
+  // Gato jogável: transições suaves chão->parede (mount) e parede->teto (mantle) + escalada vertical.
+  if (isCat() && catTrans.active) {
+    catTrans.t = Math.min(1, catTrans.t + dt / catTrans.dur);
+    const e = catEaseOut(catTrans.t);
+    const u = 1 - e;
+    flight.x = u * u * catTrans.p0.x + 2 * u * e * catTrans.p1.x + e * e * catTrans.p2.x;
+    flight.y = u * u * catTrans.p0.y + 2 * u * e * catTrans.p1.y + e * e * catTrans.p2.y;
+    flight.z = u * u * catTrans.p0.z + 2 * u * e * catTrans.p1.z + e * e * catTrans.p2.z;
+    if (catTrans.t >= 1) {
+      catTrans.active = false;
+      if (catTrans.kind === 'mount') {
+        catClimb.active = true;
+      } else {
+        bird?.setShadowVisible?.(true);
+        flight.heading = Math.atan2(-catClimb.nx, -catClimb.nz);
+        mode = 'landed';
+      }
+    }
+  } else if (isCat() && catClimb.active && collision) {
+    const climbSpd = input.boost ? 8.6 : 5.8;
+    const strafeSpd = input.boost ? 6.0 : 3.8;
+    const climbDir = Math.abs(input.walk) > 0.12 ? input.walk : 0;
+    const sideDir = Math.abs(input.turn) > 0.12 ? -input.turn : 0;
+    flight.y += climbDir * climbSpd * dt;
+    if ((climbDir !== 0 || sideDir !== 0) && simTime > stepSoundAt) { sound.climbStep(); stepSoundAt = simTime + (input.boost ? 0.14 : 0.22); }
+    if (sideDir !== 0) {
+      const tx = -catClimb.nz, tz = catClimb.nx;
+      catClimb.wallX += tx * sideDir * strafeSpd * dt;
+      catClimb.wallZ += tz * sideDir * strafeSpd * dt;
+      if (Math.abs(catClimb.nx) > 0.5) {
+        catClimb.wallZ = Math.max(catClimb.minZ + 0.35, Math.min(catClimb.maxZ - 0.35, catClimb.wallZ));
+      } else {
+        catClimb.wallX = Math.max(catClimb.minX + 0.35, Math.min(catClimb.maxX - 0.35, catClimb.wallX));
+      }
+      flight.x = catClimb.wallX; flight.z = catClimb.wallZ;
+    }
+    if (climbDir !== 0 || sideDir !== 0) {
+      catClimb.idleT = 0; catClimb.sliding = false;
+    } else {
+      catClimb.idleT += dt;
+      if (catClimb.idleT > 1.1) {
+        catClimb.sliding = true;
+        flight.y -= Math.min(2.8, 0.9 + (catClimb.idleT - 1.1) * 1.1) * dt;
+        if (simTime > scratchSoundAt) { sound.scratch(); scratchSoundAt = simTime + 0.26; }
+      } else {
+        catClimb.sliding = false;
+      }
+    }
+    const surf = surfaceWithCars(catClimb.wallX + catClimb.nx * 0.35, catClimb.wallZ + catClimb.nz * 0.35, flight.y);
+    if (flight.y >= catClimb.roofY + STAND_HEIGHT - 0.12) {
+      const nx = catClimb.nx, nz = catClimb.nz;
+      const wx = catClimb.wallX + nx * (STAND_HEIGHT + 0.02);
+      const wz = catClimb.wallZ + nz * (STAND_HEIGHT + 0.02);
+      const ry = catClimb.roofY + STAND_HEIGHT;
+      const endYaw = Math.atan2(-nx, -nz);
+      catClimb.active = false;
+      catTrans.active = true; catTrans.kind = 'mantle'; catTrans.t = 0; catTrans.dur = 0.28;
+      catTrans.p0.set(wx, flight.y, wz);
+      catTrans.p1.set(wx + nx * 0.05, ry + 0.42, wz + nz * 0.05);
+      catTrans.p2.set(catClimb.wallX - nx * 0.46, ry, catClimb.wallZ - nz * 0.46);
+      catTrans.q0.copy(catWallQuat(nx, nz));
+      catTrans.q1.copy(catYawQuat(endYaw));
+    } else if (flight.y <= surf + STAND_HEIGHT) {
+      catClimb.active = false;
+      bird?.setShadowVisible?.(true);
+      flight.y = surf + STAND_HEIGHT;
+      mode = 'landed';
+    }
+  } else if (isCat() && mode === 'landed' && collision && input.walk > 0.25) {
+    const fx = Math.sin(flight.heading), fz = Math.cos(flight.heading);
+    const probeX = flight.x + fx * 0.72, probeZ = flight.z + fz * 0.72;
+    const feetY = flight.y - STAND_HEIGHT;
+    for (const bx of collision.buildingBoxes) {
+      if (feetY < bx.h - 0.35 && feetY >= bx.baseY - 0.5 &&
+          probeX >= bx.minX - 0.15 && probeX <= bx.maxX + 0.15 &&
+          probeZ >= bx.minZ - 0.15 && probeZ <= bx.maxZ + 0.15) {
+        const dL = Math.abs(flight.x - bx.minX);
+        const dR = Math.abs(bx.maxX - flight.x);
+        const dN = Math.abs(flight.z - bx.minZ);
+        const dS = Math.abs(bx.maxZ - flight.z);
+        const m = Math.min(dL, dR, dN, dS);
+        let nx = 0, nz = 0, wx = flight.x, wz = flight.z;
+        if (m === dL) { nx = -1; wx = bx.minX - 0.08; }
+        else if (m === dR) { nx = 1; wx = bx.maxX + 0.08; }
+        else if (m === dN) { nz = -1; wz = bx.minZ - 0.08; }
+        else { nz = 1; wz = bx.maxZ + 0.08; }
+        const startYaw = flight.heading;
+        catClimb.nx = nx; catClimb.nz = nz;
+        catClimb.wallX = wx; catClimb.wallZ = wz;
+        catClimb.minX = bx.minX; catClimb.maxX = bx.maxX;
+        catClimb.minZ = bx.minZ; catClimb.maxZ = bx.maxZ;
+        catClimb.idleT = 0; catClimb.sliding = false;
+        catClimb.roofY = bx.surfaceY;
+        catClimb.yaw = Math.atan2(nx, nz);
+        catTrans.active = true; catTrans.kind = 'mount'; catTrans.t = 0; catTrans.dur = 0.18;
+        catTrans.p0.set(flight.x, flight.y, flight.z);
+        catTrans.p1.set((flight.x + wx) * 0.5 + nx * 0.15, flight.y + 0.22, (flight.z + wz) * 0.5 + nz * 0.15);
+        catTrans.p2.set(wx + nx * (STAND_HEIGHT + 0.02), Math.min(bx.surfaceY + STAND_HEIGHT - 0.35, flight.y + 0.32), wz + nz * (STAND_HEIGHT + 0.02));
+        catTrans.q0.copy(catYawQuat(startYaw));
+        catTrans.q1.copy(catWallQuat(nx, nz));
+        flight.heading = catClimb.yaw;
+        bird?.setShadowVisible?.(false);
+        break;
+      }
+    }
+  }
+
+  if ((mode === 'landed' || mode === 'falling') && !(isCat() && (catClimb.active || catTrans.active))) {
     if (!input.flap) flapTakeoffArmed = true;
     if (input.flap && flapTakeoffArmed && takeoff.phase !== 'crouch') tryLandToggle(); // bater asa decola / salva da queda
     if (mode === 'landed' || mode === 'falling') {
@@ -1103,7 +1271,7 @@ function update(dt: number) {
         // Agachando: não anda, só vira devagar. Se o chão sumir
         // (borda), vira resgate em queda em vez de pulo do nada.
         mode = stepGround(flight, mode, input.turn * 0.3, 0, groundSurface, dt, species.walkSpeed);
-        if (mode === 'falling') { startTakeoff(takeoff, false); mode = 'flying'; sound.flap(); }
+        if (mode === 'falling') { startTakeoff(takeoff, false); mode = 'flying'; sound.playAction(species.id, hovering ? 'hover' : 'flap'); }
       } else {
         // Passinhos de ajuste: sobrou velocidade do toque, ele anda
         // um pouco pra frente freando (sem atravessar parede).
@@ -1118,7 +1286,8 @@ function update(dt: number) {
         // Ciscando ele fica no lugar bicando o chão (build 49).
         mode = peckT >= 0
           ? stepGround(flight, mode, 0, 0, groundSurface, dt, species.walkSpeed)
-          : stepGround(flight, mode, input.turn, input.walk, groundSurface, dt, species.walkSpeed * (input.boost ? 1.75 : 1));
+          : stepGround(flight, mode, input.turn, input.walk, groundSurface, dt, species.walkSpeed * (input.boost ? (isCat() ? 2.15 : 1.75) : 1));
+        if (mode === 'landed' && peckT < 0 && Math.abs(input.walk) > 0.2 && simTime > stepSoundAt) { sound.playAction(species.id, input.boost ? 'run' : 'step'); stepSoundAt = simTime + (input.boost ? 0.16 : 0.26); }
         if (was === 'falling' && mode === 'landed') {
           sound.thud();
           settleDuration = 0.36; settleRemaining = settleDuration; settleSpeed = 2.5;
@@ -1233,7 +1402,33 @@ function update(dt: number) {
       fi.flap = input.flap ? Math.min(flapPhysics, 0.55) : 0;
     }
     const prevY = flight.y; // altura antes do passo: distingue pouso de parede
-    flappingNow = stepFlight(flight, fi, species, dt, hunger.energy);
+    if (batHanging) {
+      flappingNow = false;
+      flight.speed = 0; flight.vy = 0; flight.pitch = 0; flight.bank = 0;
+    } else if (hovering && fi.boost) {
+      hovering = false;
+      flappingNow = stepFlight(flight, fi, species, dt, hunger.energy);
+    } else if (hovering) {
+      flappingNow = stepHover(flight, fi, species, dt);
+      hunger.update(dt, 0.35, species.staminaDrain);
+      if (hunger.energy <= 0.1) hovering = false;
+      // Morcego pendura de cabeça pra baixo automaticamente embaixo de varanda/toldo/guarda-sol!
+      if (species.id === 'morcego' && collision) {
+        for (const bx of collision.propBoxes) {
+          if (bx.baseY > 1.2 &&
+              flight.x >= bx.minX - 0.6 && flight.x <= bx.maxX + 0.6 &&
+              flight.z >= bx.minZ - 0.6 && flight.z <= bx.maxZ + 0.6 &&
+              Math.abs(flight.y - (bx.baseY - 0.25)) < 1.1) {
+            hovering = false; batHanging = true; sound.batHang();
+            flight.y = bx.baseY - 0.25; flight.speed = 0; flight.vy = 0;
+            hud.toast('Pendurado! Toque Decolar para soltar.', simTime);
+            break;
+          }
+        }
+      }
+    } else {
+      flappingNow = stepFlight(flight, fi, species, dt, hunger.energy);
+    }
     if (mode === 'landing') applyLandingFlare(flight, flare, dt);
     if (takeoffVertical > 0) { // impulso do pulo, decaindo na rajada
       flight.y += takeoffVertical * dt;
@@ -1255,7 +1450,7 @@ function update(dt: number) {
     const rapidFlap = flare > 0.3 || takeoffStep.burst > 0 ||
       startleStep.factor > 0 || bonkStep.factor > 0;
     if ((flapEnvelope > 0.55 || rapidFlap) && simTime > flapSoundAt) {
-      sound.flap();
+      sound.playAction(species.id, hovering ? 'hover' : 'flap');
       flapSoundAt = simTime + 1 / (species.flapHz * (rapidFlap ? 2.1 : 1));
     }
     // Chão / telhado / água / poleiro. O contato de pouso é
@@ -1405,7 +1600,9 @@ function update(dt: number) {
   });
   if (idleStep.turnRate !== 0 && mode === 'landed')
     flight.heading -= idleStep.turnRate * dt;
-  if (idleStep.justWoke) { sound.chirp(); hud.toast('Acordou!', simTime); }
+  if (swimmingNow && simTime > swimSoundAt && Math.abs(input.walk) > 0.1) { sound.playAction(species.id, 'swim'); swimSoundAt = simTime + 0.55; }
+  if (idle.sleeping && simTime > sleepSoundAt) { sound.playAction(species.id, 'sleep'); sleepSoundAt = simTime + 1.8; }
+  if (idleStep.justWoke) { sound.voice(species.id); hud.toast('Acordou!', simTime); }
   if (idleStep.sleeping) {
     // Dormindo recupera energia devagar; a fome não zera no sono.
     hunger.energy = Math.min(100, hunger.energy + 4.5 * dt);
@@ -1620,8 +1817,32 @@ function render(dt: number, alpha = 1) {
   const rHeading = lerpAngle(prevFlight.heading, flight.heading, a);
   const rPitch = prevFlight.pitch + (flight.pitch - prevFlight.pitch) * a;
   const rBank = prevFlight.bank + (flight.bank - prevFlight.bank) * a;
-  bird.group.position.set(rx, ry, rz);
-  bird.group.rotation.set(-rPitch, rHeading, 0, 'YXZ');
+  if (isCat() && catTrans.active) {
+    const e = catEaseOut(catTrans.t);
+    bird.group.position.set(rx, ry, rz);
+    bird.group.quaternion.copy(catTrans.q0).slerp(catTrans.q1, e);
+  } else if (isCat() && catClimb.active) {
+    const nx = catClimb.nx, nz = catClimb.nz;
+    const basis = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(-nz, 0, nx),
+      new THREE.Vector3(nx, 0, nz),
+      new THREE.Vector3(0, 1, 0)
+    );
+    // Compensa inner.position.y = -STAND_HEIGHT do catBirdAdapter ao longo da normal da parede
+    const rollZ = input.turn * 0.32;
+    const scratchShake = catClimb.sliding ? Math.sin(simTime * 28) * 0.07 : 0;
+    const tiltQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, scratchShake, rollZ, 'YXZ'));
+    const jitter = catClimb.sliding ? Math.sin(simTime * 38) * 0.018 : 0;
+    bird.group.position.set(
+      catClimb.wallX + nx * (STAND_HEIGHT + 0.02) + (-nz) * jitter,
+      ry,
+      catClimb.wallZ + nz * (STAND_HEIGHT + 0.02) + nx * jitter
+    );
+    bird.group.quaternion.setFromRotationMatrix(basis).multiply(tiltQ);
+  } else {
+    bird.group.position.set(rx, ry, rz);
+    bird.group.rotation.set(-rPitch, rHeading, batHanging ? Math.PI : 0, 'YXZ');
+  }
   const settle = touchdownSettle(settleRemaining, settleDuration, settleSpeed, simTime);
   bird.animate(simTime, playerPose({
     mode, flapping: flappingNow, flapAmount: flapEnvelope,

@@ -195,7 +195,14 @@
 // na pausa abre um modal próprio por cima da pausa, com a lista
 // de atalhos adaptada ao aparelho (teclado, controle Xbox/PS ou
 // touch), ícones nos botões touch e destaque das teclas do teclado.
-export const VERSION = '1.45.5';
-export const BUILD_NUMBER = 100;
+// A build 101 (v1.46.0, minor) traz o zip 13: duas criaturas
+// jogáveis novas — o morcego (paira quase vertical e pendura de
+// cabeça pra baixo embaixo de varandas/toldos/guarda-sóis) e o gato
+// (corre rápido, pula e escala as paredes dos prédios) — e sons
+// procedurais próprios por espécie e ação (voz, passo, asa, pairar,
+// arranhão, ronronar etc.). O botão de controles do menu abre o
+// modal de controles e a seção de cidade do menu fica oculta.
+export const VERSION = '1.46.0';
+export const BUILD_NUMBER = 101;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

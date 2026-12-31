@@ -77,6 +77,7 @@ import { wireFullscreenButtons } from './ui/fullscreen';
 import { registerServiceWorker } from './ui/pwa';
 import { canPeckCell, rollWorm, peckPoseAmount, PECK_DURATION, PECK_COOLDOWN, WORM_SCORE, WORM_HUNGER } from './gameplay/peck';
 import { TouchControls, TouchActionId } from './ui/touchControls';
+import { loadControlPrefs, saveControlPrefs, CONTROL_PRESETS, type ControlPrefs } from './ui/controlPresets';
 import {
   preloadAssets, assetsError, ASSET_NAMES, assetLoaded, setWindTime,
   instancedAssetMesh, finishInstanced,
@@ -388,6 +389,8 @@ const triggerManualAction = (id: TouchActionId) => {
   triggerGesture(idle, id, 2.8);
 };
 const touch = new TouchControls(document.body, input, () => tryPoop(), () => tryLandToggle(), () => tryPeck(), triggerManualAction);
+const controlPrefs: ControlPrefs = loadControlPrefs();
+touch.applyPreset(controlPrefs.preset);
 // Controle (build 48): conectou, os botões da tela somem;
 // desconectou, voltam. Poll a cada passo da simulação (update).
 const gamepad = new GamepadInput(connected => {
@@ -678,10 +681,56 @@ $('btn-pause-map').addEventListener('click', () => openMap());
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
   };
+  const renderPresetControls = (container: HTMLElement) => {
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-bottom:12px;padding:10px;border-radius:12px;background:rgba(15,23,42,.06);display:flex;flex-direction:column;gap:8px;';
+    const title = document.createElement('div');
+    title.textContent = 'Modo de controle';
+    title.style.cssText = 'font-weight:700;font-size:13px;';
+    box.appendChild(title);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+    for (const pr of CONTROL_PRESETS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = pr.label;
+      const active = controlPrefs.preset === pr.id;
+      b.style.cssText = `padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ${active ? '#c9611b' : '#cbd5e1'};background:${active ? '#e87a2e' : '#fff'};color:${active ? '#fff' : '#1e293b'};cursor:pointer;`;
+      b.onclick = () => {
+        controlPrefs.preset = pr.id;
+        saveControlPrefs(controlPrefs);
+        touch.applyPreset(pr.id);
+        openControlsModal();
+      };
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+    const curDesc = CONTROL_PRESETS.find(x => x.id === controlPrefs.preset)?.desc ?? '';
+    const desc = document.createElement('div');
+    desc.textContent = curDesc;
+    desc.style.cssText = 'font-size:11px;opacity:.8;';
+    box.appendChild(desc);
+    const toggles = document.createElement('div');
+    toggles.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;font-size:12px;font-weight:600;';
+    const mkChk = (label: string, checked: boolean, onChange: (v: boolean) => void) => {
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:flex;align-items:center;gap:5px;cursor:pointer;';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.checked = checked;
+      chk.onchange = () => { onChange(chk.checked); saveControlPrefs(controlPrefs); };
+      lbl.appendChild(chk); lbl.appendChild(document.createTextNode(label));
+      return lbl;
+    };
+    toggles.appendChild(mkChk('Inverter Y', controlPrefs.invertY, v => { controlPrefs.invertY = v; }));
+    toggles.appendChild(mkChk('Câmera volta ao acelerar', controlPrefs.autoRearCam, v => { controlPrefs.autoRearCam = v; }));
+    box.appendChild(toggles);
+    container.prepend(box);
+  };
   const openControlsModal = () => {
     const dev = input.device;
     badgeEl.textContent = controlsDeviceLabel(dev);
     bodyEl.innerHTML = controlsModalHtml(dev);
+    renderPresetControls(bodyEl);
     backdrop.classList.add('open');
     backdrop.setAttribute('aria-hidden', 'false');
   };
@@ -1129,7 +1178,7 @@ function update(dt: number) {
       followCam.dragBy(camX * dt * 340, camY * dt * 260);
       padCamDragging = true;
     } else if (padCamDragging) { followCam.endDrag(); padCamDragging = false; }
-    if (zoomIn !== zoomOut)
+    if (zoomIn !== zoomOut && !(input.pad?.connected && flight.speed <= 0.05))
       followCam.zoomBy(Math.exp((zoomOut ? 1 : -1) * 1.6 * dt));
   } else if (padCamDragging) { followCam.endDrag(); padCamDragging = false; }
 
@@ -1407,7 +1456,26 @@ function update(dt: number) {
       flight.speed = 0; flight.vy = 0; flight.pitch = 0; flight.bank = 0;
     } else if (hovering && fi.boost) {
       hovering = false;
-      flappingNow = stepFlight(flight, fi, species, dt, hunger.energy);
+      {
+        const twin = controlPrefs.preset === 'twin-stick';
+        const sens = controlPrefs.stickSens;
+        const padOn = Boolean(input.pad?.connected && (input.pad.rt > 0.05 || input.pad.lt > 0.05 || input.pad.lb || input.pad.rb));
+        const kbOn = input.kbThrottle !== 0 || input.kbStrafe !== 0;
+        const padThr = input.pad ? (input.pad.rt - input.pad.lt) : 0;
+        const padStrafe = input.pad ? ((input.pad.rb ? 1 : 0) - (input.pad.lb ? 1 : 0)) : 0;
+        const useThr = twin || padOn || kbOn;
+        const rY = kbOn ? input.kbThrottle : (padOn ? padThr : (twin ? -input.joyRightY * sens : 0));
+        const rX = kbOn ? input.kbStrafe : (padOn ? padStrafe : (twin ? input.joyRightX * sens : 0));
+        const fi2 = {
+          ...fi,
+          turn: fi.turn * sens,
+          pitch: fi.pitch * (controlPrefs.invertY ? -1 : 1) * sens,
+          boost: fi.boost || (useThr && rY > 0.25),
+          throttle: useThr ? rY : undefined,
+          strafe: useThr ? rX : 0,
+        };
+        flappingNow = stepFlight(flight, fi2, species, dt, hunger.energy);
+      }
     } else if (hovering) {
       flappingNow = stepHover(flight, fi, species, dt);
       hunger.update(dt, 0.35, species.staminaDrain);
@@ -1427,7 +1495,26 @@ function update(dt: number) {
         }
       }
     } else {
-      flappingNow = stepFlight(flight, fi, species, dt, hunger.energy);
+      {
+        const twin = controlPrefs.preset === 'twin-stick';
+        const sens = controlPrefs.stickSens;
+        const padOn = Boolean(input.pad?.connected && (input.pad.rt > 0.05 || input.pad.lt > 0.05 || input.pad.lb || input.pad.rb));
+        const kbOn = input.kbThrottle !== 0 || input.kbStrafe !== 0;
+        const padThr = input.pad ? (input.pad.rt - input.pad.lt) : 0;
+        const padStrafe = input.pad ? ((input.pad.rb ? 1 : 0) - (input.pad.lb ? 1 : 0)) : 0;
+        const useThr = twin || padOn || kbOn;
+        const rY = kbOn ? input.kbThrottle : (padOn ? padThr : (twin ? -input.joyRightY * sens : 0));
+        const rX = kbOn ? input.kbStrafe : (padOn ? padStrafe : (twin ? input.joyRightX * sens : 0));
+        const fi2 = {
+          ...fi,
+          turn: fi.turn * sens,
+          pitch: fi.pitch * (controlPrefs.invertY ? -1 : 1) * sens,
+          boost: fi.boost || (useThr && rY > 0.25),
+          throttle: useThr ? rY : undefined,
+          strafe: useThr ? rX : 0,
+        };
+        flappingNow = stepFlight(flight, fi2, species, dt, hunger.energy);
+      }
     }
     if (mode === 'landing') applyLandingFlare(flight, flare, dt);
     if (takeoffVertical > 0) { // impulso do pulo, decaindo na rajada
@@ -1916,8 +2003,8 @@ function render(dt: number, alpha = 1) {
       dist: camLanded ? camSpec.ground : camSpec.fly,
       lookY: camSpec.lookY,
       lookAhead: camLanded ? 0 : 0.8,
-      alwaysBehind: catOnWall || Boolean(input.boost),
-      walking: catOnWall || Boolean(input.boost),
+      alwaysBehind: catOnWall || (controlPrefs.autoRearCam && Boolean(input.boost || (input.pad?.connected && input.pad.rt > 0.25) || (controlPrefs.preset === 'twin-stick' && -input.joyRightY > 0.25))),
+      walking: catOnWall || (controlPrefs.autoRearCam && Boolean(input.boost || (input.pad?.connected && input.pad.rt > 0.25) || (controlPrefs.preset === 'twin-stick' && -input.joyRightY > 0.25))),
       // Na escalada do gato, não deixa o teto do prédio puxar a câmera pra cima/dentro.
       groundAt: catOnWall
         ? (x, z) => collision!.surfaceAt(x, z, 0)

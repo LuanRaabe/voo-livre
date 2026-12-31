@@ -12,6 +12,17 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 103 — presets de controle e modo dois analógicos (minor, v1.47.0).**
+Zip 21 do Luan: o modal de controles ganha "Modo de controle" com três
+presets (Padrão, Minimalista e Dois Analógicos), mais "Inverter Y" e
+"Câmera volta ao acelerar", gravados no navegador. No modo Dois
+Analógicos o analógico direito acelera, freia/voa de ré e voa de lado no
+planeio, sem stall, e o pássaro paira em velocidade zero. O teclado ganha
+U (acelera), J (freia), K/H (lado) e o controle usa RT/LT analógicos e
+LB/RB; o LB/RB do controle deixa de dar zoom quando o pássaro está em
+velocidade zero. Mantém os ajustes de integração da build 101 (BirdPose
+e Menu.onOpenControls) e sobe a versão para v1.47.0 / build 103.
+
 **Build 102 — câmera por espécie e ajustes do gato (patch, v1.46.1).**
 Zip 16 do Luan: cada espécie tem sua câmera (distância no voo e no
 chão e altura do olhar) e, ao acelerar, a câmera fica colada atrás.

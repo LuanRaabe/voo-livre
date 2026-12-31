@@ -7,6 +7,9 @@ import { readFileSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 import { CAR_BODY_LENGTHS, CAR_BODY_WHEEL_R } from '../src/gameplay/carGeminiModel';
 import { carLen, CAR_LENGTH } from '../src/gameplay/carTraffic';
+import { createFlapGlide, stepFlapGlide } from '../src/birds/animation';
+
+const RHYTHM = { flapHz: 2.3, burstBeats: [4, 5] as [number, number], glideTime: [1.1, 1.6] as [number, number] };
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
@@ -141,6 +144,33 @@ describe('som de cidade, buzina e poleiro (build 104)', () => {
     expect(touch).toContain("landBtn.style.right = '148px';");
     expect(touch).toContain("landBtn.style.bottom = '34px';");
     expect(touch).toContain('resetLandPos();');
+  });
+
+  test('pairando ou acelerando no twin-stick as asas batem sempre (sem planeio visual)', () => {
+    const anim = src('src/birds/animation.ts');
+    expect(anim).toContain('visualFlap?: boolean;');
+    expect(anim).toContain('const visualFlap = ctx.wantFlap || ctx.visualFlap === true;');
+    const main = src('src/main.ts');
+    expect(main).toContain('visualFlap: hovering || flappingNow,');
+    const flight = src('src/birds/flight.ts');
+    expect(flight).toContain('const isTwinHover = twinMode && s.speed <= 0.05;');
+    expect(flight).toContain('(input.throttle ?? 0) > 0.02 || s.speed <= 0.05');
+    const st = createFlapGlide(1);
+    st.phase = 'glide';
+    let step = stepFlapGlide(st, RHYTHM, {
+      wantFlap: false, visualFlap: true, diving: false, forced: false,
+      speed: 0, cruise: 16, minSpeed: 6, energy: 100,
+    }, 0.016);
+    expect(step.phase).toBe('burst');
+    expect(step.physicsEnvelope).toBe(0);
+    for (let i = 0; i < 120; i++) {
+      step = stepFlapGlide(st, RHYTHM, {
+        wantFlap: false, visualFlap: true, diving: false, forced: false,
+        speed: 0, cruise: 16, minSpeed: 6, energy: 100,
+      }, 0.016);
+      expect(step.phase).toBe('burst');
+    }
+    expect(step.envelope).toBe(1);
   });
 
   test('mantém BirdPose (build 101) e Menu.onOpenControls', () => {

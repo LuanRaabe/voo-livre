@@ -697,6 +697,7 @@ function nextRandom(st: FlapGlideState): number {
 }
 export interface FlapGlideContext {
   wantFlap: boolean;   // botão de bater asas segurado (Espaço/toque)
+  visualFlap?: boolean; // build 104: bater asa sempre no visual (pairar/acelerar no twin-stick), sem mexer na física
   climbing?: boolean;  // ignorado desde a build 16 (botão já manda)
   diving: boolean;     // mergulho: sem botão, visual plana; com botão, bate
   forced: boolean;     // decolagem/flare/susto/bonk: rajada já
@@ -727,7 +728,8 @@ export function stepFlapGlide(
     st.phase = 'glide'; st.t = 0;
     st.duration = (lo + nextRandom(st) * (hi - lo)) * speedScale;
   };
-  if (ctx.forced || ctx.wantFlap) {
+  const visualFlap = ctx.wantFlap || ctx.visualFlap === true;
+  if (ctx.forced || visualFlap) {
     // Botão segurado (ou reação forçada): bate sempre, sem o ciclo
     // interromper pra planar — nem em cruzeiro, nem mergulhando,
     // nem sem energia. Apertar no meio do planeio retoma já.
@@ -750,7 +752,7 @@ export function stepFlapGlide(
   const target = st.phase === 'burst' ? 1 : 0;
   // Easing exponencial — a asa nunca salta entre bater e planar.
   // Ataque do botão é mais rápido (resposta imediata ao apertar).
-  const rate = target > st.envelope ? (ctx.wantFlap || ctx.forced ? 11 : 6.5) : 4.5;
+  const rate = target > st.envelope ? (visualFlap || ctx.forced ? 11 : 6.5) : 4.5;
   st.envelope += (target - st.envelope) * (1 - Math.exp(-rate * dt));
   if (Math.abs(st.envelope - target) < 0.002) st.envelope = target;
   // Física só obedece botão/reação; o ciclo automático é visual.

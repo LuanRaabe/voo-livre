@@ -1525,6 +1525,9 @@ function update(dt: number) {
     // susto/bonk forçam rajada visual + física.
     const cycle = stepFlapGlide(flapCycle, species, {
       wantFlap: input.flap,
+      // Pairando ou acelerando com o analógico direito: asa batendo sempre,
+      // sem planeio visual (a física continua a mesma).
+      visualFlap: hovering || flappingNow,
       climbing: input.pitch > 0.35,
       diving: input.dive || input.pitch < -0.55,
       forced: takeoffStep.burst > 0 || flare > 0.25 ||

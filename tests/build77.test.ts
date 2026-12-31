@@ -36,8 +36,8 @@ const ofType = (t: string) => placed.filter(b => b.type === t);
 
 describe('construções dos distritos (build 75)', () => {
   test('versão e cidade válida', () => {
-    expect(BUILD_NUMBER).toBe(102);
-    expect(VERSION).toBe('1.46.1');
+    expect(BUILD_NUMBER).toBe(103);
+    expect(VERSION).toBe('1.47.0');
     expect(validateCity(historia.manifest, historia.chunks)).toEqual([]);
   });
 

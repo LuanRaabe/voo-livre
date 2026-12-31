@@ -28,6 +28,10 @@ export interface PadState {
   sleep: boolean; // D-pad baixo
   zoomIn: boolean;  // RB
   zoomOut: boolean; // LB
+  rt: number;       // RT analógico (0..1: acelera / bate asa proporcional)
+  lt: number;       // LT analógico (0..1: freia / ré proporcional em 0 m/s)
+  lb: boolean;      // LB (lateral esquerda em pairar)
+  rb: boolean;      // RB (lateral direita em pairar)
   start: boolean;   // Start/Menu
 }
 export const PAD_DEADZONE = 0.18;
@@ -43,7 +47,7 @@ export function mapGamepad(pad: PadSnapshot | null): PadState {
   if (!pad) return {
     connected: false, turn: 0, pitch: 0, camX: 0, camY: 0, flap: false, boost: false,
     poop: false, peck: false, land: false, look: false, sing: false, bath: false, sleep: false,
-    zoomIn: false, zoomOut: false, start: false,
+    zoomIn: false, zoomOut: false, rt: 0, lt: 0, lb: false, rb: false, start: false,
   };
   const rt = pad.buttons[7];
   const lt = pad.buttons[6];
@@ -64,6 +68,10 @@ export function mapGamepad(pad: PadSnapshot | null): PadState {
     sleep: btn(pad, 13),
     zoomOut: btn(pad, 4),
     zoomIn: btn(pad, 5),
+    rt: Math.max(0, Math.min(1, rt?.value ?? (rt?.pressed ? 1 : 0))),
+    lt: Math.max(0, Math.min(1, lt?.value ?? (lt?.pressed ? 1 : 0))),
+    lb: btn(pad, 4),
+    rb: btn(pad, 5),
     start: btn(pad, 9),
   };
 }

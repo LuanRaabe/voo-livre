@@ -206,7 +206,12 @@
 // espécie (distância no voo e no chão, altura do olhar), câmera
 // colada atrás ao acelerar e na escalada do gato (plana na parede),
 // e o gato pula a cena de entrada.
-export const VERSION = '1.46.1';
-export const BUILD_NUMBER = 102;
+// A build 103 (v1.47.0, minor) traz o zip 21: presets de controle no
+// modal (Padrão, Minimalista, Dois Analógicos), Inverter Y, Câmera
+// volta ao acelerar, modo dois analógicos (direito acelera, freia/voa
+// de ré e voa de lado no planeio, sem stall; paira em velocidade zero),
+// teclado U/J/K/H e RT/LT analógicos + LB/RB do controle.
+export const VERSION = '1.47.0';
+export const BUILD_NUMBER = 103;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

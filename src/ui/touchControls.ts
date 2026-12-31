@@ -4,6 +4,7 @@
 // 3. Ações (toque rápido = ação contextual; segurar = menu radial
 //    em volta do botão; segurar/passar em cima de uma opção mostra o nome dela)
 import type { Input } from '../core/input';
+import type { ControlPreset } from './controlPresets';
 
 export type TouchActionId = 'poop' | 'peck' | 'look' | 'sing' | 'bath' | 'sleep';
 
@@ -226,8 +227,75 @@ export class TouchControls {
     this.landBtn.innerHTML = v ? SVG.land : SVG.takeoff;
     this.landBtn.setAttribute('aria-label', v ? 'Pousar' : 'Decolar');
   }
-  setVisible(v: boolean) { this.visible = v; this.apply(); }
+  setVisible(v: boolean) { this.visible = v; this.apply(); if (this.rightStickEl) this.rightStickEl.style.display = (v && this.preset === 'twin-stick') ? 'block' : 'none'; }
   setPeckVisible(v: boolean) { this.peckable = v; }
+  private rightStickEl: HTMLElement | null = null;
+  private preset: ControlPreset = 'padrao';
+  applyPreset(preset: ControlPreset) {
+    this.preset = preset;
+    const landBtn = document.getElementById('btn-land');
+    const accelBtn = document.getElementById('btn-boost');
+    const actionsBtn = document.getElementById('btn-actions');
+    if (preset === 'twin-stick') {
+      this.ensureRightStick();
+      if (this.rightStickEl) this.rightStickEl.style.display = this.visible ? 'block' : 'none';
+      if (accelBtn) accelBtn.style.display = 'none';
+      if (landBtn) landBtn.style.display = '';
+      if (actionsBtn) {
+        actionsBtn.style.display = '';
+        actionsBtn.style.position = 'fixed';
+        actionsBtn.style.right = '18px';
+        actionsBtn.style.bottom = '156px';
+        actionsBtn.style.zIndex = '40';
+      }
+    } else if (preset === 'minimalista') {
+      if (this.rightStickEl) this.rightStickEl.style.display = 'none';
+      this.input.joyRightX = 0; this.input.joyRightY = 0;
+      if (landBtn) landBtn.style.display = 'none';
+      if (accelBtn) accelBtn.style.display = '';
+      if (actionsBtn) { actionsBtn.style.display = ''; actionsBtn.style.position = ''; actionsBtn.style.right = ''; actionsBtn.style.bottom = ''; }
+    } else {
+      if (this.rightStickEl) this.rightStickEl.style.display = 'none';
+      this.input.joyRightX = 0; this.input.joyRightY = 0;
+      if (landBtn) landBtn.style.display = '';
+      if (accelBtn) accelBtn.style.display = '';
+      if (actionsBtn) { actionsBtn.style.display = ''; actionsBtn.style.position = ''; actionsBtn.style.right = ''; actionsBtn.style.bottom = ''; }
+    }
+  }
+  private ensureRightStick() {
+    if (this.rightStickEl) return;
+    const el = document.createElement('div');
+    el.id = 'joystick-right';
+    el.setAttribute('aria-label', 'Analógico direito: acelera, freia/ré e voo lateral');
+    el.style.cssText = 'position:fixed;right:20px;bottom:22px;width:116px;height:116px;border-radius:50%;background:rgba(15,23,42,.26);border:2px solid rgba(255,255,255,.45);touch-action:none;z-index:35;display:none;backdrop-filter:blur(4px);';
+    const knob = document.createElement('div');
+    knob.style.cssText = 'position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:rgba(232,122,46,.92);border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.28);pointer-events:none;';
+    el.appendChild(knob);
+    let pid: number | null = null;
+    const maxR = 36;
+    const set = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2);
+      let dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+      this.input.joyRightX = dx / maxR;
+      this.input.joyRightY = dy / maxR;
+      knob.style.left = (36 + dx) + 'px';
+      knob.style.top = (36 + dy) + 'px';
+    };
+    el.addEventListener('pointerdown', e => { pid = e.pointerId; el.setPointerCapture(e.pointerId); set(e); e.stopPropagation(); });
+    el.addEventListener('pointermove', e => { if (pid === e.pointerId) { set(e); e.stopPropagation(); } });
+    const end = (e: PointerEvent) => {
+      if (pid !== e.pointerId) return;
+      pid = null; this.input.joyRightX = 0; this.input.joyRightY = 0;
+      knob.style.left = '36px'; knob.style.top = '36px';
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    document.body.appendChild(el);
+    this.rightStickEl = el;
+  }
   setGamepadConnected(v: boolean) { this.padConnected = v; this.apply(); }
   private apply() {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 860;

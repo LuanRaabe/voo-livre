@@ -15,7 +15,8 @@ export function walkAxis(joyY: number, forward: boolean, back: boolean) {
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 export class Input {
   keys = new Set<string>();
-  joyX = 0; joyY = 0; // joystick virtual (-1..1)
+  joyX = 0; joyY = 0; // joystick esquerdo (-1..1)
+  joyRightX = 0; joyRightY = 0; // joystick direito twin-stick (-1..1)
   touchFlap = false;
   touchBoost = false;
   // Estado do controle (build 48), atualizado por poll a cada passo
@@ -64,7 +65,19 @@ export class Input {
   }
   get flap() { return this.keys.has('Space') || this.touchFlap || (this.pad?.flap ?? false); }
   get dive() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'); }
-  get boost() { return this.touchBoost || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || (this.pad?.boost ?? false); }
+  get kbThrottle() {
+    let t = 0;
+    if (this.keys.has('KeyU')) t += 1; // acelera / bate asas
+    if (this.keys.has('KeyJ')) t -= 1; // freia até pairar (0 m/s) e voa de costas
+    return t;
+  }
+  get kbStrafe() {
+    let s = 0;
+    if (this.keys.has('KeyK')) s += 1; // direita (em pairar)
+    if (this.keys.has('KeyH')) s -= 1; // esquerda (em pairar)
+    return s;
+  }
+  get boost() { return this.touchBoost || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.keys.has('KeyU') || (this.pad?.boost ?? false); }
   pressed(code: string) { const p = this.pressedQueue.has(code); this.pressedQueue.delete(code); return p; }
   clearPressed() { this.pressedQueue.clear(); }
   anyPressed() { const any = this.pressedQueue.size > 0; this.pressedQueue.clear(); return any; }

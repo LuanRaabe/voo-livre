@@ -40,9 +40,9 @@ function groundRange(manifest: any, minX: number, maxX: number,
 
 describe('base em toda estrutura (build 85)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(99);
-    expect(VERSION).toBe('1.45.4');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.4');
+    expect(BUILD_NUMBER).toBe(100);
+    expect(VERSION).toBe('1.45.5');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.5');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.1] - 2026-12-29');
     expect(changelog).toContain('Build 85 — base em toda estrutura');

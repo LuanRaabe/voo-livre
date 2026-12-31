@@ -12,6 +12,15 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 100 — modal de controles sobre a pausa (patch, v1.45.5).**
+Zip 6 do Luan: o botão de controles na pausa abre um modal
+próprio por cima da pausa, com o aparelho detectado no
+cabeçalho (Touch, Controle Xbox/PS ou Teclado) e a lista de
+atalhos no formato de cada um — ícones dos botões touch,
+tags Xbox/PS ou teclas do teclado em destaque. O modal fecha
+no ✕ ou clicando fora; a lista fixa de ajuda e o botão de
+depurar da pausa saem.
+
 **Build 99 — controles touch com 3 botões, D-pad e rotatórias
 planas (patch, v1.45.4).** Zip 5 do Luan: os controles touch
 ficam só com 3 botões — Decolar/Pousar (contextual, o ícone

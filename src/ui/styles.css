@@ -645,3 +645,38 @@ html:fullscreen #game { inset: 0; }
   .menu-icon-btn { min-height: 52px; }
   .city-card canvas { width: 64px; height: 64px; }
 }
+
+/* ---------- 2º modal: controles por cima da pausa ---------- */
+#controls-modal-backdrop { position: fixed; inset: 0; z-index: 46;
+  background: rgba(10,26,38,.58); display: none; align-items: center; justify-content: center;
+  padding: 14px; }
+#controls-modal-backdrop.open { display: flex; }
+#controls-modal { background: #fff; border-radius: 20px; width: min(520px, 100%);
+  max-height: calc(100dvh - 28px); display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+#controls-modal-header { display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-bottom: 1px solid #e3ebf0; background: #f8fbfd; }
+#controls-modal-header h2 { margin: 0; font-size: 1rem; font-weight: 800; color: #173042; flex: 1; }
+#controls-device-badge { font-size: .7rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+  background: #e1f4ec; color: #0e6843; border: 1px solid #a7dfca; }
+#btn-close-controls { width: 34px; height: 34px; border-radius: 10px; border: none;
+  background: #e6eef4; color: #173042; font-weight: 900; font-size: 1rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; }
+#controls-modal-body { overflow-y: auto; padding: 10px 14px 14px;
+  display: flex; flex-direction: column; gap: 7px; }
+.ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 10px; border-radius: 12px; background: #f5f9fc; border: 1px solid #e4edf3; }
+.ctrl-name { font-weight: 800; font-size: .82rem; color: #173042; }
+.ctrl-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ico-badge { display: inline-flex; align-items: center; gap: 5px; background: #173042; color: #fff;
+  padding: 4px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+.ico-badge svg { width: 15px; height: 15px; flex: none; }
+.ico-badge.yellow { background: #ffd23f; color: #173042; }
+.ico-badge.blue { background: #2d9cdb; color: #fff; }
+.ico-badge.sep { background: transparent; color: #526a7d; padding: 0 2px; font-weight: 900; }
+.sys-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px;
+  font-size: .72rem; font-weight: 800; border: 1px solid transparent; }
+.sys-xbox { background: #e8f6ec; color: #136d2d; border-color: #b7e1c4; }
+.sys-ps { background: #e9effd; color: #1c3d9a; border-color: #bdcdf6; }
+.kbd-tag { background: #fff; color: #173042; border: 1.5px solid #cbd7e0; border-bottom-width: 3px;
+  border-radius: 8px; padding: 2px 8px; font-size: .74rem; font-weight: 800; font-family: ui-monospace, monospace; }

@@ -191,7 +191,11 @@
 // 3 botões (Decolar/Pousar contextual, Acelerar e Ações com nome
 // flutuante), D-pad do controle e teclas 1–4 para as ações, ajuda
 // de controles na pausa e rotatórias 100% planas.
-export const VERSION = '1.45.4';
-export const BUILD_NUMBER = 99;
+// A build 100 (v1.45.5, patch) traz o zip 6: o botão de controles
+// na pausa abre um modal próprio por cima da pausa, com a lista
+// de atalhos adaptada ao aparelho (teclado, controle Xbox/PS ou
+// touch), ícones nos botões touch e destaque das teclas do teclado.
+export const VERSION = '1.45.5';
+export const BUILD_NUMBER = 100;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -211,7 +211,14 @@
 // volta ao acelerar, modo dois analógicos (direito acelera, freia/voa
 // de ré e voa de lado no planeio, sem stall; paira em velocidade zero),
 // teclado U/J/K/H e RT/LT analógicos + LB/RB do controle.
-export const VERSION = '1.47.0';
-export const BUILD_NUMBER = 103;
+// A build 104 (v1.48.0, minor) traz o zip 25: frota procedural de
+// veículos (hatch, sedan, SUV, van, mini caminhão e ônibus urbano) com
+// setas, luz de freio e anti-colisão por comprimento; semáforos
+// animados, placas PARE, zebras e rotatória como props do mapa; modo
+// foto (esconde o HUD, pausa e salva PNG); ajustes de qualidade no
+// menu (sombras, distância e tráfego); trânsito distante e buzina;
+// poleiro recarrega energia mais rápido.
+export const VERSION = '1.48.0';
+export const BUILD_NUMBER = 104;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

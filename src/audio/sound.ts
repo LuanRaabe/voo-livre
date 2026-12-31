@@ -26,6 +26,8 @@ export class Sound {
   private master: any = null;
   private windGain: any = null;
   private windFilter: any = null;
+  private cityGain: any = null;
+  private cityFilter: any = null;
   private noiseBuf: any = null;
   muted = false;
 
@@ -52,6 +54,17 @@ export class Sound {
       this.windGain.gain.value = 0.04;
       src.connect(this.windFilter).connect(this.windGain).connect(this.master);
       src.start();
+      // Trânsito distante contínuo (#9 / #18): rumor suave de cidade.
+      const citySrc = this.ctx.createBufferSource();
+      citySrc.buffer = buf;
+      citySrc.loop = true;
+      this.cityFilter = this.ctx.createBiquadFilter();
+      this.cityFilter.type = 'lowpass';
+      this.cityFilter.frequency.value = 220;
+      this.cityGain = this.ctx.createGain();
+      this.cityGain.gain.value = 0;
+      citySrc.connect(this.cityFilter).connect(this.cityGain).connect(this.master);
+      citySrc.start();
     } catch (e) { /* sem áudio, sem drama */ }
   }
 
@@ -60,6 +73,37 @@ export class Sound {
     const t = this.ctx.currentTime;
     this.windGain.gain.setTargetAtTime(this.muted ? 0 : flying ? 0.03 + speed * 0.004 : 0.015, t, 0.2);
     this.windFilter.frequency.setTargetAtTime(350 + speed * 32, t, 0.2);
+  }
+
+  setCityAmbient(level: number) {
+    if (!this.ctx || !this.cityGain || !this.cityFilter) return;
+    const t = this.ctx.currentTime;
+    const clamped = Math.max(0, Math.min(1, level));
+    this.cityGain.gain.setTargetAtTime(this.muted ? 0 : clamped * 0.045, t, 0.35);
+    this.cityFilter.frequency.setTargetAtTime(170 + clamped * 160, t, 0.35);
+  }
+
+  honk() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Buzina curta de dois tons (suave, pra não incomodar).
+    for (const freq of [415, 495]) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      filter.type = 'bandpass';
+      filter.frequency.value = 820;
+      filter.Q.value = 1.4;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.038, t + 0.02);
+      g.gain.setValueAtTime(0.035, t + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      osc.connect(filter).connect(g).connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    }
   }
 
   private tone(freq: number, dur: number, type: string, vol: number, slide = 0, delay = 0) {

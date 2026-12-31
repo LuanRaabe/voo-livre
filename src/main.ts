@@ -63,6 +63,7 @@ import { createComboState, registerPoopHit, comboLabel } from './gameplay/combo'
 import { Radar } from './gameplay/radar';
 import { Pedestrians } from './gameplay/pedestrians';
 import { Cars } from './gameplay/cars';
+import { StreetPropsManager } from './world/streetPropsGemini';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/dynamicCollision';
 import { FollowCamera } from './camera/followCamera';
 import { Sound } from './audio/sound';
@@ -213,6 +214,44 @@ function applyQuality(q: { pixelRatio: number; shadowSize: number; cloudScale: n
   applyQualitySettings(renderer, sun, clouds, q);
 }
 applyQuality(quality.settings);
+// Preferências manuais de qualidade (#21), persistidas no navegador.
+type QualityMode = 'auto' | 'alta' | 'media' | 'baixa';
+type ViewDistMode = 'curta' | 'padrao' | 'longa';
+type TrafficMode = 'normal' | 'baixo' | 'desligado';
+interface QualityPrefs { mode: QualityMode; viewDistance: ViewDistMode; traffic: TrafficMode; }
+const QUALITY_PREFS_KEY = 'voo-livre:quality-prefs';
+function loadQualityPrefs(): QualityPrefs {
+  try {
+    const raw = localStorage.getItem(QUALITY_PREFS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        mode: ['auto', 'alta', 'media', 'baixa'].includes(p.mode) ? p.mode : 'auto',
+        viewDistance: ['curta', 'padrao', 'longa'].includes(p.viewDistance) ? p.viewDistance : 'padrao',
+        traffic: ['normal', 'baixo', 'desligado'].includes(p.traffic) ? p.traffic : 'normal',
+      };
+    }
+  } catch { /* ignore */ }
+  return { mode: 'auto', viewDistance: 'padrao', traffic: 'normal' };
+}
+const qualityPrefs: QualityPrefs = loadQualityPrefs();
+function saveQualityPrefs() {
+  try { localStorage.setItem(QUALITY_PREFS_KEY, JSON.stringify(qualityPrefs)); } catch { /* ignore */ }
+}
+const BASE_CAM_FAR = camera.far;
+function applyQualityPrefs() {
+  if (qualityPrefs.mode === 'alta') { quality.tier = 0; applyQuality(quality.settings); }
+  else if (qualityPrefs.mode === 'media') { quality.tier = 1; applyQuality(quality.settings); }
+  else if (qualityPrefs.mode === 'baixa') { quality.tier = 4; applyQuality(quality.settings); }
+  const mult = qualityPrefs.viewDistance === 'curta' ? 0.65 : qualityPrefs.viewDistance === 'longa' ? 1.35 : 1;
+  camera.far = BASE_CAM_FAR * mult;
+  camera.updateProjectionMatrix();
+  if (scene.fog && 'far' in scene.fog) (scene.fog as any).far = BASE_CAM_FAR * mult * 0.92;
+  if (cars) cars.group.visible = qualityPrefs.traffic !== 'desligado';
+  if (peds) peds.group.visible = qualityPrefs.traffic !== 'desligado';
+}
+applyQualityPrefs();
+
 
 // ---------- estado da partida ----------
 let species: Species = speciesById('pombo');
@@ -220,6 +259,8 @@ let bird: BirdModel | null = null;
 let flight: FlightState = newFlight(0, 40, 0, 0);
 let mode: 'flying' | 'landing' | 'landed' | 'falling' = 'flying';
 let hovering = false;
+let landedOnPerch = false;
+let honkAt = 6;
 let batHanging = false;
 const isCat = () => species.id === 'gato';
 const catClimb = { active: false, nx: 0, nz: 1, roofY: 0, yaw: 0, wallX: 0, wallZ: 0, minX: 0, maxX: 0, minZ: 0, maxZ: 0, idleT: 0, sliding: false };
@@ -240,6 +281,7 @@ let streamer: ChunkStreamer | null = null;
 let collision: Collision | null = null;
 let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
+let streetProps: StreetPropsManager | null = null;
 let currentSel: MenuSelection | null = null;
 let currentManifest: CityManifest | null = null;
 let simTime = 0, flapSoundAt = 0, stepSoundAt = 0, scratchSoundAt = 0, sleepSoundAt = 0, swimSoundAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
@@ -670,6 +712,41 @@ function syncMuteButton() {
 $('btn-mute-pause').addEventListener('click', () => {
   sound.init(); sound.muted = !sound.muted; syncMuteButton();
 });
+// Modo foto (#20): esconde HUD/controles, pausa a simulação e permite salvar PNG.
+let photoMode = false;
+const photoBarEl = $('photo-bar');
+function enterPhotoMode() {
+  if (state.state !== 'paused' && state.state !== 'flying') return;
+  if (state.state === 'flying') pauseGame();
+  photoMode = true;
+  pauseEl.style.display = 'none';
+  document.body.classList.add('photo-mode');
+  photoBarEl.setAttribute('aria-hidden', 'false');
+}
+function exitPhotoMode() {
+  if (!photoMode) return;
+  photoMode = false;
+  document.body.classList.remove('photo-mode');
+  photoBarEl.setAttribute('aria-hidden', 'true');
+  if (state.state === 'paused') pauseEl.style.display = 'flex';
+}
+function capturePhoto() {
+  try {
+    renderer.render(scene, camera);
+    const dataUrl = renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `voo-livre-${species.id}-${Date.now()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (err) {
+    console.warn('Falha ao capturar foto:', err);
+  }
+}
+$('btn-photo-mode').addEventListener('click', enterPhotoMode);
+$('btn-photo-save').addEventListener('click', capturePhoto);
+$('btn-photo-exit').addEventListener('click', exitPhotoMode);
 $('btn-pause-map').addEventListener('click', () => openMap());
 {
   const ctrlBtn = $('btn-pause-controls');
@@ -724,6 +801,35 @@ $('btn-pause-map').addEventListener('click', () => openMap());
     toggles.appendChild(mkChk('Inverter Y', controlPrefs.invertY, v => { controlPrefs.invertY = v; }));
     toggles.appendChild(mkChk('Câmera volta ao acelerar', controlPrefs.autoRearCam, v => { controlPrefs.autoRearCam = v; }));
     box.appendChild(toggles);
+    // Controles manuais de qualidade (#21)
+    const qBox = document.createElement('div');
+    qBox.style.cssText = 'margin-bottom:12px;padding:10px;border-radius:12px;background:rgba(15,23,42,.06);display:flex;flex-direction:column;gap:8px;';
+    const qTitle = document.createElement('div');
+    qTitle.textContent = 'Qualidade gráfica';
+    qTitle.style.cssText = 'font-weight:700;font-size:13px;';
+    qBox.appendChild(qTitle);
+    const mkPills = (label: string, opts: [string, string][], current: string, onPick: (v: string) => void) => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:600;';
+      const lbl = document.createElement('span');
+      lbl.textContent = label + ':';
+      lbl.style.minWidth = '72px';
+      wrap.appendChild(lbl);
+      for (const [val, txt] of opts) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = txt;
+        const active = current === val;
+        b.style.cssText = `padding:5px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid ${active ? '#c9611b' : '#cbd5e1'};background:${active ? '#e87a2e' : '#fff'};color:${active ? '#fff' : '#1e293b'};cursor:pointer;`;
+        b.onclick = () => { onPick(val); saveQualityPrefs(); applyQualityPrefs(); openControlsModal(); };
+        wrap.appendChild(b);
+      }
+      return wrap;
+    };
+    qBox.appendChild(mkPills('Sombras', [['auto','Auto'],['alta','Alta'],['media','Média'],['baixa','Baixa']], qualityPrefs.mode, v => { qualityPrefs.mode = v as QualityMode; }));
+    qBox.appendChild(mkPills('Distância', [['curta','Curta'],['padrao','Padrão'],['longa','Longa']], qualityPrefs.viewDistance, v => { qualityPrefs.viewDistance = v as ViewDistMode; }));
+    qBox.appendChild(mkPills('Tráfego', [['normal','Normal'],['baixo','Baixo'],['desligado','Off']], qualityPrefs.traffic, v => { qualityPrefs.traffic = v as TrafficMode; }));
+    container.prepend(qBox);
     container.prepend(box);
   };
   const openControlsModal = () => {
@@ -786,6 +892,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   poop.drops.forEach(d => poop.group.remove(d.mesh)); poop.drops = [];
   if (peds) { peds.clear(); scene.remove(peds.group); }
   if (cars) { cars.clear(); scene.remove(cars.group); }
+  if (streetProps) { streetProps.clear(); scene.remove(streetProps.group); }
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
 
   const manifest = sel.generated
@@ -850,6 +957,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   }
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
+  streetProps = new StreetPropsManager(collision); scene.add(streetProps.group);
 
   catClimb.active = false;
   catTrans.active = false;
@@ -1142,6 +1250,10 @@ function update(dt: number) {
     if (state.state === 'menu') openDebug('menu');
     else if (state.state === 'paused') openDebug('paused');
     else if (state.state === 'flying') { pauseGame(); openDebug('paused'); }
+    return;
+  }
+  if (photoMode && (input.pressed('Escape') || input.pressed('KeyP') || gamepad.pressed.start)) {
+    exitPhotoMode();
     return;
   }
   if (input.pressed('Escape') || input.pressed('KeyP') || gamepad.pressed.start) {
@@ -1582,9 +1694,10 @@ function update(dt: number) {
         mode = 'landed'; flight.y = s2 + STAND_HEIGHT; flight.pitch = 0; flight.vy = 0;
         score += 5;
         const landKind = cell === 'M' ? 'water' : collision.landingKindAt(flight.x, flight.z, s2);
+        landedOnPerch = landKind === 'perch';
         hud.toast(landKind === 'water' ? 'Pousou na água. Classe.'
           : landKind === 'roof' ? 'Pousou no telhado (+5)'
-          : landKind === 'perch' ? 'Pousou num poleiro (+5)' : 'Pousou (+5)', simTime);
+          : landKind === 'perch' ? 'Poleiro! Energia recarregando rápido (+5)' : 'Pousou (+5)', simTime);
         sound.chirp();
         saveCurrentBest(); // pousou: o +5 já entra no recorde salvo
       } else {
@@ -1690,9 +1803,14 @@ function update(dt: number) {
   if (swimmingNow && simTime > swimSoundAt && Math.abs(input.walk) > 0.1) { sound.playAction(species.id, 'swim'); swimSoundAt = simTime + 0.55; }
   if (idle.sleeping && simTime > sleepSoundAt) { sound.playAction(species.id, 'sleep'); sleepSoundAt = simTime + 1.8; }
   if (idleStep.justWoke) { sound.voice(species.id); hud.toast('Acordou!', simTime); }
+  if (mode !== 'landed') landedOnPerch = false;
+  if (mode === 'landed' && landedOnPerch && !idleStep.sleeping) {
+    // Poleiro (#16): bônus de recuperação de energia mesmo acordado.
+    hunger.energy = Math.min(100, hunger.energy + 9.0 * dt);
+  }
   if (idleStep.sleeping) {
-    // Dormindo recupera energia devagar; a fome não zera no sono.
-    hunger.energy = Math.min(100, hunger.energy + 4.5 * dt);
+    // Dormindo recupera energia devagar (mais rápido no poleiro); a fome não zera.
+    hunger.energy = Math.min(100, hunger.energy + (landedOnPerch ? 14.0 : 4.5) * dt);
     hunger.hunger = Math.max(9, hunger.hunger);
     if (species.id === 'galinha' && simTime > zzzAt) { effects.spawnZzz(flight.x, flight.y, flight.z); zzzAt = simTime + 1.15; }
   }
@@ -1839,7 +1957,7 @@ function update(dt: number) {
 function render(dt: number, alpha = 1) {
   fpsCount++; fpsTime += dt;
   if (fpsTime >= 0.5) { fps = Math.round(fpsCount / fpsTime); fpsCount = 0; fpsTime = 0; }
-  quality.sample(dt, applyQuality);
+  if (qualityPrefs.mode === 'auto') quality.sample(dt, applyQuality);
   if (state.state === 'debug') {
     // Palco de debug: renderiza só na área livre entre os painéis.
     modelViewer.update(dt);
@@ -1886,10 +2004,11 @@ function render(dt: number, alpha = 1) {
   storyMarkers.update(envTime);
   speechBubble.update(camera);
   food.update(simTime, flight.x, flight.z);
-  if (peds) peds.update(dt, simTime, flight.x, flight.z, quality.tier);
-  if (cars) cars.update(dt, simTime, flight.x, flight.z,
+  if (peds && qualityPrefs.traffic !== 'desligado') peds.update(dt * (qualityPrefs.traffic === 'baixo' ? 0.65 : 1), simTime, flight.x, flight.z, qualityPrefs.traffic === 'baixo' ? Math.max(quality.tier, 3) : quality.tier);
+  if (cars && qualityPrefs.traffic !== 'desligado') cars.update(dt * (qualityPrefs.traffic === 'baixo' ? 0.65 : 1), simTime, flight.x, flight.z,
     { x: flight.x, y: flight.y, z: flight.z, landed: mode === 'landed' },
     peds ? peds.crossingPositions() : []);
+  streetProps?.update(simTime, flight.x, flight.z);
   bots?.update(dt, simTime, flight.x, flight.z, collision);
 
   // Interpolação entre passos fixos (build 15): posição/rumo/
@@ -2011,6 +2130,22 @@ function render(dt: number, alpha = 1) {
         : (x, z) => collision!.surfaceAt(x, z, flight.y + 6),
     });
   sound.setWind(flight.speed, mode !== 'landed');
+  { // Som de trânsito distante + buzina ocasional (#9 / #18)
+    const carsList = cars && qualityPrefs.traffic !== 'desligado' ? cars.snapshot() : [];
+    const altFactor = Math.max(0.15, Math.min(1, 1 - (flight.y - 6) / 65));
+    const trafficFactor = Math.min(1, carsList.length / 10);
+    sound.setCityAmbient(altFactor * (0.25 + 0.75 * trafficFactor));
+    if (simTime > honkAt && carsList.length > 0 && altFactor > 0.35) {
+      for (const c of carsList) {
+        const dx = c.x - flight.x, dz = c.z - flight.z;
+        if (dx * dx + dz * dz < 26 * 26 && Math.abs((c as any).speed ?? 0) < 1.2) {
+          sound.honk();
+          honkAt = simTime + 7 + Math.random() * 8;
+          break;
+        }
+      }
+    }
+  }
   hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');
   hud.setCombo(comboLabel(combo, simTime));
   hud.tickToast(simTime);

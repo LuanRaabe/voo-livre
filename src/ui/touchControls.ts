@@ -234,7 +234,7 @@ export class TouchControls {
   applyPreset(preset: ControlPreset) {
     this.preset = preset;
     const landBtn = document.getElementById('btn-land');
-    const accelBtn = document.getElementById('btn-boost');
+    const accelBtn = document.getElementById('btn-accel');
     const actionsBtn = document.getElementById('btn-actions');
     const resetLandPos = () => {
       if (!landBtn) return;

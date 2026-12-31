@@ -22,7 +22,8 @@ Ganha modo foto (esconde o HUD, pausa e salva PNG), ajustes manuais de
 qualidade no modal de controles (sombras, distância de visão e
 tráfego, gravados no navegador), rumor de trânsito distante e buzina
 ocasional, e o poleiro recarrega a energia mais rápido. No modo Dois
-Analógicos, o botão de pouso fica à esquerda do analógico direito.
+Analógicos, o botão de pouso fica à esquerda do analógico direito e o botão
+de acelerar some, porque o analógico direito já controla a velocidade.
 Mantém os
 presets de controle (build 103), BirdPose/Menu.onOpenControls (build
 101) e a câmera por espécie (build 102); versão v1.48.0 / build 104.

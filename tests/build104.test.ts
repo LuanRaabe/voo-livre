@@ -137,6 +137,7 @@ describe('som de cidade, buzina e poleiro (build 104)', () => {
 
   test('no modo dois analógicos o botão de pouso fica à esquerda do analógico direito', () => {
     const touch = src('src/ui/touchControls.ts');
+    expect(touch).toContain("document.getElementById('btn-accel')");
     expect(touch).toContain("landBtn.style.right = '148px';");
     expect(touch).toContain("landBtn.style.bottom = '34px';");
     expect(touch).toContain('resetLandPos();');

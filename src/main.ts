@@ -874,7 +874,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   // Cena de entrada (build 49): só na primeira entrada da sessão.
   // Câmera de frente, céu de fundo, ave chegando rápido; depois ela
   // gira pras costas dele e o jogador assume, com o mini tutorial.
-  const firstEntry = !hasFlownOnce && !opts.skipIntro;
+  const firstEntry = !hasFlownOnce && !opts.skipIntro && !isCat();
   hasFlownOnce = true;
   if (firstEntry) {
     intro.active = true; intro.t = 0;
@@ -902,7 +902,7 @@ function finishIntro() {
   if (!intro.active) return;
   intro.active = false;
   $('intro-skip').style.display = 'none';
-  flight.speed = species.cruise;
+  if (!isCat()) flight.speed = species.cruise;
   prevFlight = { ...flight };
   followCam.resetOrbit();
   followCam.snap(flight.x, flight.y, flight.z, flight.heading);
@@ -1896,16 +1896,32 @@ function render(dt: number, alpha = 1) {
     renderer.render(scene, camera);
     return;
   }
-  followCam.update(dt, { x: rx, y: ry, z: rz }, rHeading, rPitch, flight.speed,
-    mode === 'landed' || mode === 'falling', {
+  const catOnWall = isCat() && (catClimb.active || catTrans.active);
+  const camHeading = catOnWall ? Math.atan2(-catClimb.nx, -catClimb.nz) : rHeading;
+  const camPitch = catOnWall ? 0 : rPitch;
+  const camLanded = catOnWall || mode === 'landed' || mode === 'falling';
+  const CAM_BY_SPECIES: Record<string, { fly: number; ground: number; lookY: number }> = {
+    pombo:   { fly: 3.4, ground: 2.3, lookY: 0.35 },
+    corvo:   { fly: 3.7, ground: 2.5, lookY: 0.38 },
+    gaivota: { fly: 4.1, ground: 2.7, lookY: 0.42 },
+    galinha: { fly: 3.2, ground: 2.4, lookY: 0.40 },
+    dragao:  { fly: 5.4, ground: 3.8, lookY: 0.68 },
+    morcego: { fly: 3.3, ground: 2.2, lookY: 0.32 },
+    gato:    { fly: 2.6, ground: 2.2, lookY: 0.28 },
+  };
+  const camSpec = CAM_BY_SPECIES[species.id] ?? CAM_BY_SPECIES.pombo;
+  followCam.update(dt, { x: rx, y: ry, z: rz }, camHeading, camPitch, flight.speed,
+    camLanded, {
       now: simTime,
-      // Build 42: andando no chão (comando do jogador, não os
-      // passinhos do pouso nem o agachamento da decolagem), a
-      // câmera volta pras costas; voando ou parado, fica onde
-      // o jogador deixou (build 41).
-      walking: mode === 'landed' && takeoff.phase !== 'crouch' &&
-        (Math.abs(input.walk) > 0.12 || Math.abs(input.turn) > 0.12),
-      groundAt: (x, z) => collision!.surfaceAt(x, z, flight.y + 6),
+      dist: camLanded ? camSpec.ground : camSpec.fly,
+      lookY: camSpec.lookY,
+      lookAhead: camLanded ? 0 : 0.8,
+      alwaysBehind: catOnWall || Boolean(input.boost),
+      walking: catOnWall || Boolean(input.boost),
+      // Na escalada do gato, não deixa o teto do prédio puxar a câmera pra cima/dentro.
+      groundAt: catOnWall
+        ? (x, z) => collision!.surfaceAt(x, z, 0)
+        : (x, z) => collision!.surfaceAt(x, z, flight.y + 6),
     });
   sound.setWind(flight.speed, mode !== 'landed');
   hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');

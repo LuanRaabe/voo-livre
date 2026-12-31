@@ -12,6 +12,13 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 102 — câmera por espécie e ajustes do gato (patch, v1.46.1).**
+Zip 16 do Luan: cada espécie tem sua câmera (distância no voo e no
+chão e altura do olhar) e, ao acelerar, a câmera fica colada atrás.
+Na escalada do gato a câmera fica atrás dele, plana contra a parede,
+sem o teto do prédio puxar a lente. O gato também pula a cena de
+entrada e já começa no chão.
+
 **Build 101 — morcego e gato jogáveis, pairar e escalar prédios, sons
 por espécie (minor, v1.46.0).** Zip 13 do Luan: duas criaturas novas
 para jogar. O Morcego paira no ar (inclinado quase vertical, sem stall)

@@ -135,9 +135,9 @@ describe('animações do Gemini de verdade (build 91)', () => {
 
   test('versão build 91 / v1.44.2', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.46.0'");
-    expect(version).toContain('BUILD_NUMBER = 101');
-    expect(JSON.parse(src('package.json')).version).toBe('1.46.0');
+    expect(version).toContain("VERSION = '1.46.1'");
+    expect(version).toContain('BUILD_NUMBER = 102');
+    expect(JSON.parse(src('package.json')).version).toBe('1.46.1');
     expect(src('CHANGELOG.md')).toContain('Build 91');
   });
 });

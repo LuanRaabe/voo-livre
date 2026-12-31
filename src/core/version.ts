@@ -202,7 +202,11 @@
 // procedurais próprios por espécie e ação (voz, passo, asa, pairar,
 // arranhão, ronronar etc.). O botão de controles do menu abre o
 // modal de controles e a seção de cidade do menu fica oculta.
-export const VERSION = '1.46.0';
-export const BUILD_NUMBER = 101;
+// A build 102 (v1.46.1, patch) traz o zip 16: câmera própria por
+// espécie (distância no voo e no chão, altura do olhar), câmera
+// colada atrás ao acelerar e na escalada do gato (plana na parede),
+// e o gato pula a cena de entrada.
+export const VERSION = '1.46.1';
+export const BUILD_NUMBER = 102;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

@@ -49,13 +49,14 @@ export class FollowCamera {
   update(dt: number, p: { x: number; y: number; z: number }, heading: number,
          pitch: number, speed: number, landed: boolean,
          opts: { now?: number; walking?: boolean;
+                 dist?: number; lookY?: number; lookAhead?: number; alwaysBehind?: boolean;
                  groundAt?: (x: number, z: number) => number } = {}) {
     // Voando, sem auto-retorno (build 41): orbitYaw/orbitPitch/zoom
     // só mudam por gesto do jogador. Pousado e andando (build 42),
     // yaw/pitch decaem pras costas do pássaro pelo caminho angular
     // mais curto; zoom fica. Parado no chão não força nada, e
     // arrastar suspende o realinhamento enquanto o gesto dura.
-    if (landed && opts.walking && !this.dragging) {
+    if ((opts.alwaysBehind || (landed && opts.walking)) && !this.dragging) {
       const decay = Math.exp(-dt / GROUND_REALIGN_TAU);
       this.orbitYaw = wrapAngle(this.orbitYaw) * decay;
       this.orbitPitch *= decay;
@@ -65,7 +66,7 @@ export class FollowCamera {
     const now = opts.now ?? 0;
     // Build 90: personagem maior em tela (pedido do Luan, "tá
     // muito pequeno") — voo 5,2 -> 3,9 m, chão 3,4 -> 2,7 m.
-    const baseDist = landed ? 2.7 : 3.9;
+    const baseDist = opts.dist ?? (landed ? 2.7 : 3.9);
     const dist = baseDist * this.zoom;
     const azimuth = heading + Math.PI + this.orbitYaw;
     const baseElev = landed ? 0.36 : 0.37 - pitch * 0.32;
@@ -96,12 +97,13 @@ export class FollowCamera {
     // Olhando de lado/frente, mira no pássaro; atrás, mira à frente
     // dele (enquadramento de voo de sempre).
     const orbitAmt = clamp(Math.abs(Math.atan2(Math.sin(this.orbitYaw), Math.cos(this.orbitYaw))) / 1.2, 0, 1);
-    const lookAhead = 4.6 * (1 - orbitAmt) * (landed ? 0.35 : 1);
-    // Alvo do lookAt suavizado (build 15): direto no pássaro, cada
-    // tranco da simulação virava tranco de câmera.
+    const baseAhead = opts.lookAhead ?? (landed ? 0 : 0.8);
+    const lookAhead = baseAhead * (1 - orbitAmt);
+    const lookY = opts.lookY ?? 0.45;
+    // Alvo centralizado no personagem (visto por trás), suavizado contra trancos.
     const lookTarget = new THREE.Vector3(
       p.x + Math.sin(heading) * lookAhead,
-      p.y + 0.45 + Math.sin(pitch) * 2.6 * (1 - orbitAmt),
+      p.y + lookY + Math.sin(pitch) * (landed ? 0 : 1.1) * (1 - orbitAmt),
       p.z + Math.cos(heading) * lookAhead);
     const lk = 1 - Math.exp(-14 * dt);
     this.look.lerp(lookTarget, lk);

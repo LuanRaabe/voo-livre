@@ -262,7 +262,7 @@ describe('criaturas jogáveis (build 58)', () => {
                       'dragao-hunyuan-lod'])
       expect(DEBUG_MODELS.find(x => x.id === id), id).toBeUndefined();
     expect(SPECIES.map(s => s.id))
-      .toEqual(['pombo', 'corvo', 'gaivota', 'galinha', 'dragao']);
+      .toEqual(['pombo', 'corvo', 'gaivota', 'galinha', 'dragao', 'morcego', 'gato']);
   });
 
   test('textura contínua no GLB: UV por charts, 3 tiles, mipmaps', () => {

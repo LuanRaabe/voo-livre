@@ -83,7 +83,32 @@ export const SPECIES: Species[] = [
     flapHz: 1.4, burstBeats: [2.5, 3.5], glideTime: [2.2, 2.6], // dragão do Gemini: 8,6 rad/s no fly do Canvas dele
     colors: { body: 0x43b45e, wing: 0x63c96f, head: 0x43b45e, neck: 0xf3e5b8, beak: 0x2e8f4e, tail: 0x2a9d7a, tip: 0x2a9d7a,
       belly: 0xf3e5b8, covert: 0x63c96f, primary: 0x2a9d7a, accent: 0xf6ead2, eye: 0xf27a1a, leg: 0x2e8f4e },
-    stats: { velocidade: 5, agilidade: 2, planeio: 5, fome: 5 },
+    stats: { velocidade: 5, agilidade: 5, planeio: 5, fome: 5 },
+  },
+  {
+    // Morcego esguio: ágil, voo silencioso na horizontal, modo de
+    // pairar quase vertical e pode se pendurar de cabeça pra baixo
+    // embaixo de varandas, toldos e guarda-sóis.
+    id: 'morcego', name: 'Morcego', kind: 'criatura', walkSpeed: 2.8, bodyRadius: 0.28,
+    tagline: 'Esguio e ágil. Paira no ar e dorme de cabeça pra baixo.',
+    cruise: 17, maxSpeed: 30, minSpeed: 6, turnRate: 1.75, flapPower: 8.6, sink: 1.1, staminaDrain: 7,
+    diet: ['fruta', 'pipoca', 'resto'], waterLanding: false, scale: 0.88, wingspan: 1.25,
+    flapHz: 2.4, burstBeats: [4, 6], glideTime: [1.5, 2.2],
+    colors: { body: 0x352e42, wing: 0x4b3b5c, head: 0x352e42, neck: 0x5c506c, beak: 0xc97b8b, tail: 0x262030, tip: 0x262030,
+      belly: 0x5c506c, covert: 0x4b3b5c, primary: 0x262030, accent: 0xc97b8b, eye: 0xf4c44e, leg: 0xc97b8b },
+    stats: { velocidade: 4, agilidade: 5, planeio: 3, fome: 3 },
+  },
+  {
+    // Gato dos Telhados jogável: não voa nem paira, mas corre muito
+    // rápido, pula e escala as paredes dos prédios pelo lado de fora.
+    id: 'gato', name: 'Gato', kind: 'criatura', walkSpeed: 6.4, bodyRadius: 0.30,
+    tagline: 'Não voa, mas corre muito, pula alto e escala prédios.',
+    cruise: 18, maxSpeed: 31, minSpeed: 7, turnRate: 1.55, flapPower: 9, sink: 1.35, staminaDrain: 8,
+    diet: ['peixe', 'resto', 'pizza', 'fritas'], waterLanding: false, scale: 0.65, wingspan: 0.8,
+    flapHz: 1.8, burstBeats: [3, 4], glideTime: [1.8, 2.4],
+    colors: { body: 0xe88b3a, wing: 0xd97324, head: 0xe88b3a, neck: 0xf7f2e8, beak: 0xf09aa8, tail: 0xc9641b, tip: 0xf7f2e8,
+      belly: 0xf7f2e8, covert: 0xd97324, primary: 0xc9641b, accent: 0x3ba86b, eye: 0x3ba86b, leg: 0xf7f2e8 },
+    stats: { velocidade: 5, agilidade: 5, planeio: 1, fome: 4 },
   },
 ];
 export const speciesById = (id: string) => SPECIES.find(s => s.id === id) || SPECIES[0];

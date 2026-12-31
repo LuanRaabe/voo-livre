@@ -80,3 +80,24 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
   s.y += s.vy * dt;
   return flapping;
 }
+
+// Modo de pairar (aprovado): sem stall, desliza devagar em ~3,5 m/s
+// para alinhar sob varandas/toldos/guarda-sóis e inclina quase vertical.
+export function stepHover(s: FlightState, input: FlightInput, sp: Species, dt: number): boolean {
+  const damp = (rate: number) => 1 - Math.exp(-rate * dt);
+  s.speed += (0 - s.speed) * damp(4.5);
+  s.bank += (input.turn * 0.28 - s.bank) * damp(6);
+  s.heading += -input.turn * sp.turnRate * 1.15 * dt;
+  const hoverPitch = sp.id === 'morcego' ? 1.24 : sp.id === 'dragao' ? 1.08 : sp.id === 'galinha' ? 1.10 : sp.id === 'gaivota' ? 1.14 : sp.id === 'corvo' ? 1.16 : 1.18;
+  s.pitch += (hoverPitch - s.pitch) * damp(6);
+  const targetVy = input.pitch * 3.2;
+  s.vy += (targetVy - s.vy) * damp(6);
+  const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+  const rx = -Math.cos(s.heading), rz = Math.sin(s.heading);
+  const strafe = input.turn * 2.4;
+  const fwd = input.dive ? 3.2 : 0;
+  s.x += (fx * fwd + rx * strafe) * dt;
+  s.z += (fz * fwd + rz * strafe) * dt;
+  s.y += s.vy * dt;
+  return true;
+}

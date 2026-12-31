@@ -10,8 +10,8 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 describe('pombo GLB aposentado (build 92)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(100);
-    expect(VERSION).toBe('1.45.5');
+    expect(BUILD_NUMBER).toBe(101);
+    expect(VERSION).toBe('1.46.0');
   });
 
   test('GLB fora do bundle; pipeline preservado, sem referencias/', () => {

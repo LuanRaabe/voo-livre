@@ -71,6 +71,8 @@ export class Menu {
   onBirdCards: ((canvases: Record<string, HTMLCanvasElement>) => void) | null = null;
   // Main busca o manifest da Cidade Grande só quando o modo abre.
   onChooseMode: ((mode: GameMode) => void) | null = null;
+  // Build 101: o botão de controles do menu abre o modal de controles.
+  onOpenControls: (() => void) | null = null;
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
               private onNewCity: (patternId: string) => CityManifest,
               private onDebug: () => void = () => {},
@@ -177,6 +179,11 @@ export class Menu {
       const btn = this.el.querySelector(btnId) as HTMLElement;
       const text = this.el.querySelector(textId) as HTMLElement;
       btn.addEventListener('click', () => {
+        if (this.onOpenControls) {
+          text.style.display = 'none';
+          this.onOpenControls();
+          return;
+        }
         const open = text.style.display === 'none';
         text.style.display = open ? 'block' : 'none';
         btn.setAttribute('aria-expanded', String(open));
@@ -304,7 +311,7 @@ export class Menu {
       flyBtn.setAttribute('aria-label', label);
       flyBtn.setAttribute('title', label);
     }
-    if (citySection) citySection.style.display = historia ? 'none' : 'block';
+    if (citySection) citySection.style.display = 'none';
     if (storySection) storySection.style.display = historia ? 'block' : 'none';
     if (newCity) newCity.style.display = historia ? 'none' : 'block';
     if (historia) this.renderStoryCard();

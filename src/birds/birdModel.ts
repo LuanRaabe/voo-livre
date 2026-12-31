@@ -13,10 +13,13 @@ import { createCreatureBird } from './creatureModel';
 import { createGeminiBird, GEMINI_CONFIGS } from './geminiModel';
 import { createDragonGemini } from './dragonGeminiModel';
 import { createChickenGemini } from './chickenGeminiModel';
+import { createBatModel } from './batModel';
+import { createCatBird } from './catBirdAdapter';
 
 export interface BirdModel {
   group: any; wingL: any; wingR: any; head: any; body: any;
   animate: (t: number, pose: BirdPose, dt?: number) => void;
+  setShadowVisible?: (visible: boolean) => void;
   kind: string; // 'pombo-gemini' | 'corvo-gemini' | 'gaivota-gemini'
   // | 'galinha' | 'dragao-gemini'
 }
@@ -29,6 +32,8 @@ export interface BirdModelOptions {
 
 // Rota espécie -> modelo, testável sem navegador.
 export function birdModelKindForSpecies(id: string): string {
+  if (id === 'morcego') return 'morcego-gemini';
+  if (id === 'gato') return 'gato-gemini';
   if (id === 'galinha') return 'galinha';
   if (id === 'dragao') return 'dragao-gemini';
   if (GEMINI_CONFIGS[id]) return `${id}-gemini`;
@@ -37,6 +42,8 @@ export function birdModelKindForSpecies(id: string): string {
 
 export function createBird(sp: Species, opts: BirdModelOptions = {}): BirdModel {
   if (sp.id === 'dragao') return createDragonGemini(sp, opts);
+  if (sp.id === 'morcego') return createBatModel(sp, opts);
+  if (sp.id === 'gato') return createCatBird(sp, opts);
   if (sp.id === 'galinha') return createChickenGemini(sp, opts);
   if (sp.kind === 'criatura') return createCreatureBird(sp, opts);
   return createGeminiBird(sp, opts);

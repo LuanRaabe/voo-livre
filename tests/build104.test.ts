@@ -135,6 +135,13 @@ describe('som de cidade, buzina e poleiro (build 104)', () => {
     expect(main).toContain('Poleiro! Energia recarregando rápido (+5)');
   });
 
+  test('no modo dois analógicos o botão de pouso fica à esquerda do analógico direito', () => {
+    const touch = src('src/ui/touchControls.ts');
+    expect(touch).toContain("landBtn.style.right = '148px';");
+    expect(touch).toContain("landBtn.style.bottom = '34px';");
+    expect(touch).toContain('resetLandPos();');
+  });
+
   test('mantém BirdPose (build 101) e Menu.onOpenControls', () => {
     expect(src('src/birds/animation.ts')).toContain('startle?: number;');
     expect(src('src/ui/menu.ts')).toContain('onOpenControls: (() => void) | null = null;');

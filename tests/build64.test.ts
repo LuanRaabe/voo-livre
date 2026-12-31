@@ -52,9 +52,9 @@ describe('performance e materiais das skills (build 64)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.45.4'");
-    expect(version).toContain('BUILD_NUMBER = 99');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.4');
+    expect(version).toContain("VERSION = '1.45.5'");
+    expect(version).toContain('BUILD_NUMBER = 100');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.5');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 64 — performance e materiais das skills');
     expect(changelog).toContain('| 64 | patch | v1.27.1 |');

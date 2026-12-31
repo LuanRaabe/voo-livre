@@ -70,7 +70,7 @@ import { Menu, MenuSelection } from './ui/menu';
 import { ModelViewer } from './debug/modelViewer';
 import { DEBUG_MODELS } from './debug/catalog';
 import { Hud } from './ui/hud';
-import { controlHint, actionLabel, allControlsHtml } from './ui/controlHints';
+import { controlHint, actionLabel, controlsModalHtml, controlsDeviceLabel } from './ui/controlHints';
 import { Tutorial } from './ui/tutorial';
 import { BirdPreview } from './ui/birdPreview';
 import { wireFullscreenButtons } from './ui/fullscreen';
@@ -650,17 +650,27 @@ function syncMuteButton() {
 $('btn-mute-pause').addEventListener('click', () => {
   sound.init(); sound.muted = !sound.muted; syncMuteButton();
 });
-$('btn-debug-pause').addEventListener('click', () => openDebug('paused'));
 $('btn-pause-map').addEventListener('click', () => openMap());
 {
   const ctrlBtn = $('btn-pause-controls');
-  const helpEl = $('pause-help');
-  helpEl.innerHTML = allControlsHtml();
+  const backdrop = $('controls-modal-backdrop');
+  const bodyEl = $('controls-modal-body');
+  const badgeEl = $('controls-device-badge');
+  const closeBtn = $('btn-close-controls');
+  const closeModal = () => {
+    backdrop.classList.remove('open');
+    backdrop.setAttribute('aria-hidden', 'true');
+  };
   ctrlBtn.addEventListener('click', () => {
-    const open = helpEl.style.display === 'none';
-    helpEl.style.display = open ? 'flex' : 'none';
-    ctrlBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    ctrlBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    const dev = input.device;
+    badgeEl.textContent = controlsDeviceLabel(dev);
+    bodyEl.innerHTML = controlsModalHtml(dev);
+    backdrop.classList.add('open');
+    backdrop.setAttribute('aria-hidden', 'false');
+  });
+  closeBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', e => {
+    if (e.target === backdrop) closeModal();
   });
 }
 $('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; tutorial.hide(); if (currentSel) startGame(currentSel); });

@@ -79,9 +79,9 @@ describe('só animações/modelos do Gemini (build 92)', () => {
 
   test('versão build 92 / v1.44.2', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.45.4'");
-    expect(version).toContain('BUILD_NUMBER = 99');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.4');
+    expect(version).toContain("VERSION = '1.45.5'");
+    expect(version).toContain('BUILD_NUMBER = 100');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.5');
     expect(src('CHANGELOG.md')).toContain('Build 92');
   });
 });

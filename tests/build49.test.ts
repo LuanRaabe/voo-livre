@@ -149,7 +149,7 @@ describe('menu inicial, cena, tutorial e pausa (build 49)', () => {
     expect(html).toContain('id="btn-pause-map" title="Mapa"');
     expect(html).toContain('id="btn-restart" title="Resetar mapa"');
     expect(html).toContain('id="btn-menu" title="Menu inicial"');
-    expect(html).toContain('id="pause-help"');
+    expect(html).toContain('id="controls-modal-backdrop"');
     expect(html).not.toContain('pause-credits');
   });
   test('build 49 (número atual na build50.test.ts)', () => {

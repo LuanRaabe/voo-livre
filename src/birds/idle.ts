@@ -159,6 +159,8 @@ export function stepIdle(state: IdleState, dt: number, ctx: IdleContext): IdleSt
     state.nextGestureAt = IDLE_START_DELAY;
   } else {
     state.idleTime += dt;
+    // Fome crítica ou voo desfazem o sono forçado (botão Dormir).
+    if (state.sleeping && !ctx.canSleep) state.sleeping = false;
     if (!state.sleeping && ctx.canSleep && state.idleTime >= SLEEP_AFTER) {
       state.sleeping = true;
       state.gesture = null;
@@ -212,6 +214,17 @@ export function stepIdle(state: IdleState, dt: number, ctx: IdleContext): IdleSt
 
 // Força o sono (teste/probe): pula o relógio de idle pra 120 s.
 export function forceSleep(state: IdleState) {
+  state.sleeping = true;
   state.idleTime = SLEEP_AFTER;
   state.gesture = null;
+}
+export function triggerGesture(state: IdleState, gesture: IdleGesture, dur?: number) {
+  state.sleeping = false;
+  state.idleTime = IDLE_START_DELAY;
+  state.gesture = gesture;
+  state.gestureT = 0;
+  const def = GESTURES.find(g => g.id === gesture);
+  state.gestureDur = dur ?? (def ? def.dur[1] : 2.6);
+  state.nextGestureAt = state.idleTime + state.gestureDur + 2;
+  state.side = state.rng() < 0.5 ? -1 : 1;
 }

@@ -210,6 +210,23 @@ export class Collision {
         best = b.surfaceY;
     return best;
   }
+  // Classifica onde o pássaro pousou comparando com o terreno real
+  // e as caixas de prédio/prop — evita dizer 'telhado' em morro alto.
+  landingKindAt(x: number, z: number, surfaceY: number): 'roof' | 'perch' | 'ground' {
+    const terrain = this.terrainAt(x, z);
+    if (surfaceY <= terrain + 0.35) return 'ground';
+    for (const b of this.near(x, z)) {
+      if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ &&
+          Math.abs(b.surfaceY - surfaceY) < 0.35) {
+        if (b.kind === 'predio' || b.kind === 'parapeito' || b.kind === 'varanda' ||
+            b.kind === 'toldo-loja' || b.kind.startsWith('telhado') ||
+            b.kind.startsWith('teto') || b.kind.startsWith('acesso') ||
+            b.kind.startsWith('casa')) return 'roof';
+        if (b.kind !== 'base-predio') return 'perch';
+      }
+    }
+    return surfaceY > terrain + 4 ? 'roof' : 'perch';
+  }
   // Parede baixa andando (build 19): parapeito barra quem anda na
   // laje (pés abaixo do topo dele), mas não quem já está pousado
   // em cima — esse pode andar pelo parapeito e descer pra laje.

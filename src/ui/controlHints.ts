@@ -58,3 +58,19 @@ export function menuControlsSummary(ctx: InputContext): string {
 export function initialInputContext(coarsePointer: boolean, maxTouchPoints: number): InputContext {
   return coarsePointer || maxTouchPoints > 0 ? 'touch' : 'keyboard';
 }
+
+export function allControlsHtml(): string {
+  return [
+    '<div class="ctrl-group"><strong>Mover / Voar</strong><span>WASD / Setas · Analógico esq. · Joystick</span></div>',
+    '<div class="ctrl-group"><strong>Acelerar / Correr</strong><span>Shift · RT / LT · Botão ⚡</span></div>',
+    '<div class="ctrl-group"><strong>Decolar / Pousar</strong><span>E ou Espaço · Y ou A · Botão principal</span></div>',
+    '<div class="ctrl-group"><strong>Cocô</strong><span>F · B · Ações → Cocô</span></div>',
+    '<div class="ctrl-group"><strong>Ciscar / Bicar</strong><span>C · X · Ações → Ciscar</span></div>',
+    '<div class="ctrl-group"><strong>Olhar ao redor</strong><span>1 · D-pad ← · Ações → Olhar</span></div>',
+    '<div class="ctrl-group"><strong>Cantar / Rugir</strong><span>2 · D-pad ↑ · Ações → Cantar</span></div>',
+    '<div class="ctrl-group"><strong>Banho / Sacudir</strong><span>3 · D-pad → · Ações → Banho</span></div>',
+    '<div class="ctrl-group"><strong>Dormir / Acordar</strong><span>4 · D-pad ↓ · Ações → Dormir</span></div>',
+    '<div class="ctrl-group"><strong>Câmera / Zoom</strong><span>Arrastar / Roda · Analógico dir. / LB-RB · Arrastar / Pinça</span></div>',
+    '<div class="ctrl-group"><strong>Mapa / Pausa</strong><span>Clicar minimapa · Esc / P / Start / ❚❚</span></div>',
+  ].join('');
+}

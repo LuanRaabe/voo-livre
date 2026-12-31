@@ -52,9 +52,9 @@ describe('comida no mapa (build 67)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.45.2'");
-    expect(version).toContain('BUILD_NUMBER = 97');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.2');
+    expect(version).toContain("VERSION = '1.45.4'");
+    expect(version).toContain('BUILD_NUMBER = 99');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.4');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.29.0] - 2026-12-28');
     expect(changelog).toContain('| 67 | minor | v1.29.0 | Comida próxima no minimapa e no mapa completo');

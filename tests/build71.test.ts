@@ -117,9 +117,9 @@ describe('catálogo do debug por assunto (build 69)', () => {
 
   test('versão build 69 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.45.2'");
-    expect(version).toContain('BUILD_NUMBER = 97');
-    expect(JSON.parse(src('package.json')).version).toBe('1.45.2');
+    expect(version).toContain("VERSION = '1.45.4'");
+    expect(version).toContain('BUILD_NUMBER = 99');
+    expect(JSON.parse(src('package.json')).version).toBe('1.45.4');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.1] - 2026-12-28');
     expect(changelog).toContain('Build 71');

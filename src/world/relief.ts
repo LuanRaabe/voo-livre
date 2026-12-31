@@ -160,6 +160,8 @@ export interface ReliefEngineOptions {
   parkAngle?: ReliefAngle | 0;
   parkBonusCap?: number;
   pins?: ReliefPin[];
+  // Retângulos [x, z, w, d] das rotatórias: niveladas 100% planas.
+  roundabouts?: [number, number, number, number][];
 }
 
 // Etapa de urbanização (build 86): bairro em patamar plano,
@@ -405,6 +407,27 @@ export function computeReliefHeights(
       const h = options.pinnedAt(cells[z * n + x], x, z);
       if (h !== null) { field[z * n + x] = h; pinned[z * n + x] = 1; }
     }
+  // Rotatórias: sempre 100% planas (ilha central, anel de pista
+  // e calçada ao redor na mesma altura, sem inclinação). Vem
+  // antes do patamar de lote (não mexe em prédio) e do
+  // nivelamento das ruas (limitador suaviza a emenda na pista).
+  for (const [rx, rz, rw, rh] of options.roundabouts ?? []) {
+    const x0 = Math.max(0, rx - 1), x1 = Math.min(n, rx + rw + 1);
+    const z0 = Math.max(0, rz - 1), z1 = Math.min(n, rz + rh + 1);
+    let sum = 0, cnt = 0;
+    for (let z = Math.max(0, rz); z < Math.min(n, rz + rh); z++)
+      for (let x = Math.max(0, rx); x < Math.min(n, rx + rw); x++) {
+        const i = z * n + x;
+        if (!pinned[i]) { sum += field[i]; cnt++; }
+      }
+    if (!cnt) continue;
+    const flatH = Math.round((sum / cnt) / 0.25) * 0.25;
+    for (let z = z0; z < z1; z++)
+      for (let x = x0; x < x1; x++) {
+        const i = z * n + x;
+        if (!pinned[i]) field[i] = flatH;
+      }
+  }
   // Patamar de lote: footprint plano na altura do ponto MAIS
   // ALTO do lote (build 85; antes era a média e a ladeira do
   // lado de cima entrava metros pelo térreo). O degrau contra
@@ -482,20 +505,39 @@ export function computeReliefHeights(
   {
     const flat = new Float32Array(field);
     const isRoad = (i: number) => cells[i] === 'V' || cells[i] === 'X';
-    // Corridas por linha (seção de rua vertical) e por coluna
-    // (seção de rua horizontal), só corridas curtas de pista.
+    // Inclui canteiro central ('P' cercado por pista) pra
+    // avenida larga não inclinar uma faixa contra a outra.
+    const isRoadOrMedian = (x: number, z: number) => {
+      if (x < 0 || z < 0 || x >= n || z >= n) return false;
+      const i = z * n + x;
+      if (isRoad(i)) return true;
+      if (cells[i] === 'P') {
+        const w = x > 0 && isRoad(z * n + x - 1);
+        const e = x + 1 < n && isRoad(z * n + x + 1);
+        const nn = z > 0 && isRoad((z - 1) * n + x);
+        const ss = z + 1 < n && isRoad((z + 1) * n + x);
+        return (w && e) || (nn && ss);
+      }
+      return false;
+    };
+    // Corridas por linha (rua vertical) e coluna (rua horizontal)
+    // com largura até 11 células (cobre avenida larga + canteiro).
     const rowAvg = new Float32Array(n * n).fill(NaN);
     const colAvg = new Float32Array(n * n).fill(NaN);
+    const rowRuns: [number, number, number][] = [];
+    const colRuns: [number, number, number][] = [];
     for (let z = 0; z < n; z++) {
       let x = 0;
       while (x < n) {
-        if (!isRoad(z * n + x)) { x++; continue; }
+        if (!isRoadOrMedian(x, z)) { x++; continue; }
         let x1 = x;
-        while (x1 < n && isRoad(z * n + x1)) x1++;
-        if (x1 - x <= 9) {
+        while (x1 < n && isRoadOrMedian(x1, z)) x1++;
+        if (x1 - x <= 11) {
           let sum = 0;
           for (let i = x; i < x1; i++) sum += field[z * n + i];
-          for (let i = x; i < x1; i++) rowAvg[z * n + i] = sum / (x1 - x);
+          const avg = sum / (x1 - x);
+          for (let i = x; i < x1; i++) rowAvg[z * n + i] = avg;
+          rowRuns.push([z, x, x1]);
         }
         x = x1;
       }
@@ -503,29 +545,30 @@ export function computeReliefHeights(
     for (let x = 0; x < n; x++) {
       let z = 0;
       while (z < n) {
-        if (!isRoad(z * n + x)) { z++; continue; }
+        if (!isRoadOrMedian(x, z)) { z++; continue; }
         let z1 = z;
-        while (z1 < n && isRoad(z1 * n + x)) z1++;
-        if (z1 - z <= 9) {
+        while (z1 < n && isRoadOrMedian(x, z1)) z1++;
+        if (z1 - z <= 11) {
           let sum = 0;
           for (let i = z; i < z1; i++) sum += field[i * n + x];
-          for (let i = z; i < z1; i++) colAvg[i * n + x] = sum / (z1 - z);
+          const avg = sum / (z1 - z);
+          for (let i = z; i < z1; i++) colAvg[i * n + x] = avg;
+          colRuns.push([x, z, z1]);
         }
         z = z1;
       }
     }
     const boxCells: number[] = [];
-    for (let i = 0; i < n * n; i++) {
-      if (!isRoad(i) || pinned[i]) continue;
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const i = z * n + x;
+      if (!isRoadOrMedian(x, z) || pinned[i]) continue;
       const r = rowAvg[i], c = colAvg[i];
       if (!Number.isNaN(r) && !Number.isNaN(c)) flat[i] = (r + c) / 2;
       else if (!Number.isNaN(r)) flat[i] = r;
       else if (!Number.isNaN(c)) flat[i] = c;
-      else boxCells.push(i); // miolo do cruzamento
+      else boxCells.push(i);
     }
-    // Miolo do cruzamento relaxa pra média dos vizinhos de
-    // pista: sem isso a caixa ficava na altura crua e a divisa
-    // com a seção achatada virava degrau fora da paleta.
+    // Miolo do cruzamento relaxa pra média dos vizinhos de pista.
     for (let pass = 0; pass < 12 && boxCells.length; pass++) {
       const next = new Float32Array(flat);
       for (const i of boxCells) {
@@ -541,28 +584,63 @@ export function computeReliefHeights(
       }
       flat.set(next);
     }
-    // A média da seção pula onde a largura da corrida muda
-    // (cruzamento, canteiro): limitador de declive entre
-    // células de pista vizinhas (teto de 20° = 1,5 m/célula),
-    // empurrando os dois lados até caber na paleta.
-    for (let pass = 0; pass < 24; pass++) {
-      let worst = 0;
-      for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-        const i = z * n + x;
-        if (!isRoad(i)) continue;
-        for (const j of [x + 1 < n ? i + 1 : -1, z + 1 < n ? i + n : -1]) {
-          if (j < 0 || !isRoad(j)) continue;
-          const diff = flat[j] - flat[i];
-          if (Math.abs(diff) <= 1.5) continue;
-          const excess = (Math.abs(diff) - 1.5) / 2;
-          worst = Math.max(worst, excess);
-          const dir = Math.sign(diff);
-          flat[i] += dir * excess;
-          flat[j] -= dir * excess;
+    // Limitador de declive longitudinal (teto de 20° = 1,5 m/célula).
+    const limitSlope = () => {
+      for (let pass = 0; pass < 24; pass++) {
+        let worst = 0;
+        for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+          const i = z * n + x;
+          if (!isRoadOrMedian(x, z)) continue;
+          for (const [nx, nz] of [[x + 1, z], [x, z + 1]]) {
+            if (nx >= n || nz >= n || !isRoadOrMedian(nx, nz)) continue;
+            const j = nz * n + nx;
+            const diff = flat[j] - flat[i];
+            if (Math.abs(diff) <= 1.5) continue;
+            const excess = (Math.abs(diff) - 1.5) / 2;
+            worst = Math.max(worst, excess);
+            const dir = Math.sign(diff);
+            if (!pinned[i]) flat[i] += dir * excess;
+            if (!pinned[j]) flat[j] -= dir * excess;
+          }
         }
+        if (worst < 0.01) break;
       }
-      if (worst < 0.01) break;
+    };
+    limitSlope();
+    // Re-nivela transversalmente e copia a altura da pista pra
+    // calçada ('S') adjacente — assim o corner() do terreno
+    // nunca inclina o asfalto pro lado de um morro vizinho.
+    for (const [z, x0, x1] of rowRuns) {
+      let sum = 0, cnt = 0;
+      for (let x = x0; x < x1; x++) {
+        const i = z * n + x;
+        if (!pinned[i]) { sum += flat[i]; cnt++; }
+      }
+      if (!cnt) continue;
+      const avg = sum / cnt;
+      for (let x = x0; x < x1; x++) if (!pinned[z * n + x]) flat[z * n + x] = avg;
+      if (x0 - 1 >= 0 && cells[z * n + x0 - 1] === 'S' && !pinned[z * n + x0 - 1])
+        flat[z * n + x0 - 1] = avg;
+      if (x1 < n && cells[z * n + x1] === 'S' && !pinned[z * n + x1])
+        flat[z * n + x1] = avg;
     }
+    for (const [x, z0, z1] of colRuns) {
+      let sum = 0, cnt = 0;
+      for (let z = z0; z < z1; z++) {
+        const i = z * n + x;
+        if (!pinned[i]) { sum += flat[i]; cnt++; }
+      }
+      if (!cnt) continue;
+      const avg = sum / cnt;
+      for (let z = z0; z < z1; z++) if (!pinned[z * n + x]) flat[z * n + x] = avg;
+      if (z0 - 1 >= 0 && cells[(z0 - 1) * n + x] === 'S' && !pinned[(z0 - 1) * n + x])
+        flat[(z0 - 1) * n + x] = avg;
+      if (z1 < n && cells[z1 * n + x] === 'S' && !pinned[z1 * n + x])
+        flat[z1 * n + x] = avg;
+    }
+    // O re-nivelamento pode deixar degrau entre duas ruas vizinhas
+    // (15 -> 25 no cruzamento); o limitador roda de novo no final.
+    limitSlope();
     field.set(flat);
   }
   // Média da seção da rua também não fura o teto da costa.
@@ -815,7 +893,7 @@ export function buildFreeMesas(
 // fixos + patamar de lote.
 export function computeFreeHeights(
   cells: string[], n: number, patternId: string, plan: ReliefPlan,
-  lots: ReliefLot[] = [],
+  lots: ReliefLot[] = [], roundabouts: [number, number, number, number][] = [],
 ): { heights: Uint8Array; maxHeight: number } {
   // Distância à costa (BFS a partir do mar), igual à História:
   // na ilha do Modo Livre a praia cerca a cidade inteira, então
@@ -866,7 +944,7 @@ export function computeFreeHeights(
     }
   }
   return computeReliefHeights(cells, n, buildFreeMesas(cells, n, patternId, plan), {
-    lots,
+    lots, roundabouts,
     lotPeakFootprintOnly: true,
     urban: {
       blockCells: 48,

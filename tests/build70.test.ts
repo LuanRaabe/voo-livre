@@ -11,16 +11,23 @@ import { DEBUG_MODELS } from '../src/debug/catalog';
 const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('assets da história (build 68)', () => {
-  test('correio e carta são GLBs do preload, dentro do orçamento', () => {
-    expect(ASSET_NAMES).toContain('correio');
-    expect(ASSET_NAMES).toContain('carta');
+  test('correio e carta são procedurais (zips 49/51), sem GLB no preload', () => {
+    expect(ASSET_NAMES as readonly string[]).not.toContain('correio');
+    expect(ASSET_NAMES as readonly string[]).not.toContain('carta');
+    // Métricas históricas do GLB continuam registradas no orçamento.
     expect(ASSET_METRICS.correio.tris).toBeLessThanOrEqual(4500);
     expect(ASSET_METRICS.correio.beforeTris).toBe(10000);
     expect(ASSET_METRICS.carta.tris).toBeLessThanOrEqual(1300);
-    expect(existsSync('assets/correio.glb')).toBe(true);
-    expect(existsSync('assets/carta.glb')).toBe(true);
-    // GLBs finais versionados em assets/; arquivos base antigos
-    // de referencias/ saíram do repo.
+    expect(existsSync('assets/correio.glb')).toBe(false);
+    expect(existsSync('assets/carta.glb')).toBe(false);
+    const world = src('src/gameplay/storyAssets.ts');
+    expect(world).toContain('createCorreioProcedural()');
+    expect(world).toContain('createCartaProcedural()');
+    const models = src('src/gameplay/storyModels.ts');
+    expect(models).toContain('export function createCorreioProcedural(');
+    expect(models).toContain('export function createFarolProcedural(');
+    expect(models).toContain('export function createCartaProcedural(');
+    // Arquivos base antigos de referencias/ saíram do repo.
     expect(existsSync('referencias')).toBe(false);
   });
 
@@ -65,9 +72,9 @@ describe('assets da história (build 68)', () => {
 
   test('versão build 68 / v1.30.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.50.0'");
-    expect(version).toContain('BUILD_NUMBER = 108');
-    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
+    expect(version).toContain("VERSION = '1.51.0'");
+    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 68');
   });
 });

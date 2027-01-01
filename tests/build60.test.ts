@@ -2,7 +2,7 @@
 // no GLB com escala uniforme) e casinha de acesso ao teto com colisão
 // igual ao telhado (sólida e pousável, casada com o topo do kit).
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import { generateCity } from '../src/world/generator';
 import { buildingLayout, roofAccessBoxes, roofTankPlacements } from '../src/world/props';
 import { Collision, ROOF_SLAB_TOP } from '../src/world/collision';
@@ -54,19 +54,16 @@ describe('caixa-d água redonda (build 60)', () => {
     expect(wide).toBeGreaterThan(10);
   });
 
-  test('GLB do prédio tem o nó caixa-dagua e ele é redondo', () => {
-    for (const name of ['predio', 'predio-lod']) {
-      const { gltf } = parseGlb(name);
-      const node = gltf.nodes.find((n: any) => n.name === 'caixa-dagua');
-      expect(node, name).toBeDefined();
-      expect(gltf.nodes.some((n: any) => n.name === 'topo')).toBe(true);
-      const mesh = gltf.meshes[node.mesh];
-      // Largura em X e Z do cilindro/cone (decágono regular): iguais
-      // dentro da diferença de orientação do polígono, nunca oval.
-      const acc = gltf.accessors[mesh.primitives[0].attributes.POSITION];
-      const wx = acc.max[0] - acc.min[0], wz = acc.max[2] - acc.min[2];
-      expect(Math.abs(wx - wz)).toBeLessThan(0.06 * Math.max(wx, wz));
-    }
+  test('prédio procedural (zip 49) desenha a caixa-dagua redonda', () => {
+    // O GLB do prédio saiu no zip 49; o kit procedural mantém as
+    // camadas e a caixa-d'água em cilindro de raio igual em X e Z.
+    const cb = src('src/world/chunkBuilder.ts');
+    expect(cb).toContain("addProcPredio('terreo'");
+    expect(cb).toContain("addProcPredio('topo'");
+    expect(cb).toContain("addProcPredio('caixa'");
+    expect(cb).toContain('new THREE.CylinderGeometry(0.65, 0.65, 1.15, 8)');
+    expect(existsSync('assets/predio.glb')).toBe(false);
+    expect(existsSync('assets/predio-lod.glb')).toBe(false);
   });
 });
 
@@ -151,7 +148,7 @@ describe('código e versão (build 60)', () => {
   test('chunkBuilder desenha a caixa com escala uniforme e a colisão usa a casinha', () => {
     const cb = src('src/world/chunkBuilder.ts');
     expect(cb).toContain('roofTankPlacements(b, f.cx, f.cz)');
-    expect(cb).toContain("addAsset(asset, caixa, false, 'caixa-dagua')");
+    expect(cb).toContain("addProcPredio('caixa'");
     expect(cb).toContain('sx: p.s, sy: 1, sz: p.s');
     const col = src('src/world/collision.ts');
     expect(col).toContain('roofAccessBoxes(b, cx, cz)');
@@ -165,9 +162,9 @@ describe('código e versão (build 60)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.50.0'");
-    expect(version).toContain('BUILD_NUMBER = 108');
-    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
+    expect(version).toContain("VERSION = '1.51.0'");
+    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.25.0] - 2026-12-28');
     expect(changelog).toContain("| 60 | minor | v1.25.0 | Caixa-d'água sempre redonda e acesso ao teto com colisão |");

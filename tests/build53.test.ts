@@ -112,9 +112,9 @@ describe('ganchos no jogo (build 53)', () => {
 describe('build 53', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.50.0'");
-    expect(version).toContain('BUILD_NUMBER = 108');
-    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
+    expect(version).toContain("VERSION = '1.51.0'");
+    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba');

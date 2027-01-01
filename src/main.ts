@@ -49,7 +49,7 @@ import {
 } from './birds/animation';
 import { createIdleState, stepIdle, forceSleep, triggerGesture } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
-import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCity, parseCityKey } from './world/cityLoader';
+import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCity, ensureGeneratedCityAsync, parseCityKey } from './world/cityLoader';
 import { createLightingAndSky, createHeroEnvironment, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
 import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
@@ -1019,7 +1019,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
 
   const manifest = sel.generated
-    ? ensureGeneratedCity(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
+    ? await ensureGeneratedCityAsync(sel.patternId, sel.seed) ?? await fetchManifest(sel.patternId)
     : await fetchManifest(sel.patternId);
   currentSel = sel; currentManifest = manifest;
   // Build 63 (modos): o tamanho do mundo segue o mapa (384 no Livre,

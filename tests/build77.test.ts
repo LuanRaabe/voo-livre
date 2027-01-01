@@ -36,8 +36,8 @@ const ofType = (t: string) => placed.filter(b => b.type === t);
 
 describe('construções dos distritos (build 75)', () => {
   test('versão e cidade válida', () => {
-    expect(BUILD_NUMBER).toBe(108);
-    expect(VERSION).toBe('1.50.0');
+    expect(BUILD_NUMBER).toBe(109);
+    expect(VERSION).toBe('1.51.0');
     expect(validateCity(historia.manifest, historia.chunks)).toEqual([]);
   }, 30000);
 
@@ -203,22 +203,24 @@ describe('construções dos distritos (build 75)', () => {
       expect(existsSync(`assets/${type}-lod.glb`), type + '-lod').toBe(false);
       expect(CONSTRUCTION_DIMS[type].w).toBeGreaterThan(0);
     }
-    // Farol segue em GLB (fonte única do debug e da História).
-    expect(existsSync('assets/farol.glb')).toBe(true);
+    // Zip 49: o farol também virou procedural (storyModels.ts).
+    expect(existsSync('assets/farol.glb')).toBe(false);
+    const story = readFileSync('src/gameplay/storyAssets.ts', 'utf8');
+    expect(story).toContain('createFarolProcedural()');
+    const models = readFileSync('src/gameplay/storyModels.ts', 'utf8');
+    expect(models).toContain('export function createFarolProcedural(');
   });
 
   test('só polígono: atlas de paleta, nada de textura pintada', () => {
     // Regra do Luan: forma e cor por geometria/atlas de paleta;
-    // os GLBs restantes (farol) usam paleta sólida. As construções
-    // de distrito agora são montadas por código (materiais do kit).
+    // construções e farol agora são montados por código (sem textura).
     const pipeline = readFileSync(
       'tools/assets-pipeline/construcoes.py', 'utf8');
     expect(pipeline).not.toContain('.region(');
-    const buf = readFileSync('assets/farol.glb');
-    const jsonLen = buf.readUInt32LE(12);
-    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
-    const view = gltf.bufferViews[gltf.images[0].bufferView];
-    expect(view.byteLength).toBeLessThan(4096);
+    const models = readFileSync('src/gameplay/storyModels.ts', 'utf8');
+    expect(models).toContain('export function createFarolProcedural(');
+    expect(models).not.toContain('TextureLoader');
+    expect(existsSync('assets/farol.glb')).toBe(false);
   });
 
   test('debug: construções + farol + LODs no catálogo', () => {

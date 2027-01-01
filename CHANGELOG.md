@@ -12,6 +12,20 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 109 — Fase 5 concluída: zero GLBs e cidade gerada em Web Worker (minor, v1.51.0).**
+Zips 49 a 52 do Luan: os últimos GLBs saem do jogo e de `assets/` —
+prédios altos, correio, farol, carta, props urbanos, vegetação, praia,
+comidas, nuvem e olhos viram modelos procedurais em TypeScript
+(`storyModels.ts`, `proceduralProps.ts`, `food.ts`, `environment.ts`,
+`creatureModel.ts`), mantendo `InstancedMesh` por camada/camada de
+chunk e o kit procedural de prédios no `chunkBuilder`. A geração
+procedural de cidades passa a rodar em Web Worker
+(`generatorWorker.ts` + `ensureGeneratedCityAsync` em `cityLoader.ts`),
+com fallback automático para a thread principal, e o build empacota o
+worker com hash próprio. O catálogo de debug passa a montar os modelos
+procedurais sem esperar GLB. Mantém as builds 104–108. Versão v1.51.0 /
+build 109.
+
 **Build 108 — zips 38 a 48: arquitetura, térmicas, carona e menos GLBs (minor, v1.50.0).**
 Aplica os zips 38 a 48 do Luan sobre a build 107, mantendo o que já
 estava na main (frota procedural, pouso desacelerando, asa batendo no

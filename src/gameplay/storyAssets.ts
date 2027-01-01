@@ -8,7 +8,7 @@
 // pedestre (fonte única do debug) em escala/roupa próprias até os
 // GLBs deles saírem do Hunyuan — referências prontas em
 // referencias/dona-cida-referencia.png e neto-referencia.png.
-import { cloneAsset } from '../assets/glbAssets';
+import { createCorreioProcedural, createFarolProcedural, createCartaProcedural } from './storyModels';
 import {
   createCatProcedural, type CatModel, type CatAnim,
 } from './catModel';
@@ -121,7 +121,7 @@ export class StoryAssets {
     this.group = new THREE.Group();
     this.group.name = 'assets-historia';
 
-    const correio = cloneAsset('correio');
+    const correio = createCorreioProcedural();
     correio.name = 'correio-dos-pombos';
     this.correioGroundY = surfaceY(CORREIO.x, CORREIO.z);
     correio.position.set(CORREIO.x, this.correioGroundY, CORREIO.z);
@@ -133,7 +133,7 @@ export class StoryAssets {
 
     // Farol autoral na Ilha do Farol (build 75): sempre na cena
     // (1 malha, a névoa esconde de longe), galeria pousável.
-    const farol = cloneAsset('farol');
+    const farol = createFarolProcedural();
     farol.name = 'farol';
     farol.position.set(FAROL.x, surfaceY(FAROL.x, FAROL.z), FAROL.z);
     farol.rotation.y = FAROL.heading;
@@ -198,7 +198,7 @@ export class StoryAssets {
   }
 
   private letter(x: number, y: number, z: number, heading: number): any {
-    const mesh = cloneAsset('carta');
+    const mesh = createCartaProcedural();
     mesh.name = 'carta-envelope';
     mesh.position.set(x, y, z);
     mesh.rotation.set(-0.25, heading, 0.08);
@@ -211,7 +211,7 @@ export class StoryAssets {
   // abertura; depois de pegar, é a da Dona Cida que balança ali).
   attachLegLetter(birdGroup: any): void {
     this.detachLegLetter();
-    this.legLetter = cloneAsset('carta');
+    this.legLetter = createCartaProcedural();
     this.legLetter.name = 'carta-na-pata';
     this.legLetter.position.set(0.20, -0.16, 0.05);
     this.legLetter.rotation.set(0.5, 0.3, 0.35);

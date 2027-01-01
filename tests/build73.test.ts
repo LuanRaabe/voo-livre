@@ -35,21 +35,15 @@ describe('correio construído por peças (build 71)', () => {
     expect(pipe).toContain('def build_carta():');
   });
 
-  test('GLB do correio: paleta 256², 1 material, dentro do orçamento', () => {
-    const gltf = glbJson('assets/correio.glb');
-    expect(gltf.materials.length).toBe(1);
-    expect(gltf.images.length).toBe(1);
-    expect(gltf.extras.build).toBe(71);
-    expect(gltf.extras.origem).toContain('construído por peças');
-    // Ponto de paleta: sem mipmaps, igual a prédio/barraca.
-    expect(gltf.samplers[0].minFilter).toBe(9729);
-    const prim = gltf.meshes[0].primitives[0];
-    expect(prim.attributes.TEXCOORD_0).toBeDefined();
-    expect(prim.attributes.COLOR_0).toBeDefined();
-    expect(ASSET_METRICS.correio.tris).toBeLessThanOrEqual(4500);
-    expect(ASSET_METRICS.correio.beforeTris).toBe(10000);
-    // GLB final versionado em assets/, sem referencias/.
-    expect(existsSync('assets/correio.glb')).toBe(true);
+  test('correio procedural (zip 49): peças em código, sem GLB', () => {
+    // Zip 49: o correio virou procedural em storyModels.ts.
+    const models = src('src/gameplay/storyModels.ts');
+    expect(models).toContain('export function createCorreioProcedural(');
+    expect(models).toContain('addBox(g, 7.72, 0.55, 7.52');
+    expect(models).toContain("g.name = 'correio-dos-pombos'");
+    expect(src('src/gameplay/storyAssets.ts'))
+      .toContain('createCorreioProcedural()');
+    expect(existsSync('assets/correio.glb')).toBe(false);
     expect(existsSync('referencias')).toBe(false);
   });
 
@@ -77,9 +71,9 @@ describe('correio construído por peças (build 71)', () => {
 
   test('versão build 71 / v1.30.4', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.50.0'");
-    expect(version).toContain('BUILD_NUMBER = 108');
-    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
+    expect(version).toContain("VERSION = '1.51.0'");
+    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.32.3] - 2026-12-28');
     expect(changelog).toContain('Build 73');

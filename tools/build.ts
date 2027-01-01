@@ -60,7 +60,12 @@ mkdirSync('dist-space/assets', { recursive: true });
 const result = await Bun.build({
   entrypoints: ['src/main.ts'],
   outdir: 'dist-space/assets',
-  naming: bundleFile,
+  format: 'esm',
+  splitting: true,
+  naming: {
+    entry: bundleFile,
+    chunk: 'chunk.[hash].js',
+  },
   target: 'browser',
   minify: true,
   define: {
@@ -105,7 +110,7 @@ if (publish) {
   const spaceDir = process.env.SPACE_DIR || `${process.env.HOME}/workspace/ts-spaces/voo-livre`;
   mkdirSync(`${spaceDir}/assets`, { recursive: true });
   for (const f of readdirSync(`${spaceDir}/assets`)) {
-    if (/^bundle(\.[0-9a-f]{8})?\.js$/.test(f) || /^three(\.[0-9a-f]{8})?\.min\.js$/.test(f) ||
+    if (/^bundle(\.[0-9a-f]{8})?\.js$/.test(f) || /^chunk\.[0-9a-zA-Z_-]+\.js$/.test(f) || /^three(\.[0-9a-f]{8})?\.min\.js$/.test(f) ||
         /\.[0-9a-f]{8}\.glb$/.test(f) || /^pigeon\.glb$/.test(f) ||
         /^carro-piloto\.glb$/.test(f))
       rmSync(`${spaceDir}/assets/${f}`);

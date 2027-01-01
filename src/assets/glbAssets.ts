@@ -10,12 +10,8 @@ export { ASSET_METRICS };
 export const ASSET_NAMES = [
   'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
   'predio', 'pier', 'pizza', 'comida-praia',
-  // Build 92: aves e dragão são procedurais do Procedural e a
-  // galinha usa o modelo principal — os GLBs antigos deles
-  // (Hunyuan, pombo construído e LODs de personagem) saíram do
-  // preload/bundle.
-  'galinha',
-  'pedestre', 'carro',
+  // Build 92+ (Fase 5): aves, dragão, galinha, pedestres e carros
+  // são 100% procedurais — GLBs legados removidos do preload e de assets/.
   // Build 32: LODs do mundo (anel externo dos chunks) — mesmo
   // builder/atlas dos originais, detalhe cortado (props.py lod=True).
   'barraca-lod', 'palmeira-lod', 'guarda-sol-lod', 'arvore-lod',
@@ -31,9 +27,7 @@ export const ASSET_NAMES = [
   // casas/sobrados do residencial, lojas/mercado do comercial,
   // galpões/fábricas do industrial e o farol da Ilha do Farol.
   // LOD do mesmo builder pros anéis externos; farol é único.
-  'casa', 'sobrado', 'loja', 'mercado', 'galpao', 'fabrica',
-  'casa-lod', 'sobrado-lod', 'loja-lod', 'mercado-lod',
-  'galpao-lod', 'fabrica-lod', 'farol',
+  'farol', // Construções de bairro (casa/sobrado/loja/mercado/galpao/fabrica + LOD) agora são 100% procedurais.
 ] as const;
 export type AssetName = typeof ASSET_NAMES[number];
 

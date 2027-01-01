@@ -70,16 +70,16 @@ import { setDistrictBuildingsNightFactor, updateDistrictBuildingsSmoke } from '.
 import { WeatherSystem, type WeatherMode } from './world/weather';
 import { DogSystem } from './gameplay/dogModel';
 import { FreeMissionTracker } from './gameplay/freeMissions';
-import { DeliveryMission } from './gameplay/deliveryMission';
-import { AirRaceSystem } from './gameplay/airRace';
-import { CollectibleSystem } from './gameplay/collectibles';
 import { AchievementTracker, type AchievementId } from './gameplay/achievements';
-import { NestSite } from './world/nest';
+import { EventBus } from './core/eventBus';
+import { SessionState } from './core/sessionState';
+import { CarRideController } from './gameplay/carRide';
+import { MissionCoordinator } from './gameplay/missionCoordinator';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/dynamicCollision';
 import { FollowCamera } from './camera/followCamera';
 import { Sound } from './audio/sound';
 import { Menu, MenuSelection } from './ui/menu';
-import { ModelViewer } from './debug/modelViewer';
+import type { ModelViewer } from './debug/modelViewer';
 import { DEBUG_MODELS } from './debug/catalog';
 import { Hud } from './ui/hud';
 import { controlHint, actionLabel, controlsModalHtml, controlsDeviceLabel } from './ui/controlHints';
@@ -295,16 +295,55 @@ let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
 let streetProps: StreetPropsManager | null = null;
 let thermals: ThermalSystem | null = null;
-let inThermalToastAt = 0;
+const session = new SessionState();
 const dayNight = new DayNightCycle();
 const weather = new WeatherSystem();
 scene.add(weather.group);
 let dogs: DogSystem | null = null;
-let delivery: DeliveryMission | null = null;
-let deliveryPin: { x: number; z: number; label: string } | null = null;
-let airRace: AirRaceSystem | null = null;
-let collectibles: CollectibleSystem | null = null;
-let nestSite: NestSite | null = null;
+const gameEvents = new EventBus();
+const missions = new MissionCoordinator(gameEvents);
+gameEvents.on('delivery:completed', ({ points }) => {
+  score += points;
+  sound.ding();
+  hud.toast(`Carta entregue! (+${points}) Nova rota marcada!`, simTime);
+  grantAchievement('first_delivery');
+});
+gameEvents.on('collectible:picked', ({ total, points }) => {
+  score += points;
+  sound.ding();
+  hud.toast(`Pena rara coletada! (+${points} · ${total} no total)`, simTime);
+  if (total >= 3) grantAchievement('macaw_friend');
+  if (total >= 5) grantAchievement('collector_5');
+});
+gameEvents.on('nest:rested', () => {
+  hunger.energy = 100;
+  hunger.hunger = Math.min(100, hunger.hunger + 20);
+  sound.ding();
+  hud.toast('De volta ao ninho! Energia cheia (100%)', simTime);
+  grantAchievement('nest_home');
+});
+gameEvents.on('race:ring', ({ ringIdx, totalRings, placement }) => {
+  sound.ding();
+  hud.toast(`Anel ${ringIdx}/${totalRings} · ${placement}º lugar`, simTime);
+});
+gameEvents.on('race:finished', ({ placement, points }) => {
+  score += points;
+  sound.ding();
+  hud.toast(`Corrida concluída! ${placement}º lugar (+${points})`, simTime);
+  if (placement === 1) grantAchievement('race_win');
+});
+gameEvents.on('car:landed', ({ points }) => {
+  score += points;
+  hud.toast(`Carona no teto do carro! (+${points})`, simTime);
+  sound.chirp();
+  saveCurrentBest();
+});
+gameEvents.on('thermal:entered', () => {
+  hud.toast('Térmica! Subindo com o ar quente', simTime);
+  reportFreeMission('thermal');
+  grantAchievement('thermal_rider');
+});
+const carRide = new CarRideController();
 const achievements = new AchievementTracker();
 function grantAchievement(id: AchievementId) {
   const def = achievements.unlock(id);
@@ -318,9 +357,6 @@ const freeMissions = new FreeMissionTracker();
 let nightFactor = 0;
 let timeOfDay: TimeOfDayMode = 'auto';
 let weatherMode: WeatherMode = 'limpo';
-let lastStreetName = '';
-let lastStreetToastAt = 0;
-let lastMissionPosX = 0, lastMissionPosZ = 0, missionDistAcc = 0;
 function reportFreeMission(event: 'flyDist' | 'perch' | 'thermal' | 'bath' | 'photo' | 'land', amount = 1) {
   const res = freeMissions.record(event, amount);
   if (res) {
@@ -558,18 +594,30 @@ registerServiceWorker();
 // devolve pra tela de onde abriu (menu ou pausa, voo intacto).
 let debugReturnTo: 'menu' | 'paused' = 'menu';
 let modelViewer: ModelViewer | null = null;
-function ensureModelViewer(): ModelViewer {
-  if (!modelViewer) modelViewer = new ModelViewer(document.body, () => closeDebug());
-  return modelViewer;
+let modelViewerLoad: Promise<ModelViewer> | null = null;
+// Code splitting (zip 46): o ModelViewer é carregado sob demanda num
+// chunk separado; o bundle inicial não carrega o palco de debug.
+async function ensureModelViewer(): Promise<ModelViewer> {
+  if (!modelViewer) {
+    if (!modelViewerLoad) {
+      modelViewerLoad = import('./debug/modelViewer').then(m => {
+        modelViewer = new m.ModelViewer(document.body, () => closeDebug());
+        return modelViewer;
+      });
+    }
+    await modelViewerLoad;
+  }
+  return modelViewer!;
 }
 async function openDebug(returnTo: 'menu' | 'paused') {
   if (state.state === 'debug') return;
   await assetsReady;
+  const mv = await ensureModelViewer();
   debugReturnTo = returnTo;
   menu.setVisible(false);
   $('pause').style.display = 'none';
   state.set('debug');
-  ensureModelViewer().open();
+  mv.open();
   input.clearPressed();
 }
 function closeDebug() {
@@ -713,18 +761,19 @@ setupOrbitControls({
   // Menu de debug (build 17): probe abre, troca modelo/animação/
   // vista e lê o estado sem clicar na tela inteira.
   debug: {
-    open: (model?: string, animation?: string) => {
-      openDebug(state.state === 'paused' || state.state === 'flying' ? 'paused' : 'menu');
-      if (model) ensureModelViewer().select(model, animation);
-      return ensureModelViewer().state();
+    open: async (model?: string, animation?: string) => {
+      await openDebug(state.state === 'paused' || state.state === 'flying' ? 'paused' : 'menu');
+      const mv = await ensureModelViewer();
+      if (model) mv.select(model, animation);
+      return mv.state();
     },
     close: () => { closeDebug(); return modelViewer?.state() ?? null; },
-    select: (model: string, animation?: string, variant?: string) =>
-      ensureModelViewer().select(model, animation, variant),
-    setView: (name: string) => ensureModelViewer().setView(name),
-    setPlaying: (p: boolean) => { const mv = ensureModelViewer(); mv.setPlaying(p); return mv.state(); },
-    setSpeed: (s: number) => { const mv = ensureModelViewer(); mv.setSpeed(s); return mv.state(); },
-    stepFrame: () => { const mv = ensureModelViewer(); mv.stepFrame(); return mv.state(); },
+    select: async (model: string, animation?: string, variant?: string) =>
+      (await ensureModelViewer()).select(model, animation, variant),
+    setView: async (name: string) => (await ensureModelViewer()).setView(name),
+    setPlaying: async (p: boolean) => { const mv = await ensureModelViewer(); mv.setPlaying(p); return mv.state(); },
+    setSpeed: async (s: number) => { const mv = await ensureModelViewer(); mv.setSpeed(s); return mv.state(); },
+    stepFrame: async () => { const mv = await ensureModelViewer(); mv.stepFrame(); return mv.state(); },
     state: () => modelViewer?.state() ?? null,
     models: () => DEBUG_MODELS.map(m => ({
       id: m.id, name: m.name, group: m.group, kind: m.kind,
@@ -885,17 +934,15 @@ $('btn-pause-map').addEventListener('click', () => openMap());
     qBox.appendChild(mkPills('Clima', [['limpo','Limpo'],['chuva','Chuva'],['arco-iris','Arco-íris']], weatherMode, v => { weatherMode = v as WeatherMode; }));
     const raceBtn = document.createElement('button');
     raceBtn.type = 'button';
-    raceBtn.textContent = airRace?.active ? 'Encerrar Corrida Aérea' : 'Iniciar Corrida Aérea (3 NPCs)';
+    raceBtn.textContent = missions.isRaceActive() ? 'Encerrar Corrida Aérea' : 'Iniciar Corrida Aérea (3 NPCs)';
     raceBtn.style.cssText = 'margin-top:4px;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;border:0;background:#0ea5e9;color:#fff;cursor:pointer;';
     raceBtn.onclick = () => {
-      if (!airRace) return;
-      if (airRace.active) {
-        airRace.stop();
+      if (missions.isRaceActive()) {
+        missions.stopRace();
         hud.toast('Corrida encerrada', simTime);
-      } else if (!isCat()) {
-        airRace.start(flight.x, flight.y, flight.z, flight.heading);
+      } else if (!isCat() && missions.startRace(flight.x, flight.y, flight.z, flight.heading)) {
         hud.toast('Corrida iniciada! Passe pelos 5 anéis ciano', simTime);
-      } else {
+      } else if (isCat()) {
         hud.toast('Escolha um pássaro para a corrida aérea', simTime);
       }
       openControlsModal();
@@ -967,10 +1014,8 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   if (streetProps) { streetProps.clear(); scene.remove(streetProps.group); }
   if (thermals) { thermals.clear(); scene.remove(thermals.group); }
   if (dogs) { dogs.clear(); scene.remove(dogs.group); }
-  if (delivery) { delivery.clear(); scene.remove(delivery.group); }
-  if (airRace) { airRace.stop(); scene.remove(airRace.group); }
-  if (collectibles) { collectibles.clear(); scene.remove(collectibles.group); }
-  if (nestSite) { scene.remove(nestSite.group); nestSite = null; }
+  missions.dispose(scene);
+  session.resetTelemetry();
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
 
   const manifest = sel.generated
@@ -1000,7 +1045,17 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     collision.rebuild(streamer.dataMap);
     // Sem comida no História (build 67): nada de sincronizar food.
     if (sel.mode === 'livre')
-      food.sync(streamer.dataMap, (x, z) => collision!.terrainAt(x, z));
+      food.sync(streamer.dataMap, (x, z, fy) => {
+        const terr = collision!.terrainAt(x, z);
+        // Comida de telhado (fy bem acima do terreno): encaixa no topo real do prédio via surfaceAt
+        if (fy > terr + 2.0) {
+          const surf = collision!.surfaceAt(x, z, fy + 6);
+          return Math.max(terr, surf);
+        }
+        // Comida de chão: se cair dentro de uma construção, sobe para o topo
+        const surf = collision!.surfaceAt(x, z, terr + 2.5);
+        return Math.max(terr, surf);
+      });
   } };
   // Silhueta distante: chunk que entra no 3D some da massa cinza, e a
   // massa monta incremental conforme a pré-leitura (direcional, fundo
@@ -1038,10 +1093,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   streetProps = new StreetPropsManager(collision); scene.add(streetProps.group);
   thermals = new ThermalSystem(collision); scene.add(thermals.group);
   dogs = new DogSystem(collision); scene.add(dogs.group);
-  delivery = new DeliveryMission(collision); scene.add(delivery.group);
-  airRace = new AirRaceSystem(collision); scene.add(airRace.group);
-  collectibles = new CollectibleSystem(collision); scene.add(collectibles.group);
-  nestSite = new NestSite(collision, manifest.spawn.x, manifest.spawn.z); scene.add(nestSite.group);
+  missions.attach(scene, collision, manifest.spawn.x, manifest.spawn.z);
 
   catClimb.active = false;
   catTrans.active = false;
@@ -1570,7 +1622,11 @@ function update(dt: number) {
           b.scare(flight.x, flight.z); settleSpeed = 0;
         }
       }
+      if (cars && mode === 'landed' && carRide.activeCarId !== null) {
+        carRide.update(flight, cars.bodies(simTime), STAND_HEIGHT);
+      }
       if (cars) for (const b of cars.bodies(simTime)) {
+        if (carRide.activeCarId === b.id) continue;
         if (resolveAabbBody(flight, b, birdRadius(), dt).hit) {
           b.brake(); settleSpeed = 0;
           if (simTime > dynamicHitAt) { sound.thud(); dynamicHitAt = simTime + 0.45; }
@@ -1819,10 +1875,9 @@ function update(dt: number) {
           settleSpeed = Math.min(flight.speed, 6);
           if (input.flap) flapTakeoffArmed = false;
           mode = 'landed'; flight.y = b.h + STAND_HEIGHT;
-          flight.pitch = 0; flight.vy = 0; score += 5;
-          hud.toast('Pousou no teto do carro (+5)', simTime);
-          sound.chirp();
-          saveCurrentBest(); // pousou no carro: grava o recorde
+          flight.pitch = 0; flight.vy = 0;
+          carRide.attach(b);
+          gameEvents.emit('car:landed', { carId: b.id, points: 5 });
           break;
         }
         const hit = resolveAabbBody(flight, b, birdRadius(), dt);
@@ -2059,7 +2114,8 @@ function render(dt: number, alpha = 1) {
   if (qualityPrefs.mode === 'auto') quality.sample(dt, applyQuality);
   if (state.state === 'debug') {
     // Palco de debug: renderiza só na área livre entre os painéis.
-    const mv = ensureModelViewer();
+    if (!modelViewer) return;
+    const mv = modelViewer;
     mv.update(dt);
     const rect = mv.stageRect();
     renderer.setScissorTest(true);
@@ -2110,73 +2166,44 @@ function render(dt: number, alpha = 1) {
   updateDistrictBuildingsSmoke(envTime);
   weather.update(dt, flight.x, flight.y, flight.z, weatherMode);
   if (dogs) dogs.update(dt, simTime, flight.x, flight.z);
-  if (delivery && currentSel?.mode === 'livre') {
-    const dev = delivery.update(simTime, flight.x, flight.y, flight.z);
-    if (dev === 'picked') {
+  missions.tick({
+    dt,
+    simTime,
+    x: flight.x,
+    y: flight.y,
+    z: flight.z,
+    landed: mode === 'landed',
+    isFreeMode: currentSel?.mode === 'livre',
+    onDeliveryPicked: () => {
       sound.ding();
       hud.toast('Carta pega! Leve até o ponto B verde (+50)', simTime);
-    } else if (dev === 'delivered') {
-      score += 50;
-      sound.ding();
-      hud.toast('Carta entregue! (+50) Nova rota marcada!', simTime); grantAchievement('first_delivery');
-    }
-    // Alvo da entrega A/B guardado em deliveryPin (sem sobrescrever alfinetes manuais nem rodar setPins todo frame)
-    const tgt = delivery.activeTarget();
-    const lbl = delivery.phase === 'pickup' ? 'Carta (A)' : 'Entregar (B)';
-    const changed = !deliveryPin || deliveryPin.x !== tgt.x || deliveryPin.z !== tgt.z || deliveryPin.label !== lbl;
-    deliveryPin = { x: tgt.x, z: tgt.z, label: lbl };
-    if (activePin < 0 && changed) {
-      mapPins = [{ x: tgt.x, z: tgt.z }];
-      mapView.setPins(mapPins, -1);
-    }
-  } else {
-    deliveryPin = null;
-  }
-  if (collectibles) {
-    const total = collectibles.update(simTime, flight.x, flight.y, flight.z);
-    if (total !== null) {
-      score += 35;
-      sound.ding();
-      hud.toast(`Pena rara coletada! (+35 · ${total} no total)`, simTime);
-      if (total >= 3) grantAchievement('macaw_friend');
-      if (total >= 5) grantAchievement('collector_5');
-    }
-  }
-  if (nestSite && mode === 'landed' && nestSite.checkRest(simTime, flight.x, flight.y, flight.z)) {
-    hunger.energy = 100;
-    hunger.hunger = Math.min(100, hunger.hunger + 20);
-    sound.ding();
-    hud.toast('De volta ao ninho! Energia cheia (100%)', simTime);
-    grantAchievement('nest_home');
-  }
-  if (airRace && airRace.active) {
-    const raceEv = airRace.update(dt, simTime, flight.x, flight.y, flight.z);
-    if (raceEv?.event === 'ring') {
-      sound.ding();
-      hud.toast(`Anel ${airRace.playerRingIdx}/5 · ${airRace.placement()}º lugar`, simTime);
-    } else if (raceEv?.event === 'finish') {
-      const place = raceEv.place ?? 4;
-      const bonus = place === 1 ? 120 : place === 2 ? 70 : place === 3 ? 40 : 20;
-      score += bonus;
-      sound.ding();
-      hud.toast(`Corrida concluída! ${place}º lugar (+${bonus})`, simTime); if (place === 1) grantAchievement('race_win');
-    }
-  }
-  if (streetProps && flight.y < 24 && simTime > lastStreetToastAt) {
+    },
+    onDeliveryPinChanged: (tgt) => {
+      if (activePin < 0) {
+        mapPins = [{ x: tgt.x, z: tgt.z }];
+        mapView.setPins(mapPins, -1);
+      }
+    },
+  });
+  if (streetProps && flight.y < 24 && simTime > session.lastStreetToastAt) {
     const nm = streetProps.streetNameAt(flight.x, flight.z);
-    if (nm && nm !== lastStreetName) {
-      lastStreetName = nm;
-      lastStreetToastAt = simTime + 12;
+    if (nm && nm !== session.lastStreetName) {
+      session.lastStreetName = nm;
+      session.lastStreetToastAt = simTime + 12;
       hud.toast(nm, simTime);
     }
   }
   if (mode === 'flying') {
-    const dStep = Math.hypot(flight.x - lastMissionPosX, flight.z - lastMissionPosZ);
+    const dStep = Math.hypot(flight.x - session.lastMissionPosX, flight.z - session.lastMissionPosZ);
     if (dStep < 25) {
-      missionDistAcc += dStep;
-      if (missionDistAcc >= 25) { reportFreeMission('flyDist', Math.floor(missionDistAcc)); missionDistAcc = 0; }
+      session.missionDistAcc += dStep;
+      if (session.missionDistAcc >= 25) {
+        reportFreeMission('flyDist', Math.floor(session.missionDistAcc));
+        session.missionDistAcc = 0;
+      }
     }
-    lastMissionPosX = flight.x; lastMissionPosZ = flight.z;
+    session.lastMissionPosX = flight.x;
+    session.lastMissionPosZ = flight.z;
   }
   if (cars && qualityPrefs.traffic !== 'desligado') cars.update(dt * (qualityPrefs.traffic === 'baixo' ? 0.65 : 1), simTime, flight.x, flight.z,
     { x: flight.x, y: flight.y, z: flight.z, landed: mode === 'landed' },
@@ -2189,9 +2216,9 @@ function render(dt: number, alpha = 1) {
     if (lift > 0) {
       flight.y += lift * dt;
       hunger.energy = Math.min(100, hunger.energy + 2.2 * dt);
-      if (simTime > inThermalToastAt) {
-        hud.toast('Térmica! Subindo com o ar quente', simTime); reportFreeMission('thermal'); grantAchievement('thermal_rider');
-        inThermalToastAt = simTime + 8;
+      if (simTime > session.inThermalToastAt) {
+        gameEvents.emit('thermal:entered', { lift });
+        session.inThermalToastAt = simTime + 8;
       }
     }
   } else if (thermals) {
@@ -2370,9 +2397,10 @@ function render(dt: number, alpha = 1) {
     const label = mapPins.length > 1 ? `Alfinete ${activePin + 1}/${mapPins.length}` : 'Alfinete';
     hud.setPin(`${label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, activePinPoint))}`,
       pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, activePinPoint) * 180 / Math.PI);
-  } else if (deliveryPin) {
-    hud.setPin(`${deliveryPin.label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, deliveryPin))}`,
-      pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, deliveryPin) * 180 / Math.PI);
+  } else if (missions.deliveryPin) {
+    const dp = missions.deliveryPin;
+    hud.setPin(`${dp.label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, dp))}`,
+      pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, dp) * 180 / Math.PI);
   } else {
     hud.setPin(null);
   }
@@ -2412,12 +2440,14 @@ function render(dt: number, alpha = 1) {
     });
   }
   if (params.has('debug') || location.hash === '#debug') {
-    openDebug('menu');
-    const model = params.get('model');
-    if (model) ensureModelViewer().select(model, params.get('anim') || undefined,
-      params.get('variant') || undefined);
-    const view = params.get('view');
-    if (view) ensureModelViewer().setView(view);
+    void openDebug('menu').then(async () => {
+      const mv = await ensureModelViewer();
+      const model = params.get('model');
+      if (model) mv.select(model, params.get('anim') || undefined,
+        params.get('variant') || undefined);
+      const view = params.get('view');
+      if (view) mv.setView(view);
+    });
   }
 }
 

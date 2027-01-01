@@ -969,3 +969,61 @@ build 19 nossa × build 18 Freebuff. Sem merge, sem GitHub.
   publicar; normal de vértice não é reorientada por osso no
   render por software (no jogo o shader faz); franja residual na
   dobra da asa pode persistir em ângulos extremos.
+
+
+## Plano de Arquitetura, Performance e Remoção de GLBs (2027-01-01)
+
+Diagnóstico atual: o projeto usa **composição** (50 classes independentes, zero
+`extends`), o que é saudável, mas `src/main.ts` (`2.400+` linhas) virou um
+God File acoplando render, física, áudio, missões, carona e UI — e alguns
+sistemas ainda dependem de `(collision as any)` e `cellAt(): string`.
+
+### Fase 1 — Contratos tipados e invariantes (`41.zip`, **em andamento / feito**)
+- Criada a interface `WorldQuery` (`src/world/worldQuery.ts`) com `cellSize`,
+  `cellAt(): CellChar`, `terrainAt()` e `surfaceAt()`.
+- `Collision` implementa `WorldQuery`; removidos os casts `as any` em
+  `streetProps.ts`, `thermals.ts` e `deliveryMission.ts`.
+- Adicionado `tests/invariants.test.ts` garantindo: nenhuma entrega no mar
+  (`'M'`), nenhuma térmica sobre `'M'` ou `'C'`, nenhum prop de rua sobre
+  areia (`'A'`) ou mar (`'M'`).
+
+### Fase 2 — Barramento de eventos + ciclo de vida único
+- Criar `src/core/eventBus.ts` com eventos tipados (`delivery:completed`,
+  `race:finished`, `car:landed`, `collectible:picked`, `thermal:entered`).
+- Padronizar interface `GameSystem` (`update(dt, ctx)`, `reset()`, `dispose()`).
+- Tirar chamadas diretas a `sound`, `hud.toast`, `grantAchievement` e
+  `reportFreeMission` de dentro dos `if` do loop principal.
+
+### Fase 3 — Fatiar o `src/main.ts` (eliminar o God File)
+- Extrair `src/core/sessionState.ts` (`mode`, `score`, `activePin`,
+  `deliveryPin`, `nightFactor`, `ridingCar`, com `reset()`).
+- Extrair `src/gameplay/carRide.ts` (pouso, `dYaw`, `slopeF` e limites OBB).
+- Extrair `src/core/missionCoordinator.ts` (entregas, corrida, missões curtas,
+  penas e conquistas via `eventBus`).
+- Adicionar `src/core/fixedStep.ts` (acumulador fixo `1/60 s` para física e
+  carona não variarem entre 60 Hz e 120 Hz).
+- Meta: reduzir `src/main.ts` para ~500–700 linhas.
+
+### Fase 4 — Fonte única de verdade e chunks
+- Alinhar `streetProps` e `thermals` ao ciclo de vida por chunk (`chunkKey`)
+  do `ChunkStreamer` (criação e `dispose()` automáticos).
+- Compartilhar `OBB` (*Oriented Bounding Box*) entre visual, empurrão e carona
+  nos veículos (e evoluir a carona para nó filho / *reference frame* do carro).
+
+### Fase 5 — Performance web e remoção dos GLBs restantes
+- **Code splitting real** em `tools/build.ts` + `index.template.html`
+  (`type="module"`, `splitting: true`) para tirar o `ModelViewer` (`1.183`
+  linhas) do bundle inicial.
+- **Web Worker** para geração procedural da `orla` (`generator.ts`), eliminando
+  engasgos (INP) ao criar mapas aleatórios.
+- **Refazer os assets restantes em código procedural para remover os GLBs:**
+  - Já possuem versão procedural (candidatos a remover do preload e apagar):
+    `pedestre.glb` (`633 KB`), `galinha.glb` (`279 KB`), `carro.glb` (`63 KB`),
+    e os 6 prédios cheios de distrito (`casa`, `sobrado`, `loja`, `mercado`,
+    `galpao`, `fabrica`, `~411 KB` somados).
+  - Ainda usados no jogo / História (refazer proceduralmente quando chegar
+    nessa fase): `correio.glb` (`113 KB`), `predio.glb` + `predio-lod.glb`
+    (`120 KB`), `farol.glb` (`59 KB`), `barraca.glb` (`58 KB`), `carta.glb`
+    (`33 KB`), árvores, palmeiras, postes, bancos, guarda-sol, píer, nuvem e
+    comidas.
+- Adicionar verificação de orçamento máximo de bundle no `bun run build`.

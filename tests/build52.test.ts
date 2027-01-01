@@ -106,9 +106,9 @@ describe('ligação no menu e no main (build 52)', () => {
   });
 
   test('build 52 entra no build 63 e versão 1.27.0 no package e no version', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 107');
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.49.2'");
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 108');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.50.0'");
+    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
     expect(src('CHANGELOG.md')).toContain('## [1.22.0]');
     expect(src('CHANGELOG.md')).toContain('| 52 | minor | v1.19.0 | Reabrir cidade gerada salva');
   });

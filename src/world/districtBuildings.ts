@@ -973,3 +973,73 @@ export function buildDistrictConstruction(
   res.group.name = 'district-building';
   return res.group;
 }
+
+/**
+ * Versão LOD procedural ultra-leve (1–3 malhas, sem fumaça nem sombra)
+ * para anéis distantes (level < 2), substituindo os GLBs *-lod.glb.
+ */
+export function buildDistrictConstructionLod(
+  type: string,
+  gx: number,
+  gz: number,
+  targetW: number,
+  targetD: number,
+  targetH?: number,
+): any | null {
+  const M = ensureMats();
+  const h = targetH && targetH > 0 ? targetH : 7.5;
+  const pick = Math.floor(hash2(gx, gz, 913) * 100);
+  const g = new THREE.Group();
+  g.name = 'district-building-lod';
+
+  const body = (w: number, hh: number, d: number, y: number, mat: any) => {
+    const m = new THREE.Mesh(getBoxGeo(w, hh, d), mat);
+    m.position.set(0, y, 0);
+    g.add(m);
+    return m;
+  };
+
+  if (type === 'casa') {
+    const wallMat = pick % 3 === 2 ? M.brickWarm : M.concrete;
+    const roofH = Math.min(2.2, h * 0.34);
+    const bodyH = Math.max(2.2, h - roofH);
+    body(targetW, bodyH, targetD, bodyH / 2, wallMat);
+    const roof = new THREE.Mesh(getConeGeo(Math.max(targetW, targetD) * 0.78, roofH, 4), M.roofRed);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.set(0, bodyH + roofH / 2, 0);
+    g.add(roof);
+  } else if (type === 'sobrado') {
+    const wallMat = pick % 3 === 1 ? M.brickWarm : M.concrete;
+    const roofH = Math.min(2.0, h * 0.22);
+    const bodyH = Math.max(3.6, h - roofH);
+    body(targetW, bodyH, targetD, bodyH / 2, wallMat);
+    const roof = new THREE.Mesh(getConeGeo(Math.max(targetW, targetD) * 0.78, roofH, 4), pick % 2 === 0 ? M.roofBrown : M.roofSlate);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.set(0, bodyH + roofH / 2, 0);
+    g.add(roof);
+  } else if (type === 'loja') {
+    body(targetW, h, targetD, h / 2, M.concrete);
+    const band = new THREE.Mesh(getBoxGeo(targetW * 1.03, 0.7, targetD * 1.03), pick % 2 === 0 ? M.roofRed : M.glass);
+    band.position.set(0, Math.min(3.4, h * 0.45), 0);
+    g.add(band);
+  } else if (type === 'mercado') {
+    const bodyH = Math.max(4.0, h * 0.78);
+    body(targetW, bodyH, targetD, bodyH / 2, pick % 2 === 0 ? M.concrete : M.glassCurtain);
+    body(targetW * 1.04, h - bodyH, targetD * 1.04, bodyH + (h - bodyH) / 2, M.roofSlate);
+  } else if (type === 'galpao') {
+    const bodyH = Math.max(4.2, h * 0.8);
+    body(targetW, bodyH, targetD, bodyH / 2, M.metal);
+    body(targetW * 1.03, h - bodyH, targetD * 1.03, bodyH + (h - bodyH) / 2, M.darkMetal);
+  } else if (type === 'fabrica') {
+    const bodyH = Math.max(5.0, h * 0.76);
+    body(targetW, bodyH, targetD, bodyH / 2, M.brickFactory);
+    body(targetW * 1.02, h - bodyH, targetD * 1.02, bodyH + (h - bodyH) / 2, M.darkMetal);
+    const chim = new THREE.Mesh(getCylGeo(0.55, 0.72, h * 0.55, 8), M.darkConcrete);
+    chim.position.set(targetW * 0.28, h + h * 0.16, -targetD * 0.25);
+    g.add(chim);
+  } else {
+    return null;
+  }
+
+  return g;
+}

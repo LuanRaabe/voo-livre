@@ -4,7 +4,9 @@ const streetSignMatCache = new Map<string, any>();
 // - Placas de PARE / trânsito
 // - Faixas de pedestre (zebras) nos cruzamentos
 // - Rotatória estilizada com meio-fio e ilha verde
-import type { Collision } from './collision';
+import type { WorldQuery } from './worldQuery';
+import { CHUNK_SIZE } from '../config';
+import type { CellChar } from './cityTypes';
 
 function createTrafficLightMesh() {
   const g = new THREE.Group();
@@ -159,21 +161,38 @@ function createRoundaboutIsland(radius = 3.2) {
 
 export class StreetPropsManager {
   group = new THREE.Group();
-  private lights: { mesh: any; phase: number; x: number; z: number; cellSize: number }[] = [];
+  private lights: { mesh: any; phase: number; x: number; z: number; cellSize: number; chunkKey: string }[] = [];
+  private chunkGroups = new Map<string, { group: any; cx: number; cz: number }>();
   private builtKeys = new Set<string>();
   private lastScanX = 1e9;
   private lastScanZ = 1e9;
 
-  constructor(private collision: Collision) {
+  constructor(private collision: WorldQuery) {
     this.group.name = 'street-props';
   }
 
   clear() {
     while (this.group.children.length) this.group.remove(this.group.children[0]);
     this.lights = [];
+    this.chunkGroups.clear();
     this.builtKeys.clear();
     this.lastScanX = 1e9;
     this.lastScanZ = 1e9;
+  }
+
+  private getChunkGroup(wx: number, wz: number): { key: string; group: any } {
+    const cx = Math.floor(wx / CHUNK_SIZE);
+    const cz = Math.floor(wz / CHUNK_SIZE);
+    const key = `${cx},${cz}`;
+    let entry = this.chunkGroups.get(key);
+    if (!entry) {
+      const group = new THREE.Group();
+      group.name = `street-props-chunk-${key}`;
+      this.group.add(group);
+      entry = { group, cx, cz };
+      this.chunkGroups.set(key, entry);
+    }
+    return { key, group: entry.group };
   }
 
   // Varre o entorno do jogador em passos de 12m para colocar semáforos,
@@ -183,8 +202,8 @@ export class StreetPropsManager {
     this.lastScanX = px;
     this.lastScanZ = pz;
 
-    const c = this.collision as any;
-    const cellSize = 4; // CONFIG.cellSize (grade real: V=pista, X=faixa, A=areia, M=mar)
+    const c = this.collision;
+    const cellSize = c.cellSize; // grade real: V=pista, X=faixa, A=areia, M=mar
     const step = 3; // amostra a cada 12 m (3 células)
     const gx0 = Math.floor((px - 96) / cellSize);
     const gx1 = Math.floor((px + 96) / cellSize);
@@ -198,7 +217,7 @@ export class StreetPropsManager {
         if (this.builtKeys.has(key)) continue;
         const wx = (gx + 0.5) * cellSize;
         const wz = (gz + 0.5) * cellSize;
-        const cell = c.cellAt ? c.cellAt(wx, wz) : null;
+        const cell = c.cellAt(wx, wz);
         // Só pista real ('V'); nunca areia ('A'), mar ('M'), calçada ('S') ou prédio ('C')
         if (cell !== 'V') continue;
 
@@ -206,49 +225,50 @@ export class StreetPropsManager {
         const rS = c.cellAt?.(wx, wz + cellSize * 2);
         const rE = c.cellAt?.(wx + cellSize * 2, wz);
         const rW = c.cellAt?.(wx - cellSize * 2, wz);
-        const isRoad = (v: any) => v === 'V' || v === 'X';
+        const isRoad = (v: CellChar) => v === 'V' || v === 'X';
         const isIntersection = (isRoad(rN) || isRoad(rS)) && (isRoad(rE) || isRoad(rW));
         if (!isIntersection) continue;
 
         this.builtKeys.add(key);
         const gy = this.collision.terrainAt(wx, wz);
+        const { key: chunkKey, group: cg } = this.getChunkGroup(wx, wz);
 
         // Semáforo em cruzamentos mais largos (Avenida) e placa PARE nos locais
         const hash = Math.abs((gx * 73856093) ^ (gz * 19349663));
         if ((isRoad(rN) && isRoad(rS) && isRoad(rE) && isRoad(rW)) || hash % 3 === 0) {
           const tl = createTrafficLightMesh();
           tl.position.set(wx + cellSize * 0.42, gy, wz + cellSize * 0.42);
-          this.group.add(tl);
-          this.lights.push({ mesh: tl, phase: (hash % 12), x: wx, z: wz, cellSize });
+          cg.add(tl);
+          this.lights.push({ mesh: tl, phase: (hash % 12), x: wx, z: wz, cellSize, chunkKey });
         } else {
           const st = createStopSignMesh();
           st.position.set(wx - cellSize * 0.42, gy, wz + cellSize * 0.42);
-          this.group.add(st);
+          cg.add(st);
         }
 
         // Placa de nome de rua (#4) no canto oposto ao semáforo/PARE
         const nameSign = createStreetNameSign(STREET_NAMES[hash % STREET_NAMES.length]);
         nameSign.position.set(wx + cellSize * 0.42, gy, wz - cellSize * 0.42);
-        this.group.add(nameSign);
+        cg.add(nameSign);
 
         // Faixa de pedestre flush na entrada norte/leste do cruzamento
         if (isRoad(rN)) {
           const cw = createCrosswalkMesh(Math.min(7.8, cellSize * 0.7));
           cw.position.set(wx, gy + 0.02, wz - cellSize * 0.46);
-          this.group.add(cw);
+          cg.add(cw);
         }
         if (isRoad(rE)) {
           const cw = createCrosswalkMesh(Math.min(7.8, cellSize * 0.7));
           cw.rotation.y = Math.PI / 2;
           cw.position.set(wx + cellSize * 0.46, gy + 0.02, wz);
-          this.group.add(cw);
+          cg.add(cw);
         }
 
         // Rotatória estilizada em cruzamentos amplos de avenida (raros, só quando há espaço)
         if (cell === 'V' && isRoad(rN) && isRoad(rS) && isRoad(rE) && isRoad(rW) && hash % 11 === 0) {
           const rb = createRoundaboutIsland(2.8);
           rb.position.set(wx, gy, wz);
-          this.group.add(rb);
+          cg.add(rb);
         }
         added++;
       }
@@ -259,7 +279,7 @@ export class StreetPropsManager {
   // e carros no eixo X param no verde/amarelo do eixo Z (0..7 s), usando o
   // comprimento real do veículo para parar antes da faixa de pedestre.
   streetNameAt(x: number, z: number): string {
-    const cellSize = (this.collision as any).cellSize ?? 12;
+    const cellSize = this.collision.cellSize;
     const gx = Math.floor(x / cellSize);
     const gz = Math.floor(z / cellSize);
     const hash = Math.abs((gx * 73856093) ^ (gz * 19349663));
@@ -286,8 +306,17 @@ export class StreetPropsManager {
 
   update(t: number, px: number, pz: number) {
     this.scanAround(px, pz);
+    // Visibilidade por chunk alinhada a CHUNK_SIZE (128 m)
+    const maxChunkDist = CHUNK_SIZE * 2.2;
+    for (const entry of this.chunkGroups.values()) {
+      const cx = (entry.cx + 0.5) * CHUNK_SIZE;
+      const cz = (entry.cz + 0.5) * CHUNK_SIZE;
+      entry.group.visible = Math.hypot(px - cx, pz - cz) <= maxChunkDist;
+    }
     // Ciclo realista de 12 s: verde (0..5.5s), amarelo (5.5..7s), vermelho (7..12s)
+    // Só atualiza emissive dos semáforos próximos do jogador.
     for (const l of this.lights) {
+      if (Math.hypot(px - l.x, pz - l.z) > 160) continue;
       const cyc = (t + l.phase) % 12;
       const u = l.mesh.userData;
       u.grnMat.emissiveIntensity = cyc < 5.5 ? 2.4 : 0;

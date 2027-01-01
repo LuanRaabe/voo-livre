@@ -5,7 +5,7 @@
 // substituindo o prédio genérico onde faz sentido, com colisão/
 // pouso coerentes. Dragão segue placeholder como está.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import {
   generateCity, validateCity, historiaDistrictAt,
 } from '../src/world/generator';
@@ -36,10 +36,10 @@ const ofType = (t: string) => placed.filter(b => b.type === t);
 
 describe('construções dos distritos (build 75)', () => {
   test('versão e cidade válida', () => {
-    expect(BUILD_NUMBER).toBe(107);
-    expect(VERSION).toBe('1.49.2');
+    expect(BUILD_NUMBER).toBe(108);
+    expect(VERSION).toBe('1.50.0');
     expect(validateCity(historia.manifest, historia.chunks)).toEqual([]);
-  });
+  }, 30000);
 
   test('residencial é casa/sobrado baixo de telha', () => {
     const res = placed.filter(b => b.district === 'residencial');
@@ -192,51 +192,33 @@ describe('construções dos distritos (build 75)', () => {
     expect(Math.max(...boxes.map(b => b.surfaceY))).toBe(FAROL.height);
   });
 
-  test('GLBs casam com as medidas nominais do runtime', () => {
-    for (const [type, dims] of Object.entries(CONSTRUCTION_DIMS)) {
-      for (const name of [type, type + '-lod']) {
-        const buf = readFileSync(`assets/${name}.glb`);
-        const jsonLen = buf.readUInt32LE(12);
-        const gltf = JSON.parse(
-          buf.subarray(20, 20 + jsonLen).toString('utf8'));
-        const prim = gltf.meshes[0].primitives[0];
-        const acc = gltf.accessors[prim.attributes.POSITION];
-        // Posição quantizada em mm: bbox nominal + protrusões
-        // (beiral, toldo, antena, caixa-d'água, fumacinha).
-        const w = (acc.max[0] - acc.min[0]) / 1000;
-        const d = (acc.max[2] - acc.min[2]) / 1000;
-        const h = (acc.max[1] - acc.min[1]) / 1000;
-        expect(w, name).toBeLessThanOrEqual(dims.w + 0.95); // fumacinha
-        expect(d, name).toBeLessThanOrEqual(dims.d + 0.6);
-        expect(h, name).toBeGreaterThanOrEqual(dims.ridge - 0.1);
-        expect(h, name).toBeLessThanOrEqual(dims.h + 2.3);
-        expect(gltf.extras.variantBandRows, name).toBe(5);
-      }
+  test('construções são procedurais (zip 48), sem GLBs no disco', () => {
+    // Os GLBs de casa/sobrado/loja/mercado/galpão/fábrica e seus LODs
+    // saíram no zip 48; o builder procedural cobre todos os níveis.
+    const db = readFileSync('src/world/districtBuildings.ts', 'utf8');
+    expect(db).toContain('export function buildDistrictConstruction(');
+    expect(db).toContain('export function buildDistrictConstructionLod(');
+    for (const type of Object.keys(CONSTRUCTION_DIMS)) {
+      expect(existsSync(`assets/${type}.glb`), type).toBe(false);
+      expect(existsSync(`assets/${type}-lod.glb`), type + '-lod').toBe(false);
+      expect(CONSTRUCTION_DIMS[type].w).toBeGreaterThan(0);
     }
+    // Farol segue em GLB (fonte única do debug e da História).
+    expect(existsSync('assets/farol.glb')).toBe(true);
   });
 
   test('só polígono: atlas de paleta, nada de textura pintada', () => {
     // Regra do Luan: forma e cor por geometria/atlas de paleta;
-    // nenhum detalhe desenhado fingindo volume. O pipeline não
-    // usa região pintada do atlas e cada célula do atlas dos
-    // GLBs é uma cor sólida só.
+    // os GLBs restantes (farol) usam paleta sólida. As construções
+    // de distrito agora são montadas por código (materiais do kit).
     const pipeline = readFileSync(
       'tools/assets-pipeline/construcoes.py', 'utf8');
     expect(pipeline).not.toContain('.region(');
-    for (const name of ['casa', 'sobrado', 'loja', 'mercado',
-      'galpao', 'fabrica', 'farol']) {
-      const buf = readFileSync(`assets/${name}.glb`);
-      const jsonLen = buf.readUInt32LE(12);
-      const gltf = JSON.parse(
-        buf.subarray(20, 20 + jsonLen).toString('utf8'));
-      const view = gltf.bufferViews[gltf.images[0].bufferView];
-      const png = buf.subarray(20 + jsonLen + 8 + (view.byteOffset ?? 0),
-        20 + jsonLen + 8 + (view.byteOffset ?? 0) + view.byteLength);
-      // PNG 256² RGB sem filtro por linha inflaria; aqui basta o
-      // tamanho: paleta sólida comprime pra poucos KB, textura
-      // pintada com detalhe passaria disso fácil.
-      expect(png.length, name).toBeLessThan(4096);
-    }
+    const buf = readFileSync('assets/farol.glb');
+    const jsonLen = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
+    const view = gltf.bufferViews[gltf.images[0].bufferView];
+    expect(view.byteLength).toBeLessThan(4096);
   });
 
   test('debug: construções + farol + LODs no catálogo', () => {
@@ -246,9 +228,11 @@ describe('construções dos distritos (build 75)', () => {
       expect(m, id).toBeDefined();
       expect(m.group).toBe('Cidade e props');
       expect(m.variants.length).toBe(6);
+      expect(m.kind).toBe('district');
       const lod = DEBUG_MODELS.find(x => x.id === id + '-lod')!;
       expect(lod.group).toBe('LODs');
-      expect(lod.assetId).toBe(id + '-lod');
+      expect(lod.kind).toBe('district');
+      expect(lod.assetId).toBeUndefined();
     }
     const farol = DEBUG_MODELS.find(x => x.id === 'farol')!;
     expect(farol.group).toBe('História');

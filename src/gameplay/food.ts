@@ -49,7 +49,7 @@ export class FoodSystem {
   group = new THREE.Group();
   private builtFor = new Set<string>();
   sync(chunks: Map<string, ChunkData>,
-       groundAt?: (x: number, z: number) => number) {
+       groundAt?: (x: number, z: number, fy: number) => number) {
     for (const [key, data] of chunks) {
       if (this.builtFor.has(key)) continue;
       this.builtFor.add(key);
@@ -60,7 +60,7 @@ export class FoodSystem {
         // Build 85: assenta na superfície exata do terreno no
         // ponto (o y do JSON é a altura da célula; na ladeira
         // a comida enterrava/flutuava em relação ao chão).
-        const y = (groundAt ? groundAt(x, z) : f.y) + 0.5;
+        const y = (groundAt ? groundAt(x, z, f.y) : f.y) + 0.5;
         mesh.position.set(x, y, z);
         this.group.add(mesh);
         this.items.push({ kind: f.kind, x, y, z, mesh, eaten: false, respawnAt: 0 });

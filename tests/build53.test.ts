@@ -87,14 +87,17 @@ describe('ganchos no jogo (build 53)', () => {
   });
 
   test('pouso no teto do carro grava o recorde depois do +5', () => {
-    const toast = main.indexOf('Pousou no teto do carro');
-    expect(toast).toBeGreaterThan(-1);
-    const roofEnd = main.indexOf('const hit = resolveAabbBody', toast);
-    const roofStart = main.lastIndexOf('score += 5;', roofEnd);
-    const roof = main.slice(roofStart, roofEnd);
-    expect(roof).toContain('score += 5;');
-    expect(roof).toContain('saveCurrentBest()');
-    expect(roof.indexOf('saveCurrentBest()')).toBeGreaterThan(roof.indexOf('score += 5;'));
+    // Zip 43-45: a carona emite 'car:landed' no EventBus; o handler
+    // soma os pontos, dá o toast e grava o recorde.
+    expect(main).toContain('carRide.attach(b)');
+    expect(main).toContain("gameEvents.emit('car:landed', { carId: b.id, points: 5 })");
+    const handlerStart = main.indexOf("gameEvents.on('car:landed'");
+    expect(handlerStart).toBeGreaterThan(-1);
+    const handler = main.slice(handlerStart, main.indexOf('});', handlerStart));
+    expect(handler).toContain('score += points');
+    expect(handler).toContain('Carona no teto do carro');
+    expect(handler).toContain('saveCurrentBest()');
+    expect(handler.indexOf('saveCurrentBest()')).toBeGreaterThan(handler.indexOf('score += points'));
   });
 
   test('fechar a aba, trocar de aba e sair pelo histórico gravam o recorde', () => {
@@ -109,9 +112,9 @@ describe('ganchos no jogo (build 53)', () => {
 describe('build 53', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.49.2'");
-    expect(version).toContain('BUILD_NUMBER = 107');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
+    expect(version).toContain("VERSION = '1.50.0'");
+    expect(version).toContain('BUILD_NUMBER = 108');
+    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');
     expect(changelog).toContain('| 53 | patch | v1.19.1 | Recorde salvo ao pousar, pausar e fechar a aba');

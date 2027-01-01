@@ -9,9 +9,9 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 106)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(107);
-    expect(VERSION).toBe('1.49.2');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
+    expect(BUILD_NUMBER).toBe(108);
+    expect(VERSION).toBe('1.50.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
     expect(src('CHANGELOG.md')).toContain('Build 106');
   });
 });
@@ -30,9 +30,11 @@ describe('prédios de distrito (build 106)', () => {
 
   test('chunk passa altura e dono, e limpa fumaça ao descarregar', () => {
     const cb = src('src/world/chunkBuilder.ts');
-    expect(cb).toContain("import { buildDistrictConstruction, unregisterDistrictSmoke } from './districtBuildings'");
-    expect(cb).toContain('if (level === 2)');
+    expect(cb).toContain("buildDistrictConstruction, buildDistrictConstructionLod, unregisterDistrictSmoke");
+    // Zip 48: centro usa o modelo completo e os anéis externos o LOD procedural.
+    expect(cb).toContain('const proc = level === 2');
     expect(cb).toContain('buildDistrictConstruction(b.type, gx, gz, f.w, f.d, b.h, group)');
+    expect(cb).toContain('buildDistrictConstructionLod(b.type, gx, gz, f.w, f.d, b.h)');
     expect(cb).toContain('unregisterDistrictSmoke(group);');
   });
 
@@ -52,18 +54,23 @@ describe('prédios de distrito (build 106)', () => {
 describe('integração (build 106)', () => {
   test('ModelViewer só é criado ao abrir o debug', () => {
     const main = src('src/main.ts');
+    // Zip 46/108: ModelViewer vira chunk carregado sob demanda.
     expect(main).toContain('let modelViewer: ModelViewer | null = null;');
-    expect(main).toContain('function ensureModelViewer(): ModelViewer {');
-    expect(main).toContain('ensureModelViewer().open()');
-    expect(main).toContain('if (!modelViewer) modelViewer = new ModelViewer(document.body, () => closeDebug());');
+    expect(main).toContain('async function ensureModelViewer(): Promise<ModelViewer> {');
+    expect(main).toContain("import('./debug/modelViewer')");
+    expect(main).toContain('modelViewer = new m.ModelViewer(document.body, () => closeDebug());');
+    expect(main).toContain('mv.open()');
   });
 
   test('alvo A/B da entrega usa deliveryPin', () => {
     const main = src('src/main.ts');
-    expect(main).toContain('let deliveryPin: { x: number; z: number; label: string } | null = null;');
-    expect(main).toContain('deliveryPin = null;');
-    expect(main).toContain('} else if (deliveryPin) {');
+    // Zip 44: o alvo A/B mora no MissionCoordinator e o HUD o lê.
+    expect(main).toContain('} else if (missions.deliveryPin) {');
     expect(main).toContain('mapView.setPins(mapPins, -1)');
+    const mc = src('src/gameplay/missionCoordinator.ts');
+    expect(mc).toContain('deliveryPin: DeliveryPin | null = null;');
+    expect(mc).toContain('this.deliveryPin = null;');
+    expect(mc).toContain('onDeliveryPinChanged');
   });
 
   test('vercel.json tem cache imutável e no-cache', () => {

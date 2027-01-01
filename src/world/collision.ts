@@ -5,7 +5,8 @@
 // buildingBoxes — prop baixo não assusta. Índice espacial por
 // baldes de 32 m pra surfaceAt/resolve não varrerem a cidade toda.
 import { CONFIG } from '../config';
-import type { ChunkData, CityManifest } from './cityTypes';
+import type { CellChar, ChunkData, CityManifest } from './cityTypes';
+import type { WorldQuery } from './worldQuery';
 import { propBoxesForChunk, buildingLayout, SolidBox, ROOF_SLAB_TOP, roofAccessBoxes, isConstruction, constructionBoxes, seatFloor, BUILDING_BASE_MARGIN, BUILDING_BASE_LIP } from './props';
 import { StreetNetwork, streetNetworkFor } from './street';
 import { classifySurfaceContact, SurfaceContact, STAND_HEIGHT, SWIM_SURFACE_Y } from '../birds/ground';
@@ -20,7 +21,8 @@ const BUCKET = 32;
 // topo). O LOD externo desenha o parapeito na mesma altura.
 export { ROOF_SLAB_TOP };
 export const PARAPET_TOP = 0.665;
-export class Collision {
+export class Collision implements WorldQuery {
+  readonly cellSize = CS;
   // Normal da última parede que empurrou (bonk, build 15).
   lastHitNormal: { nx: number; nz: number } | null = null;
   buildingBoxes: Box[] = [];
@@ -187,10 +189,10 @@ export class Collision {
   private near(x: number, z: number): Box[] {
     return this.index.get((Math.floor(x / BUCKET) + 512) * 1024 + (Math.floor(z / BUCKET) + 512)) || [];
   }
-  cellAt(x: number, z: number): string {
+  cellAt(x: number, z: number): CellChar {
     const cx = Math.floor(x / CS + N() / 2), cz = Math.floor(z / CS + N() / 2);
     if (cx < 0 || cz < 0 || cx >= N() || cz >= N()) return (this.manifest.pattern === 'orla' || this.manifest.pattern === 'historia') ? 'M' : 'P';
-    return this.manifest.cells[cz * N() + cx];
+    return this.manifest.cells[cz * N() + cx] as CellChar;
   }
   // Altura da superfície embaixo do ponto (telhado, prop ou chão/água).
   // refY é a altura de quem pergunta: copa de árvore/guarda-sol só

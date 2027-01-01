@@ -18,7 +18,9 @@ import {
   createCreatureModel, CreatureModel, CreatureId, CREATURE_BONES,
 } from '../birds/creatureModel';
 import { createCarModel, spinCarWheels, applyCarColor, WHEEL_R } from '../gameplay/cars';
-import { createPedestrianGlb, type PedestrianModel } from '../gameplay/pedestrianModel';
+import { buildDistrictConstruction, buildDistrictConstructionLod } from '../world/districtBuildings';
+import { type PedestrianModel } from '../gameplay/pedestrianModel';
+import { createPedestrianProcedural } from '../gameplay/pedestrianProceduralModel';
 import {
   createCatProcedural, CAT_GROUND_SCROLL, CAT_SCALE,
   type CatModel, type CatAnim,
@@ -342,7 +344,7 @@ export class ModelViewer {
     this.builtSource = m.sourceId;
     const vi = parseInt(this.variantId, 10) || 0;
     const requiredAsset = m.assetId ||
-      (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian'
+      (m.kind === 'glb'
         ? m.sourceId
         : m.kind === 'effect' && m.sourceId === 'nuvem'
           ? 'nuvem' : null);
@@ -370,6 +372,14 @@ export class ModelViewer {
         this.creature = createCreatureModel(
           m.sourceId as CreatureId, vi);
         this.obj = this.creature.group;
+        break;
+      }
+      case 'district': {
+        // Construções de distrito agora são procedurais (Fase 5):
+        // completo no centro do chunk, LOD leve nos anéis externos.
+        this.obj = m.lod
+          ? buildDistrictConstructionLod(m.sourceId, vi * 17, 3, 8.5, 7.5, 7.5)
+          : buildDistrictConstruction(m.sourceId, vi * 17, 3, 8.5, 7.5, 7.5);
         break;
       }
       case 'glb': {
@@ -403,7 +413,7 @@ export class ModelViewer {
         this.obj = createCarModel(vi, { wheels: true });
         break;
       case 'pedestrian': {
-        this.afk = createPedestrianGlb(vi);
+        this.afk = createPedestrianProcedural(vi);
         this.obj = this.afk.group;
         // Personagem da história (build 69): mesma escala do mundo.
         if (m.stageScale) this.obj.scale.setScalar(m.stageScale);

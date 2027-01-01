@@ -12,7 +12,8 @@ import { cloneAsset } from '../assets/glbAssets';
 import {
   createCatProcedural, type CatModel, type CatAnim,
 } from './catModel';
-import { createPedestrianGlb, type PedestrianModel } from './pedestrianModel';
+import { type PedestrianModel } from './pedestrianModel';
+import { createPedestrianProcedural } from './pedestrianProceduralModel';
 import { STORY_POINTS } from './story';
 import type { Box } from '../world/collision';
 
@@ -185,7 +186,7 @@ export class StoryAssets {
                  surfaceY: (x: number, z: number) => number,
                  variant: number, scale: number, heading: number,
                  clip: string): StoryPerson {
-    const model = createPedestrianGlb(variant);
+    const model = createPedestrianProcedural(variant);
     model.group.name = 'personagem-' + name;
     model.group.position.set(point.x, surfaceY(point.x, point.z),
                              point.z);

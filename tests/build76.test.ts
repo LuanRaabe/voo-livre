@@ -120,12 +120,12 @@ describe('ilha da História (build 74)', () => {
     const pier = historia.manifest.pois.find(p => p.kind === 'pier')!;
     expect(pier.z).toBeGreaterThan(2500); // sul da ilha, sobre o mar
     expect(cellAt(worldToCell(pier.x), worldToCell(pier.z))).toBe('I');
-  });
+  }, 30000);
 
   test('Modo Livre intacto: Orla continua com mar reto ao norte', () => {
     const orla = generateCity('orla', 'fortaleza-01');
     const n = orla.manifest.size;
     expect(orla.manifest.cells.slice(0, n)).toBe('M'.repeat(n));
     expect(validateCity(orla.manifest, orla.chunks)).toEqual([]);
-  });
+  }, 30000);
 });

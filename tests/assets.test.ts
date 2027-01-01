@@ -9,8 +9,6 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 import { ASSET_NAMES, dequantizedFloatArray } from '../src/assets/glbAssets';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
-import { PED_CLIPS, PED_CLIP_SPEED, pedestrianClipRate }
-  from '../src/gameplay/pedestrianModel';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 
 function parseGlb(name: string) {
@@ -77,15 +75,8 @@ describe('GLBs das builds 30-31', () => {
       // renderizado. Carro: roda é 1 malha reutilizada 4×.
       expect(m.uniqueTris, name).toBe(glbTris(gltf));
       expect(m.uniquePrimitives, name).toBe(glbPrimitives(gltf));
-      if (name === 'carro') {
-        expect(m.tris).toBe(3464);
-        expect(m.uniqueTris).toBe(2876);
-        expect(m.drawCalls).toBe(5);
-        expect(m.uniquePrimitives).toBe(2);
-      } else {
-        expect(m.tris, name).toBe(m.uniqueTris);
-        expect(m.drawCalls, name).toBe(m.uniquePrimitives);
-      }
+      expect(m.tris, name).toBe(m.uniqueTris);
+      expect(m.drawCalls, name).toBe(m.uniquePrimitives);
       expect(m.tris, name).toBeLessThanOrEqual(m.budget!);
       expect(gltf.extras.tris, name).toBe(m.tris);
     }
@@ -105,15 +96,13 @@ describe('GLBs das builds 30-31', () => {
         // Resto (correio incluso desde a build 71): ponto de
         // paleta, sem mip.
         expect(s.minFilter, name).toBe(
-          ['pedestre', 'galinha', 'carta'].includes(name)
-            ? 9987 : 9729);
+          name === 'carta' ? 9987 : 9729);
     }
   });
 
   test('antes/depois: migrados bem mais leves que os originais', () => {
     // Build 92: aves/dragão são procedurais, sem GLB pra medir.
-    for (const name of ['barraca', 'palmeira', 'guarda-sol', 'carro',
-                        'pedestre']) {
+    for (const name of ['barraca', 'palmeira', 'guarda-sol']) {
       const m = ASSET_METRICS[name];
       expect(m.beforeTris, name).toBeGreaterThan(9000);
       expect(m.tris, name).toBeLessThan(m.beforeTris! / 3);
@@ -124,137 +113,6 @@ describe('GLBs das builds 30-31', () => {
                         'src/birds/gullData.ts', 'src/afk/afkData.ts',
                         'src/debug/carPilot.ts', 'assets/carro-piloto.glb'])
       expect(existsSync(gone), gone).toBe(false);
-  });
-
-  test('carro oficial: carroceria + 4 rodas nomeadas', () => {
-    const { gltf } = parseGlb('carro');
-    const names = gltf.nodes.map((n: any) => n.name);
-    for (const roda of ['roda-esq-frente', 'roda-dir-frente', 'roda-esq-tras', 'roda-dir-tras'])
-      expect(names).toContain(roda);
-    expect(ASSET_METRICS.carro.drawCalls).toBe(5);
-  });
-
-  test('pedestre build 40: textura pintada, marcha humana e ossos sem pipa', () => {
-    const { buf, gltf } = parseGlb('pedestre');
-    // Esqueleto próprio de 19 ossos (o do afk.ai saiu: coluna
-    // comprimida empurrava a barriga, pé não plantava).
-    expect(gltf.skins[0].joints.length).toBe(19);
-    const clipNames = gltf.animations.map((a: any) => a.name);
-    expect(clipNames).toEqual(PED_CLIPS.map(c => c.name));
-    for (const clip of ['Walk', 'Walk_Female', 'Jog', 'Idle_A'])
-      expect(clipNames).toContain(clip);
-    expect(gltf.extras.build).toBe(40);
-    // Velocidade natural assada no GLB = constante do runtime,
-    // e a cadência casa rua × clip (pé em contato sem patinar).
-    expect(gltf.extras.naturalSpeed).toEqual(PED_CLIP_SPEED);
-    expect(pedestrianClipRate('Walk', PED_CLIP_SPEED.Walk)).toBeCloseTo(1);
-    expect(pedestrianClipRate('Jog', PED_CLIP_SPEED.Jog * 1.4))
-      .toBeCloseTo(1.4);
-    expect(pedestrianClipRate('Idle_A', 2)).toBe(1);
-    // Marcha medida no pipeline: sola em contato no chão
-    // (sem ponta de pé), tronco ereto.
-    const walk = gltf.extras.measures.Walk;
-    expect(walk.sole_contact_cm[0]).toBeGreaterThan(-2);
-    expect(walk.sole_contact_cm[1]).toBeLessThan(2.5);
-    expect(walk.trunk_pitch_deg[1]).toBeLessThan(6);
-    // Textura pintada de verdade: 12 tiles 512² em grade 4×3,
-    // UV contínuo por parte do corpo (não cor por polígono).
-    expect(gltf.extras.variantGrid).toEqual([4, 3]);
-    expect(ASSET_METRICS.pedestre.variantGrid).toEqual([4, 3]);
-    const prim = gltf.meshes[0].primitives[0];
-    const uv = readAccessor(buf, gltf, prim.attributes.TEXCOORD_0)
-      .map(([u, v]) => [u / 65535, v / 65535]);
-    const distinct = new Set(uv.map(([u, v]) =>
-      u.toFixed(4) + ',' + v.toFixed(4)));
-    expect(distinct.size).toBeGreaterThan(500);
-    // UV nasce dentro do tile 0 (runtime desloca pro da variante)
-    for (const [u, v] of uv) {
-      expect(u).toBeGreaterThanOrEqual(0);
-      expect(u).toBeLessThan(0.26);
-      expect(v).toBeGreaterThanOrEqual(0);
-      expect(v).toBeLessThan(0.35);
-    }
-    const index = readAccessor(buf, gltf, prim.indices).map(r => r[0]);
-    let varying = 0;
-    for (let i = 0; i < index.length; i += 3) {
-      const a = uv[index[i]], b = uv[index[i + 1]], c = uv[index[i + 2]];
-      if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) +
-          Math.abs(a[0] - c[0]) + Math.abs(a[1] - c[1]) > 0.002)
-        varying++;
-    }
-    expect(varying / (index.length / 3)).toBeGreaterThan(0.85);
-    // Pesos por região: sola só em foot/toe (nada de calf),
-    // barriga sem pelvis/coxa, cabeça rígida no osso head.
-    const pos = readAccessor(buf, gltf, prim.attributes.POSITION);
-    const joints = readAccessor(buf, gltf, prim.attributes.JOINTS_0);
-    const weights = readAccessor(buf, gltf, prim.attributes.WEIGHTS_0);
-    const jointNames = gltf.skins[0].joints.map(
-      (j: number) => gltf.nodes[j].name);
-    const weightOf = (i: number, pred: (n: string) => boolean) => {
-      let total = 0;
-      joints[i].forEach((j, k) => {
-        if (pred(jointNames[j])) total += weights[i][k] / 255;
-      });
-      return total;
-    };
-    let sole = 0, belly = 0, headVerts = 0;
-    pos.forEach((p, i) => {
-      if (p[1] < -0.93) {
-        sole++;
-        expect(weightOf(i, n => n.startsWith('calf')), 'sola calf')
-          .toBeLessThan(0.05);
-        expect(weightOf(i, n => n.startsWith('foot')
-          || n.startsWith('toe')), 'sola foot/toe').toBeGreaterThan(0.9);
-      }
-      if (p[2] > 0.16 && p[1] > -0.30 && p[1] < 0.05) {
-        belly++;
-        expect(weightOf(i, n => n === 'pelvis'
-          || n.startsWith('thigh')), 'barriga').toBeLessThan(0.05);
-      }
-      if (p[1] > 0.30) {
-        headVerts++;
-        expect(weightOf(i, n => n === 'head'), 'cabeça')
-          .toBeGreaterThan(0.95);
-      }
-    });
-    expect(sole).toBeGreaterThan(20);
-    expect(belly).toBeGreaterThan(10);
-    expect(headVerts).toBeGreaterThan(50);
-    // Build 40 (a "pipa" do Luan): fronteira limpa braço×tronco.
-    // Braço (incl. metade interna do antebraço/mão) sem peso de
-    // coluna/pelvis; frente/lateral do tronco sem peso de braço;
-    // braço superior sem vazamento do antebraço (era 0,43-0,48
-    // nos pesos gaussianos da build 39, agora só a transição
-    // estreita do cotovelo).
-    let armVerts = 0, frontVerts = 0, upperVerts = 0;
-    pos.forEach((p, i) => {
-      if (Math.abs(p[0]) > 0.42 && p[1] > -0.65 && p[1] < 0.05) {
-        armVerts++;
-        expect(weightOf(i, n => n === 'spine' || n === 'pelvis'),
-          'braço com peso de coluna').toBeLessThan(0.05);
-      }
-      if (Math.abs(p[0]) <= 0.34 && p[2] > 0.12
-          && p[1] > -0.35 && p[1] < 0.05) {
-        frontVerts++;
-        expect(weightOf(i, n => n.includes('arm')
-          || n.startsWith('hand')), 'tronco com peso de braço')
-          .toBeLessThan(0.05);
-      }
-      if (Math.abs(p[0]) > 0.42 && p[1] > -0.15 && p[1] < 0.12) {
-        upperVerts++;
-        expect(weightOf(i, n => n.startsWith('forearm')
-          || n.startsWith('hand')), 'antebraço vazando no braço')
-          .toBeLessThan(0.2);
-      }
-    });
-    expect(armVerts).toBeGreaterThan(50);
-    expect(frontVerts).toBeGreaterThan(20);
-    expect(upperVerts).toBeGreaterThan(10);
-    // Grounding assado: todo clip tem canal de translação da pelvis.
-    for (const anim of gltf.animations) {
-      const paths = anim.channels.map((c: any) => c.target.path);
-      expect(paths, anim.name).toContain('translation');
-    }
   });
 
   test('build 35: desquantização antes de assar escala (píer em escada)', () => {
@@ -275,20 +133,11 @@ describe('GLBs das builds 30-31', () => {
       .toBeLessThan(src.indexOf('geo.applyMatrix4'));
   });
 
-  test('build 36: roda instanciada não assa escala no Int16 (carro sem roda)', () => {
-    // A roda do GLB é Int16 em mm (±348): scale(0,001) direto no
-    // array inteiro truncava tudo pra 0 e a roda sumia no tráfego.
-    const { gltf } = parseGlb('carro');
-    const wheelNode = gltf.nodes.find((n: any) => n.name === 'roda-dir-frente');
-    const prim = gltf.meshes[wheelNode.mesh].primitives[0];
-    const pos = gltf.accessors[prim.attributes.POSITION];
-    expect(pos.componentType).toBe(5122); // Int16
-    expect(pos.max[1]).toBeGreaterThan(300); // raio em mm, < 1 m
-    expect(new Int16Array([pos.max[1]])[0] * 0.001).toBeLessThan(1);
-    // O caminho do jogo reusa assetGeometry (desquantiza antes do
-    // bake, build 35) e nenhum scale(0,001) sobrou no fonte ativo.
+  test('build 36/108: carro é procedural, sem GLB no preload', () => {
+    // O carro GLB saiu no zip 47; a frota procedural continua no tráfego.
+    expect(ASSET_NAMES as readonly string[]).not.toContain('carro');
     const cars = readFileSync('src/gameplay/cars.ts', 'utf8');
-    expect(cars).toContain("assetGeometry('carro', 0, 'roda-dir-frente')");
+    expect(cars).toContain('createCarFleetModel');
     for (const f of ['src/gameplay/cars.ts', 'src/assets/glbAssets.ts'])
       expect(readFileSync(f, 'utf8'), f).not.toContain('.scale(0.001');
   });
@@ -318,8 +167,7 @@ describe('GLBs das builds 30-31', () => {
     expect(ids.some(id => id.includes('afk'))).toBe(false);
     // Todo GLB do preload é inspecionável no debug, um a um.
     const covered = new Set(DEBUG_MODELS.map(m => m.assetId ||
-      (m.kind === 'glb' || m.kind === 'car' || m.kind === 'pedestrian'
-        ? m.sourceId : null)).filter(Boolean));
+      (m.kind === 'glb' ? m.sourceId : null)).filter(Boolean));
     expect([...covered].sort()).toEqual([...ASSET_NAMES].sort());
   });
 });

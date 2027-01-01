@@ -24,7 +24,7 @@ import {
 } from '../birds/creatureModel';
 
 export type DebugModelKind =
-  'bird' | 'creature' | 'glb' | 'car' | 'pedestrian' | 'food' | 'effect'
+  'bird' | 'creature' | 'glb' | 'district' | 'car' | 'pedestrian' | 'food' | 'effect'
   | 'cat';
 export interface DebugAnimation {
   id: string; name: string; duration: number; description: string;
@@ -106,12 +106,8 @@ const birdModels: DebugModel[] = SPECIES
 const creatureModels: DebugModel[] = [{
   id: 'galinha' as CreatureId, name: 'Galinha',
   group: 'Personagens',
-  origin: 'GLB base Hunyuan3D refeito pelo método das aves ' +
-    '(remesh SDF liso sem pontas + QEM, build 58), textura ' +
-    'pintada nítida por texel (tile 1024) embutida no GLB, ' +
-    'skin própria (9 ossos) e animação por código',
+  origin: 'Modelo procedural (zip 47 — GLB legado removido), animação por código',
   kind: 'creature' as const, sourceId: 'galinha',
-  assetId: 'galinha',
   note: 'Bem rechonchuda, asinhas curtas, crista e barbela ' +
     'vermelhas, rabo empinado em leque. Skin de 9 ossos como ' +
     'as aves; bater asinhas é esforço cômico. Modelo principal ' +
@@ -231,7 +227,7 @@ const glbModels: DebugModel[] = [
   {
     id: 'casa', name: 'Casa', group: 'Cidade e props',
     origin: 'Construída por peças + atlas de paleta (build 75)',
-    kind: 'glb', sourceId: 'casa',
+    kind: 'district', sourceId: 'casa',
     note: 'Casa térrea do bairro residencial: varanda com rede, ' +
       'venezianas, telha de duas águas, caixa-d\'água e antena. ' +
       'Frente virada pra calçada, telhado pousável em degraus. ' +
@@ -244,7 +240,7 @@ const glbModels: DebugModel[] = [
   {
     id: 'sobrado', name: 'Sobrado', group: 'Cidade e props',
     origin: 'Construído por peças + atlas de paleta (build 75)',
-    kind: 'glb', sourceId: 'sobrado',
+    kind: 'district', sourceId: 'sobrado',
     note: 'Sobrado de dois andares do residencial: garagem, ' +
       'varanda no andar de cima e telha. O azul é o da Dona Cida. ' +
       metricsNote('sobrado'),
@@ -257,7 +253,7 @@ const glbModels: DebugModel[] = [
   {
     id: 'loja', name: 'Loja', group: 'Cidade e props',
     origin: 'Construída por peças + atlas de paleta (build 75)',
-    kind: 'glb', sourceId: 'loja',
+    kind: 'district', sourceId: 'loja',
     note: 'Loja do comercial: vitrine com mercadoria, toldo ' +
       'listrado pousável, placa com sacola e andar de cima. ' +
       metricsNote('loja'),
@@ -270,7 +266,7 @@ const glbModels: DebugModel[] = [
   {
     id: 'mercado', name: 'Mercado', group: 'Cidade e props',
     origin: 'Construído por peças + atlas de paleta (build 75)',
-    kind: 'glb', sourceId: 'mercado',
+    kind: 'district', sourceId: 'mercado',
     note: 'Mercado do comercial/feira: entrada larga, bancas de ' +
       'fruta, placa com peixe, toldo comprido e lanternim. ' +
       metricsNote('mercado'),
@@ -282,7 +278,7 @@ const glbModels: DebugModel[] = [
   {
     id: 'galpao', name: 'Galpão', group: 'Cidade e props',
     origin: 'Construído por peças + atlas de paleta (build 75)',
-    kind: 'glb', sourceId: 'galpao',
+    kind: 'district', sourceId: 'galpao',
     note: 'Galpão do industrial: portão de enrolar, janelas ' +
       'altas, ventiladores no telhado — onde o gato mora. ' +
       metricsNote('galpao'),
@@ -295,7 +291,7 @@ const glbModels: DebugModel[] = [
   {
     id: 'fabrica', name: 'Fábrica', group: 'Cidade e props',
     origin: 'Construída por peças + atlas de paleta (build 75)',
-    kind: 'glb', sourceId: 'fabrica',
+    kind: 'district', sourceId: 'fabrica',
     note: 'Fábrica do industrial: janelas em arco, relógio na ' +
       'fachada, chaminé com fumacinha e silo nos fundos. ' +
       metricsNote('fabrica'),
@@ -370,7 +366,7 @@ const lodModels: DebugModel[] = [
     group: 'LODs',
     origin: 'GLB LOD do mesmo builder (build 32, lod=True)',
     sourceId: baseId,
-    assetId: baseId + '-lod',
+    assetId: base.kind === 'district' ? undefined : baseId + '-lod',
     lod: true,
     note: 'Versão leve que o mundo usa fora do chunk do jogador ' +
       '(anel vizinho; silhuetas também no externo), mesma ' +

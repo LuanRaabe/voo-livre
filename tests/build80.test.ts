@@ -4,6 +4,7 @@
 // 'pins' nos chips de filtro da build 73; contraste escuro dos
 // marcadores e seta de comida do radar sempre opaca.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   mapProject, mapUnproject, pinDistance, pinRelativeBearing,
@@ -15,7 +16,7 @@ import {
   MAP_FILTER_LABELS, MAP_FILTER_ORDER,
 } from '../src/world/mapFilters';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('alfinete no mapa completo (build 80)', () => {
   test('o pixel do mapa vira ponto do mundo e volta pro mesmo pixel', () => {

@@ -1,9 +1,10 @@
 // Build 56: resumo de fim de voo.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { buildFlightSummary, formatFlightSummaryLines, type FlightSummaryInput } from '../src/core/flightSummary';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const base: FlightSummaryInput = {
   birdName: 'Pombo', cityName: 'Orla', score: 40, meals: 2, poopHits: 1, previousBest: 30,
 };

@@ -4,6 +4,7 @@
 // Freebuff: categorias da PR #35 e comida no mapa da PR #31,
 // adaptadas pra História (missão atual, correio, parceiro ao vivo).
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   MAP_FILTER_LABELS, defaultMapFilters, filtersForMode, formatMapDistance,
@@ -11,7 +12,7 @@ import {
 } from '../src/world/mapFilters';
 import { clampToMinimapCircle } from '../src/world/minimap';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('filtros do mapa (build 73)', () => {
   test('cada modo mostra só os filtros que fazem sentido', () => {

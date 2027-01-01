@@ -1,10 +1,11 @@
 // Build 66: skills 3/3 — vento nas copas por shader, environment
 // leve pros heróis e progresso real de boot.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { WIND_ASSETS } from '../src/assets/glbAssets';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('vento, environment e boot das skills (build 66)', () => {
   test('vento só em árvore/palmeira instanciadas, por altura do vértice', () => {

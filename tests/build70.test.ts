@@ -2,13 +2,14 @@
 // limpo + textura assada, pousável), carta/envelope, Dona Cida e
 // neto nomeados e balão de fala.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, existsSync } from 'fs';
 import { STORY_POINTS, STORY_SPEECH } from '../src/gameplay/story';
 import { CORREIO, correioBoxes } from '../src/gameplay/storyAssets';
 import { ASSET_NAMES, ASSET_METRICS } from '../src/assets/glbAssets';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('assets da história (build 68)', () => {
   test('correio e carta são procedurais (zips 49/51), sem GLB no preload', () => {

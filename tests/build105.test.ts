@@ -3,10 +3,11 @@
 // aérea, entrega A→B, penas raras, conquistas, missões curtas e modelos
 // procedurais renomeados (sem "Gemini").
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, existsSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('versão (build 105)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {

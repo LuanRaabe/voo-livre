@@ -1,6 +1,7 @@
 // Build 49: dicas por contexto, ciscar/minhoca, menu inicial,
 // cena de entrada + tutorial, pausa enxuta, ave 3D e copa livre.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { controlHint, menuControlsSummary, initialInputContext, actionLabel } from '../src/ui/controlHints';
 import { canPeckCell, rollWorm, peckPoseAmount, WORM_CHANCE } from '../src/gameplay/peck';
@@ -9,7 +10,7 @@ import { mapGamepad, padActive } from '../src/core/gamepad';
 import { propBoxesForChunk } from '../src/world/props';
 import type { ChunkData } from '../src/world/cityTypes';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('dicas por contexto (build 49)', () => {
   test('cada aparelho ouve a própria língua', () => {

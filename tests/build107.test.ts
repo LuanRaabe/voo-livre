@@ -1,10 +1,11 @@
 // Build 107 (v1.49.2): zip 37 do Luan — setas do alfinete/radar em SVG,
 // toast mais alto, entrega só em terra seca e props de rua na grade real.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('versão (build 107)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {

@@ -3,11 +3,12 @@
 // (mesmo de src/core/rng.ts), com padrão determinístico e reseed pela
 // cidade no main.ts.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { Rng } from '../src/core/rng';
 import { BOT_DEFAULT_SEED, groundBotSpot } from '../src/birds/bots';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const rngOf = (seed: string | number) => {
   const r = new Rng(seed);
   return () => r.next();

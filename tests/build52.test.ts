@@ -2,12 +2,13 @@
 // (cityKey "padrão:seed") é restaurada ao abrir e ao importar, e a cidade
 // é regenerada a partir dela (mesma seed = mesma cidade).
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { generateCity, PATTERNS } from '../src/world/generator';
 import { cityDataFor, ensureGeneratedCity, generatedCache, parseCityKey } from '../src/world/cityLoader';
 import { importSaveJson } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const GEN_SEED = 'brisa-42';
 
 describe('chave de cidade do save (build 52)', () => {

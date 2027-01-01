@@ -2,10 +2,11 @@
 // natural e malhas fundidas por material, fumaça presa ao dono, cache de
 // placas, ModelViewer preguiçoso, alvo A/B da entrega e cache no Vercel.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('versão (build 106)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {

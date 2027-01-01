@@ -3,6 +3,7 @@
 // modo foto, qualidade gráfica no menu, trânsito distante e buzina,
 // poleiro com recarga de energia mais rápida.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 import { CAR_BODY_LENGTHS, CAR_BODY_WHEEL_R } from '../src/gameplay/carModels';
@@ -13,7 +14,7 @@ import { speciesById } from '../src/birds/species';
 
 const RHYTHM = { flapHz: 2.3, burstBeats: [4, 5] as [number, number], glideTime: [1.1, 1.6] as [number, number] };
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('versão (build 104)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {

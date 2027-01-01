@@ -3,6 +3,7 @@
 // de ré e voa de lado no planeio, sem stall; o pássaro paira em
 // velocidade zero. Teclado U/J/K/H e RT/LT + LB/RB do controle.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { stepFlight, newFlight } from '../src/birds/flight';
 import { speciesById } from '../src/birds/species';
@@ -11,7 +12,7 @@ import {
   CONTROL_PRESETS, DEFAULT_CONTROL_PREFS, loadControlPrefs, saveControlPrefs,
 } from '../src/ui/controlPresets';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const pombo = speciesById('pombo');
 
 describe('presets de controle (build 103)', () => {

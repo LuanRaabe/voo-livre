@@ -2,6 +2,7 @@
 // (HTML colado pelo Luan) viram os modelos jogáveis, dirigidos
 // pela BirdPose do jogo; Hunyuan segue no debug pra comparar.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, existsSync } from 'fs';
 import { SPECIES, speciesById } from '../src/birds/species';
 import { birdModelKindForSpecies } from '../src/birds/birdModel';
@@ -10,7 +11,7 @@ import {
 } from '../src/birds/proceduralModel';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 
-const src = (p: string) => readFileSync(p, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('aves procedurais do Procedural (build 87)', () => {
   test('as três aves roteiam pro procedural; criaturas intactas', () => {

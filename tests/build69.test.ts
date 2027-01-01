@@ -4,6 +4,7 @@
 // bairro. Regras do Luan: História sem escolha de personagem (só
 // pombo), sem fome/comida (energia fica) e mudo na pausa.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   STORY_POINTS, STORY_CARDS, defaultStoryProgress, storyObjective,
@@ -11,7 +12,7 @@ import {
 } from '../src/gameplay/story';
 import { parseSaveData, exportSaveJson, defaultSaveData } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('missão da primeira carta (build 67)', () => {
   test('fluxo completo: acordar -> correio -> pegar -> entregar -> memória e cor', () => {

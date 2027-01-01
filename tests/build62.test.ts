@@ -1,6 +1,7 @@
 // Build 62: combo de acertos — acertar cocô em sequência (dentro de
 // 6 s) multiplica os pontos até 4×, com aviso "Combo xN" no HUD.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   COMBO_MAX_MULTIPLIER, COMBO_WINDOW,
@@ -8,7 +9,7 @@ import {
   registerPoopHit, resetCombo,
 } from '../src/gameplay/combo';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('combo de acertos (build 62)', () => {
   test('o primeiro acerto vale 1× e abre a sequência', () => {

@@ -1,9 +1,10 @@
 // Build 55: confirmação ao importar e apagar save.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { Save, SAVE_STORAGE_KEY, StorageLike, exportSaveJson } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 class MemoryStorage implements StorageLike {
   items = new Map<string, string>();

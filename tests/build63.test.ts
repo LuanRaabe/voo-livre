@@ -11,6 +11,7 @@
 // pedestres compacto pra abertura e o voo não travarem.
 // Missões/ninho/parceiro depois.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, readdirSync } from 'fs';
 import { generateCity, validateCity, PATTERNS, ALL_PATTERNS } from '../src/world/generator';
 import { manifestSchemaError, encodeManifest, decodeManifest } from '../src/world/cityTypes';
@@ -23,7 +24,7 @@ import { StreetNetwork } from '../src/world/street';
 import { setCityCells, CONFIG } from '../src/config';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 // Gera uma vez pra suíte inteira (mapa grande, ~5 s).
 const historia = generateCity('historia', STORY_MAP.seed);

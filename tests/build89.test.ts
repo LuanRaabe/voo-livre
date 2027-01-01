@@ -1,13 +1,14 @@
 // Build 89: as 7 animações novas do Procedural (bath/sing/poop/dive/
 // flare/bank/look) ligadas aos estados reais do jogo.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, existsSync } from 'fs';
 import { playerPose, flightPose, makePose } from '../src/birds/animation';
 import { createIdleState, stepIdle } from '../src/birds/idle';
 import { BIRD_ANIMATION_DEFS, BirdAnimationDriver } from '../src/debug/birdAnimations';
 import { speciesById } from '../src/birds/species';
 
-const src = (p: string) => readFileSync(p, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const flying = (over: Partial<Parameters<typeof playerPose>[0]> = {}) =>
   playerPose({
     mode: 'flying', flapping: false, bank: 0, flare: 0, crouch: 0,

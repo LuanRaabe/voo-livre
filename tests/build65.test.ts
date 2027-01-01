@@ -2,11 +2,12 @@
 // Linha da praia derivada do manifest (uShoreZ), mar aberto e
 // chão base escalados, nuvens reciclando ao redor do jogador.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { shorelineZ, islandSeaRadius, wrapCloudCoord, CLOUD_BOX } from '../src/world/environment';
 import { generateCity } from '../src/world/generator';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
   test('Modo Livre é ilha: sem linha de praia, com raio de costa', () => {

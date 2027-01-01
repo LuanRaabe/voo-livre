@@ -1,9 +1,10 @@
 // Build 53: recorde salvo ao pousar, pausar e fechar a aba.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { Save, saveBestScore, SAVE_STORAGE_KEY, StorageLike } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 class MemoryStorage implements StorageLike {
   items = new Map<string, string>();

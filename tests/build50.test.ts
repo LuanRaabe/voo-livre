@@ -2,6 +2,7 @@
 // instalável (manifesto + ícones + SW sem cache) e tutorial fora
 // do analógico esquerdo.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   fullscreenSupported, fullscreenButtonLabel, isStandaloneDisplay,
@@ -10,7 +11,7 @@ import {
 } from '../src/ui/fullscreen';
 import { registerServiceWorker } from '../src/ui/pwa';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 function fakeDoc(opts: { supported?: boolean; active?: boolean; failOptions?: boolean; failAll?: boolean } = {}) {
   const calls: string[] = [];

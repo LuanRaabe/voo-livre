@@ -4,12 +4,13 @@
 // entrar como marcadores filtráveis (world/mapFilters.ts, build 75):
 // o teste acompanha a API nova sem perder a intenção original.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { FOOD_COLOR, foodCssColor } from '../src/gameplay/food';
 import { minimapProject } from '../src/world/minimap';
 import { visibleMarkers, defaultMapFilters } from '../src/world/mapFilters';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('comida no mapa (build 67)', () => {
   test('a cor CSS da comida é a mesma do radar', () => {

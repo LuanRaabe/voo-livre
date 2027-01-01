@@ -4,7 +4,7 @@
 // dragão, o pombo construído e os LODs de personagem saíram
 // do jogo, do debug e do bundle (originais em referencias/).
 import { describe, expect, test } from 'bun:test';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { speciesById, SPECIES } from '../src/birds/species';
 import { blinkAmount, touchdownSettle } from '../src/birds/animation';
 import { birdModelKindForSpecies } from '../src/birds/birdModel';
@@ -30,10 +30,14 @@ describe('modelos principais (build 92)', () => {
       expect(ASSET_METRICS[name], name).toBeUndefined();
       expect(existsSync(`assets/${name}.glb`), name).toBe(false);
     }
-    // Zip 47: galinha procedural também saiu do preload; olhos seguem.
+    // Zip 47: galinha procedural também saiu do preload; zip 51
+    // tornou os olhos procedurais também (zero GLBs).
     expect(ASSET_NAMES as readonly string[]).not.toContain('galinha');
     expect(existsSync('assets/galinha.glb')).toBe(false);
-    expect(ASSET_NAMES as readonly string[]).toContain('olhos');
+    expect(ASSET_NAMES as readonly string[]).not.toContain('olhos');
+    expect(existsSync('assets/olhos.glb')).toBe(false);
+    const cm = readFileSync('src/birds/creatureModel.ts', 'utf8');
+    expect(cm).toContain('new THREE.SphereGeometry(1, 10, 8)');
   });
 
   test('piscar e settle do pouso seguem finitos e limitados', () => {

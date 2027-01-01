@@ -18,9 +18,9 @@ const outra = generateCity('orla', 'centro-01'); // outra seed da cidade única
 
 describe('relevo no Modo Livre (build 82)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(108);
-    expect(VERSION).toBe('1.50.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
+    expect(BUILD_NUMBER).toBe(109);
+    expect(VERSION).toBe('1.51.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.38.0] - 2026-12-29');
     expect(changelog).toContain('Build 82 — relevo no Modo Livre');

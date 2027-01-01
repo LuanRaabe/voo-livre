@@ -1,7 +1,7 @@
 // Comidas espalhadas pela cidade (vêm dos chunks JSON).
 import type { ChunkData } from '../world/cityTypes';
 import { CONFIG } from '../config';
-import { assetMesh } from '../assets/glbAssets';
+// Comidas 100% procedurais (Fase 5 — zero GLB).
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 export const FOOD_LABEL: Record<string, string> = {
   pizza: 'pizza', fritas: 'batata frita', fruta: 'fruta', peixe: 'peixe', resto: 'resto de praia', pipoca: 'pipoca',
@@ -21,15 +21,80 @@ export const FOOD_ASSET: Record<string, string> = {
   pizza: 'pizza', fritas: 'comida-praia', peixe: 'peixe',
   fruta: 'fruta', pipoca: 'pipoca', resto: 'resto',
 };
+function buildProceduralFoodMesh(kind: string): any {
+  const fg = new THREE.Group();
+  const mat = (c: number, r = 0.78) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  if (kind === 'pizza') {
+    const slice = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.95, 3), mat(0xf4b942));
+    slice.rotation.x = Math.PI / 2;
+    slice.scale.set(1, 1, 0.14);
+    fg.add(slice);
+    const crust = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.14, 0.18), mat(0xc68642));
+    crust.position.set(0, 0.02, -0.34);
+    fg.add(crust);
+    for (const [px, pz] of [[-0.14, -0.05], [0.16, -0.08], [0.02, 0.18]]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 8), mat(0xb91c1c, 0.6));
+      p.position.set(px, 0.07, pz);
+      fg.add(p);
+    }
+  } else if (kind === 'fritas') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.56, 0.34), mat(0xdc2626));
+    box.position.y = 0.28;
+    fg.add(box);
+    for (let i = -2; i <= 2; i++) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.07), mat(0xfacc15));
+      f.position.set(i * 0.09, 0.62 + (Math.abs(i) % 2) * 0.06, 0);
+      f.rotation.z = i * 0.08;
+      fg.add(f);
+    }
+  } else if (kind === 'peixe') {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), mat(0x7dd3fc, 0.35));
+    body.scale.set(1.65, 0.65, 0.42);
+    body.position.y = 0.24;
+    fg.add(body);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.36, 4), mat(0x38bdf8, 0.4));
+    tail.rotation.z = Math.PI / 2;
+    tail.position.set(-0.56, 0.24, 0);
+    fg.add(tail);
+  } else if (kind === 'fruta') {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), mat(0xdc2626, 0.5));
+    body.scale.set(1, 0.9, 1);
+    body.position.y = 0.32;
+    fg.add(body);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.16, 6), mat(0x713f12));
+    stem.position.set(0, 0.64, 0);
+    fg.add(stem);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.09), mat(0x16a34a));
+    leaf.position.set(0.1, 0.64, 0);
+    leaf.rotation.z = 0.4;
+    fg.add(leaf);
+  } else if (kind === 'pipoca') {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.62, 10), mat(0xfef3c7));
+    cup.position.y = 0.31;
+    fg.add(cup);
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.28, 0.18, 10), mat(0xdc2626));
+    stripe.position.y = 0.34;
+    fg.add(stripe);
+    for (const [px, py, pz] of [[0, 0.66, 0], [0.14, 0.62, 0.08], [-0.14, 0.61, -0.06], [0.06, 0.6, -0.14]]) {
+      const k = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), mat(0xfffbeb));
+      k.position.set(px, py, pz);
+      fg.add(k);
+    }
+  } else {
+    for (const [rx, rz, rs] of [[0, 0, 0.26], [0.24, 0.14, 0.16], [-0.22, -0.12, 0.18]]) {
+      const c = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), mat(0xe08a4c));
+      c.position.set(rx, rs * 0.85, rz);
+      fg.add(c);
+    }
+  }
+  return fg;
+}
+
 export function createFoodModel(kind: string): any {
   const g = new THREE.Group();
-  const mesh = assetMesh(FOOD_ASSET[kind] || 'resto');
+  const mesh = buildProceduralFoodMesh(kind);
   mesh.name = 'comida';
-  // Build 63: comida é item de chão pequeno — sombra projetada
-  // não lê e custa shadow pass (skill threejs-lighting).
   mesh.traverse((o: any) => { if (o.isMesh) o.castShadow = false; });
-  if (kind === 'pizza') { mesh.scale.setScalar(0.95); mesh.position.y = 0.05; }
-  else if (kind === 'fritas') { mesh.scale.setScalar(0.82); mesh.position.y = 0.28; }
   g.add(mesh);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 24),
     new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));

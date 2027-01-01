@@ -230,7 +230,7 @@
 // props de rua (semáforos, PARE, faixas e rotatórias) são colocados na
 // grade real de 4 m, só em cruzamentos de pista ('V'/'X') e nunca em
 // areia, mar ou calçada.
-// A build 108 (v1.50.0, minor) aplica os zips 38-48: térmicas sobre solo
+// A build 108 (v1.51.0, minor) aplica os zips 38-48: térmicas sobre solo
 // seco com força e deriva de vento, comida no topo real do telhado, contrato
 // WorldQuery e cellAt tipado, EventBus/GameSystem/FixedTimestep/SessionState,
 // carona no teto por OBB com referencial local, coordenador de missões,
@@ -238,7 +238,7 @@
 // ao entorno) e 43 -> 28 GLBs (pedestre, galinha, carro e construções de
 // distrito procedurais, com LOD procedural). Code splitting real: ModelViewer
 // vira chunk carregado ao abrir o debug. Mantém as builds 104-107.
-export const VERSION = '1.50.0';
-export const BUILD_NUMBER = 108;
+export const VERSION = '1.51.0';
+export const BUILD_NUMBER = 109;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

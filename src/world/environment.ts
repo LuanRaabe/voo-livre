@@ -4,7 +4,7 @@
 // fecha o horizonte, e a névoa esconde o chão vazio além do mundo.
 import type { Materials } from './materials';
 import type { CityManifest } from './cityTypes';
-import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
+import { finishInstanced } from '../assets/glbAssets';
 import { CONFIG } from '../config';
 import { silhouetteColor } from './farCity';
 
@@ -63,7 +63,16 @@ export class CloudLayer {
   constructor(private scene: any) {}
 
   build(): void {
-    const inst = instancedAssetMesh('nuvem', CLOUD_GROUPS);
+    const cloudGeo = new THREE.DodecahedronGeometry(1.0, 1);
+    cloudGeo.scale(1.9, 0.55, 1.35);
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.95,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.94,
+    });
+    const inst = new THREE.InstancedMesh(cloudGeo, cloudMat, CLOUD_GROUPS);
     inst.material.transparent = true;
     inst.material.opacity = 0.94;
     if (inst.material.emissive) {

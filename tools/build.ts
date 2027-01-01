@@ -5,7 +5,7 @@
 // Cache-busting: bundle, three e GLBs levam hash de conteúdo no nome
 // (bundle.<hash8>.js, three.<hash8>.min.js, <nome>.<hash8>.glb).
 // Publicação externa é opcional: passe --publish ou defina SPACE_DIR.
-import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
 import { join } from 'path';
 import { ensureAssets } from './restore-assets';
@@ -43,7 +43,7 @@ const threeFile = `three.${hash8(threeBytes)}.min.js`;
 const assetFiles: Record<string, string> = {};
 const assetBytes = new Map<string, Buffer>();
 let assetsHash = '';
-for (const f of readdirSync('assets').sort()) {
+if (existsSync('assets')) for (const f of readdirSync('assets').sort()) {
   if (!f.endsWith('.glb')) continue;
   const name = f.replace(/\.glb$/, '');
   const bytes = readFileSync(`assets/${f}`);
@@ -56,6 +56,17 @@ const bundleFile = `bundle.${buildHash}.js`;
 
 rmSync('dist-space', { recursive: true, force: true });
 mkdirSync('dist-space/assets', { recursive: true });
+
+const workerBuild = await Bun.build({
+  entrypoints: ['src/world/generatorWorker.ts'],
+  outdir: 'dist-space/assets',
+  format: 'esm',
+  naming: `generator.worker.${buildHash}.js`,
+  target: 'browser',
+  minify: true,
+});
+if (!workerBuild.success) { console.error(workerBuild.logs); process.exit(1); }
+const workerFile = `generator.worker.${buildHash}.js`;
 
 const result = await Bun.build({
   entrypoints: ['src/main.ts'],
@@ -71,6 +82,7 @@ const result = await Bun.build({
   define: {
     __BUILD_HASH__: JSON.stringify(buildHash),
     __ASSET_FILES__: JSON.stringify(assetFiles),
+    __GENERATOR_WORKER_FILE__: JSON.stringify(workerFile),
   },
 });
 if (!result.success) { console.error(result.logs); process.exit(1); }
@@ -110,7 +122,7 @@ if (publish) {
   const spaceDir = process.env.SPACE_DIR || `${process.env.HOME}/workspace/ts-spaces/voo-livre`;
   mkdirSync(`${spaceDir}/assets`, { recursive: true });
   for (const f of readdirSync(`${spaceDir}/assets`)) {
-    if (/^bundle(\.[0-9a-f]{8})?\.js$/.test(f) || /^chunk\.[0-9a-zA-Z_-]+\.js$/.test(f) || /^three(\.[0-9a-f]{8})?\.min\.js$/.test(f) ||
+    if (/^bundle(\.[0-9a-f]{8})?\.js$/.test(f) || /^chunk\.[0-9a-zA-Z_-]+\.js$/.test(f) || /^generator\.worker(\.[0-9a-f]{8})?\.js$/.test(f) || /^three(\.[0-9a-f]{8})?\.min\.js$/.test(f) ||
         /\.[0-9a-f]{8}\.glb$/.test(f) || /^pigeon\.glb$/.test(f) ||
         /^carro-piloto\.glb$/.test(f))
       rmSync(`${spaceDir}/assets/${f}`);

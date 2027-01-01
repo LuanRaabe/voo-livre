@@ -241,7 +241,22 @@ function addCreatureEyes(creature: CreatureModel, id: CreatureId) {
       new THREE.Vector3(0, 0, 1), dir);
     eye.quaternion.copy(
       headWorldQ.clone().invert().multiply(worldQ));
-    const mesh = assetMesh('olhos', 0);
+    const mesh = new THREE.Group();
+    const iris = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25 }),
+    );
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 }),
+    );
+    pupil.position.z = 0.62;
+    const glint = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    );
+    glint.position.set(0.32, 0.34, 0.85);
+    mesh.add(iris, pupil, glint);
     mesh.name = 'olhos';
     // compensa a escala mundial do osso pra calota sair no
     // raio declarado no espaço do GLB

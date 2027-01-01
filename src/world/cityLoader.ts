@@ -86,6 +86,74 @@ export function cityDataFor(sel: MenuSelection, manifest: CityManifest): CityDat
   };
 }
 
+
+declare const __GENERATOR_WORKER_FILE__: string | undefined;
+
+let cityWorker: Worker | null = null;
+let cityWorkerDisabled = false;
+let cityWorkerSeq = 0;
+const cityWorkerPending = new Map<number, {
+  resolve: (res: { manifest: CityManifest; chunks: ChunkData[] }) => void;
+  reject: (err: Error) => void;
+}>();
+
+function getCityWorker(): Worker | null {
+  if (cityWorkerDisabled || typeof Worker === 'undefined') return null;
+  if (cityWorker) return cityWorker;
+  const workerFile = typeof __GENERATOR_WORKER_FILE__ !== 'undefined' ? __GENERATOR_WORKER_FILE__ : '';
+  if (!workerFile) return null;
+  try {
+    const w = new Worker(`assets/${workerFile}`, { type: 'module' });
+    w.onmessage = (event: MessageEvent<any>) => {
+      const data = event.data;
+      const pending = cityWorkerPending.get(data.id);
+      if (!pending) return;
+      cityWorkerPending.delete(data.id);
+      if (data.ok) pending.resolve({ manifest: data.manifest, chunks: data.chunks });
+      else pending.reject(new Error(data.error || 'Falha no worker de geração'));
+    };
+    w.onerror = () => {
+      cityWorkerDisabled = true;
+      for (const [, p] of cityWorkerPending) p.reject(new Error('Worker indisponível'));
+      cityWorkerPending.clear();
+      cityWorker = null;
+    };
+    cityWorker = w;
+    return w;
+  } catch {
+    cityWorkerDisabled = true;
+    return null;
+  }
+}
+
+/**
+ * Versão assíncrona de ensureGeneratedCity: roda no Web Worker quando disponível
+ * e cai automaticamente para geração síncrona na thread principal em caso de falha.
+ */
+export async function ensureGeneratedCityAsync(patternId: string, seed: string): Promise<CityManifest | null> {
+  if (!PATTERNS[patternId] || !seed) return null;
+  const key = patternId + ':' + seed;
+  const cached = generatedCache.get(key);
+  if (cached) return cached.manifest;
+  const worker = getCityWorker();
+  if (!worker) return ensureGeneratedCity(patternId, seed);
+  try {
+    const res = await new Promise<{ manifest: CityManifest; chunks: ChunkData[] }>((resolve, reject) => {
+      const id = ++cityWorkerSeq;
+      cityWorkerPending.set(id, { resolve, reject });
+      worker.postMessage({ id, patternId, seed });
+    });
+    generatedCache.set(key, {
+      manifest: res.manifest,
+      chunks: new Map(res.chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])),
+    });
+    return res.manifest;
+  } catch (e) {
+    console.warn('generator worker falhou, usando geração na thread principal', e);
+    return ensureGeneratedCity(patternId, seed);
+  }
+}
+
 export function isFetchFallback(): boolean {
   return fetchFallback;
 }

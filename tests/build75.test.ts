@@ -90,9 +90,9 @@ describe('filtros do mapa (build 73)', () => {
 
   test('versão build 73 / v1.31.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.50.0'");
-    expect(version).toContain('BUILD_NUMBER = 108');
-    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
+    expect(version).toContain("VERSION = '1.51.0'");
+    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.33.0] - 2026-12-28');
     expect(changelog).toContain('Build 75');

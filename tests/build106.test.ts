@@ -9,9 +9,9 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 106)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(108);
-    expect(VERSION).toBe('1.50.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
+    expect(BUILD_NUMBER).toBe(109);
+    expect(VERSION).toBe('1.51.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 106');
   });
 });

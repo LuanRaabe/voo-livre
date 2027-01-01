@@ -30,7 +30,84 @@ import {
 } from '../assets/glbAssets';
 import { createFoodModel, foodAnimTransform } from '../gameplay/food';
 import { createPoopDropMesh, createPoopSplashMesh } from '../gameplay/poop';
+import { tryAddProceduralPropInstances } from '../world/proceduralProps';
+import {
+  createCorreioProcedural, createFarolProcedural, createCartaProcedural,
+} from '../gameplay/storyModels';
 import { BUILD_LABEL } from '../core/version';
+
+// Fase 5 (zips 49-52): todos os assets viraram procedurais. Estes
+// sourceIds ainda aparecem no catálogo como 'glb' (histórico), mas o
+// palco monta o modelo procedural sem esperar arquivo nenhum.
+const PROCEDURAL_GLB_SOURCES = new Set([
+  'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
+  'predio', 'pier', 'arbusto', 'lixeira', 'guarda-corpo', 'olhos',
+  'correio', 'carta', 'farol',
+]);
+function isProceduralGlb(sourceId: string): boolean {
+  return PROCEDURAL_GLB_SOURCES.has(sourceId);
+}
+function buildOlhosProcedural(variant: number): any {
+  const irisColors = [0xf06a12, 0x14100c, 0x241611];
+  const g = new THREE.Group();
+  const iris = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 10, 8),
+    new THREE.MeshStandardMaterial({ color: irisColors[variant % irisColors.length], roughness: 0.25 }),
+  );
+  const pupil = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 8, 6),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 }),
+  );
+  pupil.position.z = 0.62;
+  const glint = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  );
+  glint.position.set(0.32, 0.34, 0.85);
+  g.add(iris, pupil, glint);
+  return g;
+}
+function buildPredioProcedural(lod: boolean, variant: number): any {
+  const g = new THREE.Group();
+  const walls = [0xe2e8f0, 0xf1ece1, 0xd8e2ec, 0xe8dfd1, 0xdbe4ea, 0xeadcd2];
+  const base = [0x94a3b8, 0xa8a29e, 0x7c8ea0, 0x8d837a];
+  const addBox = (w: number, h: number, d: number, y: number, hex: number, rough = 0.85) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color: hex, roughness: rough }));
+    m.position.y = y + h / 2;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+  addBox(8.34, 3.6, 8.34, 0, base[variant % base.length], 0.88);
+  const floors = lod ? 3 : 5;
+  for (let i = 0; i < floors; i++)
+    addBox(8.34, 3.2, 8.34, 3.6 + i * 3.2, walls[variant % walls.length], 0.82);
+  const top = 3.6 + floors * 3.2;
+  addBox(8.34, 0.35, 8.34, top, 0x64748b, 0.92);
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.15, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }));
+  tank.position.y = top + 0.35 + 0.575;
+  g.add(tank);
+  return g;
+}
+function buildProceduralGlb(sourceId: string, variant: number, lod: boolean): any | null {
+  if (sourceId === 'correio') return createCorreioProcedural();
+  if (sourceId === 'farol') return createFarolProcedural();
+  if (sourceId === 'carta') return createCartaProcedural();
+  if (sourceId === 'olhos') return buildOlhosProcedural(variant);
+  if (sourceId === 'predio') return buildPredioProcedural(lod, variant);
+  const propName = sourceId === 'guarda-corpo' ? 'pier' : (lod ? sourceId + '-lod' : sourceId);
+  const nodeName = sourceId === 'guarda-corpo' ? 'guarda-corpo' : '';
+  const g = new THREE.Group();
+  const ok = tryAddProceduralPropInstances(g, propName, [
+    { x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1, ry: 0, variant },
+  ], false, false, nodeName, '');
+  if (!ok) return null;
+  if (sourceId === 'guarda-corpo') g.position.x = -1.92;
+  return g;
+}
 
 interface PartInfo {
   id: string; label: string; tris: number;
@@ -343,11 +420,9 @@ export class ModelViewer {
     this.builtKind = m.kind;
     this.builtSource = m.sourceId;
     const vi = parseInt(this.variantId, 10) || 0;
-    const requiredAsset = m.assetId ||
-      (m.kind === 'glb'
-        ? m.sourceId
-        : m.kind === 'effect' && m.sourceId === 'nuvem'
-          ? 'nuvem' : null);
+    const requiredAsset = m.kind === 'glb' && !isProceduralGlb(m.sourceId)
+      ? (m.assetId || m.sourceId)
+      : null;
     if (requiredAsset && !assetLoaded(requiredAsset)) {
       // GLB ainda carregando: palco vazio com estado explícito,
       // nunca placeholder disfarçado de modelo.
@@ -383,29 +458,36 @@ export class ModelViewer {
         break;
       }
       case 'glb': {
-        // LOD do mundo (build 32): monta o GLB do assetId, não o
-        // completo da fonte.
-        this.obj = assetMesh(m.assetId || m.sourceId, vi);
-        if (m.sourceId === 'poste')
-          this.obj.rotation.y = vi * Math.PI / 2;
-        if (m.sourceId === 'guarda-corpo') {
-          // só o trecho de guarda-corpo do GLB do píer
-          this.obj.traverse((o: any) => {
-            if (o.isMesh && o.name === 'deck') o.visible = false;
-          });
-          this.obj.position.x = -1.92;
-          const wrap = new THREE.Group();
-          wrap.add(this.obj);
-          this.obj = wrap;
-        }
-        if (m.sourceId === 'pier') {
-          // mostra os dois lados do guarda-corpo
-          const rail = cloneAsset('pier');
-          rail.traverse((o: any) => {
-            if (o.isMesh && o.name === 'deck') o.visible = false;
-          });
-          rail.scale.x = -1;
-          this.obj.add(rail);
+        // Fase 5: GLBs legados saíram; os modelos procedurais do
+        // catálogo (props, prédio, história, olhos) montam direto.
+        if (isProceduralGlb(m.sourceId)) {
+          this.obj = buildProceduralGlb(m.sourceId, vi, !!m.lod) ?? new THREE.Group();
+          if (m.sourceId === 'poste')
+            this.obj.rotation.y = vi * Math.PI / 2;
+        } else {
+          // LOD do mundo (build 32): monta o GLB do assetId, não o
+          // completo da fonte.
+          this.obj = assetMesh(m.assetId || m.sourceId, vi);
+          if (m.sourceId === 'poste')
+            this.obj.rotation.y = vi * Math.PI / 2;
+          if (m.sourceId === 'guarda-corpo') {
+            // só o trecho de guarda-corpo do GLB do píer
+            this.obj.traverse((o: any) => {
+              if (o.isMesh && o.name === 'deck') o.visible = false;
+            });
+            this.obj.position.x = -1.92;
+            const wrap = new THREE.Group();
+            wrap.add(this.obj);
+            this.obj = wrap;
+          }
+          if (m.sourceId === 'pier' && assetLoaded('pier')) {
+            const rail = cloneAsset('pier');
+            rail.traverse((o: any) => {
+              if (o.isMesh && o.name === 'deck') o.visible = false;
+            });
+            rail.scale.x = -1;
+            this.obj.add(rail);
+          }
         }
         break;
       }
@@ -435,7 +517,9 @@ export class ModelViewer {
         break;
       case 'effect': {
         if (m.sourceId === 'nuvem') {
-          this.obj = assetMesh('nuvem');
+          const cg = new THREE.DodecahedronGeometry(1.0, 1);
+          cg.scale(1.9, 0.55, 1.35);
+          this.obj = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.94 }));
           this.obj.scale.setScalar(3.2); // escala de palco
         }
         else {

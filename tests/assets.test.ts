@@ -142,15 +142,21 @@ describe('GLBs das builds 30-31', () => {
       expect(readFileSync(f, 'utf8'), f).not.toContain('.scale(0.001');
   });
 
-  test('píer e prédio: nós separados pro instancing/kit', () => {
-    const pier = parseGlb('pier').gltf;
-    const pierNames = pier.nodes.map((n: any) => n.name);
-    expect(pierNames).toContain('deck');
-    expect(pierNames).toContain('guarda-corpo');
-    const predio = parseGlb('predio').gltf;
-    const predioNames = predio.nodes.map((n: any) => n.name);
-    for (const part of ['terreo', 'andar', 'topo'])
-      expect(predioNames).toContain(part);
+  test('píer e prédio: peças procedurais separadas pro instancing/kit', () => {
+    // Zips 49/50: os GLBs saíram; píer e prédio são montados por
+    // camadas procedurais no chunkBuilder.
+    const props = readFileSync('src/world/proceduralProps.ts', 'utf8');
+    expect(props).toContain("case 'pier':");
+    expect(props).toContain("nodeName === 'guarda-corpo'");
+    expect(props).toContain("key: 'pier-deck'");
+    expect(props).toContain("key: 'pier-rail-top'");
+    const cb = readFileSync('src/world/chunkBuilder.ts', 'utf8');
+    for (const part of ['terreo', 'topo', 'caixa'])
+      expect(cb).toContain(`addProcPredio('${part}'`);
+    expect(cb).toContain("addProcPredio(level === 2 ? 'andar' : 'andar-lod'");
+    expect(cb).toContain("addProcPredio('andar-alto'");
+    expect(existsSync('assets/pier.glb')).toBe(false);
+    expect(existsSync('assets/predio.glb')).toBe(false);
   });
 
   test('catálogo debug: modelos novos, sem duplicatas antigas', () => {
@@ -165,18 +171,34 @@ describe('GLBs das builds 30-31', () => {
     for (const gone of ['carro-piloto', 'pedestre-afk', 'ave-afk-pombo'])
       expect(ids).not.toContain(gone);
     expect(ids.some(id => id.includes('afk'))).toBe(false);
-    // Todo GLB do preload é inspecionável no debug, um a um.
-    const covered = new Set(DEBUG_MODELS.map(m => m.assetId ||
-      (m.kind === 'glb' ? m.sourceId : null)).filter(Boolean));
-    expect([...covered].sort()).toEqual([...ASSET_NAMES].sort());
+    // Fase 5 concluída: preload sem GLBs; o catálogo continua
+    // cobrindo os modelos procedurais que herdaram desses assets.
+    expect(ASSET_NAMES.length).toBe(0);
+    const viewer = readFileSync('src/debug/modelViewer.ts', 'utf8');
+    expect(viewer).toContain('PROCEDURAL_GLB_SOURCES');
+    for (const name of ['barraca', 'palmeira', 'guarda-sol', 'arvore',
+      'banco', 'poste', 'predio', 'pier', 'arbusto', 'lixeira',
+      'guarda-corpo', 'olhos', 'correio', 'carta', 'farol'])
+      expect(viewer).toContain(`'${name}'`);
   });
 });
 
-describe('fonte única GLB (build 34)', () => {
-  test('últimos procedurais viraram GLB e estão no preload', () => {
+describe('fonte única procedural (zips 49-52)', () => {
+  test('Fase 5 concluída: zero GLBs no preload e em assets/', () => {
+    expect(ASSET_NAMES.length).toBe(0);
     for (const name of ['lixeira', 'arbusto', 'peixe', 'fruta',
       'pipoca', 'resto', 'nuvem', 'olhos'])
-      expect(ASSET_NAMES as readonly string[], name).toContain(name);
+      expect(ASSET_NAMES as readonly string[], name).not.toContain(name);
+    // Nenhum .glb versionado sobrou em assets/.
+    expect(existsSync('assets')).toBe(false);
+    const props = readFileSync('src/world/proceduralProps.ts', 'utf8');
+    for (const name of ['arvore', 'palmeira', 'guarda-sol', 'barraca',
+      'poste', 'banco', 'lixeira', 'arbusto', 'pier'])
+      expect(props, name).toContain(`case '${name}':`);
+    const food = readFileSync('src/gameplay/food.ts', 'utf8');
+    expect(food).toContain('function buildProceduralFoodMesh(');
+    const env = readFileSync('src/world/environment.ts', 'utf8');
+    expect(env).toContain('new THREE.DodecahedronGeometry(1.0, 1)');
   });
   test('catálogo do debug sem modelo procedural (só cocô, efeito)', () => {
     for (const m of DEBUG_MODELS) {

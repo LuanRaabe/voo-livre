@@ -16,6 +16,20 @@ import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 import { terrainHeightAt, terrainVariesInCells } from './terrain';
 import { buildDistrictConstruction, buildDistrictConstructionLod, unregisterDistrictSmoke } from './districtBuildings';
+import { tryAddProceduralPropInstances } from './proceduralProps';
+
+const predioGeoCache = new Map<string, any>();
+const predioMatCache = new Map<string, any>();
+function getPredioGeo(key: string, make: () => any): any {
+  let g = predioGeoCache.get(key);
+  if (!g) { g = make(); g.userData.shared = true; predioGeoCache.set(key, g); }
+  return g;
+}
+function getPredioMat(key: string, make: () => any): any {
+  let m = predioMatCache.get(key);
+  if (!m) { m = make(); m.userData.shared = true; predioMatCache.set(key, m); }
+  return m;
+}
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 // Raio visual do canto da calçada no cruzamento (m). O carro faz a
@@ -519,6 +533,9 @@ export class ChunkBuilder {
       // somar a altura do terreno ponto a ponto, que enterrava
       // o lado de cima da ladeira e flutuava o de baixo. Píer é
       // deck sobre a água: altura absoluta.
+      if (tryAddProceduralPropInstances(group, name, places, shadow, level === 2, nodeName, label)) {
+        return;
+      }
       const mesh = instancedAssetMesh(name, places.length, nodeName);
       if (label) mesh.name = label;
       mesh.castShadow = shadow;
@@ -645,15 +662,68 @@ export class ChunkBuilder {
           ry: p.ry, variant: lay.variant,
         });
       }
-      addAsset(asset, terreo, level >= 1, 'terreo');
-      addAsset(asset, andar, level >= 1, 'andar');
-      // Andares altos: sem sombra; no centro, módulo LOD (o
-      // detalhe do completo não se lê lá de cima).
-      const altoAsset = level === 2 ? 'predio-lod' : asset;
-      addAsset(altoAsset, andarAlto, false, 'andar',
-        altoAsset + ':andar-alto');
-      addAsset(asset, topo, false, 'topo');
-      addAsset(asset, caixa, false, 'caixa-dagua');
+      // Kit procedural de prédios altos (Fase 5): substitui predio.glb e predio-lod.glb
+      // mantendo InstancedMesh por camada (1 draw call por camada/chunk).
+      const addProcPredio = (
+        geoKey: string,
+        makeGeo: () => any,
+        matKey: string,
+        makeMat: () => any,
+        places: Place[],
+        castShadow: boolean,
+        tintPalette: number[],
+      ) => {
+        if (!places.length) return;
+        const geo = getPredioGeo(geoKey, makeGeo);
+        const mat = getPredioMat(matKey, makeMat);
+        const mesh = new THREE.InstancedMesh(geo, mat, places.length);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = level >= 1;
+        const col = new THREE.Color();
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < places.length; i++) {
+          const p = places[i];
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.ry || 0, 0);
+          dummy.scale.set(p.sx, p.sy, p.sz);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          col.setHex(tintPalette[(p.variant || 0) % tintPalette.length]);
+          mesh.setColorAt(i, col);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.name = 'predio-proc-' + geoKey;
+        group.add(mesh);
+      };
+      const predioWalls = [0xe2e8f0, 0xf1ece1, 0xd8e2ec, 0xe8dfd1, 0xdbe4ea, 0xeadcd2];
+      const predioBase = [0x94a3b8, 0xa8a29e, 0x7c8ea0, 0x8d837a];
+      const predioRoof = [0x64748b, 0x576374, 0x6b7280];
+      const predioTank = [0x2563eb, 0x1d4ed8, 0x3b82f6];
+      const mkBox = (w: number, h: number, d: number) => () => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        g.translate(0, h / 2, 0);
+        return g;
+      };
+      addProcPredio('terreo', mkBox(8.34, 3.6, 8.34), 'predio-base',
+        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),
+        terreo, level >= 1, predioBase);
+      addProcPredio(level === 2 ? 'andar' : 'andar-lod', mkBox(8.34, 3.2, 8.34), 'predio-wall',
+        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }),
+        andar, level >= 1, predioWalls);
+      addProcPredio('andar-alto', mkBox(8.34, 3.2, 8.34), 'predio-wall',
+        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }),
+        andarAlto, false, predioWalls);
+      addProcPredio('topo', mkBox(8.34, 0.35, 8.34), 'predio-roof',
+        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }),
+        topo, false, predioRoof);
+      addProcPredio('caixa', () => {
+        const g = new THREE.CylinderGeometry(0.65, 0.65, 1.15, 8);
+        g.translate(0, 0.575, 0);
+        return g;
+      }, 'predio-tank',
+        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }),
+        caixa, false, predioTank);
     }
 
     // ---------- props GLB por anel ----------

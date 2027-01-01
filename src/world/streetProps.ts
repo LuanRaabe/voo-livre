@@ -184,27 +184,29 @@ export class StreetPropsManager {
     this.lastScanZ = pz;
 
     const c = this.collision as any;
-    const cellSize = c.cellSize ?? 12;
+    const cellSize = 4; // CONFIG.cellSize (grade real: V=pista, X=faixa, A=areia, M=mar)
+    const step = 3; // amostra a cada 12 m (3 células)
     const gx0 = Math.floor((px - 96) / cellSize);
     const gx1 = Math.floor((px + 96) / cellSize);
     const gz0 = Math.floor((pz - 96) / cellSize);
     const gz1 = Math.floor((pz + 96) / cellSize);
 
     let added = 0;
-    for (let gx = gx0; gx <= gx1 && added < 24; gx++) {
-      for (let gz = gz0; gz <= gz1 && added < 24; gz++) {
+    for (let gx = gx0; gx <= gx1 && added < 24; gx += step) {
+      for (let gz = gz0; gz <= gz1 && added < 24; gz += step) {
         const key = `${gx},${gz}`;
         if (this.builtKeys.has(key)) continue;
         const wx = (gx + 0.5) * cellSize;
         const wz = (gz + 0.5) * cellSize;
         const cell = c.cellAt ? c.cellAt(wx, wz) : null;
-        if (cell !== 'R' && cell !== 'A') continue;
+        // Só pista real ('V'); nunca areia ('A'), mar ('M'), calçada ('S') ou prédio ('C')
+        if (cell !== 'V') continue;
 
-        const rN = c.cellAt?.(wx, wz - cellSize);
-        const rS = c.cellAt?.(wx, wz + cellSize);
-        const rE = c.cellAt?.(wx + cellSize, wz);
-        const rW = c.cellAt?.(wx - cellSize, wz);
-        const isRoad = (v: any) => v === 'R' || v === 'A';
+        const rN = c.cellAt?.(wx, wz - cellSize * 2);
+        const rS = c.cellAt?.(wx, wz + cellSize * 2);
+        const rE = c.cellAt?.(wx + cellSize * 2, wz);
+        const rW = c.cellAt?.(wx - cellSize * 2, wz);
+        const isRoad = (v: any) => v === 'V' || v === 'X';
         const isIntersection = (isRoad(rN) || isRoad(rS)) && (isRoad(rE) || isRoad(rW));
         if (!isIntersection) continue;
 
@@ -213,7 +215,7 @@ export class StreetPropsManager {
 
         // Semáforo em cruzamentos mais largos (Avenida) e placa PARE nos locais
         const hash = Math.abs((gx * 73856093) ^ (gz * 19349663));
-        if (cell === 'A' || hash % 3 === 0) {
+        if ((isRoad(rN) && isRoad(rS) && isRoad(rE) && isRoad(rW)) || hash % 3 === 0) {
           const tl = createTrafficLightMesh();
           tl.position.set(wx + cellSize * 0.42, gy, wz + cellSize * 0.42);
           this.group.add(tl);
@@ -243,7 +245,7 @@ export class StreetPropsManager {
         }
 
         // Rotatória estilizada em cruzamentos amplos de avenida (raros, só quando há espaço)
-        if (cell === 'A' && isRoad(rN) && isRoad(rS) && isRoad(rE) && isRoad(rW) && hash % 11 === 0) {
+        if (cell === 'V' && isRoad(rN) && isRoad(rS) && isRoad(rE) && isRoad(rW) && hash % 11 === 0) {
           const rb = createRoundaboutIsland(2.8);
           rb.position.set(wx, gy, wz);
           this.group.add(rb);

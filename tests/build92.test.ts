@@ -79,9 +79,9 @@ describe('só animações/modelos do Procedural (build 92)', () => {
 
   test('versão build 92 / v1.44.2', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.49.1'");
-    expect(version).toContain('BUILD_NUMBER = 106');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.1');
+    expect(version).toContain("VERSION = '1.49.2'");
+    expect(version).toContain('BUILD_NUMBER = 107');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
     expect(src('CHANGELOG.md')).toContain('Build 92');
   });
 });

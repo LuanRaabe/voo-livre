@@ -65,19 +65,35 @@ export class DeliveryMission {
     this.group.add(this.beaconGroup);
   }
 
+  private isSafeLand(cell: string | undefined): boolean {
+    return cell === 'S' || cell === 'P' || cell === 'E' || cell === 'A' || cell === 'I';
+  }
+
   private pickPointNear(cx: number, cz: number, minR: number, maxR: number): DeliveryPoint {
-    for (let i = 0; i < 16; i++) {
+    const cellAt = (x: number, z: number): string | undefined => (this.collision as any).cellAt?.(x, z);
+    // 1) Tenta 64 posições aleatórias em áreas seguras e secas (calçada, praça, especial, areia, píer)
+    for (let i = 0; i < 64; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = minR + Math.random() * (maxR - minR);
       const x = cx + Math.cos(a) * r;
       const z = cz + Math.sin(a) * r;
-      const cell = (this.collision as any).cellAt?.(x, z);
-      if (cell === 'M') continue; // evita mar
+      if (!this.isSafeLand(cellAt(x, z))) continue;
       const y = this.collision.terrainAt(x, z);
       return { x, y, z };
     }
-    const y = this.collision.terrainAt(cx + minR, cz);
-    return { x: cx + minR, y, z: cz };
+    // 2) Fallback em espiral procurando a célula seca mais próxima (nunca mar!)
+    for (let r = 16; r <= 320; r += 12) {
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        const x = cx + Math.cos(a) * r;
+        const z = cz + Math.sin(a) * r;
+        if (this.isSafeLand(cellAt(x, z))) {
+          return { x, y: this.collision.terrainAt(x, z), z };
+        }
+      }
+    }
+    // 3) Último recurso: posição de origem do jogador
+    return { x: cx, y: this.collision.terrainAt(cx, cz), z: cz };
   }
 
   startNew(px: number, pz: number) {

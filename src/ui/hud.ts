@@ -30,7 +30,7 @@ export class Hud {
         <div id="hud-hint"></div>
       </div>
       <div id="hud-combo"></div>
-      <button id="hud-pin" type="button" aria-label="Trocar o alfinete do HUD"><span id="hud-pin-arrow">▲</span><span id="hud-pin-text"></span></button>
+      <button id="hud-pin" type="button" aria-label="Trocar o alfinete do HUD"><span id="hud-pin-arrow"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M12 2L20.5 21L12 16.2L3.5 21Z" fill="currentColor" stroke="rgba(0,0,0,.45)" stroke-width="1.2" stroke-linejoin="round"/></svg></span><span id="hud-pin-text"></span></button>
       <div id="toast"></div>
       <div id="debug" style="display:none"></div>`;
     parent.appendChild(this.el);

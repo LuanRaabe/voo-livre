@@ -7,7 +7,7 @@ export class Radar {
   constructor(private container: HTMLElement) {
     for (let i = 0; i < 5; i++) {
       const el = document.createElement('div');
-      el.className = 'radar-arrow'; el.innerHTML = '<span class="ra-tri">▲</span><span class="ra-dist"></span>';
+      el.className = 'radar-arrow'; el.innerHTML = '<span class="ra-tri"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M12 2L20.5 21L12 16.2L3.5 21Z" fill="currentColor" stroke="rgba(0,0,0,.45)" stroke-width="1.2" stroke-linejoin="round"/></svg></span><span class="ra-dist"></span>';
       el.style.display = 'none';
       container.appendChild(el); this.arrows.push(el);
     }

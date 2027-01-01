@@ -167,9 +167,9 @@ describe('comida por área do mapa (build 68)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.49.1'");
-    expect(version).toContain('BUILD_NUMBER = 106');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.1');
+    expect(version).toContain("VERSION = '1.49.2'");
+    expect(version).toContain('BUILD_NUMBER = 107');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.30.0] - 2026-12-28');
     expect(changelog).toContain('| 68 | minor | v1.30.0 | Comida por área do mapa (telhado, barraca, praia');

@@ -30,8 +30,12 @@ describe('layout do kit de prédio (build 32)', () => {
           : 3.6 + lay.floors * 3.2 * lay.andarSy;
         expect(top + 0.2).toBeCloseTo(b.h, 5);
         if (lay.floors > 0) {
-          expect(lay.andarSy).toBeGreaterThan(0.72);
-          expect(lay.andarSy).toBeLessThan(1.4);
+          // Build 105 (zip 33): o Livre ganhou distritos procedurais, com
+          // torres mais altas (base 44 m no comercial) e casas mais baixas
+          // (base 16 m no residencial), então o andar estica um pouco
+          // além de 0,72–1,4.
+          expect(lay.andarSy).toBeGreaterThan(0.7);
+          expect(lay.andarSy).toBeLessThan(1.45);
         }
         // Varanda/toldo protrudem pouco (pousável, não plataforma).
         expect(lay.balconyProtrude).toBeGreaterThan(0.3);

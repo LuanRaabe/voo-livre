@@ -1,0 +1,94 @@
+// Build 105 (v1.49.0): zip 33 do Luan — dia/noite e clima no modal,
+// térmicas, ninho, cachorro, prédios por distrito, nomes de rua, corrida
+// aérea, entrega A→B, penas raras, conquistas, missões curtas e modelos
+// procedurais renomeados (sem "Gemini").
+import { describe, expect, test } from 'bun:test';
+import { readFileSync, existsSync } from 'fs';
+import { BUILD_NUMBER, VERSION } from '../src/core/version';
+
+const src = (f: string) => readFileSync(f, 'utf8');
+
+describe('versão (build 105)', () => {
+  test('versão e build batem com package.json e CHANGELOG', () => {
+    expect(BUILD_NUMBER).toBe(105);
+    expect(VERSION).toBe('1.49.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
+    expect(src('CHANGELOG.md')).toContain('Build 105');
+  });
+});
+
+describe('dia/noite e clima (build 105)', () => {
+  test('modal tem Horário e Clima e o laço aplica o ciclo', () => {
+    const main = src('src/main.ts');
+    expect(main).toContain("mkPills('Horário'");
+    expect(main).toContain("mkPills('Clima'");
+    expect(main).toContain('dayNight.update(envTime, timeOfDay, scene, sun, hemi)');
+    expect(main).toContain('weather.update(dt, flight.x, flight.y, flight.z, weatherMode)');
+  });
+
+  test('modo noite escurece e modo dia clareia', async () => {
+    // @ts-ignore: three não tem tipos no projeto e o jogo usa THREE global
+    const THREE = await import('three');
+    (globalThis as any).THREE = THREE;
+    const { DayNightCycle } = await import('../src/world/dayNight');
+    const dn = new DayNightCycle();
+    const mk = () => ({ copy: () => {}, color: { copy: () => {} } }) as any;
+    const day = dn.update(10, 'dia', mk(), mk(), mk());
+    const night = dn.update(10, 'noite', mk(), mk(), mk());
+    expect(day.nightFactor).toBe(0);
+    expect(night.nightFactor).toBe(1);
+  });
+});
+
+describe('novos sistemas da cidade (build 105)', () => {
+  test('arquivos dos sistemas existem', () => {
+    for (const f of [
+      'src/world/thermals.ts', 'src/world/nest.ts', 'src/world/weather.ts',
+      'src/world/districtBuildings.ts', 'src/gameplay/dogModel.ts',
+      'src/gameplay/deliveryMission.ts', 'src/gameplay/airRace.ts',
+      'src/gameplay/collectibles.ts', 'src/gameplay/achievements.ts',
+      'src/gameplay/freeMissions.ts',
+    ]) expect(existsSync(f)).toBe(true);
+  });
+
+  test('main cria e limpa os sistemas junto com a cidade', () => {
+    const main = src('src/main.ts');
+    expect(main).toContain('thermals = new ThermalSystem(collision)');
+    expect(main).toContain('dogs = new DogSystem(collision)');
+    expect(main).toContain('delivery = new DeliveryMission(collision)');
+    expect(main).toContain('airRace = new AirRaceSystem(collision)');
+    expect(main).toContain('collectibles = new CollectibleSystem(collision)');
+    expect(main).toContain('nestSite = new NestSite(');
+    expect(main).toContain('if (thermals) { thermals.clear(); scene.remove(thermals.group); }');
+  });
+
+  test('corrida aérea, entrega, penas e conquistas são atualizadas', () => {
+    const main = src('src/main.ts');
+    expect(main).toContain("Iniciar Corrida Aérea (3 NPCs)");
+    expect(main).toContain("reportFreeMission('flyDist'");
+    expect(main).toContain('Pena rara coletada!');
+    expect(main).toContain('Corrida concluída!');
+    expect(main).toContain('De volta ao ninho!');
+  });
+
+  test('nomes de rua aparecem ao voar baixo', () => {
+    const props = src('src/world/streetProps.ts');
+    expect(props).toContain('streetNameAt(x: number, z: number)');
+    expect(src('src/main.ts')).toContain('streetProps.streetNameAt(flight.x, flight.z)');
+  });
+});
+
+describe('modelos procedurais sem "Gemini" (build 105)', () => {
+  test('arquivos renomeados e nenhuma referência antiga no código', () => {
+    for (const f of [
+      'src/birds/proceduralModel.ts', 'src/birds/proceduralAnimations.ts',
+      'src/birds/chickenModel.ts', 'src/birds/dragonModel.ts',
+      'src/gameplay/carModels.ts', 'src/gameplay/catModel.ts',
+      'src/gameplay/pedestrianProceduralModel.ts', 'src/world/streetProps.ts',
+    ]) expect(existsSync(f)).toBe(true);
+    expect(existsSync('src/gameplay/carGeminiModel.ts')).toBe(false);
+    expect(existsSync('src/world/streetPropsGemini.ts')).toBe(false);
+    expect(src('src/gameplay/cars.ts')).not.toContain('Gemini');
+    expect(src('src/main.ts')).not.toContain('Gemini');
+  });
+});

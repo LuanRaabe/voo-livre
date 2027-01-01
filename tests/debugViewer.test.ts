@@ -63,7 +63,7 @@ describe('catálogo do menu de debug (build 17)', () => {
   });
 
   test('aves: animações completas, nado só na gaivota', () => {
-    // Build 91/92: lista é a do Canvas do Gemini (sem gestos
+    // Build 91/92: lista é a do Canvas do Procedural (sem gestos
     // antigos; bicar/ciscar é uma animação só, o peck dele).
     const required = ['parado', 'caminhada', 'bicar', 'decolagem',
       'voo-batendo', 'planeio', 'ciclo-automatico', 'pousar',

@@ -1,4 +1,4 @@
-// Props urbanos procedurais no padrão Gemini:
+// Props urbanos procedurais no padrão procedural:
 // - Semáforos animados (verde -> amarelo -> vermelho)
 // - Placas de PARE / trânsito
 // - Faixas de pedestre (zebras) nos cruzamentos
@@ -74,6 +74,46 @@ function createStopSignMesh() {
   return g;
 }
 
+
+const STREET_NAMES = [
+  'Av. Beira-Mar', 'Rua das Flores', 'Av. Central', 'Rua do Sol',
+  'Rua da Praia', 'Av. das Palmeiras', 'Rua São José', 'Rua do Porto',
+  'Av. Brasil', 'Rua do Vento', 'Rua das Árvores', 'Av. Horizonte',
+];
+
+function createStreetNameSign(name: string) {
+  const g = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65, metalness: 0.35 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 3.05, 8), poleMat);
+  pole.position.y = 1.525;
+  pole.castShadow = true;
+  g.add(pole);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 248, 56);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name, 128, 33);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  const plateMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.36, 0.05), plateMat);
+  plate.position.set(0.62, 2.86, 0);
+  plate.castShadow = true;
+  g.add(plate);
+  return g;
+}
+
 function createCrosswalkMesh(width = 7.6) {
   const g = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
@@ -114,13 +154,13 @@ function createRoundaboutIsland(radius = 3.2) {
 
 export class StreetPropsManager {
   group = new THREE.Group();
-  private lights: { mesh: any; phase: number }[] = [];
+  private lights: { mesh: any; phase: number; x: number; z: number; cellSize: number }[] = [];
   private builtKeys = new Set<string>();
   private lastScanX = 1e9;
   private lastScanZ = 1e9;
 
   constructor(private collision: Collision) {
-    this.group.name = 'street-props-gemini';
+    this.group.name = 'street-props';
   }
 
   clear() {
@@ -172,12 +212,17 @@ export class StreetPropsManager {
           const tl = createTrafficLightMesh();
           tl.position.set(wx + cellSize * 0.42, gy, wz + cellSize * 0.42);
           this.group.add(tl);
-          this.lights.push({ mesh: tl, phase: (hash % 12) });
+          this.lights.push({ mesh: tl, phase: (hash % 12), x: wx, z: wz, cellSize });
         } else {
           const st = createStopSignMesh();
           st.position.set(wx - cellSize * 0.42, gy, wz + cellSize * 0.42);
           this.group.add(st);
         }
+
+        // Placa de nome de rua (#4) no canto oposto ao semáforo/PARE
+        const nameSign = createStreetNameSign(STREET_NAMES[hash % STREET_NAMES.length]);
+        nameSign.position.set(wx + cellSize * 0.42, gy, wz - cellSize * 0.42);
+        this.group.add(nameSign);
 
         // Faixa de pedestre flush na entrada norte/leste do cruzamento
         if (isRoad(rN)) {
@@ -201,6 +246,35 @@ export class StreetPropsManager {
         added++;
       }
     }
+  }
+
+  // Freio de semáforo (#1): carros no eixo Z param no vermelho (7..12 s)
+  // e carros no eixo X param no verde/amarelo do eixo Z (0..7 s), usando o
+  // comprimento real do veículo para parar antes da faixa de pedestre.
+  streetNameAt(x: number, z: number): string {
+    const cellSize = (this.collision as any).cellSize ?? 12;
+    const gx = Math.floor(x / cellSize);
+    const gz = Math.floor(z / cellSize);
+    const hash = Math.abs((gx * 73856093) ^ (gz * 19349663));
+    return STREET_NAMES[hash % STREET_NAMES.length];
+  }
+
+  signalBrakeScale(t: number, x: number, z: number, axis: 'x' | 'z', dir: 1 | -1, len: number): number {
+    let scale = 1;
+    for (const l of this.lights) {
+      const dx = l.x - x, dz = l.z - z;
+      const ahead = axis === 'z' ? dz * dir : dx * dir;
+      const side = axis === 'z' ? Math.abs(dx) : Math.abs(dz);
+      if (side > l.cellSize * 0.55) continue;
+      const stopDist = ahead - l.cellSize * 0.55 - len * 0.5;
+      if (stopDist < -1.0 || stopDist > 12) continue;
+      const cyc = (t + l.phase) % 12;
+      const isRed = axis === 'z' ? cyc >= 7.0 : cyc < 7.0;
+      if (!isRed) continue;
+      if (stopDist <= 0.25) return 0;
+      scale = Math.min(scale, stopDist / 12);
+    }
+    return Math.max(0, scale);
   }
 
   update(t: number, px: number, pz: number) {

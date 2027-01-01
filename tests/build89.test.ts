@@ -1,4 +1,4 @@
-// Build 89: as 7 animações novas do Gemini (bath/sing/poop/dive/
+// Build 89: as 7 animações novas do Procedural (bath/sing/poop/dive/
 // flare/bank/look) ligadas aos estados reais do jogo.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
@@ -16,8 +16,8 @@ const flying = (over: Partial<Parameters<typeof playerPose>[0]> = {}) =>
   });
 
 describe('animações novas das aves (build 89)', () => {
-  test('estados do Gemini no fonte, sem referencias/', () => {
-    const anim = src('src/birds/geminiAnimations.ts');
+  test('estados do Procedural no fonte, sem referencias/', () => {
+    const anim = src('src/birds/proceduralAnimations.ts');
     for (const state of ['bath', 'sing', 'poop', 'poopFly', 'dive',
                          'flare', 'bank', 'look'])
       expect(anim, state).toContain(`'${state}'`);
@@ -64,7 +64,7 @@ describe('animações novas das aves (build 89)', () => {
     expect(flightPose(0.3, 0.8).bank).toBe(0.8);
     expect(flying({ bank: -0.8 }).bank).toBe(-0.8);
     // Build 91: a curva é a do Canvas (bankWave), não mais sm.bank.
-    const anims = src('src/birds/geminiAnimations.ts');
+    const anims = src('src/birds/proceduralAnimations.ts');
     expect(anims).toContain('bankWave * 0.24'); // asa de dentro baixa
     expect(anims).toContain('headZ = -bankWave * 0.28'); // cabeça contra-inclina
     expect(flying({ bank: 0.8 }).animState).toBe('bank');

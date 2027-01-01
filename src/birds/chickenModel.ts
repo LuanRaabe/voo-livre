@@ -1,4 +1,4 @@
-// Galinha procedural do Gemini (alinhada ao visualizador
+// Galinha procedural do Procedural (alinhada ao visualizador
 // galinha_voo_livre.html). Corpo em ovo facetado alongado e
 // inclinado pra frente, pescoço articulado (neckPivot) com esfera
 // de junção (neckJoint) integrada ao peito, crista vermelha em
@@ -11,10 +11,10 @@
 // mantendo pés e peito acima de y = 0), walk, takeoff, fly (voo
 // curto e esforçado com rajadas), land, sleep, look e startle.
 import type { Species } from './species';
-import type { BirdPose, GeminiAnimState } from './animation';
+import type { BirdPose, ProceduralAnimState } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { STAND_HEIGHT } from './ground';
-import { applyPerFaceColors, jitterGeo, solidGeo } from './geminiModel';
+import { applyPerFaceColors, jitterGeo, solidGeo } from './proceduralModel';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -35,10 +35,10 @@ type ChickenAnim =
   | 'startle';
 
 function mapChickenState(pose: BirdPose): ChickenAnim {
-  // O estado vem do tipo GeminiAnimState; a comparação em string
+  // O estado vem do tipo ProceduralAnimState; a comparação em string
   // aceita também os nomes do visualizador (run/glide/call/preen/hop)
   // sem quebrar o typecheck quando o jogo ainda não os emite.
-  const st = pose.animState as GeminiAnimState | undefined;
+  const st = pose.animState as ProceduralAnimState | undefined;
   if (st) {
     const s: string = st;
     if (s === 'sleep') return 'sleep';
@@ -59,7 +59,7 @@ function mapChickenState(pose: BirdPose): ChickenAnim {
   return 'idle';
 }
 
-export function createChickenGemini(
+export function createChickenProcedural(
   sp: Species,
   opts: BirdModelOptions = {},
 ): BirdModel {

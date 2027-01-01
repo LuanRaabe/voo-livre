@@ -1,5 +1,5 @@
 // Modelos dos personagens (build 92): só os principais —
-// pombo/corvo/gaivota e dragão procedurais do Gemini, galinha
+// pombo/corvo/gaivota e dragão procedurais do Procedural, galinha
 // pelo adaptador de criaturas. Os GLBs do Hunyuan das aves/
 // dragão, o pombo construído e os LODs de personagem saíram
 // do jogo, do debug e do bundle (originais em referencias/).
@@ -13,11 +13,11 @@ import { ASSET_METRICS } from '../src/assets/assetMetrics';
 
 describe('modelos principais (build 92)', () => {
   test('cada espécie roteia pro modelo principal', () => {
-    expect(birdModelKindForSpecies('pombo')).toBe('pombo-gemini');
-    expect(birdModelKindForSpecies('corvo')).toBe('corvo-gemini');
-    expect(birdModelKindForSpecies('gaivota')).toBe('gaivota-gemini');
+    expect(birdModelKindForSpecies('pombo')).toBe('pombo-procedural');
+    expect(birdModelKindForSpecies('corvo')).toBe('corvo-procedural');
+    expect(birdModelKindForSpecies('gaivota')).toBe('gaivota-procedural');
     expect(birdModelKindForSpecies('galinha')).toBe('galinha');
-    expect(birdModelKindForSpecies('dragao')).toBe('dragao-gemini');
+    expect(birdModelKindForSpecies('dragao')).toBe('dragao-procedural');
     for (const sp of SPECIES)
       expect(birdModelKindForSpecies(sp.id), sp.id).not.toBe('');
   });

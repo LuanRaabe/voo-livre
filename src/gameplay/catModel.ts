@@ -1,5 +1,5 @@
-// Gato dos Telhados procedural do Gemini (build 94): o HTML
-// que o Luan colou (referencias/gato-gemini-original.html)
+// Gato dos Telhados procedural do Procedural (build 94): o HTML
+// que o Luan colou (referencias/gato-procedural-original.html)
 // portado sem retoque — geometria, cores, tempos e poses são
 // os do createGato dele, estado a estado: sleep (loaf com
 // Zzz e um olho abrindo a cada ~6,2 s), idle (sentado), walk,
@@ -117,7 +117,7 @@ export interface CatModel {
   getAnimations(): CatAnim[];
   meta: string;
 }
-export function createCatGemini(
+export function createCatProcedural(
   options: { scale?: number; initialAnimation?: CatAnim } = {},
 ): CatModel {
   const group = new THREE.Group();

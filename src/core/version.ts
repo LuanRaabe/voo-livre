@@ -121,7 +121,7 @@
 // lote inteiro (quintal junto) e a base da árvore/palmeira
 // vira redonda (a de prédio, aprovada, segue quadrada).
 // A build 87 (v1.41.0, minor) traz os modelos procedurais do
-// Gemini que o Luan colou no chat: pombo, corvo e gaivota por
+// Procedural que o Luan colou no chat: pombo, corvo e gaivota por
 // código (corpo facetado com cor por face, asa de 3 segmentos,
 // cauda em leque de 11 penas, batida com dobra em Z), dirigidos
 // pela mesma BirdPose do jogo e normalizados pra envergadura de
@@ -131,33 +131,33 @@
 // aria-label/title), descrições saem da tela e só o essencial
 // fica legível — título, nome do modo/ave/cidade e recorde/voos.
 // A build 89 (v1.42.0, minor) integra as 7 animações novas do
-// Gemini (HTML atualizado que o Luan mandou, original em
-// referencias/aves-gemini-animacoes-original.html): banho, canto,
+// Procedural (HTML atualizado que o Luan mandou, original em
+// referencias/aves-procedural-animacoes-original.html): banho, canto,
 // cocô, mergulho, freada/flare, curva inclinada e olhar alerta,
 // ligadas aos estados reais — mergulho no dive, curva no banking,
 // freada no pouso, cocô no F, canto/banho/olhar no idle/chão.
 // A build 90 (v1.43.0) só existiu no bundle publicado (dragão
-// do Gemini, batida 2,3 Hz, câmera perto) e nunca subiu pra
+// do Procedural, batida 2,3 Hz, câmera perto) e nunca subiu pra
 // fonte/GitHub. A build 91 (v1.44.0, minor) reaplica a 90 e
 // troca o sistema de animação das aves pelo updateBird do
-// Canvas do Gemini de verdade: poses/tempos dele estado a
+// Canvas do Procedural de verdade: poses/tempos dele estado a
 // estado, asa direita espelhada sem scale.x=-1, gestos antigos
 // fora do idle; dragão com asa de 3 segmentos em Z.
-// A build 92 (v1.44.1, patch) aposenta o que não é do Gemini:
+// A build 92 (v1.44.1, patch) aposenta o que não é do Procedural:
 // saem os modelos/animações antigos (GLBs Hunyuan das aves e
 // do dragão, pombo construído, LODs de personagem e as
 // entradas deles no debug); bots usam os modelos principais,
 // igual ao jogador. Bicar é o ciscar dele (peck do Canvas,
 // uma animação só — e o gesto idle de bicar, que caía num
 // default vazio, agora toca). Galinha segue no modelo
-// principal dela até a versão do Gemini chegar.
+// principal dela até a versão do Procedural chegar.
 // A build 93 (v1.44.2, patch) troca a asa do dragãozinho pela
-// do HTML novo do Gemini que o Luan trouxe: as 3 juntas já vêm
+// do HTML novo do Procedural que o Luan trouxe: as 3 juntas já vêm
 // dele (0,36 + 0,52 + 1,12, dobra em Z sanfona), sem a nossa
 // adaptação da parte azul das builds 90–92. Modelo e animações
 // seguem só os dele; bots no modelo principal.
 // A build 94 (v1.44.3, patch) traz o Gato dos Telhados do
-// HTML do Gemini que o Luan colou: modelo e as 9 animações
+// HTML do Procedural que o Luan colou: modelo e as 9 animações
 // dele (sleep em loaf com Zzz e um olho abrindo, idle, walk,
 // run, jump, stretch com trava FK, look, roar/miar, startle)
 // substituem o dragãozinho placeholder do gato na História —
@@ -177,14 +177,14 @@
 // palmeira não nasce mais dentro da água nem na areia
 // molhada; e quem nada fica com metade do corpo fora da água
 // (superfície de nado a -0,12, dragão incluído).
-// A build 97 (v1.45.2, patch) traz o zip 2: galinha do Gemini
+// A build 97 (v1.45.2, patch) traz o zip 2: galinha do Procedural
 // alinhada ao visualizador (pescoço articulado, bico com
 // mandíbula, olhos com arco ao fechar e patas travadas no chão)
 // e otimizações de chunk: chão reaproveitado ao subir de nível,
 // material base em cache, mergeGeos com BufferAttribute tipado,
 // prefetch de 5 chunks e orçamento de 1 chunk por frame.
 // A build 98 (v1.45.3, minor) traz o zip 4: pedestres procedurais
-// do Gemini, controles touch só com ícones, botão de acelerar
+// do Procedural, controles touch só com ícones, botão de acelerar
 // (voo e corrida) com Shift, menu radial de ações e aviso de
 // pouso por tipo de colisão.
 // A build 99 (v1.45.4, patch) traz o zip 5: controles touch com
@@ -218,7 +218,7 @@
 // foto (esconde o HUD, pausa e salva PNG); ajustes de qualidade no
 // menu (sombras, distância e tráfego); trânsito distante e buzina;
 // poleiro recarrega energia mais rápido.
-export const VERSION = '1.48.0';
-export const BUILD_NUMBER = 104;
+export const VERSION = '1.49.0';
+export const BUILD_NUMBER = 105;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

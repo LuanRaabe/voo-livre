@@ -179,7 +179,7 @@ describe('susto antes do prédio', () => {
   });
 });
 
-describe('bicar/ciscar no chão (peck do Gemini)', () => {
+describe('bicar/ciscar no chão (peck do Procedural)', () => {
   test('pose.peck vira o estado peck do Canvas, sem ele é idle', () => {
     const landed = { ...poseBase, mode: 'landed' as const, flapping: false };
     expect(playerPose({ ...landed, peck: 1 }).animState).toBe('peck');

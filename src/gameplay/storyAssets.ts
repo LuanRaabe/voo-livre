@@ -10,8 +10,8 @@
 // referencias/dona-cida-referencia.png e neto-referencia.png.
 import { cloneAsset } from '../assets/glbAssets';
 import {
-  createCatGemini, type CatModel, type CatAnim,
-} from './catGeminiModel';
+  createCatProcedural, type CatModel, type CatAnim,
+} from './catModel';
 import { createPedestrianGlb, type PedestrianModel } from './pedestrianModel';
 import { STORY_POINTS } from './story';
 import type { Box } from '../world/collision';
@@ -85,7 +85,7 @@ export function farolBoxes(groundY = 0): Box[] {
 // x, centro do mundo 1118,-2002). O Y é o platô do terreno +
 // lábio da base (0,18) + altura do galpão = topo da cumeeira,
 // a mesma conta da colisão/desenho (seatFloor/constructionBoxes).
-// Modelo e animações são os do Gemini (catGeminiModel.ts);
+// Modelo e animações são os do Procedural (catModel.ts);
 // o dragãozinho placeholder sai da História.
 export const GATO = {
   x: 1113, z: -2002, centerX: 1118, heading: Math.PI / 2,
@@ -164,10 +164,10 @@ export class StoryAssets {
     this.netoLetter.visible = delivered;
 
     // Gato dormindo na cumeeira (build 94): loaf com Zzz e um
-    // olho abrindo de vez em quando (sleep do Gemini). Se o
+    // olho abrindo de vez em quando (sleep do Procedural). Se o
     // pombo chegar perto ele acorda — susto, espreguiça e
     // fica olhando; longe de novo, volta a dormir.
-    this.gato = createCatGemini({ initialAnimation: 'sleep' });
+    this.gato = createCatProcedural({ initialAnimation: 'sleep' });
     this.gato.group.name = 'gato-dos-telhados';
     this.gatoY = surfaceY(GATO.centerX, GATO.z) + GATO.roofY - 0.02;
     this.gato.group.position.set(GATO.x, this.gatoY, GATO.z);

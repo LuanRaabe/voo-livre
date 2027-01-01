@@ -1,4 +1,4 @@
-// Pedestre cartunesco procedural do Gemini (portado do visualizador
+// Pedestre cartunesco procedural do Procedural (portado do visualizador
 // aprovado humano_voo_livre.html). Suporta Adulto, Idoso (baixinho,
 // corcunda, óculos redondos e bengala) e Criança (cabeça maior,
 // passos rápidos), sexo Masc./Fem. com regras estritas de combinações
@@ -123,7 +123,7 @@ export function pedestrianSpecForVariant(variant: number): PedVariantSpec {
   };
 }
 
-export function createPedestrianGemini(variant: number): PedestrianModel {
+export function createPedestrianProcedural(variant: number): PedestrianModel {
   const cfg = pedestrianSpecForVariant(variant);
   const std = (o: any) => new THREE.MeshStandardMaterial({ flatShading: true, ...o });
 

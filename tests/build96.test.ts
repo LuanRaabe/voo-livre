@@ -53,9 +53,9 @@ function treeCells(city: ReturnType<typeof generateCity>) {
 
 describe('orla plana e nado (build 96)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(104);
-    expect(VERSION).toBe('1.48.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.48.0');
+    expect(BUILD_NUMBER).toBe(105);
+    expect(VERSION).toBe('1.49.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
     expect(src('CHANGELOG.md')).toContain('Build 96 — orla plana');
   });
 
@@ -123,7 +123,7 @@ describe('orla plana e nado (build 96)', () => {
     sea.rebuild(new Map());
     expect(sea.surfaceAt(0, 0)).toBe(SWIM_SURFACE_Y);
     // Dragão lê o nado; ave afunda menos que antes.
-    expect(src('src/birds/dragonGeminiModel.ts')).toContain('pose.swim');
-    expect(src('src/birds/geminiModel.ts')).toContain('swimSm * 0.09');
+    expect(src('src/birds/dragonModel.ts')).toContain('pose.swim');
+    expect(src('src/birds/proceduralModel.ts')).toContain('swimSm * 0.09');
   });
 });

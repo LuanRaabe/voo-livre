@@ -5,8 +5,8 @@
 // base à risca; tools/assets-pipeline/criaturas.py), textura
 // pintada nítida por texel embutida no GLB, skin própria de 9
 // ossos e animação por código. É o modelo principal dela até a
-// versão do Gemini chegar (build 92 tirou o dragão Hunyuan
-// daqui: o dragão jogável é o procedural do Gemini). O
+// versão do Procedural chegar (build 92 tirou o dragão Hunyuan
+// daqui: o dragão jogável é o procedural do Procedural). O
 // adaptador createCreatureBird traduz a BirdPose do jogo pras
 // animações dela.
 import {

@@ -36,8 +36,8 @@ const ofType = (t: string) => placed.filter(b => b.type === t);
 
 describe('construções dos distritos (build 75)', () => {
   test('versão e cidade válida', () => {
-    expect(BUILD_NUMBER).toBe(104);
-    expect(VERSION).toBe('1.48.0');
+    expect(BUILD_NUMBER).toBe(105);
+    expect(VERSION).toBe('1.49.0');
     expect(validateCity(historia.manifest, historia.chunks)).toEqual([]);
   });
 
@@ -112,13 +112,18 @@ describe('construções dos distritos (build 75)', () => {
     expect(variants.size).toBe(6); // bairro colorido de verdade
   });
 
-  test('Modo Livre intacto: nenhuma construção de distrito', () => {
+  test('Modo Livre usa construções por distrito (zip 33)', () => {
+    // Build 105 (zip 33): o Livre ganhou distritos procedurais
+    // (comercial, orla, industrial, residencial), então também recebe
+    // construções por distrito.
+    let districtBuildings = 0;
     for (const seed of ['fortaleza-01', 'centro-01']) {
       const city = generateCity('orla', seed);
       for (const ch of city.chunks)
         for (const b of ch.buildings)
-          expect(isConstruction(b.type)).toBe(false);
+          if (isConstruction(b.type)) districtBuildings++;
     }
+    expect(districtBuildings).toBeGreaterThan(0);
   });
 
   test('frente virada pra calçada', () => {

@@ -12,6 +12,24 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 105 — dia/noite, clima, conquistas e mais vida na cidade (minor, v1.49.0).**
+Zip 33 do Luan: o modal de controles ganha **Horário** (automático, dia,
+tarde e noite) e **Clima** (limpo, chuva em partículas e arco-íris), e o
+ciclo dia/noite escurece o céu, o sol e as luzes; os prédios dos distritos
+acendem as janelas à noite e as fábricas soltam fumaça. Novos sistemas na
+cidade: térmicas que sobem a ave e recuperam energia, ninho perto do spawn
+que recarrega a energia toda, cachorro passeando nas calçadas, nomes de rua
+mostrados ao voar baixo, placas e faixas de pedestre, e semáforos que fazem
+os carros pararem no vermelho (as luzes dos carros acendem à noite).
+Conteúdo novo: corrida aérea com 5 anéis e 3 adversários, missão de entrega
+Ponto A → B, penas raras colecionáveis, conquistas engraçadas e missões
+curtas no Modo Livre. Os modelos procedurais perdem o nome "Gemini"
+(`src/birds/proceduralModel.ts`, `proceduralAnimations.ts`, `chickenModel.ts`,
+`dragonModel.ts`, `src/gameplay/carModels.ts`, `catModel.ts`,
+`pedestrianProceduralModel.ts`, `src/world/streetProps.ts`).
+Mantém as entregas da build 104 e os ajustes do modo Dois Analógicos, do
+pouso desacelerando e do HUD da História. Versão v1.49.0 / build 105.
+
 **Build 104 — frota procedural, modo foto, semáforos e qualidade (minor, v1.48.0).**
 Zip 25 do Luan: os carros viram uma frota 3D procedural (hatch, sedan,
 SUV, van, mini caminhão e ônibus urbano) com janelas, portas, setas

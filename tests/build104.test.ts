@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
-import { CAR_BODY_LENGTHS, CAR_BODY_WHEEL_R } from '../src/gameplay/carGeminiModel';
+import { CAR_BODY_LENGTHS, CAR_BODY_WHEEL_R } from '../src/gameplay/carModels';
 import { carLen, CAR_LENGTH } from '../src/gameplay/carTraffic';
 import { createFlapGlide, stepFlapGlide } from '../src/birds/animation';
 import { newFlight, stepFlight } from '../src/birds/flight';
@@ -17,9 +17,9 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 104)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(104);
-    expect(VERSION).toBe('1.48.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.48.0');
+    expect(BUILD_NUMBER).toBe(105);
+    expect(VERSION).toBe('1.49.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
     expect(src('CHANGELOG.md')).toContain('Build 104');
   });
 });
@@ -42,16 +42,16 @@ describe('frota procedural (build 104)', () => {
     expect(traffic).toContain('export function carLen');
     expect(traffic).toContain('length?: number');
     const cars = src('src/gameplay/cars.ts');
-    expect(cars).toContain('createCarGeminiModel');
-    expect(cars).toContain('updateCarGeminiVisuals');
+    expect(cars).toContain('createCarFleetModel');
+    expect(cars).toContain('updateCarVisuals');
     expect(cars).toContain('antiOverlapScale');
     expect(cars).toContain("state.length = CAR_BODY_LENGTHS[bodyType]");
     expect(cars).toContain('bodies(t: number)');
   });
 
   test('modelo gira rodas, acende luz de freio e pisca seta', () => {
-    const model = src('src/gameplay/carGeminiModel.ts');
-    expect(model).toContain('u.taillightMat.emissiveIntensity = braking ? 3.2 : 0.35');
+    const model = src('src/gameplay/carModels.ts');
+    expect(model).toContain('u.taillightMat.emissiveIntensity = braking ? 3.2 : (0.35 + nightFactor * 0.95)');
     expect(model).toContain("u.blinkLMat.emissiveIntensity = blinker === 'left' && blinkOn ? 2.6 : 0");
     expect(model).toContain("u.blinkRMat.emissiveIntensity = blinker === 'right' && blinkOn ? 2.6 : 0");
     expect(model).toContain('for (const w of u.wheels) w.rotation.x = spin;');
@@ -60,7 +60,7 @@ describe('frota procedural (build 104)', () => {
 
 describe('semáforos, placas e zebras (build 104)', () => {
   test('props do mapa com ciclo verde/amarelo/vermelho', () => {
-    const props = src('src/world/streetPropsGemini.ts');
+    const props = src('src/world/streetProps.ts');
     expect(props).toContain('export class StreetPropsManager');
     expect(props).toContain('createTrafficLightMesh');
     expect(props).toContain('createStopSignMesh');
@@ -73,7 +73,7 @@ describe('semáforos, placas e zebras (build 104)', () => {
 
   test('main cria, atualiza e limpa os props junto com a cidade', () => {
     const main = src('src/main.ts');
-    expect(main).toContain("import { StreetPropsManager } from './world/streetPropsGemini'");
+    expect(main).toContain("import { StreetPropsManager } from './world/streetProps'");
     expect(main).toContain('streetProps = new StreetPropsManager(collision)');
     expect(main).toContain('streetProps?.update(simTime, flight.x, flight.z)');
     expect(main).toContain('streetProps.clear()');

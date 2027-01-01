@@ -35,8 +35,8 @@ function stats(city: ReturnType<typeof generateCity>) {
 
 describe('morros e ladeiras (build 83)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(104);
-    expect(VERSION).toBe('1.48.0');
+    expect(BUILD_NUMBER).toBe(105);
+    expect(VERSION).toBe('1.49.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 83 — morros e ladeiras');
     expect(src('docs/RELEVO-LIVRE.md')).toContain('ângulos predefinidos');
@@ -137,8 +137,8 @@ describe('morros e ladeiras (build 83)', () => {
     expect(cars).toContain('slopeS');
     expect(cars).toContain('Math.atan(slopeS)');
     expect(cars).toContain('c.group.rotation.set(-Math.atan(slopeF), s.heading, Math.atan(slopeS) + c.turnRoll)');
-    expect(cars).toContain('updateCarGeminiVisuals(c.group, c.spin, braking, blinker, t)');
-    expect(src('src/gameplay/carGeminiModel.ts')).toContain('for (const w of u.wheels) w.rotation.x = spin;');
+    expect(cars).toContain('updateCarVisuals(c.group, c.spin, braking, blinker, t, nightFactor)');
+    expect(src('src/gameplay/carModels.ts')).toContain('for (const w of u.wheels) w.rotation.x = spin;');
   });
 
   test('História no mesmo motor angular (build 84)', () => {

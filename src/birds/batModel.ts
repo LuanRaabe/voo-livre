@@ -210,6 +210,6 @@ export function createBatModel(sp: Species, opts: BirdModelOptions = {}): BirdMo
     head,
     body,
     animate,
-    kind: 'morcego-gemini',
+    kind: 'morcego-procedural',
   };
 }

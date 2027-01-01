@@ -6,7 +6,7 @@
 // embutida no GLB (UV por charts + 3 tiles de variante de
 // 1024, bordas duras), skin própria de 9 ossos. Build 92: o
 // dragão Hunyuan e os LODs de personagem saíram — dragão
-// jogável é o procedural do Gemini (tests/build91/92).
+// jogável é o procedural do Procedural (tests/build91/92).
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import { ASSET_NAMES } from '../src/assets/glbAssets';
@@ -250,7 +250,7 @@ describe('criaturas jogáveis (build 58)', () => {
     expect(galinha.variants.length).toBe(3);
     expect(galinha.animations.map(a => a.id))
       .toEqual(['idle', 'andar', 'bater-asas', 'ciscar']);
-    // Build 92: dragão só o procedural do Gemini; nenhum LOD
+    // Build 92: dragão só o procedural do Procedural; nenhum LOD
     // ou Hunyuan de personagem no catálogo.
     const dragao = DEBUG_MODELS.find(x => x.id === 'dragao')!;
     expect(dragao).toBeDefined();

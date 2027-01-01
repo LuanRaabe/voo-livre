@@ -1,6 +1,6 @@
 // Build 76 corrigiu o pombo GLB do Hunyuan (pena solta, asa
 // em leque). Build 92 aposentou esse modelo: o pombo do jogo
-// é o procedural do Gemini e o GLB saiu do bundle — o
+// é o procedural do Procedural e o GLB saiu do bundle — o
 // original saiu com referencias/; o pipeline fica como
 // histórico em tools/assets-pipeline/.
 import { describe, expect, test } from 'bun:test';
@@ -10,8 +10,8 @@ import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
 describe('pombo GLB aposentado (build 92)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(104);
-    expect(VERSION).toBe('1.48.0');
+    expect(BUILD_NUMBER).toBe(105);
+    expect(VERSION).toBe('1.49.0');
   });
 
   test('GLB fora do bundle; pipeline preservado, sem referencias/', () => {

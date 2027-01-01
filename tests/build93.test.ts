@@ -1,18 +1,18 @@
-// Build 93 (v1.44.2): dragãozinho do HTML novo do Gemini.
+// Build 93 (v1.44.2): dragãozinho do HTML novo do Procedural.
 // Pedido do Luan: "Agora o dragãozinho" (arquivo novo anexo).
 // A asa já vem com as 3 juntas dele; nossa adaptação sai.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
 import {
   DRAGON_WING_SEGMENTS, DRAGON_SPAN_UNITS,
-} from '../src/birds/dragonGeminiModel';
+} from '../src/birds/dragonModel';
 import { birdModelKindForSpecies } from '../src/birds/birdModel';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
-describe('dragãozinho do Gemini com asa de 3 juntas (build 93)', () => {
+describe('dragãozinho do Procedural com asa de 3 juntas (build 93)', () => {
   test('asa de 3 juntas no fonte, sem referencias/', () => {
-    const model = src('src/birds/dragonGeminiModel.ts');
+    const model = src('src/birds/dragonModel.ts');
     expect(model).toContain('0.36');
     expect(model).toContain('0.52');
     expect(existsSync('referencias')).toBe(false);
@@ -22,7 +22,7 @@ describe('dragãozinho do Gemini com asa de 3 juntas (build 93)', () => {
     expect(DRAGON_WING_SEGMENTS).toEqual([0.36, 0.52, 1.12]);
     // Envergadura total igual à de antes: escala não muda.
     expect(DRAGON_SPAN_UNITS).toBeCloseTo(4.32, 6);
-    const model = src('src/birds/dragonGeminiModel.ts');
+    const model = src('src/birds/dragonModel.ts');
     // Ângulos da dobra sanfona do applyDragonWing dele.
     expect(model).toContain('lerp(1.28, stroke.shoulderSweep, o)');
     expect(model).toContain('lerp(-2.18, stroke.elbowFlex * 0.45, o)');
@@ -35,15 +35,15 @@ describe('dragãozinho do Gemini com asa de 3 juntas (build 93)', () => {
   });
 
   test('só animações dele; bots no modelo principal', () => {
-    expect(birdModelKindForSpecies('dragao')).toBe('dragao-gemini');
+    expect(birdModelKindForSpecies('dragao')).toBe('dragao-procedural');
     const bots = src('src/birds/bots.ts');
     expect(bots).toContain('createBirdModel(sp');
     expect(bots).not.toContain('lod');
   });
 
   test('versão build 93', () => {
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.48.0'");
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 104');
-    expect(JSON.parse(src('package.json')).version).toBe('1.48.0');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.49.0'");
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 105');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
   });
 });

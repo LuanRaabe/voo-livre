@@ -1,7 +1,7 @@
-// Dragãozinho procedural do Gemini (build 90, refeito na 91
+// Dragãozinho procedural do Procedural (build 90, refeito na 91
 // porque a fonte da 90 nunca subiu pro GitHub — só o bundle
 // publicado tinha o dragão; o HTML original está em
-// referencias/dragao-gemini-original.html).
+// referencias/dragao-procedural-original.html).
 //
 // Geometria e animações são as do Canvas dele (corpo facetado
 // com cor por face, cabeça larga de gato, orelhas varridas pra
@@ -13,24 +13,24 @@
 // Asa em 3 segmentos articulados dobrando em Z, como o Luan
 // desenhou: a primeira versão do HTML tinha 2 dobras e a nossa
 // adaptação dividiu a parte azul (builds 90–92); na build 93 o
-// Luan trouxe o HTML novo do Gemini já com as 3 juntas dele —
+// Luan trouxe o HTML novo do Procedural já com as 3 juntas dele —
 // segmento 1 estreito (0,36), segmento 2 alargando (0,52) e a
 // ponta amarela recortada (1,12) — e a asa passou a ser a dele
 // sem adaptação: aberta, a ponta dobra +15° extras no ponto
 // mais baixo da batida e 0° no mais alto; fechada, dobra em Z
 // sanfona (ombro varre pra trás, cotovelo −2,18, ponta +2,52).
-// O HTML antigo ficou em referencias/dragao-gemini-2segmentos-
+// O HTML antigo ficou em referencias/dragao-procedural-2segmentos-
 // original.html; o resto do modelo/animações não mudou.
 import type { Species } from './species';
-import type { BirdPose, GeminiAnimState } from './animation';
+import type { BirdPose, ProceduralAnimState } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { STAND_HEIGHT } from './ground';
 import {
   applyPerFaceColors, jitterGeo, solidGeo, noteTexture,
-} from './geminiModel';
+} from './proceduralModel';
 import {
   computeAvianStroke, zeroStroke, type WingStroke,
-} from './geminiAnimations';
+} from './proceduralAnimations';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -65,7 +65,7 @@ interface DragonFrame {
   roarT: number;  // -1 sem brasas
 }
 
-export function createDragonGemini(sp: Species,
+export function createDragonProcedural(sp: Species,
                                    opts: BirdModelOptions = {}): BirdModel {
   const shadow = opts.shadow !== false;
   const std = (o: any) => new THREE.MeshStandardMaterial(
@@ -279,7 +279,7 @@ export function createDragonGemini(sp: Species,
   tipBump.rotation.x = -0.25;
   parentTail.add(tipBump);
 
-  // Asa de membrana em 3 juntas (HTML novo do Gemini, build 93).
+  // Asa de membrana em 3 juntas (HTML novo do Procedural, build 93).
   // Shape: x = envergadura pra fora, y = z (0 borda de ataque,
   // negativo borda de fuga); rotation.x = pi/2 deita no plano.
   const bone = (a: any, b: any, r0: number, r1: number,
@@ -835,7 +835,7 @@ export function createDragonGemini(sp: Species,
   // Estado do jogo -> estado do Canvas do dragão.
   const mapState = (pose: BirdPose): DragonAnim => {
     if (pose.swim > 0.5) return 'swim';
-    const s: GeminiAnimState = pose.animState ?? 'idle';
+    const s: ProceduralAnimState = pose.animState ?? 'idle';
     switch (s) {
       case 'walk': return pose.walkAmount > 0.85 ? 'run' : 'walk';
       case 'peck': case 'look': return 'look';
@@ -974,6 +974,6 @@ export function createDragonGemini(sp: Species,
 
   return {
     group, wingL: wingL.shoulder, wingR: wingR.shoulder,
-    head: headPivot, body, animate, kind: 'dragao-gemini',
+    head: headPivot, body, animate, kind: 'dragao-procedural',
   };
 }

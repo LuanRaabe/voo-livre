@@ -1,4 +1,4 @@
-// Frota 3D procedural no padrão Gemini (aprovada em preview_carros_voo_livre_v3.html).
+// Frota 3D procedural no padrão procedural (aprovada em preview_carros_voo_livre_v3.html).
 // Suporta 6 tipos: hatch, sedan, suv, van, truck (mini caminhão) e bus (ônibus urbano).
 // Todas as janelas laterais são painéis individuais posicionados para fora da lataria;
 // portas do ônibus ficam livres das caixas de roda; faróis, lanternas de freio e
@@ -186,7 +186,7 @@ function addLightsAndBumpers(
   }
 }
 
-export function createCarGeminiModel(type: CarBodyType, colorHex: number): any {
+export function createCarFleetModel(type: CarBodyType, colorHex: number): any {
   const mats = getSharedMats();
   const root = new THREE.Group();
   const paintMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.36, metalness: 0.12 });
@@ -435,7 +435,7 @@ export function createCarGeminiModel(type: CarBodyType, colorHex: number): any {
   }
 
   root.userData = {
-    isGeminiCar: true,
+    isFleetCar: true,
     bodyType: type,
     wheels,
     paintMat,
@@ -447,18 +447,20 @@ export function createCarGeminiModel(type: CarBodyType, colorHex: number): any {
   return root;
 }
 
-export function updateCarGeminiVisuals(
+export function updateCarVisuals(
   group: any,
   spin: number,
   braking: boolean,
   blinker: 'left' | 'right' | null,
   t: number,
+  nightFactor = 0,
 ) {
   const u = group.userData;
-  if (!u?.isGeminiCar) return;
+  if (!u?.isFleetCar) return;
   for (const w of u.wheels) w.rotation.x = spin;
   const blinkOn = Math.floor(t * 2.4) % 2 === 0;
-  u.taillightMat.emissiveIntensity = braking ? 3.2 : 0.35;
+  u.headlightMat.emissiveIntensity = 0.55 + nightFactor * 2.2;
+  u.taillightMat.emissiveIntensity = braking ? 3.2 : (0.35 + nightFactor * 0.95);
   u.blinkLMat.emissiveIntensity = blinker === 'left' && blinkOn ? 2.6 : 0;
   u.blinkRMat.emissiveIntensity = blinker === 'right' && blinkOn ? 2.6 : 0;
 }

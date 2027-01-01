@@ -10,9 +10,9 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 105)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(107);
-    expect(VERSION).toBe('1.49.2');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
+    expect(BUILD_NUMBER).toBe(108);
+    expect(VERSION).toBe('1.50.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
     expect(src('CHANGELOG.md')).toContain('Build 105');
   });
 });
@@ -55,11 +55,15 @@ describe('novos sistemas da cidade (build 105)', () => {
     const main = src('src/main.ts');
     expect(main).toContain('thermals = new ThermalSystem(collision)');
     expect(main).toContain('dogs = new DogSystem(collision)');
-    expect(main).toContain('delivery = new DeliveryMission(collision)');
-    expect(main).toContain('airRace = new AirRaceSystem(collision)');
-    expect(main).toContain('collectibles = new CollectibleSystem(collision)');
-    expect(main).toContain('nestSite = new NestSite(');
+    // Zips 42-44: os sistemas de missão vivem no MissionCoordinator.
+    expect(main).toContain('missions.attach(scene, collision, manifest.spawn.x, manifest.spawn.z)');
+    expect(main).toContain('missions.dispose(scene)');
     expect(main).toContain('if (thermals) { thermals.clear(); scene.remove(thermals.group); }');
+    const mc = src('src/gameplay/missionCoordinator.ts');
+    expect(mc).toContain('new DeliveryMission(collision)');
+    expect(mc).toContain('new AirRaceSystem(collision)');
+    expect(mc).toContain('new CollectibleSystem(collision)');
+    expect(mc).toContain('new NestSite(collision, spawnX, spawnZ)');
   });
 
   test('corrida aérea, entrega, penas e conquistas são atualizadas', () => {

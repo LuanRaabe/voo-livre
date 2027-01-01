@@ -90,9 +90,9 @@ describe('aves procedurais do Procedural (build 87)', () => {
 
   test('versão build 87 / v1.41.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.49.2'");
-    expect(version).toContain('BUILD_NUMBER = 107');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
+    expect(version).toContain("VERSION = '1.50.0'");
+    expect(version).toContain('BUILD_NUMBER = 108');
+    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.41.0] - 2026-12-29');
     expect(changelog).toContain(

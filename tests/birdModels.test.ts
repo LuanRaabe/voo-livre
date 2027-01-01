@@ -30,8 +30,9 @@ describe('modelos principais (build 92)', () => {
       expect(ASSET_METRICS[name], name).toBeUndefined();
       expect(existsSync(`assets/${name}.glb`), name).toBe(false);
     }
-    // Galinha e olhos dela seguem (modelo principal dela).
-    expect(ASSET_NAMES as readonly string[]).toContain('galinha');
+    // Zip 47: galinha procedural também saiu do preload; olhos seguem.
+    expect(ASSET_NAMES as readonly string[]).not.toContain('galinha');
+    expect(existsSync('assets/galinha.glb')).toBe(false);
     expect(ASSET_NAMES as readonly string[]).toContain('olhos');
   });
 

@@ -78,10 +78,6 @@ export function spinCarWheels(group: any, spin: number) {
   }
 }
 
-export function carWheelGeometry(): any {
-  return assetGeometry('carro', 0, 'roda-dir-frente');
-}
-
 export interface BirdNear { x: number; y: number; z: number; landed: boolean; }
 
 export class Cars {
@@ -241,13 +237,17 @@ export class Cars {
   }
 
   bodies(t: number) {
-    return this.cars.map(c => {
+    return this.cars.map((c, idx) => {
       const s = c.state;
       const alongX = s.axis === 'x';
       const halfL = CAR_BODY_LENGTHS[c.bodyType] * 0.5;
       const hOff = c.bodyType === 'bus' ? 2.95 : c.bodyType === 'truck' ? 2.45 : CAR_HEIGHT;
       return {
+        id: idx,
         kind: 'car' as const, x: s.x, z: s.z,
+        heading: s.heading,
+        halfL, halfW: 1.0,
+        slopeF: c.slopeF,
         h: this.collision.terrainAt(s.x, s.z) + hOff,
         halfX: alongX ? halfL : 1.0, halfZ: alongX ? 1.0 : halfL,
         brake: () => { c.brakeUntil = t + 1.6; },

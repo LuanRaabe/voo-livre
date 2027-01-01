@@ -141,9 +141,9 @@ describe('código e versão (build 59)', () => {
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.49.2'");
-    expect(version).toContain('BUILD_NUMBER = 107');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
+    expect(version).toContain("VERSION = '1.50.0'");
+    expect(version).toContain('BUILD_NUMBER = 108');
+    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.24.0] - 2026-12-28');
     expect(changelog).toContain('| 59 | minor | v1.24.0 | Fila com espaçamento mais natural');

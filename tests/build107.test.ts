@@ -8,9 +8,9 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 107)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(107);
-    expect(VERSION).toBe('1.49.2');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.2');
+    expect(BUILD_NUMBER).toBe(108);
+    expect(VERSION).toBe('1.50.0');
+    expect(JSON.parse(src('package.json')).version).toBe('1.50.0');
     expect(src('CHANGELOG.md')).toContain('Build 107');
   });
 });
@@ -40,7 +40,7 @@ describe('setas e toast (build 107)', () => {
 describe('entrega em terra seca (build 107)', () => {
   test('ponto só cai em célula segura, com espiral e reserva', () => {
     const dm = src('src/gameplay/deliveryMission.ts');
-    expect(dm).toContain('private isSafeLand(cell: string | undefined): boolean');
+    expect(dm).toContain('private isSafeLand(cell: CellChar): boolean');
     expect(dm).toContain("return cell === 'S' || cell === 'P' || cell === 'E' || cell === 'A' || cell === 'I';");
     expect(dm).toContain('for (let i = 0; i < 64; i++)');
     expect(dm).toContain('for (let r = 16; r <= 320; r += 12)');
@@ -51,12 +51,12 @@ describe('entrega em terra seca (build 107)', () => {
 describe('props de rua na grade real (build 107)', () => {
   test('varre a cada 12 m, só em pista e cruzamentos reais', () => {
     const props = src('src/world/streetProps.ts');
-    expect(props).toContain('const cellSize = 4;');
+    expect(props).toContain('const cellSize = c.cellSize;');
     expect(props).toContain('const step = 3;');
     expect(props).toContain('gx += step');
     expect(props).toContain('gz += step');
     expect(props).toContain("if (cell !== 'V') continue;");
-    expect(props).toContain("const isRoad = (v: any) => v === 'V' || v === 'X';");
+    expect(props).toContain("const isRoad = (v: CellChar) => v === 'V' || v === 'X';");
     expect(props).toContain("if (cell === 'V' && isRoad(rN) && isRoad(rS) && isRoad(rE) && isRoad(rW) && hash % 11 === 0)");
   });
 });

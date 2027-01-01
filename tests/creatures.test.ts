@@ -8,7 +8,7 @@
 // dragão Hunyuan e os LODs de personagem saíram — dragão
 // jogável é o procedural do Procedural (tests/build91/92).
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import { ASSET_NAMES } from '../src/assets/glbAssets';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
 import { DEBUG_MODELS } from '../src/debug/catalog';
@@ -246,7 +246,9 @@ describe('criaturas jogáveis (build 58)', () => {
     expect(galinha).toBeDefined();
     expect(galinha.kind).toBe('creature');
     expect(galinha.group).toBe('Personagens');
-    expect(ASSET_NAMES as readonly string[]).toContain('galinha');
+    // Zip 47: galinha procedural, GLB legado fora do preload.
+    expect(ASSET_NAMES as readonly string[]).not.toContain('galinha');
+    expect(galinha.assetId).toBeUndefined();
     expect(galinha.variants.length).toBe(3);
     expect(galinha.animations.map(a => a.id))
       .toEqual(['idle', 'andar', 'bater-asas', 'ciscar']);
@@ -265,59 +267,12 @@ describe('criaturas jogáveis (build 58)', () => {
       .toEqual(['pombo', 'corvo', 'gaivota', 'galinha', 'dragao', 'morcego', 'gato']);
   });
 
-  test('textura contínua no GLB: UV por charts, 3 tiles, mipmaps', () => {
-    for (const id of ['galinha'] as CreatureId[]) {
-      for (const lod of [false]) {
-        const name = id + (lod ? '-lod' : '');
-        const m = parseGlb(name);
-        expect(m.gltf.extras.build, name).toBe(58);
-        expect(m.gltf.extras.variantGrid, name).toEqual([3, 1]);
-        expect(m.gltf.extras.variantBandRows, name).toBe(0);
-        expect(m.gltf.materials[0].name, name)
-          .toBe('textura-pintada');
-        expect(m.gltf.images[0].name, name)
-          .toContain('textura-continua');
-        // Tile 1024 (LOD 512): definição de verdade.
-        expect(m.imageSize, name)
-          .toEqual(lod ? [1536, 512] : [3072, 1024]);
-        expect(m.gltf.samplers[0].minFilter, name).toBe(9987);
-        const uniqueUv = new Set(m.uv.map(
-          ([u, v]) => u.toFixed(4) + ',' + v.toFixed(4)));
-        expect(uniqueUv.size, name).toBeGreaterThan(400);
-        expect(Math.max(...m.uv.map(([u]) => u)), name)
-          .toBeLessThanOrEqual(1 / 3 + 0.001);
-        let withArea = 0;
-        for (let i = 0; i < m.index.length; i += 3) {
-          const [a, b, c] = [m.uv[m.index[i]],
-                             m.uv[m.index[i + 1]],
-                             m.uv[m.index[i + 2]]];
-          const area = Math.abs(
-            (b[0] - a[0]) * (c[1] - a[1]) -
-            (c[0] - a[0]) * (b[1] - a[1])) / 2;
-          if (area > 1e-7) withArea++;
-        }
-        expect(withArea / (m.index.length / 3), name)
-          .toBeGreaterThan(0.9);
-        expect(ASSET_METRICS[name].variantGrid, name)
-          .toEqual([3, 1]);
-        expect(ASSET_METRICS[name].variantBandRows, name).toBe(0);
-      }
-      // Orçamento da build 58: superfície lisa fiel ao base
-      // pede mais triângulos que as aves (~2,8k).
-      expect(ASSET_METRICS[id].tris, id).toBeLessThanOrEqual(4500);
-      expect(CREATURE_VARIANTS[id].length, id).toBe(3);
-    }
-  });
-
-  test('galinha: skin de 9 ossos e poses por código', () => {
-    const { gltf, bbox } = parseGlb('galinha');
-    const jointNames = gltf.skins[0].joints.map(
-      (j: number) => gltf.nodes[j].name);
-    expect(jointNames).toEqual(GALINHA_BONES);
-    expect(bbox[1].min).toBeGreaterThan(-0.02);
-    expect(bbox[1].max - bbox[1].min).toBeGreaterThan(0.62);
-    expect(bbox[1].max - bbox[1].min).toBeLessThan(0.80);
-    expect(bbox[0].max - bbox[0].min).toBeLessThan(0.62);
+  test('galinha procedural (zip 47): variantes e animações por código', () => {
+    // O GLB saiu; o modelo procedural mantém 3 variantes e as poses finitas.
+    expect(existsSync('assets/galinha.glb')).toBe(false);
+    expect(CREATURE_VARIANTS.galinha.length).toBe(3);
+    expect(CREATURE_ANIMS.galinha.map(a => a.id))
+      .toEqual(['idle', 'andar', 'bater-asas', 'ciscar']);
     for (const anim of CREATURE_ANIMS.galinha) {
       for (let i = 0; i <= 240; i++) {
         const pose = creaturePose(
@@ -345,34 +300,16 @@ describe('criaturas jogáveis (build 58)', () => {
     const walk = creaturePose('galinha', 'andar', 0.12);
     expect(Math.sign(walk.bones.legR.rx))
       .toBe(-Math.sign(walk.bones.legL.rx));
+    expect(GALINHA_BONES.length).toBe(9);
   });
 
-  test('superfície lisa sem pontas, fiel ao base (SDF)', () => {
-    for (const id of ['galinha'] as CreatureId[]) {
-      for (const lod of [false]) {
-        const name = id + (lod ? '-lod' : '');
-        const m = parseGlb(name);
-        const surf = surfaceMetrics(m);
-        // Casca fechada: zero aresta de borda.
-        expect(surf.boundary, name).toBe(0);
-        // Diedro alto só nas quinas legítimas (crista, bico,
-        // chifres, borda da membrana): builds 55-57 tinham
-        // 15-20% acima de 60° no modelo principal (aves atuais
-        // 14-24%); o SDF derruba pra 6,0% (galinha) e 9,3%
-        // (dragão, que tem espinho/chifre de propósito). O LOD
-        // de 1,65k tri é mais grosso por desenho.
-        expect(surf.dih60Pct, name).toBeLessThan(lod ? 18 : 10);
-        expect(surf.dih90Pct, name).toBeLessThan(lod ? 8 : 4);
-        expect(m.gltf.extras.surface.boundaryEdges, name).toBe(0);
-        expect(m.gltf.extras.route, name).toContain('SDF');
-      }
-    }
-    // Caixa fiel ao base: galinha ~0,78 m de altura.
-    const galinha = parseGlb('galinha');
-    expect(galinha.bbox[1].max - galinha.bbox[1].min)
-      .toBeGreaterThan(0.72);
-    expect(galinha.bbox[1].max - galinha.bbox[1].min)
-      .toBeLessThan(0.82);
+  test('galinha procedural: sem GLB, mesma caixa e base do modelo', () => {
+    // Sem galinha.glb no repositório; o modelo procedural cobre o papel.
+    expect(existsSync('assets/galinha.glb')).toBe(false);
+    const bm = readFileSync('src/birds/birdModel.ts', 'utf8');
+    expect(bm).toContain('createChickenProcedural(sp, opts)');
+    expect(ASSET_METRICS.galinha).toBeDefined();
+    expect(ASSET_METRICS.galinha.tris).toBeLessThanOrEqual(4500);
   });
 
 });

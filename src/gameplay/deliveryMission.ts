@@ -1,7 +1,8 @@
 // Missão de entrega Ponto A -> Ponto B (#35):
 // Colunas de luz e anéis pulsantes visíveis de longe no mundo 3D,
 // além de coordenadas expostas para o minimapa/mapa completo.
-import type { Collision } from '../world/collision';
+import type { WorldQuery } from '../world/worldQuery';
+import type { CellChar } from '../world/cityTypes';
 
 export type DeliveryPhase = 'pickup' | 'dropoff';
 
@@ -24,7 +25,7 @@ export class DeliveryMission {
   private envelopeMesh: any;
   private active = false;
 
-  constructor(private collision: Collision) {
+  constructor(private collision: WorldQuery) {
     this.group.name = 'delivery-mission';
     this.beaconGroup = new THREE.Group();
 
@@ -65,12 +66,12 @@ export class DeliveryMission {
     this.group.add(this.beaconGroup);
   }
 
-  private isSafeLand(cell: string | undefined): boolean {
+  private isSafeLand(cell: CellChar): boolean {
     return cell === 'S' || cell === 'P' || cell === 'E' || cell === 'A' || cell === 'I';
   }
 
   private pickPointNear(cx: number, cz: number, minR: number, maxR: number): DeliveryPoint {
-    const cellAt = (x: number, z: number): string | undefined => (this.collision as any).cellAt?.(x, z);
+    const cellAt = (x: number, z: number): CellChar => this.collision.cellAt(x, z);
     // 1) Tenta 64 posições aleatórias em áreas seguras e secas (calçada, praça, especial, areia, píer)
     for (let i = 0; i < 64; i++) {
       const a = Math.random() * Math.PI * 2;

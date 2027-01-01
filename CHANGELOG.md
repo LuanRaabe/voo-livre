@@ -12,6 +12,25 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 108 — zips 38 a 48: arquitetura, térmicas, carona e menos GLBs (minor, v1.50.0).**
+Aplica os zips 38 a 48 do Luan sobre a build 107, mantendo o que já
+estava na main (frota procedural, pouso desacelerando, asa batendo no
+pairar/acelerar, setStatsVisible, setas SVG, presets de controle). As
+térmicas agora nascem só em solo seco (asfalto, areia, calçada, praça e
+parque — nunca no mar) com força por superfície, deriva de vento e
+visibilidade de 260 m; a comida usa a altura real do telhado; a
+colisão implementa o contrato `WorldQuery` com `cellAt` tipado, sem
+`as any` nos sistemas de rua, térmicas e entrega. Entram `EventBus`,
+`GameSystem`, `FixedTimestep`, `SessionState`, `MissionCoordinator` e a
+carona no teto de carros por OBB com referencial local; os props de rua
+são agrupados por chunk, com visibilidade e emissive dos semáforos
+limitados ao entorno. Saem 15 GLBs (pedestre, galinha, carro e os 6
+prédios de distrito com seus LODs): pedestre, construções e LODs agora
+são procedurais. O build ganha code splitting ESM de verdade, com o
+`ModelViewer` carregado sob demanda num chunk separado. Testes novos em
+`tests/invariants.test.ts`; os testes que quebraram foram corrigidos.
+Versão v1.50.0 / build 108.
+
 **Build 107 — alfinete nítido, entrega em terra seca e props na grade real (patch, v1.49.2).**
 Zip 37 do Luan: a seta do alfinete do HUD e as setas do radar viram SVG
 com contorno, e o toast sobe para 29% com z-index acima da cena. Os

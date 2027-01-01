@@ -140,13 +140,13 @@ describe('alfinete no mapa completo (build 80)', () => {
 
     const main = src('src/main.ts');
     expect(main).toContain('let mapPins: MapPin[] = [];');
-    expect(main).toContain('mapView.setPins(mapPins, activePin);');
-    expect(main).toContain('const activePinPoint = mapFilters.pins && activePin >= 0 ? mapPins[activePin] : null;');
+    expect(main).toContain('mapView.setPins(mapPins, session.activePin);');
+    expect(main).toContain('const activePinPoint = mapFilters.pins && session.activePin >= 0 ? mapPins[session.activePin] : null;');
     expect(main).toContain('if (activePinPoint) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, activePinPoint);');
-    expect(main).toContain("const label = mapPins.length > 1 ? `Alfinete ${activePin + 1}/${mapPins.length}` : 'Alfinete';");
+    expect(main).toContain("const label = mapPins.length > 1 ? `Alfinete ${session.activePin + 1}/${mapPins.length}` : 'Alfinete';");
     expect(main).toContain('function clearMapPins()');
     expect(main).toContain('function cycleMapPin()');
-    expect(main).toContain('selectPin: (index: number) => { selectMapPin(index); return activePin; },');
+    expect(main).toContain('selectPin: (index: number) => { selectMapPin(index); return session.activePin; },');
 
     const html = src('src/ui/index.template.html');
     expect(html).toContain('toque ou segure para fixar um alfinete');
@@ -172,7 +172,7 @@ describe('alfinete no mapa completo (build 80)', () => {
   test('versão build 80 / v1.37.0', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.37.0] - 2026-12-29');

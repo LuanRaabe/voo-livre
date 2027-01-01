@@ -3,6 +3,7 @@
 import { generateCity, ALL_PATTERNS, PATTERNS } from './generator';
 import { manifestSchemaError, decodeManifest, type CityManifest, type CityData, type ChunkData } from './cityTypes';
 import type { MenuSelection } from '../ui/menu';
+import { CityWorkerClient, type WorkerPort } from './cityWorkerClient';
 
 // ---------- cidades: JSON oficial via fetch, gerada em memória ----------
 export const generatedCache = new Map<string, { manifest: CityManifest; chunks: Map<string, ChunkData> }>();
@@ -89,41 +90,17 @@ export function cityDataFor(sel: MenuSelection, manifest: CityManifest): CityDat
 
 declare const __GENERATOR_WORKER_FILE__: string | undefined;
 
-let cityWorker: Worker | null = null;
-let cityWorkerDisabled = false;
-let cityWorkerSeq = 0;
-const cityWorkerPending = new Map<number, {
-  resolve: (res: { manifest: CityManifest; chunks: ChunkData[] }) => void;
-  reject: (err: Error) => void;
-}>();
+let cityWorkerClient: CityWorkerClient | null = null;
 
-function getCityWorker(): Worker | null {
-  if (cityWorkerDisabled || typeof Worker === 'undefined') return null;
-  if (cityWorker) return cityWorker;
+function getCityWorkerClient(): CityWorkerClient | null {
+  if (typeof Worker === 'undefined') return null;
+  if (cityWorkerClient) return cityWorkerClient;
   const workerFile = typeof __GENERATOR_WORKER_FILE__ !== 'undefined' ? __GENERATOR_WORKER_FILE__ : '';
   if (!workerFile) return null;
-  try {
-    const w = new Worker(`assets/${workerFile}`, { type: 'module' });
-    w.onmessage = (event: MessageEvent<any>) => {
-      const data = event.data;
-      const pending = cityWorkerPending.get(data.id);
-      if (!pending) return;
-      cityWorkerPending.delete(data.id);
-      if (data.ok) pending.resolve({ manifest: data.manifest, chunks: data.chunks });
-      else pending.reject(new Error(data.error || 'Falha no worker de geração'));
-    };
-    w.onerror = () => {
-      cityWorkerDisabled = true;
-      for (const [, p] of cityWorkerPending) p.reject(new Error('Worker indisponível'));
-      cityWorkerPending.clear();
-      cityWorker = null;
-    };
-    cityWorker = w;
-    return w;
-  } catch {
-    cityWorkerDisabled = true;
-    return null;
-  }
+  cityWorkerClient = new CityWorkerClient(
+    () => new Worker(`assets/${workerFile}`, { type: 'module' }) as WorkerPort,
+  );
+  return cityWorkerClient;
 }
 
 /**
@@ -135,14 +112,10 @@ export async function ensureGeneratedCityAsync(patternId: string, seed: string):
   const key = patternId + ':' + seed;
   const cached = generatedCache.get(key);
   if (cached) return cached.manifest;
-  const worker = getCityWorker();
+  const worker = getCityWorkerClient();
   if (!worker) return ensureGeneratedCity(patternId, seed);
   try {
-    const res = await new Promise<{ manifest: CityManifest; chunks: ChunkData[] }>((resolve, reject) => {
-      const id = ++cityWorkerSeq;
-      cityWorkerPending.set(id, { resolve, reject });
-      worker.postMessage({ id, patternId, seed });
-    });
+    const res = await worker.generate(patternId, seed);
     generatedCache.set(key, {
       manifest: res.manifest,
       chunks: new Map(res.chunks.map(c => [c.chunk[0] + ',' + c.chunk[1], c])),

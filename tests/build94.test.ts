@@ -63,7 +63,7 @@ describe('gato dos telhados do Procedural (build 94)', () => {
 
   test('versão build 94', () => {
     expect(src('src/core/version.ts')).toContain("VERSION = '1.51.0'");
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 109');
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
   });
 });

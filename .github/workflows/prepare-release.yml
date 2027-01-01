@@ -1,0 +1,112 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: SemVer increment for the next release
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  prepare:
+    name: Prepare and validate release PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main as the source
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Run this workflow from main." >&2
+            exit 1
+          fi
+
+      - name: Checkout (repo SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          gh auth setup-git
+          git fetch --depth=1 origin refs/heads/main
+          git checkout -B main FETCH_HEAD
+          git fetch --tags origin
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Prepare version and changelog
+        env:
+          RELEASE_BUMP: ${{ inputs.bump }}
+        run: |
+          LATEST_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | head -n 1 || true)"
+          PREVIOUS_VERSION="${LATEST_TAG#v}"
+          bun tools/prepareRelease.ts "$RELEASE_BUMP" "$(date -u +%F)" "$PREVIOUS_VERSION"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck, tests, validation, and build
+        run: |
+          bun run typecheck
+          bun test
+          bun run validate
+          bun run build
+
+      - name: Create release preparation PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          BRANCH="release/v${VERSION}"
+          if git ls-remote --exit-code --heads origin "refs/heads/${BRANCH}" >/dev/null 2>&1; then
+            echo "Branch ${BRANCH} already exists; review or close its existing PR before retrying." >&2
+            exit 1
+          fi
+          git checkout -b "$BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json src/core/version.ts CHANGELOG.md .release-target tests/build*.test.ts
+          git commit -m "release: prepare v${VERSION}"
+          git push origin "$BRANCH"
+
+          cat > "$RUNNER_TEMP/release-pr-body.md" <<'BODY'
+          ## O que muda
+
+          Prepara a release v{{VERSION}}: atualiza o SemVer e move as notas de `[Não publicado]` para a seção da versão. Depois do merge, o workflow cria a tag, monta o pacote e publica a release.
+
+          <!-- Resumo curto da mudança e do porquê. Link de issue, se houver: Closes #N -->
+
+          ## Checklist
+
+          - [x] `bun run typecheck` passando
+          - [x] `bun test` passando (com testes novos/atualizados para comportamento novo)
+          - [x] `bun run validate` passando
+          - [x] `bun run build` passando
+          - [x] Entrada em `[Não publicado]` no CHANGELOG.md promovida para a versão
+          - [x] `BUILD_NUMBER` já incrementado junto com a mudança de comportamento
+          - [x] Nenhum binário commitado em `assets/` (fonte versionada: `referencias/*.b64`)
+
+          ## Como testar no jogo
+
+          Após o merge, confirme que a tag `v{{VERSION}}` e a release com o ZIP jogável foram criadas em GitHub Releases.
+
+          <!-- Passos rápidos para ver a mudança rodando: bun run dev → escolha de ave/cidade → o que observar. Screenshots/vídeo ajudam. -->
+          BODY
+          sed "s/{{VERSION}}/${VERSION}/g" "$RUNNER_TEMP/release-pr-body.md" > "$RUNNER_TEMP/release-pr-body-final.md"
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --head "$BRANCH" \
+            --base main \
+            --title "release: v${VERSION}" \
+            --body-file "$RUNNER_TEMP/release-pr-body-final.md"
+          gh workflow run ci.yml --ref "$BRANCH"

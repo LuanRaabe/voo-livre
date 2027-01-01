@@ -16,7 +16,7 @@ const manifest = historia.manifest;
 
 describe('build 81 — relevo/parceiro/silhueta', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');

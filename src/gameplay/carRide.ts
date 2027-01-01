@@ -1,16 +1,11 @@
 // Controle de carona no teto de carros e ônibus (Fase 3 + Fase 4 OBB compartilhado).
 // Mantém o pássaro ancorado ao referencial local do veículo (offset + yaw +
 // inclinação de rampa) e verifica limites na caixa rotacionada (OBB).
-import { isLocalInsideOBB, rotate2D, worldOffsetToLocalOBB, wrapAngle } from './obb2d';
+import { isLocalInsideOBB, rotate2D, worldOffsetToLocalOBB, wrapAngle, type Obb2D } from './obb2d';
 
-export interface RideableVehicle {
+export interface RideableVehicle extends Obb2D {
   id: number;
-  x: number;
-  z: number;
   h: number;
-  heading: number;
-  halfL: number;
-  halfW: number;
   slopeF: number;
 }
 

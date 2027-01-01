@@ -7,6 +7,8 @@ const streetSignMatCache = new Map<string, any>();
 import type { WorldQuery } from './worldQuery';
 import { CHUNK_SIZE } from '../config';
 import type { CellChar } from './cityTypes';
+import type { GameSystem } from '../core/gameSystem';
+import { chunkKeyAtWorld } from './chunkKey';
 
 function createTrafficLightMesh() {
   const g = new THREE.Group();
@@ -112,6 +114,7 @@ function createStreetNameSign(name: string) {
   if (!plateMat) {
     const tex = new THREE.CanvasTexture(canvas);
     plateMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+    plateMat.userData.shared = true;
     streetSignMatCache.set(name, plateMat);
   }
   const plate = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.36, 0.05), plateMat);
@@ -159,11 +162,19 @@ function createRoundaboutIsland(radius = 3.2) {
   return g;
 }
 
-export class StreetPropsManager {
+export interface StreetPropsUpdateContext {
+  simTime: number;
+  x: number;
+  z: number;
+  activeChunkKeys: ReadonlySet<string>;
+}
+
+export class StreetPropsManager implements GameSystem<StreetPropsUpdateContext> {
   group = new THREE.Group();
   private lights: { mesh: any; phase: number; x: number; z: number; cellSize: number; chunkKey: string }[] = [];
   private chunkGroups = new Map<string, { group: any; cx: number; cz: number }>();
-  private builtKeys = new Set<string>();
+  private builtKeys = new Map<string, string>();
+  private activeChunkKeys: ReadonlySet<string> = new Set();
   private lastScanX = 1e9;
   private lastScanZ = 1e9;
 
@@ -171,19 +182,58 @@ export class StreetPropsManager {
     this.group.name = 'street-props';
   }
 
-  clear() {
-    while (this.group.children.length) this.group.remove(this.group.children[0]);
+  clear(): void {
+    for (const child of [...this.group.children]) {
+      this.disposeTree(child);
+      this.group.remove(child);
+    }
     this.lights = [];
     this.chunkGroups.clear();
     this.builtKeys.clear();
+    this.activeChunkKeys = new Set();
     this.lastScanX = 1e9;
     this.lastScanZ = 1e9;
   }
 
+  reset(): void {
+    this.clear();
+  }
+
+  dispose(): void {
+    this.clear();
+  }
+
+  private disposeTree(root: any): void {
+    const visit = (node: any) => {
+      if (node.geometry && !node.geometry.userData?.shared) node.geometry.dispose?.();
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      for (const material of materials) {
+        if (material && !material.userData?.shared) {
+          material.map?.dispose?.();
+          material.dispose?.();
+        }
+      }
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(root);
+  }
+
+  private retainActiveChunks(active: ReadonlySet<string>): void {
+    this.activeChunkKeys = active;
+    for (const [key, entry] of this.chunkGroups) {
+      if (active.has(key)) continue;
+      this.disposeTree(entry.group);
+      this.group.remove(entry.group);
+      this.chunkGroups.delete(key);
+      this.lights = this.lights.filter(light => light.chunkKey !== key);
+      for (const [cellKey, chunkKey] of this.builtKeys)
+        if (chunkKey === key) this.builtKeys.delete(cellKey);
+    }
+  }
+
   private getChunkGroup(wx: number, wz: number): { key: string; group: any } {
-    const cx = Math.floor(wx / CHUNK_SIZE);
-    const cz = Math.floor(wz / CHUNK_SIZE);
-    const key = `${cx},${cz}`;
+    const key = chunkKeyAtWorld(wx, wz);
+    const [cx, cz] = key.split(',').map(Number);
     let entry = this.chunkGroups.get(key);
     if (!entry) {
       const group = new THREE.Group();
@@ -217,6 +267,8 @@ export class StreetPropsManager {
         if (this.builtKeys.has(key)) continue;
         const wx = (gx + 0.5) * cellSize;
         const wz = (gz + 0.5) * cellSize;
+        const chunkKey = chunkKeyAtWorld(wx, wz);
+        if (!this.activeChunkKeys.has(chunkKey)) continue;
         const cell = c.cellAt(wx, wz);
         // Só pista real ('V'); nunca areia ('A'), mar ('M'), calçada ('S') ou prédio ('C')
         if (cell !== 'V') continue;
@@ -229,9 +281,9 @@ export class StreetPropsManager {
         const isIntersection = (isRoad(rN) || isRoad(rS)) && (isRoad(rE) || isRoad(rW));
         if (!isIntersection) continue;
 
-        this.builtKeys.add(key);
+        this.builtKeys.set(key, chunkKey);
         const gy = this.collision.terrainAt(wx, wz);
-        const { key: chunkKey, group: cg } = this.getChunkGroup(wx, wz);
+        const { group: cg } = this.getChunkGroup(wx, wz);
 
         // Semáforo em cruzamentos mais largos (Avenida) e placa PARE nos locais
         const hash = Math.abs((gx * 73856093) ^ (gz * 19349663));
@@ -304,7 +356,9 @@ export class StreetPropsManager {
     return Math.max(0, scale);
   }
 
-  update(t: number, px: number, pz: number) {
+  update(_dt: number, context: StreetPropsUpdateContext): void {
+    const { simTime: t, x: px, z: pz, activeChunkKeys } = context;
+    this.retainActiveChunks(activeChunkKeys);
     this.scanAround(px, pz);
     // Visibilidade por chunk alinhada a CHUNK_SIZE (128 m)
     const maxChunkDist = CHUNK_SIZE * 2.2;

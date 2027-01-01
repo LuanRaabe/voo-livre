@@ -3,6 +3,10 @@
 // ficavam soltos no topo de src/main.ts.
 
 export class SessionState {
+  score = 0;
+  activePin = -1;
+  nightFactor = 0;
+
   lastStreetName = '';
   lastStreetToastAt = 0;
   lastMissionPosX = 0;
@@ -17,5 +21,12 @@ export class SessionState {
     this.lastMissionPosZ = 0;
     this.missionDistAcc = 0;
     this.inThermalToastAt = 0;
+  }
+
+  reset(): void {
+    this.score = 0;
+    this.activePin = -1;
+    this.nightFactor = 0;
+    this.resetTelemetry();
   }
 }

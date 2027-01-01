@@ -62,7 +62,7 @@ const historiaPeriphery = (x: number, z: number) =>
 
 describe('bairro em patamar, praça sem montanha (build 86)', () => {
   test('versão e changelog', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');

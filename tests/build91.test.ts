@@ -136,7 +136,7 @@ describe('animações do Procedural de verdade (build 91)', () => {
   test('versão build 91 / v1.44.2', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 91');
   });

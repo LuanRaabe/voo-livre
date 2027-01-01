@@ -2,10 +2,16 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -16,63 +22,144 @@ jobs:
       # refs sha256 ("couldn't find remote ref <sha>"), entao o
       # checkout e manual. Repo publico: fetch sem token.
       - name: Checkout (repo SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ github.ref }}
         run: |
           git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git fetch --depth=1 origin "${{ github.ref }}"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          gh auth setup-git
+          git fetch --depth=1 origin "$CHECKOUT_REF"
           git checkout FETCH_HEAD
 
+      - name: Determinar se há release pronta
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            if [ ! -f .release-target ]; then
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            VERSION="$(tr -d '[:space:]' < .release-target)"
+            PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+            if [ "$VERSION" != "$PACKAGE_VERSION" ]; then
+              echo ".release-target ($VERSION) does not match package.json ($PACKAGE_VERSION)" >&2
+              exit 1
+            fi
+            if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "invalid SemVer release target: $VERSION" >&2
+              exit 1
+            fi
+            TAG="v${VERSION}"
+            if git ls-remote --exit-code origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+              if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                echo "should_release=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "create_tag=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "create_tag=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            TAG="$GITHUB_REF_NAME"
+            if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "invalid release tag: $TAG" >&2
+              exit 1
+            fi
+            VERSION="${TAG#v}"
+            PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+            if [ "$VERSION" != "$PACKAGE_VERSION" ]; then
+              echo "tag $TAG does not match package.json ($PACKAGE_VERSION)" >&2
+              exit 1
+            fi
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "create_tag=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if ! grep -Fq "export const VERSION = '${VERSION}';" src/core/version.ts; then
+            echo "src/core/version.ts does not match ${VERSION}" >&2
+            exit 1
+          fi
+          if ! grep -Fq "## [${VERSION}]" CHANGELOG.md; then
+            echo "CHANGELOG.md is missing version ${VERSION}" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "should_release=true" >> "$GITHUB_OUTPUT"
+
       - uses: oven-sh/setup-bun@v2
+        if: steps.release.outputs.should_release == 'true'
         with:
           bun-version: 1.4.4
 
-      - name: Conferir versão do package.json com a tag
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          PKG="$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "$PKG" ]; then
-            echo "tag $GITHUB_REF_NAME não bate com package.json ($PKG)" >&2
-            exit 1
-          fi
-
       - name: Instalar dependências
+        if: steps.release.outputs.should_release == 'true'
         run: bun install --frozen-lockfile
 
       - name: Checagem estática
+        if: steps.release.outputs.should_release == 'true'
         run: bun run typecheck
 
       - name: Testes
+        if: steps.release.outputs.should_release == 'true'
         run: bun test
 
       - name: Validar cidades oficiais
+        if: steps.release.outputs.should_release == 'true'
         run: bun run validate
 
       - name: Build
+        if: steps.release.outputs.should_release == 'true'
         run: bun run build
 
       - name: Empacotar dist-space
+        if: steps.release.outputs.should_release == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           cd dist-space
-          zip -qr "../voo-livre-${GITHUB_REF_NAME}.zip" .
+          zip -qr "../voo-livre-${RELEASE_TAG}.zip" .
 
       - name: Extrair notas do CHANGELOG
+        if: steps.release.outputs.should_release == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          awk -v v="$VERSION" '
+          awk -v v="$RELEASE_VERSION" '
             index($0, "## [" v "]") == 1 { dentro = 1; next }
             dentro && /^## \[/ { exit }
             dentro { print }
           ' CHANGELOG.md > notas.md
           if [ ! -s notas.md ]; then
-            echo "versão $VERSION não encontrada no CHANGELOG.md" >&2
+            echo "versão $RELEASE_VERSION não encontrada no CHANGELOG.md" >&2
             exit 1
           fi
 
-      - name: Criar release no GitHub
+      - name: Criar tag para release preparada
+        if: steps.release.outputs.should_release == 'true' && steps.release.outputs.create_tag == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            "voo-livre-${GITHUB_REF_NAME}.zip" \
-            --title "Voo Livre $GITHUB_REF_NAME" \
+          gh auth setup-git
+          git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG"
+          git push origin "$RELEASE_TAG"
+
+      - name: Criar release no GitHub
+        if: steps.release.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            "voo-livre-${RELEASE_TAG}.zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Voo Livre $RELEASE_TAG" \
             --notes-file notas.md

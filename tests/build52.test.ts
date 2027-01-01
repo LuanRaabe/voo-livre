@@ -98,7 +98,7 @@ describe('ligação no menu e no main (build 52)', () => {
     expect(main).toContain('parseCityKey(save.data.livre.cityKey)');
     expect(main).toContain('seed: savedCity?.seed');
     expect(main).toContain('ensureGeneratedCity');
-    expect(main).toContain('menu.setManifest(savedCity.patternId, m)');
+    expect(main).toContain('menu.setManifest(savedCity.patternId, manifest)');
     expect(main).toContain('seed === ALL_PATTERNS[patternId].officialSeed');
     const loader = src('src/world/cityLoader.ts');
     expect(loader).toContain('export function parseCityKey');
@@ -106,7 +106,7 @@ describe('ligação no menu e no main (build 52)', () => {
   });
 
   test('build 52 entra no build 63 e versão 1.27.0 no package e no version', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 109');
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 110');
     expect(src('src/core/version.ts')).toContain("VERSION = '1.51.0'");
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('## [1.22.0]');

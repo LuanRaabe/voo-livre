@@ -10,7 +10,7 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 105)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 105');
@@ -57,8 +57,9 @@ describe('novos sistemas da cidade (build 105)', () => {
     expect(main).toContain('dogs = new DogSystem(collision)');
     // Zips 42-44: os sistemas de missão vivem no MissionCoordinator.
     expect(main).toContain('missions.attach(scene, collision, manifest.spawn.x, manifest.spawn.z)');
-    expect(main).toContain('missions.dispose(scene)');
-    expect(main).toContain('if (thermals) { thermals.clear(); scene.remove(thermals.group); }');
+    expect(main).toContain('missions.dispose()');
+    expect(main).toContain('carRide.reset()');
+    expect(main).toContain('if (thermals) { thermals.dispose(); scene.remove(thermals.group); }');
     const mc = src('src/gameplay/missionCoordinator.ts');
     expect(mc).toContain('new DeliveryMission(collision)');
     expect(mc).toContain('new AirRaceSystem(collision)');

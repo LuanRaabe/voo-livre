@@ -70,7 +70,7 @@ describe('ganchos no jogo (build 53)', () => {
 
   test('main usa saveBestScore pelo saveCurrentBest', () => {
     expect(src('src/core/save.ts')).toContain('export function saveBestScore');
-    expect(main).toContain('saveBestScore(save, score)');
+    expect(main).toContain('saveBestScore(save, session.score)');
     expect(main).toContain('function saveCurrentBest()');
   });
 
@@ -81,7 +81,7 @@ describe('ganchos no jogo (build 53)', () => {
 
   test('pouso no chão/telhado/poleiro/água grava o recorde depois do +5', () => {
     const land = main.slice(main.indexOf("if (contact === 'land')"), main.indexOf('Mundo miúdo dinâmico'));
-    const plus = land.indexOf('score += 5;');
+    const plus = land.indexOf('session.score += 5;');
     expect(plus).toBeGreaterThan(-1);
     expect(land.indexOf('saveCurrentBest()', plus)).toBeGreaterThan(plus);
   });
@@ -94,10 +94,10 @@ describe('ganchos no jogo (build 53)', () => {
     const handlerStart = main.indexOf("gameEvents.on('car:landed'");
     expect(handlerStart).toBeGreaterThan(-1);
     const handler = main.slice(handlerStart, main.indexOf('});', handlerStart));
-    expect(handler).toContain('score += points');
+    expect(handler).toContain('session.score += points');
     expect(handler).toContain('Carona no teto do carro');
     expect(handler).toContain('saveCurrentBest()');
-    expect(handler.indexOf('saveCurrentBest()')).toBeGreaterThan(handler.indexOf('score += points'));
+    expect(handler.indexOf('saveCurrentBest()')).toBeGreaterThan(handler.indexOf('session.score += points'));
   });
 
   test('fechar a aba, trocar de aba e sair pelo histórico gravam o recorde', () => {
@@ -113,7 +113,7 @@ describe('build 53', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');

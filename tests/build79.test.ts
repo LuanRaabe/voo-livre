@@ -17,7 +17,7 @@ const cw = (c: number) => (c - 1152) * 4 + 2; // célula -> mundo (centro)
 
 describe('relevo piloto (build 79)', () => {
   test('versão', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');

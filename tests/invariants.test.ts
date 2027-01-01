@@ -5,6 +5,15 @@ import type { CellChar } from '../src/world/cityTypes';
 import type { WorldQuery } from '../src/world/worldQuery';
 
 function mockThree() {
+  (globalThis as any).document = {
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        fillRect() {}, strokeRect() {}, fillText() {},
+      }),
+    }),
+  };
   class FakeObj {
     position = { x: 0, y: 0, z: 0, set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; } };
     rotation = { x: 0, y: 0, z: 0, set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; } };
@@ -17,6 +26,7 @@ function mockThree() {
   }
   class FakeMat {
     color = { setHex() {} };
+    userData: Record<string, unknown> = {};
     constructor(_o?: any) {}
   }
   (globalThis as any).THREE = {
@@ -30,6 +40,7 @@ function mockThree() {
     PlaneGeometry: class {},
     BoxGeometry: class {},
     OctahedronGeometry: class {},
+    IcosahedronGeometry: class {},
     MeshBasicMaterial: FakeMat,
     MeshStandardMaterial: FakeMat,
     DoubleSide: 2,
@@ -76,12 +87,15 @@ describe('World invariants (Fase 1)', () => {
     const { ThermalSystem } = await import('../src/world/thermals');
     const world = makeBeachWorld();
     const ts = new ThermalSystem(world);
-    ts.update(1, 0, 20, 0);
+    ts.update(1, { simTime: 1, x: 20, y: 30, z: 0, activeChunkKeys: new Set(['6,6']) });
+    expect(ts.group.children.length).toBe(1);
     for (const g of ts.group.children) {
       const c = world.cellAt(g.position.x, g.position.z);
       expect(c).not.toBe('M');
       expect(c).not.toBe('C');
     }
+    ts.update(1, { simTime: 2, x: 20, y: 30, z: 0, activeChunkKeys: new Set() });
+    expect(ts.group.children.length).toBe(0);
   });
 
   test('StreetPropsManager nunca coloca sinalização sobre areia (A) ou mar (M)', async () => {
@@ -89,7 +103,13 @@ describe('World invariants (Fase 1)', () => {
     const { StreetPropsManager } = await import('../src/world/streetProps');
     const world = makeBeachWorld();
     const sp = new StreetPropsManager(world);
-    sp.update(1, 20, 0);
+    const activeKeys = new Set([
+      '5,5', '5,6', '5,7',
+      '6,5', '6,6', '6,7',
+      '7,5', '7,6', '7,7',
+    ]);
+    sp.update(1, { simTime: 1, x: 0, z: 0, activeChunkKeys: activeKeys });
+    expect(sp.group.children.length).toBeGreaterThan(0);
     for (const cg of sp.group.children) {
       for (const g of cg.children) {
         const c = world.cellAt(g.position.x, g.position.z);
@@ -97,6 +117,8 @@ describe('World invariants (Fase 1)', () => {
         expect(c).not.toBe('M');
       }
     }
+    sp.update(1, { simTime: 2, x: 0, z: 0, activeChunkKeys: new Set() });
+    expect(sp.group.children.length).toBe(0);
   });
 });
 
@@ -107,6 +129,19 @@ describe('OBB 2D & CarRideController (Fase 4)', () => {
     // Após girar 90°, o eixo longo está ao longo de X
     expect(isPointInsideOBB(12.2, 20, car)).toBe(true);
     expect(isPointInsideOBB(10, 22.2, car)).toBe(false);
+  });
+
+  test('resolveObbBody empurra pela face rotacionada do veículo', async () => {
+    const { resolveObbBody } = await import('../src/gameplay/dynamicCollision');
+    const { newFlight } = await import('../src/birds/flight');
+    const bird = newFlight(0, 0, 1.1, 0);
+    const car = { x: 0, z: 0, heading: Math.PI / 2, halfW: 1, halfL: 2.5, h: 2 };
+
+    const hit = resolveObbBody(bird, car, 0.3, 1);
+    expect(hit.hit).toBe(true);
+    expect(Math.abs(hit.nx)).toBeLessThan(1e-8);
+    expect(hit.nz).toBeGreaterThan(0);
+    expect(bird.z).toBeGreaterThan(1.1);
   });
 
   test('CarRideController acompanha curva e rampa e solta fora do teto', async () => {

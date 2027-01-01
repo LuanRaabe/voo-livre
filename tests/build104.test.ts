@@ -17,7 +17,7 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 104)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 104');
@@ -75,8 +75,9 @@ describe('semáforos, placas e zebras (build 104)', () => {
     const main = src('src/main.ts');
     expect(main).toContain("import { StreetPropsManager } from './world/streetProps'");
     expect(main).toContain('streetProps = new StreetPropsManager(collision)');
-    expect(main).toContain('streetProps?.update(simTime, flight.x, flight.z)');
-    expect(main).toContain('streetProps.clear()');
+    expect(main).toContain('streetProps?.update(dt, {');
+    expect(main).toContain('simTime, x: flight.x, z: flight.z, activeChunkKeys');
+    expect(main).toContain('streetProps.dispose()');
   });
 });
 

@@ -2,6 +2,7 @@
 // empurrão horizontal suave e limitado por frame — nunca snap
 // vertical, nunca teleporte. Lógica pura, testável sem navegador.
 import type { FlightState } from '../birds/flight';
+import { rotate2D, worldOffsetToLocalOBB, type Obb2D } from './obb2d';
 
 export interface CircleBody { x: number; z: number; r: number; h: number; }
 export interface AabbBody { x: number; z: number; halfX: number; halfZ: number; h: number; }
@@ -50,6 +51,27 @@ export function resolveAabbBody(
   const nz = dz >= 0 ? 1 : -1;
   s.z += nz * Math.min(overlapZ, MAX_PUSH_SPEED * dt);
   return { hit: true, nx: 0, nz, depth: overlapZ };
+}
+
+// Veículo: aplica o mesmo OBB usado pela carona, empurrando pela face
+// orientada mais próxima em vez de colidir com uma caixa alinhada ao mundo.
+export function resolveObbBody(
+  s: FlightState, body: Obb2D & { h: number }, birdRadius: number, dt: number,
+): PushResult {
+  if (s.y > body.h + 0.18) return NO_HIT;
+  const local = worldOffsetToLocalOBB(s.x - body.x, s.z - body.z, body.heading);
+  const overlapX = body.halfW + birdRadius - Math.abs(local.x);
+  const overlapZ = body.halfL + birdRadius - Math.abs(local.z);
+  if (overlapX <= 0 || overlapZ <= 0) return NO_HIT;
+
+  const push = Math.min(Math.min(overlapX, overlapZ), MAX_PUSH_SPEED * dt);
+  const localNormal = overlapX < overlapZ
+    ? { x: local.x >= 0 ? 1 : -1, z: 0 }
+    : { x: 0, z: local.z >= 0 ? 1 : -1 };
+  const normal = rotate2D(localNormal.x, localNormal.z, body.heading);
+  s.x += normal.x * push;
+  s.z += normal.z * push;
+  return { hit: true, nx: normal.x, nz: normal.z, depth: Math.min(overlapX, overlapZ) };
 }
 
 // Pássaro x pássaro (bot): esfera suave em 3D, empurrão horizontal.

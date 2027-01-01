@@ -12,6 +12,18 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 110 — Worker efetivo e arquitetura alinhada (minor, v1.52.0).**
+Geração de cidade com seed passa pelo Web Worker também no botão de nova
+cidade e na restauração de saves, com fallback síncrono em caso de falha.
+O build verifica um limite total de 2 MiB para os bundles JavaScript,
+incluindo runtime Three.js, chunks ESM e worker. Os sistemas de térmicas e
+props de rua acompanham os chunks ativos e descartam objetos ao sair da
+janela; colisão de carros, contato no teto e carona compartilham o mesmo
+OBB. O coordenador de missões e o estado de sessão agora seguem os contratos
+de ciclo de vida e estado tipado. O SemVer fica estável nos pushes normais;
+Actions pode preparar um PR patch/minor/major e publicar a tag/release após
+o merge.
+
 **Build 109 — Fase 5 concluída: zero GLBs e cidade gerada em Web Worker (minor, v1.51.0).**
 Zips 49 a 52 do Luan: os últimos GLBs saem do jogo e de `assets/` —
 prédios altos, correio, farol, carta, props urbanos, vegetação, praia,

@@ -15,6 +15,7 @@ import {
   createCarFleetModel, updateCarVisuals,
   CAR_BODY_LENGTHS, CAR_BODY_WHEEL_R, type CarBodyType,
 } from './carModels';
+import type { RideableVehicle } from './carRide';
 
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
 
@@ -32,6 +33,7 @@ const BODY_POOL: CarBodyType[] = [
 ];
 
 interface Car {
+  id: number;
   group: any;
   state: CarState;
   splatUntil: number;
@@ -83,6 +85,7 @@ export interface BirdNear { x: number; y: number; z: number; landed: boolean; }
 export class Cars {
   cars: Car[] = [];
   group = new THREE.Group();
+  private nextCarId = 1;
 
   constructor(private collision: Collision, private count = 13) {}
 
@@ -151,7 +154,7 @@ export class Cars {
       group.position.set(state.x, this.collision.terrainAt(state.x, state.z), state.z);
       group.rotation.y = state.heading;
       this.cars.push({
-        group, state, splatUntil: 0, brakeUntil: 0, spin: 0,
+        id: this.nextCarId++, group, state, splatUntil: 0, brakeUntil: 0, spin: 0,
         px: state.x, pz: state.z, variant, bodyType,
         gy: 0, slopeF: 0, slopeS: 0,
         prevHeading: state.heading, turnRoll: 0,
@@ -237,19 +240,17 @@ export class Cars {
   }
 
   bodies(t: number) {
-    return this.cars.map((c, idx) => {
+    return this.cars.map((c): RideableVehicle & { brake: () => void } => {
       const s = c.state;
-      const alongX = s.axis === 'x';
       const halfL = CAR_BODY_LENGTHS[c.bodyType] * 0.5;
       const hOff = c.bodyType === 'bus' ? 2.95 : c.bodyType === 'truck' ? 2.45 : CAR_HEIGHT;
       return {
-        id: idx,
-        kind: 'car' as const, x: s.x, z: s.z,
+        id: c.id,
+        x: s.x, z: s.z,
         heading: s.heading,
         halfL, halfW: 1.0,
         slopeF: c.slopeF,
         h: this.collision.terrainAt(s.x, s.z) + hOff,
-        halfX: alongX ? halfL : 1.0, halfZ: alongX ? 1.0 : halfL,
         brake: () => { c.brakeUntil = t + 1.6; },
       };
     });
@@ -269,5 +270,6 @@ export class Cars {
   clear() {
     this.cars.forEach(c => this.group.remove(c.group));
     this.cars = [];
+    this.nextCarId = 1;
   }
 }

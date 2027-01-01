@@ -49,7 +49,7 @@ import {
 } from './birds/animation';
 import { createIdleState, stepIdle, forceSleep, triggerGesture } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
-import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCity, ensureGeneratedCityAsync, parseCityKey } from './world/cityLoader';
+import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCityAsync, parseCityKey } from './world/cityLoader';
 import { createLightingAndSky, createHeroEnvironment, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
 import { FarCity } from './world/farCity';
 import { BirdEffects } from './gameplay/effects';
@@ -75,7 +75,8 @@ import { EventBus } from './core/eventBus';
 import { SessionState } from './core/sessionState';
 import { CarRideController } from './gameplay/carRide';
 import { MissionCoordinator } from './gameplay/missionCoordinator';
-import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/dynamicCollision';
+import { resolveCircleBody, resolveObbBody, resolveBirdBody } from './gameplay/dynamicCollision';
+import { isPointInsideOBB } from './gameplay/obb2d';
 import { FollowCamera } from './camera/followCamera';
 import { Sound } from './audio/sound';
 import { Menu, MenuSelection } from './ui/menu';
@@ -287,7 +288,7 @@ const catWallQuat = (nx: number, nz: number) => new THREE.Quaternion().setFromRo
 const catYawQuat = (yaw: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0, 'YXZ'));
 const catEaseOut = (t: number) => 1 - Math.pow(1 - t, 3);
 let hunger = new Hunger();
-let score = 0, meals = 0, poopHits = 0;
+let meals = 0, poopHits = 0;
 let combo = createComboState();
 let streamer: ChunkStreamer | null = null;
 let collision: Collision | null = null;
@@ -302,14 +303,18 @@ scene.add(weather.group);
 let dogs: DogSystem | null = null;
 const gameEvents = new EventBus();
 const missions = new MissionCoordinator(gameEvents);
+gameEvents.on('delivery:picked', () => {
+  sound.ding();
+  hud.toast('Carta pega! Leve até o ponto B verde (+50)', simTime);
+});
 gameEvents.on('delivery:completed', ({ points }) => {
-  score += points;
+  session.score += points;
   sound.ding();
   hud.toast(`Carta entregue! (+${points}) Nova rota marcada!`, simTime);
   grantAchievement('first_delivery');
 });
 gameEvents.on('collectible:picked', ({ total, points }) => {
-  score += points;
+  session.score += points;
   sound.ding();
   hud.toast(`Pena rara coletada! (+${points} · ${total} no total)`, simTime);
   if (total >= 3) grantAchievement('macaw_friend');
@@ -327,13 +332,13 @@ gameEvents.on('race:ring', ({ ringIdx, totalRings, placement }) => {
   hud.toast(`Anel ${ringIdx}/${totalRings} · ${placement}º lugar`, simTime);
 });
 gameEvents.on('race:finished', ({ placement, points }) => {
-  score += points;
+  session.score += points;
   sound.ding();
   hud.toast(`Corrida concluída! ${placement}º lugar (+${points})`, simTime);
   if (placement === 1) grantAchievement('race_win');
 });
 gameEvents.on('car:landed', ({ points }) => {
-  score += points;
+  session.score += points;
   hud.toast(`Carona no teto do carro! (+${points})`, simTime);
   sound.chirp();
   saveCurrentBest();
@@ -348,19 +353,18 @@ const achievements = new AchievementTracker();
 function grantAchievement(id: AchievementId) {
   const def = achievements.unlock(id);
   if (def) {
-    score += def.bonus;
+    session.score += def.bonus;
     sound.ding();
     hud.toast(`Conquista: ${def.title} (+${def.bonus})`, simTime);
   }
 }
 const freeMissions = new FreeMissionTracker();
-let nightFactor = 0;
 let timeOfDay: TimeOfDayMode = 'auto';
 let weatherMode: WeatherMode = 'limpo';
 function reportFreeMission(event: 'flyDist' | 'perch' | 'thermal' | 'bath' | 'photo' | 'land', amount = 1) {
   const res = freeMissions.record(event, amount);
   if (res) {
-    score += res.completed.reward;
+    session.score += res.completed.reward;
     sound.ding();
     hud.toast(`Missão concluída (+${res.completed.reward})! Próxima: ${res.next.label}`, simTime);
   }
@@ -416,19 +420,18 @@ let mapReturnTo: 'flying' | 'paused' = 'flying';
 // Build 80 (PR #35): alfinetes do mapa completo, da sessão;
 // activePin é o escolhido pro HUD e o minimapa.
 let mapPins: MapPin[] = [];
-let activePin = -1;
 function clearMapPins() {
-  mapPins = []; activePin = -1;
-  mapView.setPins(mapPins, activePin); hud.setPin(null);
+  mapPins = []; session.activePin = -1;
+  mapView.setPins(mapPins, session.activePin); hud.setPin(null);
 }
 function selectMapPin(index: number) {
   if (index < 0 || index >= mapPins.length) return;
-  activePin = index;
-  mapView.setPins(mapPins, activePin);
+  session.activePin = index;
+  mapView.setPins(mapPins, session.activePin);
 }
 function cycleMapPin() {
   if (mapPins.length < 2) return;
-  selectMapPin(nextMapPinIndex(activePin, mapPins.length));
+  selectMapPin(nextMapPinIndex(session.activePin, mapPins.length));
 }
 const hud = new Hud(document.body, () => pauseGame(), cycleMapPin);
 // Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
@@ -437,7 +440,7 @@ const hud = new Hud(document.body, () => pauseGame(), cycleMapPin);
 // mesmo com o filtro de missões desligado.
 let mapFilters: MapFilters = defaultMapFilters();
 const mapView = new MapView(() => closeMap(), (pins, active) => {
-  mapPins = pins.map(p => ({ ...p })); activePin = active;
+  mapPins = pins.map(p => ({ ...p })); session.activePin = active;
 });
 const minimapEl = $('minimap') as HTMLCanvasElement;
 minimapEl.addEventListener('click', () => openMap());
@@ -489,7 +492,7 @@ function openMap() {
       filters: mapFilters,
       onFilters: f => { mapFilters = f; },
     });
-  mapView.setPins(mapPins, activePin);
+  mapView.setPins(mapPins, session.activePin);
   input.clearPressed();
 }
 function closeMap() {
@@ -531,7 +534,10 @@ const savedCity = parseCityKey(save.data.livre.cityKey);
 const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
   const seed = words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(10 + Math.random() * 90);
-  return ensureGeneratedCity(patternId, seed)!;
+  return ensureGeneratedCityAsync(patternId, seed).then(manifest => {
+    if (!manifest) throw new Error(`padrão de cidade inválido: ${patternId}`);
+    return manifest;
+  });
 }, () => openDebug('menu'), {
   mode: save.data.mode,
   birdId: save.data.livre.birdId, patternId: savedCity?.patternId ?? 'orla', seed: savedCity?.seed,
@@ -544,11 +550,15 @@ const menu = new Menu(document.body, sel => startGame(sel), patternId => {
   // oficial volta pro JSON oficial.
   return seed === ALL_PATTERNS[patternId].officialSeed
     ? await fetchManifest(patternId)
-    : ensureGeneratedCity(patternId, seed);
+    : await ensureGeneratedCityAsync(patternId, seed);
 }, () => save.data, () => { save.clear(); });
 if (savedCity?.generated) {
-  const m = ensureGeneratedCity(savedCity.patternId, savedCity.seed);
-  if (m) menu.setManifest(savedCity.patternId, m);
+  void ensureGeneratedCityAsync(savedCity.patternId, savedCity.seed).then(manifest => {
+    if (manifest) menu.setManifest(savedCity.patternId, manifest);
+  }).catch(error => {
+    console.error('não foi possível restaurar a cidade salva', error);
+    hud.toast('Não foi possível restaurar a cidade salva.', simTime);
+  });
 }
 // Exportar save: baixa um JSON com todos os dados (sem criptografia).
 function downloadSave() {
@@ -694,10 +704,10 @@ setupOrbitControls({
     open: () => { openMap(); return mapView.state(); },
     close: () => { closeMap(); return mapView.state(); },
     state: () => mapView.state(),
-    pin: () => activePin >= 0 && mapPins[activePin] ? { ...mapPins[activePin] } : null,
+    pin: () => session.activePin >= 0 && mapPins[session.activePin] ? { ...mapPins[session.activePin] } : null,
     pins: () => mapPins.map(p => ({ ...p })),
-    activePin: () => activePin,
-    selectPin: (index: number) => { selectMapPin(index); return activePin; },
+    activePin: () => session.activePin,
+    selectPin: (index: number) => { selectMapPin(index); return session.activePin; },
   },
   setQualityTier: (tier: number) => {
     quality.tier = Math.max(0, Math.min(5, tier));
@@ -789,7 +799,7 @@ const pauseEl = $('pause');
 // Build 53: grava o recorde da cidade atual ao pousar, pausar e fechar
 // a aba (antes o placar só ia pro save ao comer/ciscar/acertar cocô).
 function saveCurrentBest() {
-  if (currentSel) saveBestScore(save, score);
+  if (currentSel) saveBestScore(save, session.score);
 }
 function pauseGame() {
   if (state.state !== 'flying') return;
@@ -975,7 +985,7 @@ function finishFlightSummary() {
   const summary = buildFlightSummary({
     birdName: species.name,
     cityName: currentManifest?.name ?? currentSel.patternId,
-    score, meals, poopHits,
+    score: session.score, meals, poopHits,
     previousBest: prog.bestScore,
   });
   prog.bestScore = summary.bestScore;
@@ -1011,11 +1021,12 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   poop.drops.forEach(d => poop.group.remove(d.mesh)); poop.drops = [];
   if (peds) { peds.clear(); scene.remove(peds.group); }
   if (cars) { cars.clear(); scene.remove(cars.group); }
-  if (streetProps) { streetProps.clear(); scene.remove(streetProps.group); }
-  if (thermals) { thermals.clear(); scene.remove(thermals.group); }
+  if (streetProps) { streetProps.dispose(); scene.remove(streetProps.group); }
+  if (thermals) { thermals.dispose(); scene.remove(thermals.group); }
   if (dogs) { dogs.clear(); scene.remove(dogs.group); }
-  missions.dispose(scene);
-  session.resetTelemetry();
+  missions.dispose();
+  carRide.reset();
+  session.reset();
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
 
   const manifest = sel.generated
@@ -1109,7 +1120,7 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
     mode = 'landed';
     hud.toast('Gato! Corra, pule e encoste em prédios para escalar.', simTime);
   }
-  hunger = new Hunger(); score = 0; meals = 0; poopHits = 0;
+  hunger = new Hunger(); meals = 0; poopHits = 0;
   if (sel.mode === 'historia') {
     // Acorda pousado no Parque do Ninho, parceiro do lado.
     const nest = STORY_POINTS.ninho;
@@ -1214,7 +1225,7 @@ function surfaceWithCars(x: number, z: number, refY = Infinity): number {
   if (cars)
     for (const b of cars.bodies(simTime))
       if (refY >= b.h - 0.6 &&
-          Math.abs(x - b.x) <= b.halfX + 0.2 && Math.abs(z - b.z) <= b.halfZ + 0.2)
+          isPointInsideOBB(x, z, b, 0.2))
         best = Math.max(best, b.h); // teto do carro, já com o relevo
   return best;
 }
@@ -1317,12 +1328,12 @@ function finishPeck() {
   tutorial.complete('peck');
   if (rollWorm()) {
     if (!isStory()) hunger.eat(WORM_HUNGER);
-    score += WORM_SCORE; meals++;
+    session.score += WORM_SCORE; meals++;
     hud.toast(`+${WORM_SCORE} minhoca! Achou ciscando.`, simTime);
     sound.chirp();
     if (currentSel) {
       const prog = save.progressFor(save.modeData().cityKey);
-      prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
+      prog.meals++; prog.bestScore = Math.max(prog.bestScore, session.score);
       save.persist();
     }
   } else {
@@ -1332,14 +1343,14 @@ function finishPeck() {
 
 function onPoopHit(points: number, label: string, x: number, y: number, z: number) {
   const hit = registerPoopHit(combo, points, simTime);
-  score += hit.points; poopHits++;
+  session.score += hit.points; poopHits++;
   hud.toast(hit.active
     ? `Combo x${hit.multiplier}! +${hit.points} cocô no ${label}!`
     : `+${hit.points} cocô no ${label}!`, simTime);
   sound.ding(); followCam.shake = Math.max(followCam.shake, 0.25);
   if (currentSel) {
     const prog = save.progressFor(save.modeData().cityKey);
-    prog.poopHits++; prog.bestScore = Math.max(prog.bestScore, score);
+    prog.poopHits++; prog.bestScore = Math.max(prog.bestScore, session.score);
     save.persist();
   }
 }
@@ -1627,7 +1638,7 @@ function update(dt: number) {
       }
       if (cars) for (const b of cars.bodies(simTime)) {
         if (carRide.activeCarId === b.id) continue;
-        if (resolveAabbBody(flight, b, birdRadius(), dt).hit) {
+        if (resolveObbBody(flight, b, birdRadius(), dt).hit) {
           b.brake(); settleSpeed = 0;
           if (simTime > dynamicHitAt) { sound.thud(); dynamicHitAt = simTime + 0.45; }
         }
@@ -1845,7 +1856,7 @@ function update(dt: number) {
         settleSpeed = Math.min(flight.speed, 10);
         if (input.flap) flapTakeoffArmed = false;
         mode = 'landed'; flight.y = s2 + STAND_HEIGHT; flight.pitch = 0; flight.vy = 0;
-        score += 5;
+        session.score += 5;
         const landKind = cell === 'M' ? 'water' : collision.landingKindAt(flight.x, flight.z, s2);
         landedOnPerch = landKind === 'perch';
         reportFreeMission('land');
@@ -1866,8 +1877,7 @@ function update(dt: number) {
     // pedestre e outro pássaro empurram suave (sem teleporte).
     if (mode === 'flying' || mode === 'landing') {
       if (cars) for (const b of cars.bodies(simTime)) {
-        const overRoof = Math.abs(flight.x - b.x) <= b.halfX + 0.2 &&
-          Math.abs(flight.z - b.z) <= b.halfZ + 0.2;
+        const overRoof = isPointInsideOBB(flight.x, flight.z, b, 0.2);
         if (overRoof && prevY - STAND_HEIGHT >= b.h - 0.4 &&
             flight.y - STAND_HEIGHT <= b.h + 0.12 &&
             (mode === 'landing' || (flight.vy > -8 && flight.speed < 25))) {
@@ -1880,7 +1890,7 @@ function update(dt: number) {
           gameEvents.emit('car:landed', { carId: b.id, points: 5 });
           break;
         }
-        const hit = resolveAabbBody(flight, b, birdRadius(), dt);
+        const hit = resolveObbBody(flight, b, birdRadius(), dt);
         if (hit.hit) {
           flight.speed *= 0.7; b.brake();
           if (simTime > dynamicHitAt) { sound.thud(); dynamicHitAt = simTime + 0.45; }
@@ -1986,12 +1996,12 @@ function update(dt: number) {
       idle.idleTime = 0; idle.gesture = null; idle.sleeping = false;
       const loved = species.diet.includes(item.kind);
       hunger.eat(loved ? 38 : 17);
-      score += loved ? 15 : 6; meals++;
+      session.score += loved ? 15 : 6; meals++;
       hud.toast(loved ? `+15 ${FOOD_LABEL[item.kind]}! Delícia.` : `+6 ${FOOD_LABEL[item.kind]}… dá pro gasto.`, simTime);
       sound.chirp();
       if (currentSel) {
         const prog = save.progressFor(save.modeData().cityKey);
-        prog.meals++; prog.bestScore = Math.max(prog.bestScore, score);
+        prog.meals++; prog.bestScore = Math.max(prog.bestScore, session.score);
         save.persist();
       }
       break;
@@ -2025,7 +2035,7 @@ function update(dt: number) {
         if (event === 'entregou-carta') {
           spawnStoryMilho();
           applyStorySaturation();
-          score += 50;
+          session.score += 50;
           sound.ding();
         } else sound.chirp();
         refreshStoryObjective();
@@ -2157,29 +2167,25 @@ function render(dt: number, alpha = 1) {
   if (!bird || !collision || !streamer) { renderer.render(scene, camera); return; }
 
   streamer.update(flight.x, flight.z, flight.heading);
+  const activeChunkKeys = streamer.activeChunkKeys;
   storyMarkers.update(envTime);
   speechBubble.update(camera);
   food.update(simTime, flight.x, flight.z);
   if (peds && qualityPrefs.traffic !== 'desligado') peds.update(dt * (qualityPrefs.traffic === 'baixo' ? 0.65 : 1), simTime, flight.x, flight.z, qualityPrefs.traffic === 'baixo' ? Math.max(quality.tier, 3) : quality.tier);
-  { const dn = dayNight.update(envTime, timeOfDay, scene, sun, hemi); nightFactor = dn.nightFactor; }
-  setDistrictBuildingsNightFactor(nightFactor);
+  { const dn = dayNight.update(envTime, timeOfDay, scene, sun, hemi); session.nightFactor = dn.nightFactor; }
+  setDistrictBuildingsNightFactor(session.nightFactor);
   updateDistrictBuildingsSmoke(envTime);
   weather.update(dt, flight.x, flight.y, flight.z, weatherMode);
   if (dogs) dogs.update(dt, simTime, flight.x, flight.z);
-  missions.tick({
-    dt,
+  missions.update(dt, {
     simTime,
     x: flight.x,
     y: flight.y,
     z: flight.z,
     landed: mode === 'landed',
     isFreeMode: currentSel?.mode === 'livre',
-    onDeliveryPicked: () => {
-      sound.ding();
-      hud.toast('Carta pega! Leve até o ponto B verde (+50)', simTime);
-    },
     onDeliveryPinChanged: (tgt) => {
-      if (activePin < 0) {
+      if (session.activePin < 0) {
         mapPins = [{ x: tgt.x, z: tgt.z }];
         mapView.setPins(mapPins, -1);
       }
@@ -2209,10 +2215,14 @@ function render(dt: number, alpha = 1) {
     { x: flight.x, y: flight.y, z: flight.z, landed: mode === 'landed' },
     peds ? peds.crossingPositions() : [],
     streetProps ? (s) => streetProps!.signalBrakeScale(simTime, s.x, s.z, s.axis, s.dir, s.length ?? 4.3) : undefined,
-    nightFactor);
-  streetProps?.update(simTime, flight.x, flight.z);
+    session.nightFactor);
+  streetProps?.update(dt, {
+    simTime, x: flight.x, z: flight.z, activeChunkKeys,
+  });
   if (thermals && !isCat() && mode === 'flying') {
-    const lift = thermals.update(simTime, flight.x, flight.y, flight.z);
+    const lift = thermals.update(dt, {
+      simTime, x: flight.x, y: flight.y, z: flight.z, activeChunkKeys,
+    });
     if (lift > 0) {
       flight.y += lift * dt;
       hunger.energy = Math.min(100, hunger.energy + 2.2 * dt);
@@ -2222,7 +2232,9 @@ function render(dt: number, alpha = 1) {
       }
     }
   } else if (thermals) {
-    thermals.update(simTime, flight.x, flight.y, flight.z);
+    thermals.update(dt, {
+      simTime, x: flight.x, y: flight.y, z: flight.z, activeChunkKeys,
+    });
   }
   bots?.update(dt, simTime, flight.x, flight.z, collision);
 
@@ -2361,7 +2373,7 @@ function render(dt: number, alpha = 1) {
       }
     }
   }
-  hud.update(hunger.energy, hunger.hunger, score, flight.speed, flight.y - surf, mode === 'landed');
+  hud.update(hunger.energy, hunger.hunger, session.score, flight.speed, flight.y - surf, mode === 'landed');
   hud.setCombo(comboLabel(combo, simTime));
   hud.tickToast(simTime);
   if (isStory()) {
@@ -2382,7 +2394,7 @@ function render(dt: number, alpha = 1) {
   // jogo voava liso. Agora usa a mesma posição/rumo interpolados do
   // pássaro/câmera; o blit recortado é barato (world/minimap.ts).
   // Pausado ele já está desenhado e nada se move, então não redesenha.
-  const activePinPoint = mapFilters.pins && activePin >= 0 ? mapPins[activePin] : null;
+  const activePinPoint = mapFilters.pins && session.activePin >= 0 ? mapPins[session.activePin] : null;
   if (state.state === 'flying' && currentManifest) {
     // Build 73: minimapa mostra o essencial do filtro ativo
     // (comida perto no Livre; ninho/correio, parceiro e POIs na
@@ -2394,7 +2406,7 @@ function render(dt: number, alpha = 1) {
     if (activePinPoint) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, activePinPoint);
   }
   if (activePinPoint) {
-    const label = mapPins.length > 1 ? `Alfinete ${activePin + 1}/${mapPins.length}` : 'Alfinete';
+    const label = mapPins.length > 1 ? `Alfinete ${session.activePin + 1}/${mapPins.length}` : 'Alfinete';
     hud.setPin(`${label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, activePinPoint))}`,
       pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, activePinPoint) * 180 / Math.PI);
   } else if (missions.deliveryPin) {

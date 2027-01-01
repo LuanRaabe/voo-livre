@@ -9,6 +9,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, ex
 import { createHash } from 'crypto';
 import { join } from 'path';
 import { ensureAssets } from './restore-assets';
+import { assertJsBundleBudget } from './bundleBudget';
 
 const hash8 = (data: string | Buffer | Uint8Array) =>
   createHash('sha256').update(data).digest('hex').slice(0, 8);
@@ -86,6 +87,10 @@ const result = await Bun.build({
   },
 });
 if (!result.success) { console.error(result.logs); process.exit(1); }
+const outputBytes = await Promise.all(
+  [...result.outputs, ...workerBuild.outputs].map(async output => (await output.arrayBuffer()).byteLength),
+);
+assertJsBundleBudget(threeBytes.byteLength + outputBytes.reduce((total, size) => total + size, 0));
 
 cpSync('data/cities', 'dist-space/assets/cities', { recursive: true });
 for (const [name, bytes] of assetBytes)

@@ -4,7 +4,8 @@
 // partículas/folhas subindo em espiral com leve deriva do vento.
 import type { WorldQuery } from './worldQuery';
 import type { CellChar } from './cityTypes';
-import { CHUNK_SIZE } from '../config';
+import { CHUNK_SIZE, chunksPerSide } from '../config';
+import type { GameSystem } from '../core/gameSystem';
 
 interface Thermal {
   x: number;
@@ -20,12 +21,18 @@ interface Thermal {
   particles: any[];
 }
 
-export class ThermalSystem {
+export interface ThermalUpdateContext {
+  simTime: number;
+  x: number;
+  y: number;
+  z: number;
+  activeChunkKeys: ReadonlySet<string>;
+}
+
+export class ThermalSystem implements GameSystem<ThermalUpdateContext, number> {
   group = new THREE.Group();
   private thermals: Thermal[] = [];
   private builtKeys = new Set<string>();
-  private lastScanX = 1e9;
-  private lastScanZ = 1e9;
 
   private ringGeo = new THREE.RingGeometry(0.62, 0.67, 28);
   private leafGeo = new THREE.PlaneGeometry(0.55, 0.3);
@@ -43,12 +50,23 @@ export class ThermalSystem {
     this.group.name = 'thermals-system';
   }
 
-  clear() {
-    while (this.group.children.length) this.group.remove(this.group.children[0]);
+  clear(): void {
+    for (const thermal of this.thermals) this.group.remove(thermal.group);
     this.thermals = [];
     this.builtKeys.clear();
-    this.lastScanX = 1e9;
-    this.lastScanZ = 1e9;
+  }
+
+  reset(): void {
+    this.clear();
+  }
+
+  dispose(): void {
+    this.clear();
+    this.ringGeo.dispose();
+    this.leafGeo.dispose();
+    this.ringMat.dispose();
+    this.leafMat.dispose();
+    this.warmLeafMat.dispose();
   }
 
   private surfaceStrength(cell: CellChar): number {
@@ -87,54 +105,45 @@ export class ThermalSystem {
     this.thermals.push({ x, z, baseY, height, radius, strength, phase, chunkKey, group: g, rings, particles });
   }
 
-  private pruneFar(px: number, pz: number) {
-    const MAX_DIST = CHUNK_SIZE * 4;
+  private pruneInactive(activeChunkKeys: ReadonlySet<string>) {
     for (let i = this.thermals.length - 1; i >= 0; i--) {
       const th = this.thermals[i];
-      if (Math.hypot(px - th.x, pz - th.z) > MAX_DIST) {
+      if (!activeChunkKeys.has(th.chunkKey)) {
         this.group.remove(th.group);
-        this.builtKeys.delete(th.chunkKey);
         this.thermals.splice(i, 1);
       }
     }
+    for (const key of this.builtKeys)
+      if (!activeChunkKeys.has(key)) this.builtKeys.delete(key);
   }
 
-  private scanAround(px: number, pz: number) {
-    if (Math.hypot(px - this.lastScanX, pz - this.lastScanZ) < 48) return;
-    this.lastScanX = px;
-    this.lastScanZ = pz;
-    this.pruneFar(px, pz);
-
-    const STEP = CHUNK_SIZE; // alinhado ao tamanho real dos chunks (128 m)
-    const gx0 = Math.floor((px - 220) / STEP);
-    const gx1 = Math.floor((px + 220) / STEP);
-    const gz0 = Math.floor((pz - 220) / STEP);
-    const gz1 = Math.floor((pz + 220) / STEP);
+  private scanActiveChunks(activeChunkKeys: ReadonlySet<string>) {
+    const STEP = CHUNK_SIZE;
+    const half = chunksPerSide() / 2;
     const cellAt = (x: number, z: number): CellChar => this.collision.cellAt(x, z);
+    for (const key of activeChunkKeys) {
+      if (this.builtKeys.has(key)) continue;
+      this.builtKeys.add(key);
+      const [cx, cz] = key.split(',').map(Number);
+      const gx = cx - half, gz = cz - half;
+      const h = Math.abs((gx * 73856093) ^ (gz * 19349663));
+      if (h % 3 !== 0) continue; // ~33% dos chunks ativos
 
-    for (let gx = gx0; gx <= gx1; gx++) {
-      for (let gz = gz0; gz <= gz1; gz++) {
-        const key = `${gx},${gz}`;
-        if (this.builtKeys.has(key)) continue;
-        this.builtKeys.add(key);
+      const wx = (gx + 0.5) * STEP + ((h % 41) - 20) * 1.8;
+      const wz = (gz + 0.5) * STEP + (((h >> 5) % 41) - 20) * 1.8;
+      const strength = this.surfaceStrength(cellAt(wx, wz));
+      if (strength <= 0) continue; // nunca sobre o mar/água
 
-        const h = Math.abs((gx * 73856093) ^ (gz * 19349663));
-        if (h % 3 !== 0) continue; // ~33% das células (mais espaçado e natural)
-
-        const wx = gx * STEP + ((h % 41) - 20) * 1.8;
-        const wz = gz * STEP + (((h >> 5) % 41) - 20) * 1.8;
-        const strength = this.surfaceStrength(cellAt(wx, wz));
-        if (strength <= 0) continue; // nunca sobre o mar/água
-
-        this.spawnThermal(wx, wz, (h % 100) * 0.1, strength, key);
-      }
+      this.spawnThermal(wx, wz, (h % 100) * 0.1, strength, key);
     }
   }
 
   // Atualiza animação e retorna a força de sustentação vertical (m/s)
   // caso o jogador esteja voando dentro de uma térmica.
-  update(t: number, px: number, py: number, pz: number): number {
-    this.scanAround(px, pz);
+  update(_dt: number, context: ThermalUpdateContext): number {
+    const { simTime: t, x: px, y: py, z: pz, activeChunkKeys } = context;
+    this.pruneInactive(activeChunkKeys);
+    this.scanActiveChunks(activeChunkKeys);
     let lift = 0;
 
     for (const th of this.thermals) {

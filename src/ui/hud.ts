@@ -52,6 +52,12 @@ export class Hud {
   setVisible(v: boolean) { this.el.style.display = v ? 'block' : 'none'; }
   // Build 67: sem mecânica de fome no Modo História — a barra some.
   setHungerVisible(v: boolean) { this.hungerRow.style.display = v ? 'flex' : 'none'; }
+  // Modo História: sem mostrador de velocidade/altura nem placar de pontos.
+  setStatsVisible(v: boolean) {
+    const d = v ? '' : 'none';
+    this.scoreEl.style.display = d;
+    this.speedEl.style.display = d;
+  }
   setHint(text: string, landedLabel: string) {
     if (this.hintEl.textContent !== text) this.hintEl.textContent = text;
     this.landedLabel = landedLabel;

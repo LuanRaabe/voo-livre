@@ -65,9 +65,9 @@ describe('assets da história (build 68)', () => {
 
   test('versão build 68 / v1.30.0', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.47.0'");
-    expect(version).toContain('BUILD_NUMBER = 103');
-    expect(JSON.parse(src('package.json')).version).toBe('1.47.0');
+    expect(version).toContain("VERSION = '1.48.0'");
+    expect(version).toContain('BUILD_NUMBER = 104');
+    expect(JSON.parse(src('package.json')).version).toBe('1.48.0');
     expect(src('CHANGELOG.md')).toContain('Build 68');
   });
 });

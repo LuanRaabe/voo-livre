@@ -234,13 +234,27 @@ export class TouchControls {
   applyPreset(preset: ControlPreset) {
     this.preset = preset;
     const landBtn = document.getElementById('btn-land');
-    const accelBtn = document.getElementById('btn-boost');
+    const accelBtn = document.getElementById('btn-accel');
     const actionsBtn = document.getElementById('btn-actions');
+    const resetLandPos = () => {
+      if (!landBtn) return;
+      landBtn.style.position = '';
+      landBtn.style.right = '';
+      landBtn.style.bottom = '';
+      landBtn.style.zIndex = '';
+    };
     if (preset === 'twin-stick') {
       this.ensureRightStick();
       if (this.rightStickEl) this.rightStickEl.style.display = this.visible ? 'block' : 'none';
       if (accelBtn) accelBtn.style.display = 'none';
-      if (landBtn) landBtn.style.display = '';
+      if (landBtn) {
+        // Pouso/Decolar fica à esquerda do analógico direito, na mesma altura.
+        landBtn.style.display = '';
+        landBtn.style.position = 'fixed';
+        landBtn.style.right = '148px';
+        landBtn.style.bottom = '34px';
+        landBtn.style.zIndex = '36';
+      }
       if (actionsBtn) {
         actionsBtn.style.display = '';
         actionsBtn.style.position = 'fixed';
@@ -251,13 +265,13 @@ export class TouchControls {
     } else if (preset === 'minimalista') {
       if (this.rightStickEl) this.rightStickEl.style.display = 'none';
       this.input.joyRightX = 0; this.input.joyRightY = 0;
-      if (landBtn) landBtn.style.display = 'none';
+      if (landBtn) { landBtn.style.display = 'none'; resetLandPos(); }
       if (accelBtn) accelBtn.style.display = '';
       if (actionsBtn) { actionsBtn.style.display = ''; actionsBtn.style.position = ''; actionsBtn.style.right = ''; actionsBtn.style.bottom = ''; }
     } else {
       if (this.rightStickEl) this.rightStickEl.style.display = 'none';
       this.input.joyRightX = 0; this.input.joyRightY = 0;
-      if (landBtn) landBtn.style.display = '';
+      if (landBtn) { landBtn.style.display = ''; resetLandPos(); }
       if (accelBtn) accelBtn.style.display = '';
       if (actionsBtn) { actionsBtn.style.display = ''; actionsBtn.style.position = ''; actionsBtn.style.right = ''; actionsBtn.style.bottom = ''; }
     }

@@ -40,6 +40,9 @@
     <button id="btn-fullscreen-pause" class="btn-fullscreen" type="button" data-icon-only="1" aria-pressed="false" title="Tela cheia" aria-label="Tela cheia">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/></svg>
     </button>
+    <button id="btn-photo-mode" type="button" title="Modo foto" aria-label="Modo foto">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
     <button id="btn-pause-map" title="Mapa" aria-label="Mapa">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
     </button>
@@ -78,6 +81,10 @@
   </div>
   <div id="map-filters" role="group" aria-label="Filtrar marcadores do mapa"></div>
   <div id="map-hint">Arraste para mover · toque ou segure para fixar um alfinete · toque num alfinete para escolhê-lo no HUD · toque duas vezes para removê-lo · roda ou pinça para dar zoom · Esc fecha</div>
+</div>
+<div id="photo-bar" aria-hidden="true">
+  <button id="btn-photo-save" type="button" aria-label="Salvar foto">📸 Salvar foto</button>
+  <button id="btn-photo-exit" type="button" aria-label="Sair do modo foto">✕ Sair</button>
 </div>
 <div id="error-overlay"></div>
 <!-- URLs versionadas por hash de conteúdo (tools/build.ts): republicar

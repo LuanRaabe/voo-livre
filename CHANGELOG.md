@@ -12,6 +12,26 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 104 — frota procedural, modo foto, semáforos e qualidade (minor, v1.48.0).**
+Zip 25 do Luan: os carros viram uma frota 3D procedural (hatch, sedan,
+SUV, van, mini caminhão e ônibus urbano) com janelas, portas, setas
+piscando, luz de freio e anti-colisão pelo comprimento real de cada
+veículo; semáforos animados, placas PARE, faixas de pedestre e
+rotatória estilizada aparecem nos cruzamentos como props do mapa.
+Ganha modo foto (esconde o HUD, pausa e salva PNG), ajustes manuais de
+qualidade no modal de controles (sombras, distância de visão e
+tráfego, gravados no navegador), rumor de trânsito distante e buzina
+ocasional, e o poleiro recarrega a energia mais rápido. No modo Dois
+Analógicos, o botão de pouso fica à esquerda do analógico direito e o botão
+de acelerar some, porque o analógico direito já controla a velocidade. Ao
+pairar ou acelerar, as asas continuam batendo, sem planeio visual.
+O botão de pouso agora faz a ave desacelerar até parar antes de pairar, e
+não entra em pairar na hora; o voo lateral ficou mais devagar. No modo
+História, o mostrador de velocidade/altura e o placar de pontos somem.
+Mantém os
+presets de controle (build 103), BirdPose/Menu.onOpenControls (build
+101) e a câmera por espécie (build 102); versão v1.48.0 / build 104.
+
 **Build 103 — presets de controle e modo dois analógicos (minor, v1.47.0).**
 Zip 21 do Luan: o modal de controles ganha "Modo de controle" com três
 presets (Padrão, Minimalista e Dois Analógicos), mais "Inverter Y" e

@@ -751,6 +751,17 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
   interface PlacedBuilding { x: number; z: number; w: number; d: number; h: number; type: string; palette: number; roof: string; }
   const buildings: PlacedBuilding[] = [];
   const perches: { x: number; z: number; y: number }[] = [];
+  let freeDistrictSeed = 0; for (let i = 0; i < seed.length; i++) freeDistrictSeed = (freeDistrictSeed * 31 + seed.charCodeAt(i)) >>> 0; freeDistrictSeed %= 97;
+  const freeDistrictAt = (x: number, z: number): HistoriaDistrict => {
+    const nx = x / Math.max(1, N);
+    const nz = z / Math.max(1, N);
+    const wobble = (fbm(x / 64 + freeDistrictSeed, z / 64, 71) - 0.5) * 0.16;
+    if (nz < 0.24 + wobble * 0.4) return 'orla';
+    const zone = fbm(x / 96 + freeDistrictSeed * 1.3, z / 96 + freeDistrictSeed * 0.7, 83);
+    if (zone > 0.62) return 'industrial';
+    if (zone < 0.36 || (nz < 0.42 + wobble && Math.abs(nx - 0.5) < 0.26)) return 'comercial';
+    return 'residencial';
+  };
   const heightAt = (x: number, z: number) => {
     let base: number;
     if (patternId === 'historia') {
@@ -763,11 +774,19 @@ export function generateCity(patternId: string, seed: string): { manifest: CityM
       else if (district === 'orla') base = 36;
       else if (district === 'industrial') base = 15;
       else base = 20; // residencial (parque/ilha não têm prédio)
-    } else base = Math.max(9, 62 - Math.max(0, z - 72) * 0.22); // Orla: alto na beira-mar, baixando pra dentro
+    } else {
+      const district = freeDistrictAt(Math.round(x), Math.round(z));
+      if (district === 'comercial') base = 44;
+      else if (district === 'orla') base = Math.max(24, 60 - Math.max(0, z - 72) * 0.22);
+      else if (district === 'industrial') base = 14;
+      else base = 16;
+    }
     return Math.round(base * rng.range(0.55, 1.25));
   };
   for (let lz = 0; lz < N; lz += 6) for (let lx = 0; lx < N; lx += 6) {
-    const district = patternId === 'historia' ? historiaDistrictAt(lx + 3, lz + 3) : null;
+    const district = patternId === 'historia'
+      ? historiaDistrictAt(lx + 3, lz + 3)
+      : freeDistrictAt(lx + 3, lz + 3);
     const buildingChance = district
       ? { residencial: 0.82, comercial: 0.92, industrial: 0.95, orla: 0.88, parque: 0, ilha: 0 }[district]
       : pat.buildingChance;

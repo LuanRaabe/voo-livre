@@ -1,6 +1,6 @@
 // Build 72/74 trouxe o pombo construído por peças só pro
 // debug, pra comparar com o pombo do Hunyuan. Build 92
-// aposentou os dois: o pombo do jogo é o procedural do Gemini
+// aposentou os dois: o pombo do jogo é o procedural do Procedural
 // (build 87/91) e o construído saiu do catálogo, do preload e
 // do bundle. O original saiu com referencias/; o pipeline que
 // o gerou continua no repo como histórico.

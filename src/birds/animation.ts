@@ -8,15 +8,15 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smoothstep = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 
-// Estados de animação do Canvas do Gemini (build 91). Quem
-// desenha a pose da ave é geminiAnimations.ts (port do
+// Estados de animação do Canvas do Procedural (build 91). Quem
+// desenha a pose da ave é proceduralAnimations.ts (port do
 // updateBird dele); este módulo só decide em que estado a
 // simulação está e com que intensidade/progresso. Os campos
 // numéricos da BirdPose seguem existindo porque a galinha
-// (modelo principal dela, ainda sem versão do Gemini) os
-// consome — ave e dragão do Gemini leem só animState/Amount/
+// (modelo principal dela, ainda sem versão do Procedural) os
+// consome — ave e dragão do Procedural leem só animState/Amount/
 // Progress (build 92 tirou os modelos/animações antigos).
-export type GeminiAnimState =
+export type ProceduralAnimState =
   | 'idle' | 'walk' | 'peck' | 'takeoff' | 'fly' | 'land' | 'sleep'
   | 'bath' | 'sing' | 'poop' | 'poopFly' | 'dive' | 'flare'
   | 'startle' | 'bank' | 'look';
@@ -57,7 +57,7 @@ export interface BirdPose {
   eyeClose: number;    // olhos fechando (0 aberto, 1 fechado)
   swim: number;        // nadando (0 seco, 1 flutuando)
   sweep: number;       // varredura das asas pra trás no planeio rápido
-  // Build 89: animações novas do Gemini (bath/sing/poop/dive/
+  // Build 89: animações novas do Procedural (bath/sing/poop/dive/
   // flare/bank/look), ligadas aos estados reais do jogo.
   dive: number;        // mergulho: asas fechadas junto ao corpo (0..1)
   poop: number;        // cocô: rabinho levantando + agachadinha (0..1)
@@ -66,10 +66,10 @@ export interface BirdPose {
   sing: number;        // canto: peito estufado + notinhas (0..1)
   headUp: number;      // cabeça erguida olhando pra cima (0..1)
   tailLift: number;    // cauda levantada (cocô/flare, 0..1)
-  // Build 91: estado do Canvas do Gemini + intensidade da
+  // Build 91: estado do Canvas do Procedural + intensidade da
   // mistura (0..1) + progresso da transição (-1 = relógio do
   // modelo, nos tempos do Canvas).
-  animState: GeminiAnimState;
+  animState: ProceduralAnimState;
   animAmount: number;
   animProgress: number;
   // Build 101: estado do jogador repassado pros adaptadores (gato).
@@ -470,7 +470,7 @@ function playerPoseCore(p: PlayerPoseInput): BirdPose {
       const ip = p.idlePose;
       for (const k of Object.keys(ip) as (keyof BirdPose)[]) {
         const v = ip[k];
-        if (k === 'animState') { pose.animState = v as GeminiAnimState; continue; }
+        if (k === 'animState') { pose.animState = v as ProceduralAnimState; continue; }
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
         // Campos aditivos somam na base; o resto substitui.
         if (k === 'bodyPitch' || k === 'bodyRoll' || k === 'headDrop' ||
@@ -558,7 +558,7 @@ function playerPoseCore(p: PlayerPoseInput): BirdPose {
   const spd = p.speed ?? 16;
   pose.sweep = clamp((spd - 17) / 22, 0, 1) * lerp(1, 0.25, clamp(envelope, 0, 1)) * 0.42;
   const diveAmt = clamp(p.dive ?? 0, 0, 1);
-  if (diveAmt > 0) { // mergulho do Gemini: asa fechada junto ao corpo,
+  if (diveAmt > 0) { // mergulho do Procedural: asa fechada junto ao corpo,
     // cauda fechada, cabeça alinhada pra frente, tremidinha de velocidade.
     // Botão segurado continua batendo (regra build 16): quem chama só
     // manda dive sem botão, e o envelope aqui nunca zera a batida pedida.
@@ -576,7 +576,7 @@ function playerPoseCore(p: PlayerPoseInput): BirdPose {
     pose.tailLift = Math.max(pose.tailLift, poopAmt);
     pose.tailSpread = Math.max(pose.tailSpread, 0.72 + poopAmt * 0.22);
   }
-  if (p.flare > 0) { // freada/flare do Gemini: batida ampla e rápida
+  if (p.flare > 0) { // freada/flare do Procedural: batida ampla e rápida
     // (1,18x, tilt pra frente no solver), corpo bem empinado, pernas
     // estendidas pra frente pra frear e pegar o chão, cauda em leque
     // levantada. O flare cancela o mergulho (frear > mergulhar).

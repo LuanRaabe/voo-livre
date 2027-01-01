@@ -1,13 +1,13 @@
-// Animações das aves do Gemini (build 91): port fiel do
+// Animações das aves do Procedural (build 91): port fiel do
 // updateBird() do Canvas que o Luan mandou
-// (referencias/aves-gemini-animacoes-original.html), estado por
+// (referencias/aves-procedural-animacoes-original.html), estado por
 // estado — idle, walk, peck, takeoff, fly, land, sleep, bath,
 // sing, poop, poopFly, dive, flare, startle, bank, look — com
 // as poses, os tempos e as frequências dele.
 //
 // Diagnóstico do Luan (30/12): "vc não pegou as animações dele,
 // vc está usando as antigas". Era verdade: a build 87 trouxe a
-// GEOMETRIA do Gemini, mas quem dirigia era a BirdPose antiga
+// GEOMETRIA do Procedural, mas quem dirigia era a BirdPose antiga
 // do jogo (animation.ts), e a build 89 só mapeou as 7 novas por
 // cima dela. Aqui é o contrário: quem manda na ave é este
 // módulo; o jogo só diz EM QUE estado ela está (voando, pousada,
@@ -22,9 +22,9 @@
 // = 2,31 Hz, corvo 11,2 = 1,78 Hz, gaivota 9,2 = 1,46 Hz. Era
 // a batida "mosquito" da build 89: o jogo usava flapHz 5,4 no
 // pombo. species.ts agora declara esses Hz.
-import type { GeminiAnimState } from './animation';
+import type { ProceduralAnimState } from './animation';
 
-export const GEMINI_ANIMATIONS: GeminiAnimState[] = [
+export const PROCEDURAL_ANIMATIONS: ProceduralAnimState[] = [
   'idle', 'walk', 'peck', 'takeoff', 'fly', 'land', 'sleep',
   'bath', 'sing', 'poop', 'poopFly', 'dive', 'flare', 'startle',
   'bank', 'look',
@@ -32,10 +32,10 @@ export const GEMINI_ANIMATIONS: GeminiAnimState[] = [
 
 // flapFreq do SPECIES_CONFIG do Canvas (rad/s) e offset de fase
 // por espécie (phaseOffset do createBirdRig).
-export const GEMINI_FLAP_FREQ: Record<string, number> = {
+export const PROCEDURAL_FLAP_FREQ: Record<string, number> = {
   pigeon: 14.5, crow: 11.2, gull: 9.2,
 };
-export const GEMINI_PHASE_OFFSET: Record<string, number> = {
+export const PROCEDURAL_PHASE_OFFSET: Record<string, number> = {
   pigeon: 0, crow: 1.4, gull: 2.7,
 };
 // Frequência do passo no walk (rad/s) e do ciclo bater/planar
@@ -128,8 +128,8 @@ const hiddenParticle = (): ParticlePose => ({
 });
 
 // Pose completa de um instante, nos termos do Canvas.
-export interface GeminiFrame {
-  state: GeminiAnimState;
+export interface ProceduralFrame {
+  state: ProceduralAnimState;
   targetY: number;  // altura do bodyPivot no referencial do Canvas
   refY: number;     // trajetória sem heave/crouch (ver cabeçalho)
   bodyPitch: number; bodyRoll: number; bodyYaw: number;
@@ -152,7 +152,7 @@ export interface GeminiFrame {
   poopDrop: ParticlePose & { sx: number; sy: number; sz: number };
 }
 
-export interface GeminiSpeciesAnim {
+export interface ProceduralSpeciesAnim {
   key: string;       // 'pigeon' | 'crow' | 'gull'
   flapAmp: number;
   legLen: number;
@@ -165,7 +165,7 @@ export interface GeminiSpeciesAnim {
 // segurado bate sempre — glideBlend 0), a onda da curva vinda do
 // banking real e as fases contínuas de batida/passo (pra não
 // saltar ao trocar de estado; a frequência continua a do Canvas).
-export interface GeminiAnimOpts {
+export interface ProceduralAnimOpts {
   progress?: number;    // u 0..1 de takeoff/land/flare/startle/poop
   glideBlend?: number;  // fly: 0 batendo, 1 planando
   bankWave?: number;    // bank/fly: -1..1 vindo do banking do jogo
@@ -177,16 +177,16 @@ export interface GeminiAnimOpts {
 // updateBird() do Canvas, transcrito. stateTime = tempo no
 // estado, globalTime = relógio da ave (os dois avançam juntos,
 // como bird.stateTime/bird.globalTime no original).
-export function geminiFrame(
-  cfg: GeminiSpeciesAnim, state: GeminiAnimState,
+export function proceduralFrame(
+  cfg: ProceduralSpeciesAnim, state: ProceduralAnimState,
   stateTime: number, globalTime: number,
-  opts: GeminiAnimOpts = {},
-): GeminiFrame {
+  opts: ProceduralAnimOpts = {},
+): ProceduralFrame {
   const s = state;
   const st = stateTime;
   const gt = globalTime;
-  const off = opts.phaseOffset ?? GEMINI_PHASE_OFFSET[cfg.key] ?? 0;
-  const flapFreq = GEMINI_FLAP_FREQ[cfg.key] ?? 14.5;
+  const off = opts.phaseOffset ?? PROCEDURAL_PHASE_OFFSET[cfg.key] ?? 0;
+  const flapFreq = PROCEDURAL_FLAP_FREQ[cfg.key] ?? 14.5;
   const sY = 0.335 + cfg.legLen; // standingY
   const cruiseH = 2.0;
 
@@ -688,9 +688,9 @@ export function geminiFrame(
 // Mistura duas poses do Canvas (entrada/saída de um gesto com
 // intensidade parcial: mergulho, freada, susto, canto...). As
 // partículas vêm da pose de destino, com opacidade pela mistura.
-export function blendGeminiFrames(
-  a: GeminiFrame, b: GeminiFrame, kRaw: number,
-): GeminiFrame {
+export function blendProceduralFrames(
+  a: ProceduralFrame, b: ProceduralFrame, kRaw: number,
+): ProceduralFrame {
   const k = clamp(kRaw, 0, 1);
   if (k <= 0) return a;
   if (k >= 1) return b;
@@ -747,7 +747,7 @@ export function blendGeminiFrames(
 
 // Piscar do Canvas: ciclo de 4,3 s, fecha em 0,18 s no fim.
 // (O blinkAmount antigo do jogo tinha outro período/forma.)
-export function geminiBlink(globalTime: number, phaseOffset: number): number {
+export function proceduralBlink(globalTime: number, phaseOffset: number): number {
   const cycle = (globalTime + phaseOffset) % 4.3;
   return cycle > 4.12
     ? Math.sin(((cycle - 4.12) / 0.18) * Math.PI) : 0;
@@ -756,7 +756,7 @@ export function geminiBlink(globalTime: number, phaseOffset: number): number {
 // Multiplicador da frequência da batida por estado (o Canvas
 // acelera na decolagem/freada/susto e desacelera na curva).
 // O modelo avança a fase contínua com isto, sem salto de fase.
-export function geminiFlapRate(state: GeminiAnimState): number {
+export function proceduralFlapRate(state: ProceduralAnimState): number {
   switch (state) {
     case 'takeoff': return 1.48;
     case 'land': return 1.32;
@@ -766,6 +766,6 @@ export function geminiFlapRate(state: GeminiAnimState): number {
     default: return 1;
   }
 }
-export function geminiWalkFreq(key: string): number {
+export function proceduralWalkFreq(key: string): number {
   return WALK_FREQ[key] ?? 7.6;
 }

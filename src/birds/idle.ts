@@ -3,10 +3,10 @@
 // com pesos e pausas naturais; qualquer input interrompe na
 // hora. Após 120 s parado dorme; input acorda com sustinho.
 //
-// Build 91: os gestos são os do Canvas do Gemini (look, sing,
+// Build 91: os gestos são os do Canvas do Procedural (look, sing,
 // bath, peck + sleep) — os antigos do jogo (coçar barriga/
 // costas/sob a asa, pulinho, sacudir, abanar o rabo) saíram,
-// porque a pose agora é a dele (geminiAnimations.ts), não uma
+// porque a pose agora é a dele (proceduralAnimations.ts), não uma
 // aproximação por campos. O gesto devolve animState/animAmount;
 // os campos numéricos seguem só pra galinha/Hunyuan do debug.
 import type { BirdPose } from './animation';
@@ -80,7 +80,7 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
   const rub = Math.sin(p * Math.PI * 7) * env; // vai-e-vem do bico
   switch (state.gesture) {
     case 'look': {
-      // Olhar alerta do Gemini: corpo parado, cabeça pula entre
+      // Olhar alerta do Procedural: corpo parado, cabeça pula entre
       // posições discretas (lado, cima-lado, outro lado, cima, frente)
       // a cada ~1,15 s — a suavização do modelo faz o salto seco.
       const steps: [number, number, number][] = [ // yaw, headUp, tilt
@@ -98,7 +98,7 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       }, turnRate: 0 };
     }
     case 'sing': {
-      // Canto do Gemini: peito estufado, cabeça erguida, bico
+      // Canto do Procedural: peito estufado, cabeça erguida, bico
       // abrindo no trinado; notinhas sobem (modelo desenha).
       const trill = Math.sin(p * state.gestureDur * Math.PI * 2 * 2.9);
       const phrase = 0.5 + 0.5 * Math.sin(p * Math.PI * 2 * 0.72);
@@ -115,7 +115,7 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       }, turnRate: 0 };
     }
     case 'bath': {
-      // Banho do Gemini: sacudida do corpo todo, asas meio abertas
+      // Banho do Procedural: sacudida do corpo todo, asas meio abertas
       // batendo rápido e respingando (gotas no modelo).
       const t = p * state.gestureDur;
       const burst = (0.55 + 0.45 * Math.sin(t * 2.4)) * env;
@@ -133,7 +133,7 @@ function gesturePose(state: IdleState, p: number): { pose: Partial<BirdPose>; tu
       }, turnRate: 0 };
     }
     case 'peck': {
-      // Bicar/ciscar do Gemini (build 92: o gesto idle chamava
+      // Bicar/ciscar do Procedural (build 92: o gesto idle chamava
       // 'peck' mas não tinha case — caía no default vazio e a
       // ave não bicava). É o peck do Canvas dele, o mesmo do
       // botão Ciscar; pose.peck alimenta a galinha.

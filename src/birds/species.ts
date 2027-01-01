@@ -30,7 +30,7 @@ export const SPECIES: Species[] = [
     id: 'pombo', name: 'Pombo', kind: 'ave', walkSpeed: 3.4, bodyRadius: 0.34, tagline: 'Equilibrado, dono da praça. Vive de pizza e batata frita.',
     cruise: 16, maxSpeed: 27, minSpeed: 8, turnRate: 1.15, flapPower: 7.5, sink: 1.15, staminaDrain: 8,
     diet: ['pizza', 'fritas', 'pipoca', 'fruta'], waterLanding: false, scale: 0.52, wingspan: 1.75,
-    flapHz: 2.3, burstBeats: [4, 5], glideTime: [1.1, 1.6], // pombo: 14,5 rad/s do Canvas do Gemini (build 91; era 5,4 Hz, o "mosquito")
+    flapHz: 2.3, burstBeats: [4, 5], glideTime: [1.1, 1.6], // pombo: 14,5 rad/s do Canvas do Procedural (build 91; era 5,4 Hz, o "mosquito")
     colors: { body: 0x99a6b8, wing: 0x7a8799, head: 0x5b6b7f, neck: 0x1f9d7a, beak: 0x3a3a3a, tail: 0x4a5568, tip: 0x2d3748,
       belly: 0xd3dae4, covert: 0x8fa0b5, primary: 0x55647a, accent: 0x7a4fa3, eye: 0xe86a2a, leg: 0xd64550 },
     stats: { velocidade: 3, agilidade: 3, planeio: 3, fome: 3 },
@@ -80,7 +80,7 @@ export const SPECIES: Species[] = [
     tagline: 'Overpower: voo forte, planeio longo e nada como um peixe na água.',
     cruise: 20, maxSpeed: 34, minSpeed: 8, turnRate: 1.0, flapPower: 10.5, sink: 0.55, staminaDrain: 5,
     diet: ['pizza', 'fritas', 'pipoca', 'fruta', 'peixe', 'resto'], waterLanding: true, scale: 1, wingspan: 1.95,
-    flapHz: 1.4, burstBeats: [2.5, 3.5], glideTime: [2.2, 2.6], // dragão do Gemini: 8,6 rad/s no fly do Canvas dele
+    flapHz: 1.4, burstBeats: [2.5, 3.5], glideTime: [2.2, 2.6], // dragão do Procedural: 8,6 rad/s no fly do Canvas dele
     colors: { body: 0x43b45e, wing: 0x63c96f, head: 0x43b45e, neck: 0xf3e5b8, beak: 0x2e8f4e, tail: 0x2a9d7a, tip: 0x2a9d7a,
       belly: 0xf3e5b8, covert: 0x63c96f, primary: 0x2a9d7a, accent: 0xf6ead2, eye: 0xf27a1a, leg: 0x2e8f4e },
     stats: { velocidade: 5, agilidade: 5, planeio: 5, fome: 5 },

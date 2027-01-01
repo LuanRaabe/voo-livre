@@ -20,9 +20,9 @@ import {
 import { createCarModel, spinCarWheels, applyCarColor, WHEEL_R } from '../gameplay/cars';
 import { createPedestrianGlb, type PedestrianModel } from '../gameplay/pedestrianModel';
 import {
-  createCatGemini, CAT_GROUND_SCROLL, CAT_SCALE,
+  createCatProcedural, CAT_GROUND_SCROLL, CAT_SCALE,
   type CatModel, type CatAnim,
-} from '../gameplay/catGeminiModel';
+} from '../gameplay/catModel';
 import {
   assetMesh, cloneAsset, applyVariantUV, ASSET_METRICS, assetLoaded,
 } from '../assets/glbAssets';
@@ -413,8 +413,8 @@ export class ModelViewer {
       }
       case 'cat': {
         // Gato dos Telhados (build 94): mesma fábrica/escala
-        // da História, animações só as do Gemini.
-        this.cat = createCatGemini({
+        // da História, animações só as do Procedural.
+        this.cat = createCatProcedural({
           initialAnimation: this.animationId as CatAnim,
         });
         this.obj = this.cat.group;

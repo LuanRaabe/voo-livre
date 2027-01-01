@@ -154,7 +154,7 @@ describe('botão manda na asa (build 16)', () => {
 });
 
 describe('suavidade do voo (anti-flicker)', () => {
-  // Build 92: o ângulo da asa é do updateBird do Gemini; aqui
+  // Build 92: o ângulo da asa é do updateBird do Procedural; aqui
   // fica o envelope que o jogo entrega — sem salto entre frames.
   test('envelope nunca salta entre frames (30/60/120 fps)', () => {
     const sp = speciesById('pombo');

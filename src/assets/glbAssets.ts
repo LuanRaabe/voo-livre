@@ -10,7 +10,7 @@ export { ASSET_METRICS };
 export const ASSET_NAMES = [
   'barraca', 'palmeira', 'guarda-sol', 'arvore', 'banco', 'poste',
   'predio', 'pier', 'pizza', 'comida-praia',
-  // Build 92: aves e dragão são procedurais do Gemini e a
+  // Build 92: aves e dragão são procedurais do Procedural e a
   // galinha usa o modelo principal — os GLBs antigos deles
   // (Hunyuan, pombo construído e LODs de personagem) saíram do
   // preload/bundle.

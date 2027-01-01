@@ -87,7 +87,7 @@ const birdModels: DebugModel[] = SPECIES
     id: 'ave-' + sp.id,
     name: sp.name,
     group: 'Personagens',
-    origin: 'Procedural do Gemini (HTML colado pelo Luan) + animações portadas do Canvas dele estado a estado (build 91)',
+    origin: 'Procedural do Procedural (HTML colado pelo Luan) + animações portadas do Canvas dele estado a estado (build 91)',
     kind: 'bird' as const,
     sourceId: sp.id,
     note: sp.tagline + ' Modelo principal (jogador, parceiro, ' +
@@ -115,7 +115,7 @@ const creatureModels: DebugModel[] = [{
   note: 'Bem rechonchuda, asinhas curtas, crista e barbela ' +
     'vermelhas, rabo empinado em leque. Skin de 9 ossos como ' +
     'as aves; bater asinhas é esforço cômico. Modelo principal ' +
-    'dela (jogador e bots) até a versão do Gemini chegar. ' +
+    'dela (jogador e bots) até a versão do Procedural chegar. ' +
     metricsNote('galinha'),
   animations: CREATURE_ANIMS.galinha.map(a => ({ ...a })),
   variants: CREATURE_VARIANTS.galinha.map((v, i) => ({
@@ -123,7 +123,7 @@ const creatureModels: DebugModel[] = [{
   })),
 }];
 
-// Dragão jogável: Dragãozinho procedural do Gemini (build
+// Dragão jogável: Dragãozinho procedural do Procedural (build
 // 90/91), asa de membrana em 3 segmentos dobrando em Z como o
 // Luan desenhou; animações são as do Canvas dele mapeadas dos
 // estados do jogo.
@@ -135,9 +135,9 @@ const dragonVariants = SPECIES.map(s => ({
 }));
 const dragonModels: DebugModel[] = [
   {
-    id: 'dragao', name: 'Dragãozinho (Gemini)',
+    id: 'dragao', name: 'Dragãozinho (Procedural)',
     group: 'Personagens',
-    origin: 'Procedural do Gemini (HTML novo colado pelo Luan, build 93) + animações do Canvas dele',
+    origin: 'Procedural do Procedural (HTML novo colado pelo Luan, build 93) + animações do Canvas dele',
     kind: 'bird', sourceId: 'dragao',
     note: 'Modelo principal (jogador e bots usam o mesmo): ' +
       'corpo verde facetado, cabeça larga de gato, orelhas ' +
@@ -550,12 +550,12 @@ const storyPeopleModels: DebugModel[] = [
   },
 ];
 
-// Gato dos Telhados (build 94): procedural do Gemini, mora
+// Gato dos Telhados (build 94): procedural do Procedural, mora
 // dormindo na cumeeira do galpão do industrial na História.
 // Animações são as 9 dele, durações dos ciclos do Canvas.
 const catModels: DebugModel[] = [{
-  id: 'gato', name: 'Gato dos Telhados (Gemini)', group: 'História',
-  origin: 'Procedural do Gemini (HTML colado pelo Luan, build 94) + animações do Canvas dele',
+  id: 'gato', name: 'Gato dos Telhados (Procedural)', group: 'História',
+  origin: 'Procedural do Procedural (HTML colado pelo Luan, build 94) + animações do Canvas dele',
   kind: 'cat', sourceId: 'gato',
   note: 'Tabby laranja facetado com peito/pata creme, cauda ' +
     'de 4 segmentos, cotovelos/joelhos articulados e patas ' +

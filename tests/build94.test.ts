@@ -1,27 +1,27 @@
-// Build 94 (v1.44.3): Gato dos Telhados do Gemini.
+// Build 94 (v1.44.3): Gato dos Telhados do Procedural.
 // Pedido do Luan: "Agora o gato" (HTML anexo). Modelo e as 9
 // animações são os dele; na História ele substitui o
 // dragãozinho placeholder do gato, dormindo na cumeeira do
 // galpão do industrial (um olho abrindo no sleep).
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, existsSync } from 'fs';
-import { CAT_ANIMATIONS, CAT_SCALE } from '../src/gameplay/catGeminiModel';
+import { CAT_ANIMATIONS, CAT_SCALE } from '../src/gameplay/catModel';
 import { GATO } from '../src/gameplay/storyAssets';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 
 const src = (f: string) => readFileSync(f, 'utf8');
 
-describe('gato dos telhados do Gemini (build 94)', () => {
+describe('gato dos telhados do Procedural (build 94)', () => {
   test('gato dele no fonte, sem referencias/', () => {
     expect(existsSync('referencias')).toBe(false);
-    const model = src('src/gameplay/catGeminiModel.ts');
+    const model = src('src/gameplay/catModel.ts');
     expect(model).toContain('createCat');
   });
 
   test('as 9 animações e os tempos são os dele, sem adaptação', () => {
     expect([...CAT_ANIMATIONS]).toEqual(
       ['sleep', 'idle', 'walk', 'run', 'jump', 'stretch', 'look', 'roar', 'startle']);
-    const model = src('src/gameplay/catGeminiModel.ts');
+    const model = src('src/gameplay/catModel.ts');
     // Sleep: loaf, Zzz e um olho abrindo (peek 4,4–5,3 de 6,2 s).
     expect(model).toContain('const peek = t % 6.2;');
     expect(model).toContain('eR = (peek > 4.4 && peek < 5.3) ? 0.95 : 0.08;');
@@ -41,7 +41,7 @@ describe('gato dos telhados do Gemini (build 94)', () => {
     expect(GATO.z).toBe(-2002);
     expect(GATO.roofY).toBeCloseTo(8.98, 6);
     const assets = src('src/gameplay/storyAssets.ts');
-    expect(assets).toContain("createCatGemini({ initialAnimation: 'sleep' })");
+    expect(assets).toContain("createCatProcedural({ initialAnimation: 'sleep' })");
     expect(assets).toContain("this.gato.setAnimation('startle')");
     expect(assets).toContain("this.gato.setAnimation('stretch')");
     expect(assets).toContain("this.gato.setAnimation('look')");
@@ -57,13 +57,13 @@ describe('gato dos telhados do Gemini (build 94)', () => {
     expect(gato.kind).toBe('cat');
     expect(gato.animations.map(a => a.id)).toEqual([...CAT_ANIMATIONS]);
     const viewer = src('src/debug/modelViewer.ts');
-    expect(viewer).toContain('createCatGemini');
+    expect(viewer).toContain('createCatProcedural');
     expect(viewer).toContain('this.cat.setAnimation(id as CatAnim)');
   });
 
   test('versão build 94', () => {
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.48.0'");
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 104');
-    expect(JSON.parse(src('package.json')).version).toBe('1.48.0');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.49.0'");
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 105');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
   });
 });

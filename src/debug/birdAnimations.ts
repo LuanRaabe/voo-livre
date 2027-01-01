@@ -2,7 +2,7 @@
 // toca em loop cada animação usando as MESMAS máquinas de
 // estado puras da simulação (playerPose, ciclo bater/planar,
 // decolagem, susto, bonk, idle/sono) — nada de pose copiada que
-// desatualiza. Build 91: a lista é a do Canvas do Gemini
+// desatualiza. Build 91: a lista é a do Canvas do Procedural
 // (idle/walk/peck/takeoff/fly/land/sleep/bath/sing/poop/
 // poopFly/dive/flare/startle/bank/look) mais planeio, ciclo
 // automático, bonk, queda, piscar e nado do jogo. Penas do
@@ -29,7 +29,7 @@ export interface BirdAnimationDef {
 }
 export const BIRD_ANIMATION_DEFS: BirdAnimationDef[] = [
   { id: 'parado', name: 'Parado (idle)', duration: 3,
-    description: 'Idle do Canvas do Gemini: respiração, cabeça olhando pros lados, cauda balançando.' },
+    description: 'Idle do Canvas do Procedural: respiração, cabeça olhando pros lados, cauda balançando.' },
   { id: 'caminhada', name: 'Andar (walk)', duration: 2.4,
     description: 'Walk do Canvas: passinhos com vai-e-vem de cabeça (pombo 0,24 rad), balanço de corpo e rabo.' },
   { id: 'bicar', name: 'Bicar / ciscar (peck)', duration: 2.4,

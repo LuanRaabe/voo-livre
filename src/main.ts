@@ -63,7 +63,18 @@ import { createComboState, registerPoopHit, comboLabel } from './gameplay/combo'
 import { Radar } from './gameplay/radar';
 import { Pedestrians } from './gameplay/pedestrians';
 import { Cars } from './gameplay/cars';
-import { StreetPropsManager } from './world/streetPropsGemini';
+import { StreetPropsManager } from './world/streetProps';
+import { ThermalSystem } from './world/thermals';
+import { DayNightCycle, type TimeOfDayMode } from './world/dayNight';
+import { setDistrictBuildingsNightFactor, updateDistrictBuildingsSmoke } from './world/districtBuildings';
+import { WeatherSystem, type WeatherMode } from './world/weather';
+import { DogSystem } from './gameplay/dogModel';
+import { FreeMissionTracker } from './gameplay/freeMissions';
+import { DeliveryMission } from './gameplay/deliveryMission';
+import { AirRaceSystem } from './gameplay/airRace';
+import { CollectibleSystem } from './gameplay/collectibles';
+import { AchievementTracker, type AchievementId } from './gameplay/achievements';
+import { NestSite } from './world/nest';
 import { resolveCircleBody, resolveAabbBody, resolveBirdBody } from './gameplay/dynamicCollision';
 import { FollowCamera } from './camera/followCamera';
 import { Sound } from './audio/sound';
@@ -132,7 +143,7 @@ const followCam = new FollowCamera(camera);
 // Build 30: modelos são GLBs externos — preload no boot; bots só
 // nascem com os GLBs prontos (menu aparece antes, sem travar).
 let bots: Bots | null = null;
-const { sun, SUN_DIR, skyUniforms, skyDome } = createLightingAndSky(scene);
+const { hemi, sun, SUN_DIR, skyUniforms, skyDome } = createLightingAndSky(scene);
 const clouds = new CloudLayer(scene);
 const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
 const farCity = new FarCity(scene);
@@ -283,6 +294,40 @@ let collision: Collision | null = null;
 let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
 let streetProps: StreetPropsManager | null = null;
+let thermals: ThermalSystem | null = null;
+let inThermalToastAt = 0;
+const dayNight = new DayNightCycle();
+const weather = new WeatherSystem();
+scene.add(weather.group);
+let dogs: DogSystem | null = null;
+let delivery: DeliveryMission | null = null;
+let airRace: AirRaceSystem | null = null;
+let collectibles: CollectibleSystem | null = null;
+let nestSite: NestSite | null = null;
+const achievements = new AchievementTracker();
+function grantAchievement(id: AchievementId) {
+  const def = achievements.unlock(id);
+  if (def) {
+    score += def.bonus;
+    sound.ding();
+    hud.toast(`Conquista: ${def.title} (+${def.bonus})`, simTime);
+  }
+}
+const freeMissions = new FreeMissionTracker();
+let nightFactor = 0;
+let timeOfDay: TimeOfDayMode = 'auto';
+let weatherMode: WeatherMode = 'limpo';
+let lastStreetName = '';
+let lastStreetToastAt = 0;
+let lastMissionPosX = 0, lastMissionPosZ = 0, missionDistAcc = 0;
+function reportFreeMission(event: 'flyDist' | 'perch' | 'thermal' | 'bath' | 'photo' | 'land', amount = 1) {
+  const res = freeMissions.record(event, amount);
+  if (res) {
+    score += res.completed.reward;
+    sound.ding();
+    hud.toast(`Missão concluída (+${res.completed.reward})! Próxima: ${res.next.label}`, simTime);
+  }
+}
 let currentSel: MenuSelection | null = null;
 let currentManifest: CityManifest | null = null;
 let simTime = 0, flapSoundAt = 0, stepSoundAt = 0, scratchSoundAt = 0, sleepSoundAt = 0, swimSoundAt = 0, debugOn = false, fpsCount = 0, fpsTime = 0, fps = 0;
@@ -427,7 +472,7 @@ const triggerManualAction = (id: TouchActionId) => {
     return;
   }
   if (id === 'sing') sound.voice(species.id);
-      if (id === 'bath') sound.playAction(species.id, 'shake');
+      if (id === 'bath') { sound.playAction(species.id, 'shake'); effects.spawnRipple(flight.x, flight.z, true); hunger.energy = Math.min(100, hunger.energy + 6); hud.toast('Banho refrescante!', simTime); reportFreeMission('bath'); grantAchievement('bath_time'); }
   if (id === 'peck') { tryPeck(); if (peckT < 0) triggerGesture(idle, 'peck', 2.0); return; }
   triggerGesture(idle, id, 2.8);
 };
@@ -738,6 +783,7 @@ function capturePhoto() {
     const a = document.createElement('a');
     a.href = dataUrl;
     a.download = `voo-livre-${species.id}-${Date.now()}.png`;
+    reportFreeMission('photo'); grantAchievement('photographer');
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -830,6 +876,26 @@ $('btn-pause-map').addEventListener('click', () => openMap());
     qBox.appendChild(mkPills('Sombras', [['auto','Auto'],['alta','Alta'],['media','Média'],['baixa','Baixa']], qualityPrefs.mode, v => { qualityPrefs.mode = v as QualityMode; }));
     qBox.appendChild(mkPills('Distância', [['curta','Curta'],['padrao','Padrão'],['longa','Longa']], qualityPrefs.viewDistance, v => { qualityPrefs.viewDistance = v as ViewDistMode; }));
     qBox.appendChild(mkPills('Tráfego', [['normal','Normal'],['baixo','Baixo'],['desligado','Off']], qualityPrefs.traffic, v => { qualityPrefs.traffic = v as TrafficMode; }));
+    qBox.appendChild(mkPills('Horário', [['auto','Auto'],['dia','Dia'],['entardecer','Tarde'],['noite','Noite']], timeOfDay, v => { timeOfDay = v as TimeOfDayMode; }));
+    qBox.appendChild(mkPills('Clima', [['limpo','Limpo'],['chuva','Chuva'],['arco-iris','Arco-íris']], weatherMode, v => { weatherMode = v as WeatherMode; }));
+    const raceBtn = document.createElement('button');
+    raceBtn.type = 'button';
+    raceBtn.textContent = airRace?.active ? 'Encerrar Corrida Aérea' : 'Iniciar Corrida Aérea (3 NPCs)';
+    raceBtn.style.cssText = 'margin-top:4px;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;border:0;background:#0ea5e9;color:#fff;cursor:pointer;';
+    raceBtn.onclick = () => {
+      if (!airRace) return;
+      if (airRace.active) {
+        airRace.stop();
+        hud.toast('Corrida encerrada', simTime);
+      } else if (!isCat()) {
+        airRace.start(flight.x, flight.y, flight.z, flight.heading);
+        hud.toast('Corrida iniciada! Passe pelos 5 anéis ciano', simTime);
+      } else {
+        hud.toast('Escolha um pássaro para a corrida aérea', simTime);
+      }
+      openControlsModal();
+    };
+    qBox.appendChild(raceBtn);
     container.prepend(qBox);
     container.prepend(box);
   };
@@ -894,6 +960,12 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   if (peds) { peds.clear(); scene.remove(peds.group); }
   if (cars) { cars.clear(); scene.remove(cars.group); }
   if (streetProps) { streetProps.clear(); scene.remove(streetProps.group); }
+  if (thermals) { thermals.clear(); scene.remove(thermals.group); }
+  if (dogs) { dogs.clear(); scene.remove(dogs.group); }
+  if (delivery) { delivery.clear(); scene.remove(delivery.group); }
+  if (airRace) { airRace.stop(); scene.remove(airRace.group); }
+  if (collectibles) { collectibles.clear(); scene.remove(collectibles.group); }
+  if (nestSite) { scene.remove(nestSite.group); nestSite = null; }
   if (bird) { bird.group.visible = false; scene.remove(bird.group); bird = null; }
 
   const manifest = sel.generated
@@ -959,6 +1031,12 @@ async function startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {})
   peds = new Pedestrians(collision); scene.add(peds.group);
   cars = new Cars(collision); scene.add(cars.group);
   streetProps = new StreetPropsManager(collision); scene.add(streetProps.group);
+  thermals = new ThermalSystem(collision); scene.add(thermals.group);
+  dogs = new DogSystem(collision); scene.add(dogs.group);
+  delivery = new DeliveryMission(collision); scene.add(delivery.group);
+  airRace = new AirRaceSystem(collision); scene.add(airRace.group);
+  collectibles = new CollectibleSystem(collision); scene.add(collectibles.group);
+  nestSite = new NestSite(collision, manifest.spawn.x, manifest.spawn.z); scene.add(nestSite.group);
 
   catClimb.active = false;
   catTrans.active = false;
@@ -1709,6 +1787,8 @@ function update(dt: number) {
         score += 5;
         const landKind = cell === 'M' ? 'water' : collision.landingKindAt(flight.x, flight.z, s2);
         landedOnPerch = landKind === 'perch';
+        reportFreeMission('land');
+        if (landedOnPerch) { reportFreeMission('perch'); grantAchievement('perch_king'); }
         hud.toast(landKind === 'water' ? 'Pousou na água. Classe.'
           : landKind === 'roof' ? 'Pousou no telhado (+5)'
           : landKind === 'perch' ? 'Poleiro! Energia recarregando rápido (+5)' : 'Pousou (+5)', simTime);
@@ -2019,10 +2099,97 @@ function render(dt: number, alpha = 1) {
   speechBubble.update(camera);
   food.update(simTime, flight.x, flight.z);
   if (peds && qualityPrefs.traffic !== 'desligado') peds.update(dt * (qualityPrefs.traffic === 'baixo' ? 0.65 : 1), simTime, flight.x, flight.z, qualityPrefs.traffic === 'baixo' ? Math.max(quality.tier, 3) : quality.tier);
+  { const dn = dayNight.update(envTime, timeOfDay, scene, sun, hemi); nightFactor = dn.nightFactor; }
+  setDistrictBuildingsNightFactor(nightFactor);
+  updateDistrictBuildingsSmoke(envTime);
+  weather.update(dt, flight.x, flight.y, flight.z, weatherMode);
+  if (dogs) dogs.update(dt, simTime, flight.x, flight.z);
+  if (delivery && currentSel?.mode === 'livre') {
+    const dev = delivery.update(simTime, flight.x, flight.y, flight.z);
+    if (dev === 'picked') {
+      sound.ding();
+      hud.toast('Carta pega! Leve até o ponto B verde (+50)', simTime);
+    } else if (dev === 'delivered') {
+      score += 50;
+      sound.ding();
+      hud.toast('Carta entregue! (+50) Nova rota marcada!', simTime); grantAchievement('first_delivery');
+    }
+    // Se não há alfinete manual ativo, aponta automaticamente pro ponto A/B
+    if (activePin < 0) {
+      const tgt = delivery.activeTarget();
+      mapPins = [{ x: tgt.x, z: tgt.z }];
+      mapView.setPins(mapPins, 0);
+      const distM = Math.round(Math.hypot(tgt.x - flight.x, tgt.z - flight.z));
+      const rel = Math.atan2(tgt.x - flight.x, tgt.z - flight.z) - flight.heading;
+      const lbl = delivery.phase === 'pickup' ? 'Carta (A)' : 'Entregar (B)';
+      hud.setPin(`${lbl} · ${distM} m`, (rel * 180) / Math.PI);
+    }
+  }
+  if (collectibles) {
+    const total = collectibles.update(simTime, flight.x, flight.y, flight.z);
+    if (total !== null) {
+      score += 35;
+      sound.ding();
+      hud.toast(`Pena rara coletada! (+35 · ${total} no total)`, simTime);
+      if (total >= 3) grantAchievement('macaw_friend');
+      if (total >= 5) grantAchievement('collector_5');
+    }
+  }
+  if (nestSite && mode === 'landed' && nestSite.checkRest(simTime, flight.x, flight.y, flight.z)) {
+    hunger.energy = 100;
+    hunger.hunger = Math.min(100, hunger.hunger + 20);
+    sound.ding();
+    hud.toast('De volta ao ninho! Energia cheia (100%)', simTime);
+    grantAchievement('nest_home');
+  }
+  if (airRace && airRace.active) {
+    const raceEv = airRace.update(dt, simTime, flight.x, flight.y, flight.z);
+    if (raceEv?.event === 'ring') {
+      sound.ding();
+      hud.toast(`Anel ${airRace.playerRingIdx}/5 · ${airRace.placement()}º lugar`, simTime);
+    } else if (raceEv?.event === 'finish') {
+      const place = raceEv.place ?? 4;
+      const bonus = place === 1 ? 120 : place === 2 ? 70 : place === 3 ? 40 : 20;
+      score += bonus;
+      sound.ding();
+      hud.toast(`Corrida concluída! ${place}º lugar (+${bonus})`, simTime); if (place === 1) grantAchievement('race_win');
+    }
+  }
+  if (streetProps && flight.y < 24 && simTime > lastStreetToastAt) {
+    const nm = streetProps.streetNameAt(flight.x, flight.z);
+    if (nm && nm !== lastStreetName) {
+      lastStreetName = nm;
+      lastStreetToastAt = simTime + 12;
+      hud.toast(nm, simTime);
+    }
+  }
+  if (mode === 'flying') {
+    const dStep = Math.hypot(flight.x - lastMissionPosX, flight.z - lastMissionPosZ);
+    if (dStep < 25) {
+      missionDistAcc += dStep;
+      if (missionDistAcc >= 25) { reportFreeMission('flyDist', Math.floor(missionDistAcc)); missionDistAcc = 0; }
+    }
+    lastMissionPosX = flight.x; lastMissionPosZ = flight.z;
+  }
   if (cars && qualityPrefs.traffic !== 'desligado') cars.update(dt * (qualityPrefs.traffic === 'baixo' ? 0.65 : 1), simTime, flight.x, flight.z,
     { x: flight.x, y: flight.y, z: flight.z, landed: mode === 'landed' },
-    peds ? peds.crossingPositions() : []);
+    peds ? peds.crossingPositions() : [],
+    streetProps ? (s) => streetProps!.signalBrakeScale(simTime, s.x, s.z, s.axis, s.dir, s.length ?? 4.3) : undefined,
+    nightFactor);
   streetProps?.update(simTime, flight.x, flight.z);
+  if (thermals && !isCat() && mode === 'flying') {
+    const lift = thermals.update(simTime, flight.x, flight.y, flight.z);
+    if (lift > 0) {
+      flight.y += lift * dt;
+      hunger.energy = Math.min(100, hunger.energy + 2.2 * dt);
+      if (simTime > inThermalToastAt) {
+        hud.toast('Térmica! Subindo com o ar quente', simTime); reportFreeMission('thermal'); grantAchievement('thermal_rider');
+        inThermalToastAt = simTime + 8;
+      }
+    }
+  } else if (thermals) {
+    thermals.update(simTime, flight.x, flight.y, flight.z);
+  }
   bots?.update(dt, simTime, flight.x, flight.z, collision);
 
   // Interpolação entre passos fixos (build 15): posição/rumo/

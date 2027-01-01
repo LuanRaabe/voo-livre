@@ -1,13 +1,13 @@
-// Aves procedurais do Gemini (builds 87-91): pombo, corvo e
+// Aves procedurais do Procedural (builds 87-91): pombo, corvo e
 // gaivota gerados por código a partir do HTML que o Luan colou
-// no chat (original em referencias/aves-gemini-animacoes-
+// no chat (original em referencias/aves-procedural-animacoes-
 // original.html). Geometria E animação são as dele: o rig é o
 // createBirdRig do Canvas (corpo facetado com cor por face, asa
 // articulada em 3 segmentos ombro/cotovelo/pulso com primárias/
 // secundárias/coberturas, cauda em leque de 11 penas, pernas com
 // dedos e membrana na gaivota, cera do pombo, cerdas nasais do
 // corvo, mancha vermelha no bico da gaivota) e a pose vem do
-// updateBird dele, portado em geminiAnimations.ts.
+// updateBird dele, portado em proceduralAnimations.ts.
 //
 // Build 91, diagnóstico do Luan: "vc não pegou as animações
 // dele, vc está usando as antigas". A build 87 tinha trazido só
@@ -32,21 +32,21 @@
 // (coberturas, bico+cera, dedos+unhas, olho) e geometria
 // cacheada por espécie/LOD — jogador ~63, bot LOD ~40.
 import type { Species } from './species';
-import type { BirdPose, GeminiAnimState } from './animation';
+import type { BirdPose, ProceduralAnimState } from './animation';
 import {
-  geminiFrame, blendGeminiFrames, geminiBlink, geminiFlapRate,
-  geminiWalkFreq, GEMINI_FLAP_FREQ, GEMINI_PHASE_OFFSET,
+  proceduralFrame, blendProceduralFrames, proceduralBlink, proceduralFlapRate,
+  proceduralWalkFreq, PROCEDURAL_FLAP_FREQ, PROCEDURAL_PHASE_OFFSET,
   DROPLET_DEFS, FEATHER_DEFS, NOTE_DEFS, ZZZ_DEFS,
-  type GeminiFrame, type WingStroke,
-} from './geminiAnimations';
-export { computeAvianStroke } from './geminiAnimations';
+  type ProceduralFrame, type WingStroke,
+} from './proceduralAnimations';
+export { computeAvianStroke } from './proceduralAnimations';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { STAND_HEIGHT } from './ground';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-// ---- utilidades facetadas do Gemini ----
+// ---- utilidades facetadas do Procedural ----
 export function hash3(x: number, y: number, z: number): number {
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
   return s - Math.floor(s);
@@ -137,7 +137,7 @@ export const solidGeo = (geo: any, hex: string, jitter = 0): any =>
 
 // Materiais compartilhados (vertexColors em tudo que é fundido).
 let MATS: any = null;
-export function geminiMaterials(): any {
+export function proceduralMaterials(): any {
   if (MATS) return MATS;
   const std = (opts: any) => new THREE.MeshStandardMaterial(
     { flatShading: true, ...opts });
@@ -169,8 +169,8 @@ export function noteTexture(glyph: string, color: string): any {
   return tex;
 }
 
-// ---- SPECIES_CONFIG do Gemini (proporções e cores) ----
-export interface GeminiSpeciesConfig {
+// ---- SPECIES_CONFIG do Procedural (proporções e cores) ----
+export interface ProceduralSpeciesConfig {
   key: string; name: string;
   realScale: number; // escala real do HTML (1,00/1,39/1,82)
   wingSpanMul: number;
@@ -182,7 +182,7 @@ export interface GeminiSpeciesConfig {
   gloss: boolean; flapAmp: number; glideFactor: number;
   colors: Record<string, string>;
 }
-export const GEMINI_CONFIGS: Record<string, GeminiSpeciesConfig> = {
+export const PROCEDURAL_CONFIGS: Record<string, ProceduralSpeciesConfig> = {
   pombo: {
     key: 'pigeon', name: 'Pombo', realScale: 1.0, wingSpanMul: 1.0,
     bodyWidth: 0.68, bodyHeight: 0.72, bodyLength: 1.44,
@@ -238,7 +238,7 @@ export const GEMINI_CONFIGS: Record<string, GeminiSpeciesConfig> = {
 
 // Envergadura aberta em unidades do modelo (ombro+cotovelo+pulso+
 // primária mais longa, dos dois lados) — normaliza pra escala do jogo.
-export function geminiSpanUnits(cfg: GeminiSpeciesConfig): number {
+export function proceduralSpanUnits(cfg: ProceduralSpeciesConfig): number {
   const span = cfg.wingSpanMul;
   return 2 * (0.185 + 0.18 * span + 0.25 * span + 0.88 * span);
 }
@@ -260,7 +260,7 @@ interface BirdGeos {
 }
 const GEO_CACHE = new Map<string, BirdGeos>();
 
-function buildGeos(cfg: GeminiSpeciesConfig): BirdGeos {
+function buildGeos(cfg: ProceduralSpeciesConfig): BirdGeos {
   const cacheKey = cfg.key;
   const cached = GEO_CACHE.get(cacheKey);
   if (cached) return cached;
@@ -598,11 +598,11 @@ function buildGeos(cfg: GeminiSpeciesConfig): BirdGeos {
 }
 
 // ---- rig do Canvas + pose do updateBird dele (build 91) ----
-export function createGeminiBird(sp: Species,
+export function createProceduralBird(sp: Species,
                                  opts: BirdModelOptions = {}): BirdModel {
-  const cfg = GEMINI_CONFIGS[sp.id] ?? GEMINI_CONFIGS.pombo;
+  const cfg = PROCEDURAL_CONFIGS[sp.id] ?? PROCEDURAL_CONFIGS.pombo;
   const geos = buildGeos(cfg);
-  const mats = geminiMaterials();
+  const mats = proceduralMaterials();
   const bodyMat = cfg.gloss ? mats.gloss : mats.facet;
   const shadow = opts.shadow !== false;
   const mesh = (geo: any, mat: any = bodyMat): any => {
@@ -613,7 +613,7 @@ export function createGeminiBird(sp: Species,
   };
 
   const group = new THREE.Group();
-  const scale = (sp.wingspan * sp.scale) / geminiSpanUnits(cfg);
+  const scale = (sp.wingspan * sp.scale) / proceduralSpanUnits(cfg);
   group.scale.setScalar(scale);
   const body = new THREE.Group();
   body.position.y = -STAND_HEIGHT / scale; // pés em -STAND_HEIGHT pousado
@@ -755,7 +755,7 @@ export function createGeminiBird(sp: Species,
 
   // Partículas do Canvas presas ao corpo: respingos do banho,
   // penas do susto, notinhas do canto, Zzz do sono e a gotinha
-  // do cocô. Posições vêm do frame (geminiAnimations.ts).
+  // do cocô. Posições vêm do frame (proceduralAnimations.ts).
   const splashGroup = new THREE.Group();
   splashGroup.visible = false;
   body.add(splashGroup);
@@ -880,17 +880,17 @@ export function createGeminiBird(sp: Species,
   // da batida e do passo (frequências do Canvas, sem salto ao
   // trocar de estado). phaseOffset: o da espécie no jogador/
   // parceiro/menu/debug; bots dessincronizam pelo opts.
-  const phaseOffset = (GEMINI_PHASE_OFFSET[cfg.key] ?? 0)
+  const phaseOffset = (PROCEDURAL_PHASE_OFFSET[cfg.key] ?? 0)
     + (opts.phaseOffset ?? 0);
-  const flapFreq = GEMINI_FLAP_FREQ[cfg.key] ?? 14.5;
-  let curState: GeminiAnimState = 'idle';
+  const flapFreq = PROCEDURAL_FLAP_FREQ[cfg.key] ?? 14.5;
+  let curState: ProceduralAnimState = 'idle';
   let stateTime = 0;
   let flapPhase = phaseOffset;
   let walkPhase = phaseOffset;
   let wingOpenFactor = 0;
   let swimSm = 0;
 
-  const AIRBORNE: GeminiAnimState[] = [
+  const AIRBORNE: ProceduralAnimState[] = [
     'fly', 'bank', 'dive', 'flare', 'startle', 'poopFly', 'land',
   ];
   const animate = (t: number, pose: BirdPose, dt = 1 / 60) => {
@@ -900,8 +900,8 @@ export function createGeminiBird(sp: Species,
     stateTime += rawDt;
     // A fase avança na frequência do Canvas, com o multiplicador
     // do estado (decolagem 1,48x, freada 1,55x, susto 1,85x...).
-    flapPhase += rawDt * flapFreq * geminiFlapRate(state);
-    if (state === 'walk') walkPhase += rawDt * geminiWalkFreq(cfg.key);
+    flapPhase += rawDt * flapFreq * proceduralFlapRate(state);
+    if (state === 'walk') walkPhase += rawDt * proceduralWalkFreq(cfg.key);
 
     const opts = {
       progress: pose.animProgress >= 0 ? pose.animProgress : undefined,
@@ -911,14 +911,14 @@ export function createGeminiBird(sp: Species,
       bankWave: clamp(pose.bank, -1, 1),
       flapPhase, walkPhase, phaseOffset,
     };
-    let frame: GeminiFrame = geminiFrame(cfg, state, stateTime, t, opts);
+    let frame: ProceduralFrame = proceduralFrame(cfg, state, stateTime, t, opts);
     const amount = clamp(pose.animAmount ?? 1, 0, 1);
     if (amount < 1) {
-      const baseState: GeminiAnimState =
+      const baseState: ProceduralAnimState =
         AIRBORNE.includes(state) || state === 'takeoff' ? 'fly' : 'idle';
       if (baseState !== state) {
-        const base = geminiFrame(cfg, baseState, stateTime, t, opts);
-        frame = blendGeminiFrames(base, frame, amount);
+        const base = proceduralFrame(cfg, baseState, stateTime, t, opts);
+        frame = blendProceduralFrames(base, frame, amount);
       }
     }
 
@@ -965,7 +965,7 @@ export function createGeminiBird(sp: Species,
     // 4,3 s do Canvas.
     const sleeping = frame.sleeping;
     for (const arc of happyEyes) arc.visible = sleeping;
-    const blink = sleeping ? 0 : geminiBlink(t, phaseOffset);
+    const blink = sleeping ? 0 : proceduralBlink(t, phaseOffset);
     for (const eye of openEyes) {
       eye.visible = !sleeping;
       eye.scale.y = Math.max(0.08, 1 - blink * 0.92);
@@ -1028,6 +1028,6 @@ export function createGeminiBird(sp: Species,
   return {
     group, wingL: wingL.shoulder, wingR: wingR.shoulder,
     head: headPivot, body, animate, kind: cfg.key === 'pigeon'
-      ? 'pombo-gemini' : cfg.key === 'crow' ? 'corvo-gemini' : 'gaivota-gemini',
+      ? 'pombo-procedural' : cfg.key === 'crow' ? 'corvo-procedural' : 'gaivota-procedural',
   };
 }

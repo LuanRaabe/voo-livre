@@ -15,6 +15,7 @@ import { hash2, benchPlacements, propRotation, buildingLayout, roofTankPlacement
 import { streetNetworkFor, centerlineDashAt, crosswalkStripes } from './street';
 import { instancedAssetMesh, finishInstanced } from '../assets/glbAssets';
 import { terrainHeightAt, terrainVariesInCells } from './terrain';
+import { buildDistrictConstruction } from './districtBuildings';
 
 const CS = CONFIG.cellSize, CH = CONFIG.chunkCells; const N = () => CONFIG.cityCells;
 // Raio visual do canto da calçada no cruzamento (m). O carro faz a
@@ -579,6 +580,15 @@ export class ChunkBuilder {
         const gx = data.chunk[0] * CH + b.x;
         const gz = data.chunk[1] * CH + b.z;
         const lay = constructionLayout(b, gx, gz, charAt);
+        if (level >= 1) {
+          const proc = buildDistrictConstruction(b.type, gx, gz, f.w, f.d);
+          if (proc) {
+            proc.position.set(f.cx, buildingFloor.get(b)!, f.cz);
+            proc.rotation.y = lay.ry;
+            group.add(proc);
+            continue;
+          }
+        }
         const list = byType.get(b.type) || [];
         list.push({
           x: f.cx, y: buildingFloor.get(b)!, z: f.cz,

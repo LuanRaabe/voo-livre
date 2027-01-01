@@ -1,14 +1,14 @@
-// Adaptador do Gato dos Telhados (catGeminiModel.ts) para a interface
+// Adaptador do Gato dos Telhados (catModel.ts) para a interface
 // BirdModel usada pelo jogador, menu e debug. Reaproveita 100% do modelo
 // e animações originais do projeto sem duplicar geometria.
 import type { Species } from './species';
 import type { BirdPose } from './animation';
 import type { BirdModel, BirdModelOptions } from './birdModel';
 import { STAND_HEIGHT } from './ground';
-import { createCatGemini, CAT_SCALE, type CatAnim } from '../gameplay/catGeminiModel';
+import { createCatProcedural, CAT_SCALE, type CatAnim } from '../gameplay/catModel';
 
 export function createCatBird(sp: Species, opts: BirdModelOptions = {}): BirdModel {
-  const cat = createCatGemini({ scale: opts.shadow === false ? CAT_SCALE : (sp.scale || CAT_SCALE) });
+  const cat = createCatProcedural({ scale: opts.shadow === false ? CAT_SCALE : (sp.scale || CAT_SCALE) });
   const group = new THREE.Group();
   const inner = new THREE.Group();
   // O jogo mantém flight.y em surface + STAND_HEIGHT; o gato tem os pés em y=0.
@@ -65,6 +65,6 @@ export function createCatBird(sp: Species, opts: BirdModelOptions = {}): BirdMod
     body: inner,
     animate,
     setShadowVisible,
-    kind: 'gato-gemini',
+    kind: 'gato-procedural',
   };
 }

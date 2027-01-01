@@ -1,4 +1,4 @@
-// Build 92 (v1.44.2): só as animações/modelos do Gemini.
+// Build 92 (v1.44.2): só as animações/modelos do Procedural.
 // Pedido do Luan: "O bicar se eu não me engano era o nosso
 // ciscar, mantenha apenas as animações dele, e remova as que
 // não forem dele, incluindo os modelos que não são mais
@@ -22,7 +22,7 @@ const APOSENTADOS = [
   'dragao-hunyuan-lod',
 ];
 
-describe('só animações/modelos do Gemini (build 92)', () => {
+describe('só animações/modelos do Procedural (build 92)', () => {
   test('modelos aposentados fora do debug, do preload e do fonte', () => {
     const ids = DEBUG_MODELS.map(m => m.id);
     for (const id of APOSENTADOS) expect(ids, id).not.toContain(id);
@@ -42,13 +42,13 @@ describe('só animações/modelos do Gemini (build 92)', () => {
     expect(bots).toContain('createBirdModel(sp');
     expect(bots).toContain('phaseOffset');
     // Nenhum modelo de personagem tem variante LOD no fonte.
-    for (const f of ['src/birds/geminiModel.ts',
-                     'src/birds/dragonGeminiModel.ts',
+    for (const f of ['src/birds/proceduralModel.ts',
+                     'src/birds/dragonModel.ts',
                      'src/birds/creatureModel.ts',
                      'src/birds/birdModel.ts'])
       expect(src(f), f).not.toContain('opts.lod');
-    expect(birdModelKindForSpecies('pombo')).toBe('pombo-gemini');
-    expect(birdModelKindForSpecies('dragao')).toBe('dragao-gemini');
+    expect(birdModelKindForSpecies('pombo')).toBe('pombo-procedural');
+    expect(birdModelKindForSpecies('dragao')).toBe('dragao-procedural');
     expect(birdModelKindForSpecies('galinha')).toBe('galinha');
   });
 
@@ -79,9 +79,9 @@ describe('só animações/modelos do Gemini (build 92)', () => {
 
   test('versão build 92 / v1.44.2', () => {
     const version = src('src/core/version.ts');
-    expect(version).toContain("VERSION = '1.48.0'");
-    expect(version).toContain('BUILD_NUMBER = 104');
-    expect(JSON.parse(src('package.json')).version).toBe('1.48.0');
+    expect(version).toContain("VERSION = '1.49.0'");
+    expect(version).toContain('BUILD_NUMBER = 105');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
     expect(src('CHANGELOG.md')).toContain('Build 92');
   });
 });

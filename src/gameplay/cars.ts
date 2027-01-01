@@ -1,5 +1,5 @@
 // Carros andando pelas ruas perto do jogador (pool/despawn).
-// Agora usando a frota 3D procedural no padrão Gemini (carGeminiModel.ts):
+// Agora usando a frota 3D procedural no padrão procedural (carProceduralModel.ts):
 // hatch, sedan, suv, van, mini caminhão e ônibus urbano — com janelas
 // laterais individuais, portas livres das rodas, setas piscando nas curvas,
 // luz de freio forte e lógica reforçada anti-colisão / anti-sobreposição
@@ -12,9 +12,9 @@ import {
   CAR_HEIGHT, CAR_LENGTH, crosswalkBrakeScale, boxBrakeScale, CrossingPedestrian,
 } from './carTraffic';
 import {
-  createCarGeminiModel, updateCarGeminiVisuals,
+  createCarFleetModel, updateCarVisuals,
   CAR_BODY_LENGTHS, CAR_BODY_WHEEL_R, type CarBodyType,
-} from './carGeminiModel';
+} from './carModels';
 
 export { CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT } from './carTraffic';
 
@@ -52,7 +52,7 @@ export const WHEEL_X = 0.86, WHEEL_Y = 0.355, WHEEL_Z = 1.34, WHEEL_R = 0.34;
 
 export function applyCarColor(group: any, variant: number) {
   const hex = CAR_COLORS[((variant % CAR_COLORS.length) + CAR_COLORS.length) % CAR_COLORS.length];
-  if (group?.userData?.isGeminiCar && group.userData.paintMat) {
+  if (group?.userData?.isFleetCar && group.userData.paintMat) {
     group.userData.paintMat.color.setHex(hex);
     group.userData.carVariant = variant;
   }
@@ -67,13 +67,13 @@ export function createCarModel(
     : Math.max(0, CAR_COLORS.indexOf(colorOrVariant));
   const hex = CAR_COLORS[variant] ?? CAR_COLORS[0];
   const bodyType = opts.bodyType ?? 'hatch';
-  const g = createCarGeminiModel(bodyType, hex);
+  const g = createCarFleetModel(bodyType, hex);
   g.userData.carVariant = variant;
   return g;
 }
 
 export function spinCarWheels(group: any, spin: number) {
-  if (group?.userData?.isGeminiCar) {
+  if (group?.userData?.isFleetCar) {
     for (const w of group.userData.wheels) w.rotation.x = spin;
   }
 }
@@ -128,6 +128,8 @@ export class Cars {
     pz: number,
     bird?: BirdNear,
     crossingPeds: CrossingPedestrian[] = [],
+    signalBrake?: (s: CarState) => number,
+    nightFactor = 0,
   ) {
     let tries = 0;
     while (this.cars.length < this.count && tries++ < 10) {
@@ -175,6 +177,7 @@ export class Cars {
       speedScale = Math.min(speedScale, crosswalkBrakeScale(this.collision, s, crossingPeds));
       speedScale = Math.min(speedScale, boxBrakeScale(this.collision, s, states));
       speedScale = Math.min(speedScale, followScale.get(c) ?? 1);
+      if (signalBrake) speedScale = Math.min(speedScale, signalBrake(s));
       speedScale = Math.min(speedScale, this.antiOverlapScale(c));
 
       if (bird) {
@@ -225,7 +228,7 @@ export class Cars {
 
       const braking = speedScale < 0.72 || moved < 0.003;
       const blinker = carBlinkerSide(s);
-      updateCarGeminiVisuals(c.group, c.spin, braking, blinker, t);
+      updateCarVisuals(c.group, c.spin, braking, blinker, t, nightFactor);
     }
   }
 

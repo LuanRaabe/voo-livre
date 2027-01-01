@@ -44,7 +44,7 @@ export interface StorageLike {
 }
 export const SAVE_STORAGE_KEY = 'voo-livre:save';
 
-export function defaultModeSave(mode: GameMode): ModeSave {
+function defaultModeSave(mode: GameMode): ModeSave {
   return mode === 'historia'
     ? { birdId: 'pombo', cityKey: STORY_CITY_KEY, progress: {},
         story: { stage: 'acorda', memories: [], colorLevel: 0, delivered: [] } }

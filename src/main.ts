@@ -214,7 +214,7 @@ const assetsReady = preloadAssets((done, total) => {
   clouds.build();
   // Debug pode ter sido selecionado antes do preload: troca o
   // estado "carregando" pelo modelo real (build 31).
-  modelViewer.refreshAfterAssets();
+  modelViewer?.refreshAfterAssets();
   menu.refreshBirdCards(); // ave 3D dos cartões entra quando o GLB chega
   if (assetsError) hud.toast('Algum modelo não carregou — veja o debug', simTime);
 });
@@ -301,6 +301,7 @@ const weather = new WeatherSystem();
 scene.add(weather.group);
 let dogs: DogSystem | null = null;
 let delivery: DeliveryMission | null = null;
+let deliveryPin: { x: number; z: number; label: string } | null = null;
 let airRace: AirRaceSystem | null = null;
 let collectibles: CollectibleSystem | null = null;
 let nestSite: NestSite | null = null;
@@ -556,7 +557,11 @@ registerServiceWorker();
 // do menu ou da pausa, sem tocar no estado da partida. Voltar
 // devolve pra tela de onde abriu (menu ou pausa, voo intacto).
 let debugReturnTo: 'menu' | 'paused' = 'menu';
-const modelViewer = new ModelViewer(document.body, () => closeDebug());
+let modelViewer: ModelViewer | null = null;
+function ensureModelViewer(): ModelViewer {
+  if (!modelViewer) modelViewer = new ModelViewer(document.body, () => closeDebug());
+  return modelViewer;
+}
 async function openDebug(returnTo: 'menu' | 'paused') {
   if (state.state === 'debug') return;
   await assetsReady;
@@ -564,12 +569,12 @@ async function openDebug(returnTo: 'menu' | 'paused') {
   menu.setVisible(false);
   $('pause').style.display = 'none';
   state.set('debug');
-  modelViewer.open();
+  ensureModelViewer().open();
   input.clearPressed();
 }
 function closeDebug() {
   if (state.state !== 'debug') return;
-  modelViewer.close();
+  modelViewer?.close();
   if (debugReturnTo === 'menu') {
     state.set('menu');
     menu.setVisible(true);
@@ -710,17 +715,17 @@ setupOrbitControls({
   debug: {
     open: (model?: string, animation?: string) => {
       openDebug(state.state === 'paused' || state.state === 'flying' ? 'paused' : 'menu');
-      if (model) modelViewer.select(model, animation);
-      return modelViewer.state();
+      if (model) ensureModelViewer().select(model, animation);
+      return ensureModelViewer().state();
     },
-    close: () => { closeDebug(); return modelViewer.state(); },
+    close: () => { closeDebug(); return modelViewer?.state() ?? null; },
     select: (model: string, animation?: string, variant?: string) =>
-      modelViewer.select(model, animation, variant),
-    setView: (name: string) => modelViewer.setView(name),
-    setPlaying: (p: boolean) => { modelViewer.setPlaying(p); return modelViewer.state(); },
-    setSpeed: (s: number) => { modelViewer.setSpeed(s); return modelViewer.state(); },
-    stepFrame: () => { modelViewer.stepFrame(); return modelViewer.state(); },
-    state: () => modelViewer.state(),
+      ensureModelViewer().select(model, animation, variant),
+    setView: (name: string) => ensureModelViewer().setView(name),
+    setPlaying: (p: boolean) => { const mv = ensureModelViewer(); mv.setPlaying(p); return mv.state(); },
+    setSpeed: (s: number) => { const mv = ensureModelViewer(); mv.setSpeed(s); return mv.state(); },
+    stepFrame: () => { const mv = ensureModelViewer(); mv.stepFrame(); return mv.state(); },
+    state: () => modelViewer?.state() ?? null,
     models: () => DEBUG_MODELS.map(m => ({
       id: m.id, name: m.name, group: m.group, kind: m.kind,
       source: m.sourceId, asset: m.assetId || null, lod: !!m.lod,
@@ -2054,12 +2059,13 @@ function render(dt: number, alpha = 1) {
   if (qualityPrefs.mode === 'auto') quality.sample(dt, applyQuality);
   if (state.state === 'debug') {
     // Palco de debug: renderiza só na área livre entre os painéis.
-    modelViewer.update(dt);
-    const rect = modelViewer.stageRect();
+    const mv = ensureModelViewer();
+    mv.update(dt);
+    const rect = mv.stageRect();
     renderer.setScissorTest(true);
     renderer.setViewport(rect.left, window.innerHeight - rect.bottom, rect.width, rect.height);
     renderer.setScissor(rect.left, window.innerHeight - rect.bottom, rect.width, rect.height);
-    renderer.render(modelViewer.scene, modelViewer.camera);
+    renderer.render(mv.scene, mv.camera);
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     return;
@@ -2114,16 +2120,17 @@ function render(dt: number, alpha = 1) {
       sound.ding();
       hud.toast('Carta entregue! (+50) Nova rota marcada!', simTime); grantAchievement('first_delivery');
     }
-    // Se não há alfinete manual ativo, aponta automaticamente pro ponto A/B
-    if (activePin < 0) {
-      const tgt = delivery.activeTarget();
+    // Alvo da entrega A/B guardado em deliveryPin (sem sobrescrever alfinetes manuais nem rodar setPins todo frame)
+    const tgt = delivery.activeTarget();
+    const lbl = delivery.phase === 'pickup' ? 'Carta (A)' : 'Entregar (B)';
+    const changed = !deliveryPin || deliveryPin.x !== tgt.x || deliveryPin.z !== tgt.z || deliveryPin.label !== lbl;
+    deliveryPin = { x: tgt.x, z: tgt.z, label: lbl };
+    if (activePin < 0 && changed) {
       mapPins = [{ x: tgt.x, z: tgt.z }];
-      mapView.setPins(mapPins, 0);
-      const distM = Math.round(Math.hypot(tgt.x - flight.x, tgt.z - flight.z));
-      const rel = Math.atan2(tgt.x - flight.x, tgt.z - flight.z) - flight.heading;
-      const lbl = delivery.phase === 'pickup' ? 'Carta (A)' : 'Entregar (B)';
-      hud.setPin(`${lbl} · ${distM} m`, (rel * 180) / Math.PI);
+      mapView.setPins(mapPins, -1);
     }
+  } else {
+    deliveryPin = null;
   }
   if (collectibles) {
     const total = collectibles.update(simTime, flight.x, flight.y, flight.z);
@@ -2363,6 +2370,9 @@ function render(dt: number, alpha = 1) {
     const label = mapPins.length > 1 ? `Alfinete ${activePin + 1}/${mapPins.length}` : 'Alfinete';
     hud.setPin(`${label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, activePinPoint))}`,
       pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, activePinPoint) * 180 / Math.PI);
+  } else if (deliveryPin) {
+    hud.setPin(`${deliveryPin.label} · ${formatMapDistance(pinDistance({ x: rx, z: rz }, deliveryPin))}`,
+      pinRelativeBearing({ x: rx, z: rz, heading: rHeading }, deliveryPin) * 180 / Math.PI);
   } else {
     hud.setPin(null);
   }
@@ -2404,10 +2414,10 @@ function render(dt: number, alpha = 1) {
   if (params.has('debug') || location.hash === '#debug') {
     openDebug('menu');
     const model = params.get('model');
-    if (model) modelViewer.select(model, params.get('anim') || undefined,
+    if (model) ensureModelViewer().select(model, params.get('anim') || undefined,
       params.get('variant') || undefined);
     const view = params.get('view');
-    if (view) modelViewer.setView(view);
+    if (view) ensureModelViewer().setView(view);
   }
 }
 

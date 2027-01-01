@@ -53,7 +53,7 @@ const colorVariants = (colors: number[], names: string[]): DebugVariant[] =>
 // tris/drawCalls são os renderizados; uniqueTris/uniquePrimitives
 // são os gravados no arquivo. Só diferem quando uma malha é
 // reutilizada por vários nós (roda do carro ×4).
-export function metricsNote(asset: string): string {
+function metricsNote(asset: string): string {
   const m = ASSET_METRICS[asset];
   if (!m) return '';
   const kb = (m.bytes / 1024).toFixed(0);

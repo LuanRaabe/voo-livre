@@ -26,7 +26,7 @@
 
 export type GameMode = 'livre' | 'historia';
 
-export const GAME_MODES: GameMode[] = ['livre', 'historia'];
+const GAME_MODES: GameMode[] = ['livre', 'historia'];
 
 export interface ModeInfo {
   id: GameMode;
@@ -69,7 +69,7 @@ export const STORY_CITY_KEY = `${STORY_MAP.patternId}:${STORY_MAP.seed}`;
 // pontos: aparecem dourados no minimapa/mapa completo e com
 // marcador no mundo, mas ainda sem mecânica (build 59 é só a
 // separação e a fundação).
-export const STORY_RESERVED_KINDS = [
+const STORY_RESERVED_KINDS = [
   'historia-ninho',
   'historia-parceiro',
   'historia-missao',

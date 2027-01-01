@@ -11,7 +11,7 @@ export interface SpeciesSoundSpec {
   actions: SoundAction[];
 }
 
-export const SPECIES_SOUND_PACKS: SpeciesSoundSpec[] = [
+const SPECIES_SOUND_PACKS: SpeciesSoundSpec[] = [
   { id: 'pombo',   label: 'Pombo',       actions: ['voice', 'step', 'run', 'flap', 'hover', 'peck', 'shake', 'sleep'] },
   { id: 'corvo',   label: 'Corvo',       actions: ['voice', 'step', 'run', 'flap', 'hover', 'peck', 'shake', 'sleep'] },
   { id: 'gaivota', label: 'Gaivota',     actions: ['voice', 'step', 'run', 'flap', 'hover', 'peck', 'swim', 'shake', 'sleep'] },

@@ -42,8 +42,8 @@ describe('dragãozinho do Procedural com asa de 3 juntas (build 93)', () => {
   });
 
   test('versão build 93', () => {
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.49.0'");
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 105');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.49.1'");
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 106');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.1');
   });
 });

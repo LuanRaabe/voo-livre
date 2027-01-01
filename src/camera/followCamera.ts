@@ -20,7 +20,7 @@ export const clampZoom = (v: number) => clamp(v, ZOOM_MIN, ZOOM_MAX);
 // Realinhamento no chão (build 42): decaimento exponencial com esta
 // constante de tempo — ~95% do caminho em 0,75 s, sem tranco nem
 // overshoot, independente de FPS.
-export const GROUND_REALIGN_TAU = 0.25;
+const GROUND_REALIGN_TAU = 0.25;
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class FollowCamera {

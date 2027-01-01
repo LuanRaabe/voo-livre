@@ -1,3 +1,4 @@
+const streetSignMatCache = new Map<string, any>();
 // Props urbanos procedurais no padrão procedural:
 // - Semáforos animados (verde -> amarelo -> vermelho)
 // - Placas de PARE / trânsito
@@ -105,8 +106,12 @@ function createStreetNameSign(name: string) {
     ctx.textBaseline = 'middle';
     ctx.fillText(name, 128, 33);
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  const plateMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+  let plateMat = streetSignMatCache.get(name);
+  if (!plateMat) {
+    const tex = new THREE.CanvasTexture(canvas);
+    plateMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+    streetSignMatCache.set(name, plateMat);
+  }
   const plate = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.36, 0.05), plateMat);
   plate.position.set(0.62, 2.86, 0);
   plate.castShadow = true;

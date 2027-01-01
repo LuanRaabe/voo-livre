@@ -3,6 +3,7 @@ import type { FoodItem } from './food';
 import { FOOD_COLOR } from './food';
 export class Radar {
   private arrows: HTMLElement[] = [];
+  private tmpVec = new THREE.Vector3();
   constructor(private container: HTMLElement) {
     for (let i = 0; i < 5; i++) {
       const el = document.createElement('div');
@@ -25,7 +26,7 @@ export class Radar {
     this.arrows.forEach((el, i) => {
       const f = targets[i];
       if (!f) { el.style.display = 'none'; return; }
-      const v = new THREE.Vector3(f.x, f.y + 2, f.z).project(camera);
+      const v = this.tmpVec.set(f.x, f.y + 2, f.z).project(camera);
       let x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
       const behind = v.z > 1;
       if (behind) { x = w - x; y = h - margin; }

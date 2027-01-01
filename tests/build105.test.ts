@@ -1,4 +1,4 @@
-// Build 105 (v1.49.0): zip 33 do Luan — dia/noite e clima no modal,
+// Build 105 (v1.49.1): zip 33 do Luan — dia/noite e clima no modal,
 // térmicas, ninho, cachorro, prédios por distrito, nomes de rua, corrida
 // aérea, entrega A→B, penas raras, conquistas, missões curtas e modelos
 // procedurais renomeados (sem "Gemini").
@@ -10,9 +10,9 @@ const src = (f: string) => readFileSync(f, 'utf8');
 
 describe('versão (build 105)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(105);
-    expect(VERSION).toBe('1.49.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.49.0');
+    expect(BUILD_NUMBER).toBe(106);
+    expect(VERSION).toBe('1.49.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.49.1');
     expect(src('CHANGELOG.md')).toContain('Build 105');
   });
 });

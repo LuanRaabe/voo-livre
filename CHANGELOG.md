@@ -12,6 +12,19 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 106 — prédios de distrito mais altos e mais leves (patch, v1.49.1).**
+Zip 36 do Luan: os prédios procedurais dos distritos ganham altura
+natural própria (`natH`) e só aparecem no LOD mais próximo, e as malhas
+estáticas de cada prédio são fundidas por material (menos draw calls).
+A fumaça das fábricas fica presa ao grupo do prédio e é removida ao
+descarregar o chunk; as placas de rua reutilizam o material por nome;
+o visualizador de modelos (debug) só é criado ao abrir; o alvo A/B da
+entrega guarda o último ponto sem sobrescrever alfinete manual nem
+recalcular o mapa todo frame.
+O `vercel.json` ganha cache imutável para bundles, GLBs com hash e
+assets, e `no-cache` para `index.html`, `sw.js` e o manifest.
+Mantém a build 105 e os ajustes de integração. Versão v1.49.1 / build 106.
+
 **Build 105 — dia/noite, clima, conquistas e mais vida na cidade (minor, v1.49.0).**
 Zip 33 do Luan: o modal de controles ganha **Horário** (automático, dia,
 tarde e noite) e **Clima** (limpo, chuva em partículas e arco-íris), e o

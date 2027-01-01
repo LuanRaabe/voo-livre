@@ -183,8 +183,8 @@ export function applyLandingFlare(s: FlightState, flare: number, dt: number) {
 // recolhendo e controle voltando progressivamente. Resgate no meio
 // da queda pula a antecipação: rajada direta, impulso maior.
 // ------------------------------------------------------------------
-export const TAKEOFF_CROUCH_TIME = 0.12;
-export const TAKEOFF_BURST_TIME = 0.62;
+const TAKEOFF_CROUCH_TIME = 0.12;
+const TAKEOFF_BURST_TIME = 0.62;
 
 export interface TakeoffState {
   phase: 'idle' | 'crouch' | 'burst';
@@ -263,11 +263,11 @@ export interface StartleThreat {
   normalX: number; normalZ: number;
   timeToImpact: number;
 }
-export const STARTLE_MIN_APPROACH = 9.5; // m/s contra a parede (build 15: era 11,5 e o Luan não via o susto)
-export const STARTLE_MIN_ALIGNMENT = 0.5; // build 15: era 0,62
-export const STARTLE_TIME = 0.62; // build 15: era 0,45 e a suavização comia a pose
-export const STARTLE_COOLDOWN = 1.0;
-export const STARTLE_REARM_DISTANCE = 12;
+const STARTLE_MIN_APPROACH = 9.5; // m/s contra a parede (build 15: era 11,5 e o Luan não via o susto)
+const STARTLE_MIN_ALIGNMENT = 0.5; // build 15: era 0,62
+const STARTLE_TIME = 0.62; // build 15: era 0,45 e a suavização comia a pose
+const STARTLE_COOLDOWN = 1.0;
+const STARTLE_REARM_DISTANCE = 12;
 
 export function detectStartleThreat(
   s: FlightState, boxes: WallBox[], mode: string,
@@ -318,12 +318,12 @@ export function detectStartleThreat(
   return best;
 }
 
-export function distanceToBox(x: number, z: number, b: WallBox): number {
+function distanceToBox(x: number, z: number, b: WallBox): number {
   const dx = Math.max(b.minX - x, 0, x - b.maxX);
   const dz = Math.max(b.minZ - z, 0, z - b.maxZ);
   return Math.hypot(dx, dz);
 }
-export const boxKey = (b: WallBox) =>
+const boxKey = (b: WallBox) =>
   `${b.minX.toFixed(1)},${b.maxX.toFixed(1)},${b.minZ.toFixed(1)},${b.maxZ.toFixed(1)},${b.h.toFixed(1)}`;
 
 export interface StartleState {
@@ -775,8 +775,8 @@ export function stepFlapGlide(
 // recuperando na batida de asa. Sem dano/morte, sem teleporte:
 // a colisão só empurra pra fora como antes.
 // ------------------------------------------------------------------
-export const BONK_MIN_IMPACT = 6;   // m/s contra a parede
-export const BONK_TIME = 0.75;
+const BONK_MIN_IMPACT = 6;   // m/s contra a parede
+const BONK_TIME = 0.75;
 export interface BonkState {
   active: number; duration: number; cooldown: number;
   strength: number; recoilX: number; recoilZ: number;

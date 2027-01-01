@@ -60,6 +60,8 @@ type SharedMats = {
   gantry: any;
   pipeAmber: any;
   handleGold: any;
+  shutterGreen: any;
+  shutterBlue: any;
 };
 
 let mats: SharedMats | null = null;
@@ -69,6 +71,7 @@ const geoCache = new Map<string, any>();
 
 interface SmokePuff {
   mesh: any;
+  owner: any;
   baseX: number;
   baseY: number;
   baseZ: number;
@@ -364,6 +367,8 @@ function ensureMats(): SharedMats {
     gantry: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.4 }),
     pipeAmber: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.4 }),
     handleGold: new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.3 }),
+    shutterGreen: new THREE.MeshStandardMaterial({ color: 0x2f6f4e, roughness: 0.72 }),
+    shutterBlue: new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.72 }),
   };
 
   return mats;
@@ -380,6 +385,12 @@ export function setDistrictBuildingsNightFactor(nightFactor: number): void {
 }
 
 // Atualiza fumaça das chaminés industriais
+export function unregisterDistrictSmoke(owner: any): void {
+  for (let i = activeSmoke.length - 1; i >= 0; i--) {
+    if (activeSmoke[i].owner === owner) activeSmoke.splice(i, 1);
+  }
+}
+
 export function updateDistrictBuildingsSmoke(t: number): void {
   for (let i = activeSmoke.length - 1; i >= 0; i--) {
     const p = activeSmoke[i];
@@ -417,7 +428,7 @@ function addWin(parent: any, x: number, y: number, z: number, ry: number, w: num
   addBox(g, w, 0.05, 0.09, 0, 0, 0.075, M.trim, false, false);
   addBox(g, w + 0.24, 0.08, 0.22, 0, -h / 2 - 0.05, 0.08, M.concrete, false, true);
   if (shutterHex !== undefined) {
-    const sm = new THREE.MeshStandardMaterial({ color: shutterHex, roughness: 0.72 });
+    const sm = shutterHex === 0x2f6f4e ? M.shutterGreen : M.shutterBlue;
     addBox(g, w * 0.32, h, 0.07, -w / 2 - w * 0.18, 0, 0.06, sm, false, false);
     addBox(g, w * 0.32, h, 0.07, w / 2 + w * 0.18, 0, 0.06, sm, false, false);
   }
@@ -530,7 +541,7 @@ function mkColonial(M: SharedMats) {
   addWin(g, -3.42, 1.85, -1.1, -Math.PI / 2, 1.2, 1.1, M, false);
   addBox(g, 1.5, 0.05, 2.0, -1.6, 0.16, 4.2, M.concrete, false, true);
   addTree(g, 3.6, 3.2, M, 0.72, true);
-  return { group: g, natW: 10.6, natD: 10.6 };
+  return { group: g, natW: 10.6, natD: 10.6, natH: 5.7 };
 }
 
 function mkModern(M: SharedMats) {
@@ -551,7 +562,7 @@ function mkModern(M: SharedMats) {
     sp.rotation.x = 0.22;
   }
   addBox(g, 3.2, 0.05, 4.0, -2.5, 0.16, 2.8, M.concrete, false, true);
-  return { group: g, natW: 10.6, natD: 10.6 };
+  return { group: g, natW: 10.6, natD: 10.6, natH: 6.3 };
 }
 
 function mkBrickHouse(M: SharedMats) {
@@ -565,7 +576,7 @@ function mkBrickHouse(M: SharedMats) {
   addWin(g, 0.9, 1.85, 2.12, 0, 1.35, 1.15, M, true, 0x1e40af);
   addWin(g, 2.82, 1.85, -0.8, Math.PI / 2, 1.25, 1.1, M, true);
   addTree(g, 3.7, 2.8, M, 0.85, false);
-  return { group: g, natW: 10.6, natD: 10.6 };
+  return { group: g, natW: 10.6, natD: 10.6, natH: 5.6 };
 }
 
 function mkSobrado(M: SharedMats) {
@@ -589,7 +600,7 @@ function mkSobrado(M: SharedMats) {
   addWin(g, 0, 4.65, 2.52, 0, 1.5, 1.7, M, true);
   addWin(g, 2.1, 4.85, 2.52, 0, 1.2, 1.2, M, true);
   addAC(g, 3.82, 4.4, -1.2, Math.PI / 2, M);
-  return { group: g, natW: 10.6, natD: 10.6 };
+  return { group: g, natW: 10.6, natD: 10.6, natH: 8.6 };
 }
 
 function mkTownhouse(M: SharedMats) {
@@ -609,7 +620,7 @@ function mkTownhouse(M: SharedMats) {
     addBox(g, 4.8, 0.05, 2.6, sx, 0.16, 3.8, M.sidewalk, false, true);
   }
   addTree(g, 0, 3.8, M, 0.65, true);
-  return { group: g, natW: 11.4, natD: 10.6 };
+  return { group: g, natW: 11.4, natD: 10.6, natH: 7.2 };
 }
 
 function mkCondo(M: SharedMats) {
@@ -636,7 +647,7 @@ function mkCondo(M: SharedMats) {
   addWin(g, 0, 1.55, 5.06, 0, 1.4, 0.85, M, true);
   addTree(g, -4.9, 4.1, M, 0.7, true);
   addTree(g, 4.9, 4.1, M, 0.7, true);
-  return { group: g, natW: 13.0, natD: 10.6 };
+  return { group: g, natW: 13.0, natD: 10.6, natH: 15.6 };
 }
 
 function mkBakery(M: SharedMats) {
@@ -658,7 +669,7 @@ function mkBakery(M: SharedMats) {
     umb.position.set(tx, 2.18, 4.0); umb.castShadow = true; g.add(umb);
   }
   addAC(g, 4.32, 3.8, -1.2, Math.PI / 2, M);
-  return { group: g, natW: 10.6, natD: 10.4 };
+  return { group: g, natW: 10.6, natD: 10.4, natH: 5.3 };
 }
 
 function mkPharmacyCafe(M: SharedMats) {
@@ -676,7 +687,7 @@ function mkPharmacyCafe(M: SharedMats) {
   addBox(g, 3.6, 2.1, 0.12, 2.7, 1.35, 2.54, M.glassWarm, false, false);
   const cAw = addBox(g, 4.8, 0.12, 1.3, 2.7, 2.6, 3.1, M.awningCafe);
   cAw.rotation.x = 0.26;
-  return { group: g, natW: 11.4, natD: 10.4 };
+  return { group: g, natW: 11.4, natD: 10.4, natH: 5.2 };
 }
 
 function mkGallery(M: SharedMats) {
@@ -695,7 +706,7 @@ function mkGallery(M: SharedMats) {
   }
   addBox(g, 0.32, 4.2, 1.15, 5.35, 6.2, 2.5, M.signGaleria, true, false);
   addWaterTank(g, -3.2, 10.9, -2.2, M, 1.0);
-  return { group: g, natW: 11.4, natD: 10.4 };
+  return { group: g, natW: 11.4, natD: 10.4, natH: 11.0 };
 }
 
 function mkMarket(M: SharedMats) {
@@ -707,7 +718,7 @@ function mkMarket(M: SharedMats) {
   addBox(g, 5.0, 2.6, 0.2, 0, 1.44, 1.54, M.glassWarm, false, false);
   addBox(g, 6.2, 0.22, 1.7, 0, 2.9, 2.35, M.greenAccent);
   for (const rx of [-3.5, 0, 3.5]) addBox(g, 1.8, 0.95, 1.4, rx, 6.2, -2.4, M.metal, false, false);
-  return { group: g, natW: 14.5, natD: 11.4 };
+  return { group: g, natW: 14.5, natD: 11.4, natH: 6.7 };
 }
 
 function mkMall(M: SharedMats) {
@@ -726,7 +737,7 @@ function mkMall(M: SharedMats) {
   addBox(g, 1.1, 5.2, 0.45, -6.4, 2.74, 4.4, M.orangeAccent);
   addBox(g, 0.9, 1.2, 0.5, -6.4, 4.6, 4.4, M.trim);
   addTree(g, 6.5, 4.1, M, 0.78, true);
-  return { group: g, natW: 15.6, natD: 11.6 };
+  return { group: g, natW: 15.6, natD: 11.6, natH: 9.7 };
 }
 
 function mkWarehouse(M: SharedMats) {
@@ -749,10 +760,10 @@ function mkWarehouse(M: SharedMats) {
   for (const [px, py, pz] of [[-0.4, 1.25, 3.7], [0.55, 1.25, 3.7], [0.05, 1.9, 3.7]]) {
     addBox(g, 0.75, 0.65, 0.75, px, py, pz, M.woodLight, false, true);
   }
-  return { group: g, natW: 14.0, natD: 10.8 };
+  return { group: g, natW: 14.0, natD: 10.8, natH: 7.3 };
 }
 
-function mkFactory(M: SharedMats, seed: number) {
+function mkFactory(M: SharedMats, seed: number, owner: any) {
   const g = new THREE.Group();
   addLot(g, 14.0, 10.8, M.darkConcrete, M, false);
   addBox(g, 12.0, 6.0, 8.2, 0, 3.14, -0.4, M.brickFactory);
@@ -777,16 +788,17 @@ function mkFactory(M: SharedMats, seed: number) {
     }
     for (let s = 0; s < 3; s++) {
       const puff = new THREE.Mesh(getSphereGeo(0.62 + s * 0.24, 8), smokeMat);
+      puff.userData.isSmoke = true;
       puff.position.set(cx, 15.0 + s * 1.5, -3.6);
       g.add(puff);
-      activeSmoke.push({ mesh: puff, baseX: cx, baseY: 14.8, baseZ: -3.6, phase: (seed * 0.13 + s * 0.33 + (cx > -3 ? 0.45 : 0)) % 1 });
+      activeSmoke.push({ mesh: puff, owner: owner || g, baseX: cx, baseY: 14.8, baseZ: -3.6, phase: (seed * 0.13 + s * 0.33 + (cx > -3 ? 0.45 : 0)) % 1 });
     }
   }
   const pipe = new THREE.Mesh(getCylGeo(0.28, 0.28, 6.2, 8), M.pipeAmber);
   pipe.position.set(6.4, 3.5, 0.6);
   pipe.castShadow = true;
   g.add(pipe);
-  return { group: g, natW: 14.0, natD: 10.8 };
+  return { group: g, natW: 14.0, natD: 10.8, natH: 14.6 };
 }
 
 function mkSilos(M: SharedMats) {
@@ -810,7 +822,7 @@ function mkSilos(M: SharedMats) {
   tank.position.set(0, 7.4, 3.5);
   tank.castShadow = true;
   g.add(tank);
-  return { group: g, natW: 11.4, natD: 10.6 };
+  return { group: g, natW: 11.4, natD: 10.6, natH: 10.5 };
 }
 
 function mkWorkshop(M: SharedMats) {
@@ -827,7 +839,7 @@ function mkWorkshop(M: SharedMats) {
     b.castShadow = true;
     g.add(b);
   }
-  return { group: g, natW: 11.0, natD: 10.6 };
+  return { group: g, natW: 11.0, natD: 10.6, natH: 5.1 };
 }
 
 function mkContainerYard(M: SharedMats) {
@@ -851,7 +863,7 @@ function mkContainerYard(M: SharedMats) {
   addBox(g, 10.9, 0.55, 0.55, 0, 7.8, -2.0, M.gantry);
   addBox(g, 10.9, 0.55, 0.55, 0, 7.8, 1.6, M.gantry);
   addBox(g, 0.65, 0.5, 4.1, 0.6, 7.55, -0.2, M.darkMetal);
-  return { group: g, natW: 13.0, natD: 10.6 };
+  return { group: g, natW: 13.0, natD: 10.6, natH: 8.1 };
 }
 
 /**
@@ -859,16 +871,78 @@ function mkContainerYard(M: SharedMats) {
  * O grupo retornado fica centralizado em (0, 0, 0) com a frente voltada para +Z,
  * escalado para caber exatamente na footprint `(targetW, targetD)` do lote.
  */
+
+function mergeStaticMeshesByMaterial(root: any): void {
+  root.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const buckets = new Map<any, { geos: any[]; cast: boolean; receive: boolean }>();
+  const toRemove: any[] = [];
+  const tmpMat = new THREE.Matrix4();
+
+  root.traverse((obj: any) => {
+    if (!obj.isMesh || obj.userData?.isSmoke || !obj.geometry || !obj.material) return;
+    if (Array.isArray(obj.material)) return;
+    let b = buckets.get(obj.material);
+    if (!b) {
+      b = { geos: [], cast: false, receive: false };
+      buckets.set(obj.material, b);
+    }
+    const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+    tmpMat.multiplyMatrices(invRoot, obj.matrixWorld);
+    g.applyMatrix4(tmpMat);
+    if (obj.castShadow) b.cast = true;
+    if (obj.receiveShadow) b.receive = true;
+    b.geos.push(g);
+    toRemove.push(obj);
+  });
+
+  if (buckets.size === 0) return;
+  for (const m of toRemove) {
+    if (m.parent) m.parent.remove(m);
+  }
+
+  for (const [mat, b] of buckets) {
+    if (b.geos.length === 0) continue;
+    let total = 0;
+    for (const g of b.geos) total += g.attributes.position.count;
+    const pos = new Float32Array(total * 3);
+    const nor = new Float32Array(total * 3);
+    const uv = new Float32Array(total * 2);
+    let off = 0;
+    for (const g of b.geos) {
+      const pa = g.attributes.position;
+      const na = g.attributes.normal;
+      const ua = g.attributes.uv;
+      pos.set(pa.array, off * 3);
+      if (na) nor.set(na.array, off * 3);
+      if (ua) uv.set(ua.array, off * 2);
+      off += pa.count;
+      g.dispose();
+    }
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    mergedGeo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    mergedGeo.userData.shared = false;
+    const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+    mergedMesh.castShadow = b.cast;
+    mergedMesh.receiveShadow = b.receive;
+    root.add(mergedMesh);
+  }
+}
+
 export function buildDistrictConstruction(
   type: string,
   gx: number,
   gz: number,
   targetW: number,
   targetD: number,
+  targetH?: number,
+  smokeOwner?: any,
 ): any | null {
   const M = ensureMats();
   const pick = Math.floor(hash2(gx, gz, 913) * 100);
-  let res: { group: any; natW: number; natD: number } | null = null;
+  let res: { group: any; natW: number; natD: number; natH: number } | null = null;
 
   if (type === 'casa') {
     const v = pick % 3;
@@ -885,13 +959,16 @@ export function buildDistrictConstruction(
     const v = pick % 3;
     res = v === 0 ? mkWarehouse(M) : v === 1 ? mkWorkshop(M) : mkContainerYard(M);
   } else if (type === 'fabrica') {
-    res = pick % 2 === 0 ? mkFactory(M, pick) : mkSilos(M);
+    res = pick % 2 === 0 ? mkFactory(M, pick, smokeOwner) : mkSilos(M);
   }
 
   if (!res) return null;
   const sx = targetW / res.natW;
   const sz = targetD / res.natD;
-  const sy = Math.min(1.18, Math.max(0.78, (sx + sz) * 0.5));
+  const sy = targetH && targetH > 0
+    ? Math.min(1.85, Math.max(0.55, targetH / res.natH))
+    : Math.min(1.18, Math.max(0.78, (sx + sz) * 0.5));
+  mergeStaticMeshesByMaterial(res.group);
   res.group.scale.set(sx, sy, sz);
   res.group.name = 'district-building';
   return res.group;

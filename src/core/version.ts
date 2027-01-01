@@ -218,7 +218,13 @@
 // foto (esconde o HUD, pausa e salva PNG); ajustes de qualidade no
 // menu (sombras, distância e tráfego); trânsito distante e buzina;
 // poleiro recarrega energia mais rápido.
-export const VERSION = '1.49.0';
-export const BUILD_NUMBER = 105;
+// A build 106 (v1.49.1, patch) traz o zip 36: prédios de distrito com
+// altura natural (mais altos onde o lote pede) e malhas estáticas
+// fundidas por material (menos draw calls), fumaça presa ao dono e
+// removida ao descarregar o chunk, cache de material das placas de rua,
+// ModelViewer criado só ao abrir o debug, alvo A/B da entrega sem
+// sobrescrever alfinete manual e cache imutável no vercel.json.
+export const VERSION = '1.49.1';
+export const BUILD_NUMBER = 106;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

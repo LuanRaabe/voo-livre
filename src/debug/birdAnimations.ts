@@ -71,7 +71,7 @@ export const BIRD_ANIMATION_DEFS: BirdAnimationDef[] = [
   { id: 'nado', name: 'Nado', duration: 3, gullOnly: true,
     description: 'Só a gaivota pousa na água: flutua no idle, marolinhas atrás.' },
 ];
-export const birdAnimationDef = (id: string) =>
+const birdAnimationDef = (id: string) =>
   BIRD_ANIMATION_DEFS.find(a => a.id === id) || BIRD_ANIMATION_DEFS[0];
 
 export interface BirdAnimStep {

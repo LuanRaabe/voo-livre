@@ -34,7 +34,7 @@ export interface PadState {
   rb: boolean;      // RB (lateral direita em pairar)
   start: boolean;   // Start/Menu
 }
-export const PAD_DEADZONE = 0.18;
+const PAD_DEADZONE = 0.18;
 // Zona morta com reescala: dentro dela é 0, fora volta a 0..1 sem
 // salto (analógico gasto não vira o pássaro sozinho).
 export function applyDeadzone(v: number, dz = PAD_DEADZONE): number {

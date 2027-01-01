@@ -1,1 +1,45 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","buildCommand":"bun run build","framework":null,"installCommand":"bun install --frozen-lockfile","outputDirectory":"dist-space"}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "bun run build",
+  "framework": null,
+  "installCommand": "bun install --frozen-lockfile",
+  "outputDirectory": "dist-space",
+  "headers": [
+    {
+      "source": "/(bundle|three)\\.[0-9a-f]{8}(\\.min)?\\.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)\\.[0-9a-f]{8}\\.glb",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/cities/(.*)\\.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(index\\.html|sw\\.js|manifest\\.webmanifest)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
+}

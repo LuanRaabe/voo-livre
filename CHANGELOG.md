@@ -12,6 +12,30 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+**Build 107 — alfinete nítido, entrega em terra seca e props na grade real (patch, v1.49.2).**
+Zip 37 do Luan: a seta do alfinete do HUD e as setas do radar viram SVG
+com contorno, e o toast sobe para 29% com z-index acima da cena. Os
+pontos da missão de entrega só caem em célula seca e segura (calçada,
+praça, especial, areia, píer), com busca em espiral como reserva e a
+origem do jogador como último recurso — nunca no mar. Os props de rua
+(semáforos, placas PARE, faixas de pedestre e rotatórias) passam a ser
+colocados na grade real de 4 m, amostrando a cada 12 m, só em
+cruzamentos de pista ('V'/'X') e nunca em areia, mar ou calçada.
+Mantém a build 106 e os ajustes de integração. Versão v1.49.2 / build 107.
+
+**Build 106 — prédios de distrito mais altos e mais leves (patch, v1.49.1).**
+Zip 36 do Luan: os prédios procedurais dos distritos ganham altura
+natural própria (`natH`) e só aparecem no LOD mais próximo, e as malhas
+estáticas de cada prédio são fundidas por material (menos draw calls).
+A fumaça das fábricas fica presa ao grupo do prédio e é removida ao
+descarregar o chunk; as placas de rua reutilizam o material por nome;
+o visualizador de modelos (debug) só é criado ao abrir; o alvo A/B da
+entrega guarda o último ponto sem sobrescrever alfinete manual nem
+recalcular o mapa todo frame.
+O `vercel.json` ganha cache imutável para bundles, GLBs com hash e
+assets, e `no-cache` para `index.html`, `sw.js` e o manifest.
+Mantém a build 105 e os ajustes de integração. Versão v1.49.1 / build 106.
+
 **Build 105 — dia/noite, clima, conquistas e mais vida na cidade (minor, v1.49.0).**
 Zip 33 do Luan: o modal de controles ganha **Horário** (automático, dia,
 tarde e noite) e **Clima** (limpo, chuva em partículas e arco-íris), e o

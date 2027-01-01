@@ -97,8 +97,8 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   border: 1px solid rgba(217,179,255,.75); box-shadow: 0 4px 12px rgba(10,40,60,.3); white-space: nowrap;
   font-variant-numeric: tabular-nums; }
 #hud-pin.show { display: flex; }
-#hud-pin-arrow { display: inline-block; color: #d9b3ff; font-size: .95rem; line-height: 1; }
-#toast { position: absolute; top: 18%; left: 50%; transform: translate(-50%, -8px); opacity: 0;
+#hud-pin-arrow { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: #d9b3ff; line-height: 1; flex-shrink: 0; }
+#toast { position: absolute; top: 29%; left: 50%; transform: translate(-50%, -8px); opacity: 0; z-index: 12;
   background: rgba(16,42,60,.78); color: #fff; font-weight: 800; font-size: 1.1rem;
   padding: 10px 20px; border-radius: 999px; transition: opacity .18s, transform .18s; white-space: nowrap; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -109,7 +109,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
 #radar { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
 .radar-arrow { position: absolute; top: 0; left: 0; width: 44px; height: 44px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.ra-tri { font-size: 20px; line-height: 1; display: block;
+.ra-tri { width: 22px; height: 22px; line-height: 1; display: block;
   /* Build 80: contorno escuro forte pra seta ler em céu, prédio e chão. */
   text-shadow: -1px -1px 0 #173042, 1px -1px 0 #173042, -1px 1px 0 #173042, 1px 1px 0 #173042,
     0 1px 4px rgba(10,40,60,.9); }

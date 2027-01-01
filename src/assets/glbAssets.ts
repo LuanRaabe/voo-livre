@@ -326,7 +326,7 @@ export function assetGeometry(name: string, variant = 0, meshName = ''): any {
   return geo;
 }
 
-export function assetMaterial(name: string): any {
+function assetMaterial(name: string): any {
   const loaded = cache.get(name);
   let mat: any = null;
   if (loaded) loaded.scene.traverse((o: any) => {
@@ -367,7 +367,7 @@ export function setWindTime(t: number): void {
   windTimeUniform.value = t;
 }
 
-export function variantInstancedMaterial(name: string): any {
+function variantInstancedMaterial(name: string): any {
   const cached = variantMatCache.get(name);
   if (cached) return cached;
   const band = (ASSET_METRICS[name]?.variantBandRows || 0) / 16;

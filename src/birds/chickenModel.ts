@@ -21,7 +21,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
 // Altura de referência do modelo original (unidades do Canvas).
-export const CHICKEN_HEIGHT_UNITS = 1.05;
+const CHICKEN_HEIGHT_UNITS = 1.05;
 
 type ChickenAnim =
   | 'idle'

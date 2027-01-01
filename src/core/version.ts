@@ -218,7 +218,19 @@
 // foto (esconde o HUD, pausa e salva PNG); ajustes de qualidade no
 // menu (sombras, distância e tráfego); trânsito distante e buzina;
 // poleiro recarrega energia mais rápido.
-export const VERSION = '1.49.0';
-export const BUILD_NUMBER = 105;
+// A build 106 (v1.49.1, patch) traz o zip 36: prédios de distrito com
+// altura natural (mais altos onde o lote pede) e malhas estáticas
+// fundidas por material (menos draw calls), fumaça presa ao dono e
+// removida ao descarregar o chunk, cache de material das placas de rua,
+// ModelViewer criado só ao abrir o debug, alvo A/B da entrega sem
+// sobrescrever alfinete manual e cache imutável no vercel.json.
+// A build 107 (v1.49.2, patch) traz o zip 37: setas do alfinete e do
+// radar viram SVG nítido, o toast sobe para 29% com z-index, os pontos
+// da entrega só caem em célula seca e segura (com busca em espiral), e os
+// props de rua (semáforos, PARE, faixas e rotatórias) são colocados na
+// grade real de 4 m, só em cruzamentos de pista ('V'/'X') e nunca em
+// areia, mar ou calçada.
+export const VERSION = '1.49.2';
+export const BUILD_NUMBER = 107;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

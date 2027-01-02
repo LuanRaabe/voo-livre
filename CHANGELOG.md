@@ -22,7 +22,8 @@ janela; colisão de carros, contato no teto e carona compartilham o mesmo
 OBB. O coordenador de missões e o estado de sessão agora seguem os contratos
 de ciclo de vida e estado tipado. O SemVer fica estável nos pushes normais;
 Actions pode preparar um PR patch/minor/major e publicar a tag/release após
-o merge.
+o merge. O botão de pular a cena de entrada agora acessa o runtime apenas
+quando clicado, evitando erro durante a inicialização.
 
 **Build 109 — Fase 5 concluída: zero GLBs e cidade gerada em Web Worker (minor, v1.51.0).**
 Zips 49 a 52 do Luan: os últimos GLBs saem do jogo e de `assets/` —

@@ -52,14 +52,14 @@ function roadStats(city: ReturnType<typeof generateCity>) {
 describe('relevo angular (build 84)', () => {
   test('versão e junção das PRs #41 + #42', () => {
     expect(BUILD_NUMBER).toBe(110);
-    expect(VERSION).toBe('1.51.0');
-    expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
+    expect(VERSION).toBe('1.51.1');
+    expect(JSON.parse(src('package.json')).version).toBe('1.51.1');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.39.0] - 2026-12-29');
     expect(changelog).toContain('Build 84 — relevo angular');
     expect(changelog).toContain('## [1.37.1] - 2026-12-29'); // PR #41 incorporada
     expect(changelog).toContain(
-      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD');
+      '[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.51.1...HEAD');
   });
 
   test('paleta fechada de ângulos e rampa reta sem easing', () => {

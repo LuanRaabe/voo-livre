@@ -194,6 +194,6 @@ describe('tutorial fora do analógico (build 50)', () => {
   });
   test('build 63', () => {
     expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 110');
-    expect(src('src/core/version.ts')).toContain("VERSION = '1.51.0'");
+    expect(src('src/core/version.ts')).toContain("VERSION = '1.51.1'");
   });
 });

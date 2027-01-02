@@ -96,9 +96,21 @@ function specsForProp(name: string, nodeName: string): LayerSpec[] | null {
       ];
     case 'palmeira':
       return [
-        { key: 'palmeira-trunk', makeGeo: () => cylGeo(0.18, 0.32, 7.2, 8), color: 0x8b6b4a, roughness: 0.9 },
-        { key: 'palmeira-top', makeGeo: () => coneGeo(2.7, 1.35, 7, 0, 6.7), color: 0x3b8c47, roughness: 0.85 },
-        { key: 'palmeira-coconuts', makeGeo: () => crownGeo(0.45, 0, 6.65), color: 0x5c3d1e, roughness: 0.85 },
+        { key: 'palmeira-trunk', makeGeo: () => cylGeo(0.18, 0.34, 7.2, 8), color: 0x8b6b4a, roughness: 0.9 },
+        { key: 'palmeira-coconuts', makeGeo: () => crownGeo(0.45, 0, 6.95), color: 0x5c3d1e, roughness: 0.85 },
+        ...[0, 1, 2, 3, 4, 5].map(i => ({
+          key: `palmeira-frond-${i}`,
+          makeGeo: () => {
+            const g = new THREE.BoxGeometry(0.62, 0.12, 3.1);
+            g.translate(0, 0, 1.5);
+            g.rotateX(0.32);
+            g.rotateY((i / 6) * Math.PI * 2);
+            g.translate(0, 7.22, 0);
+            return g;
+          },
+          color: i % 2 === 0 ? 0x2f8f46 : 0x3ea353,
+          roughness: 0.82,
+        })),
       ];
     case 'palmeira-lod':
       return [
@@ -117,11 +129,20 @@ function specsForProp(name: string, nodeName: string): LayerSpec[] | null {
       ];
     case 'barraca':
       return [
-        { key: 'barraca-base', makeGeo: () => boxGeo(3.6, 1.05, 2.4, 0, 0, 0), color: 0xf1ece1, roughness: 0.85 },
-        { key: 'barraca-counter', makeGeo: () => boxGeo(3.7, 0.14, 1.05, 0, 1.05, 0.75), color: 0x9c6644, roughness: 0.8 },
-        { key: 'barraca-roof', makeGeo: () => boxGeo(4.0, 0.55, 2.95, 0, 2.35, 0), color: 0xffffff, palette: TENT_PALETTE, roughness: 0.78 },
-        { key: 'barraca-postL', makeGeo: () => cylGeo(0.07, 0.07, 2.4, 6, -1.72, 0, 1.08), color: 0x6b4423, roughness: 0.88 },
-        { key: 'barraca-postR', makeGeo: () => cylGeo(0.07, 0.07, 2.4, 6, 1.72, 0, 1.08), color: 0x6b4423, roughness: 0.88 },
+        { key: 'barraca-plinth', makeGeo: () => boxGeo(3.9, 0.18, 2.75, 0, 0, 0), color: 0x9c6644, roughness: 0.9 },
+        { key: 'barraca-base', makeGeo: () => boxGeo(3.55, 0.92, 2.25, 0, 0.18, -0.05), color: 0xf5efe2, roughness: 0.86 },
+        { key: 'barraca-counter', makeGeo: () => boxGeo(3.75, 0.14, 0.95, 0, 1.10, 0.78), color: 0x8b5a2b, roughness: 0.78 },
+        { key: 'barraca-roof', makeGeo: () => {
+          const g = new THREE.BoxGeometry(4.2, 0.28, 3.25);
+          g.rotateX(0.14);
+          g.translate(0, 2.62, 0.1);
+          return g;
+        }, color: 0xffffff, palette: TENT_PALETTE, roughness: 0.76 },
+        { key: 'barraca-skirt', makeGeo: () => boxGeo(4.2, 0.34, 0.12, 0, 2.18, 1.66), color: 0xffffff, palette: TENT_PALETTE, roughness: 0.8 },
+        { key: 'barraca-postFL', makeGeo: () => cylGeo(0.07, 0.07, 2.42, 6, -1.72, 0.18, 1.05), color: 0x6b4423, roughness: 0.88 },
+        { key: 'barraca-postFR', makeGeo: () => cylGeo(0.07, 0.07, 2.42, 6, 1.72, 0.18, 1.05), color: 0x6b4423, roughness: 0.88 },
+        { key: 'barraca-postBL', makeGeo: () => cylGeo(0.07, 0.07, 2.62, 6, -1.72, 0.18, -1.05), color: 0x6b4423, roughness: 0.88 },
+        { key: 'barraca-postBR', makeGeo: () => cylGeo(0.07, 0.07, 2.62, 6, 1.72, 0.18, -1.05), color: 0x6b4423, roughness: 0.88 },
       ];
     case 'barraca-lod':
       return [

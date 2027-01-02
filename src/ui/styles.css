@@ -98,7 +98,7 @@ button { font: inherit; cursor: pointer; min-height: 2.4rem; }
   font-variant-numeric: tabular-nums; }
 #hud-pin.show { display: flex; }
 #hud-pin-arrow { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: #d9b3ff; line-height: 1; flex-shrink: 0; }
-#toast { position: absolute; top: 29%; left: 50%; transform: translate(-50%, -8px); opacity: 0; z-index: 12;
+#toast { position: absolute; top: clamp(148px, 38%, 220px); left: 50%; transform: translate(-50%, -8px); opacity: 0; z-index: 12;
   background: rgba(16,42,60,.78); color: #fff; font-weight: 800; font-size: 1.1rem;
   padding: 10px 20px; border-radius: 999px; transition: opacity .18s, transform .18s; white-space: nowrap; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }

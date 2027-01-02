@@ -246,7 +246,7 @@ export function createGameSimulation(context: GameSimulationContext, actions: Ga
       wantFlap: context.input.flap,
       // Pairando ou acelerando com o analógico direito: asa batendo sempre,
       // sem planeio visual (a física continua a mesma).
-      visualFlap: context.hovering || context.flappingNow,
+      visualFlap: context.hovering || context.flappingNow || context.input.boost,
       climbing: context.input.pitch > 0.35,
       diving: context.input.dive || context.input.pitch < -0.55,
       forced: context.takeoffStep.burst > 0 || context.flare > 0.25 ||
@@ -388,9 +388,9 @@ export function createGameSimulation(context: GameSimulationContext, actions: Ga
     // (ou chunk carregando com ele dentro) é parede e empurra pra
     // fora, nunca snap pra cima.
     const speedBeforeHit = context.flight.speed;
-    const { contact, surface: s2, hit: wallHit, hitNormal } =
+    const { contact, surface: s2, hit: wallHit, hitNormal, hitKind } =
       context.collision.resolveFlightSurface(context.flight, prevY, context.birdRadius());
-    if (wallHit) {
+    if (wallHit && context.mode !== 'landing' && hitKind !== 'parapeito') {
       // Bonk (build 15): bateu mesmo assim (sem susto prévio ou
       // pousando) — reação proporcional ao impacto, penas, shake
       // e breve perda de controle. Raspão leve só freia um pouco.

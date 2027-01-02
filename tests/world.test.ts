@@ -362,16 +362,14 @@ describe('pouso em telhado (build 12)', () => {
     expect(s.y).toBeCloseTo(30.055 + STAND_HEIGHT, 5); // continua na laje, sem flutuar
   });
 
-  test('parapeito barra andando na laje, aceita pouso em cima e desce pra laje (builds 19/32)', () => {
+  test('permite cair da borda da laje andando e pousa normalmente vindo de cima', () => {
     // Andando da laje em direção à borda leste (parapeito em x≈62,8):
-    // para antes dele, não sobe andando nem cai pra fora.
+    // passa da borda e entra em queda.
     const s = newFlight(58, 30.055 + STAND_HEIGHT, 52, Math.PI / 2);
     let mode: 'landed' | 'falling' = 'landed';
     for (let i = 0; i < 60 * 6; i++) mode = stepGround(s, mode, 0, 1, collision, 1 / 60);
-    expect(mode).toBe('landed');
-    expect(s.x).toBeGreaterThan(60);       // andou até perto da borda
-    expect(s.x).toBeLessThan(62.64);       // parou no parapeito
-    expect(s.y).toBeCloseTo(30.055 + STAND_HEIGHT, 5);
+    expect(s.x).toBeGreaterThan(62.8);
+    expect(s.y).toBeLessThan(30.055);
     // Descendo do voo sobre o parapeito: pousa no topo dele.
     const top = descend(62.8, 52, 38);
     expect(top.contact).toBe('land');

@@ -123,7 +123,10 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
     : flapping;
   if (isTwinHover) {
     const hoverPitch = sp.id === 'morcego' ? 1.24 : sp.id === 'dragao' ? 1.08 : sp.id === 'galinha' ? 1.10 : sp.id === 'gaivota' ? 1.14 : sp.id === 'corvo' ? 1.16 : 1.18;
-    s.pitch += (hoverPitch - s.pitch) * damp(5.5);
+    const revTilt = s.speed < -0.05 ? clamp(-s.speed / 6.5, 0, 1) * 0.28 : 0;
+    const strafeTilt = clamp(input.strafe ?? 0, -1, 1) * 0.45;
+    s.pitch += (clamp(hoverPitch + revTilt, 0.7, 1.48) - s.pitch) * damp(5.5);
+    s.bank += (clamp(input.turn * 0.35 + strafeTilt, -0.65, 0.65) - s.bank) * damp(6.5);
   }
   const stall = twinMode ? 0 : clamp((sp.minSpeed - s.speed) / sp.minSpeed, 0, 1);
   if (stall > 0) s.pitch -= stall * dt * 1.4;
@@ -147,10 +150,11 @@ export function stepFlight(s: FlightState, input: FlightInput, sp: Species, dt: 
 export function stepHover(s: FlightState, input: FlightInput, sp: Species, dt: number): boolean {
   const damp = (rate: number) => 1 - Math.exp(-rate * dt);
   s.speed += (0 - s.speed) * damp(4.5);
-  s.bank += (input.turn * 0.28 - s.bank) * damp(6);
+  s.bank += (clamp(input.turn * 0.42, -0.65, 0.65) - s.bank) * damp(6.5);
   s.heading += -input.turn * sp.turnRate * 1.15 * dt;
   const hoverPitch = sp.id === 'morcego' ? 1.24 : sp.id === 'dragao' ? 1.08 : sp.id === 'galinha' ? 1.10 : sp.id === 'gaivota' ? 1.14 : sp.id === 'corvo' ? 1.16 : 1.18;
-  s.pitch += (hoverPitch - s.pitch) * damp(6);
+  const targetHoverPitch = clamp(hoverPitch + (input.dive ? -0.22 : 0), 0.7, 1.48);
+  s.pitch += (targetHoverPitch - s.pitch) * damp(6);
   const targetVy = input.pitch * 3.2;
   s.vy += (targetVy - s.vy) * damp(6);
   const fx = Math.sin(s.heading), fz = Math.cos(s.heading);

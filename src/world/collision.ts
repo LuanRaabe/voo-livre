@@ -25,6 +25,7 @@ export class Collision implements WorldQuery {
   readonly cellSize = CS;
   // Normal da última parede que empurrou (bonk, build 15).
   lastHitNormal: { nx: number; nz: number } | null = null;
+  lastHitKind: string | null = null;
   buildingBoxes: Box[] = [];
   propBoxes: Box[] = [];
   parapetBoxes: Box[] = [];
@@ -206,10 +207,12 @@ export class Collision implements WorldQuery {
     let best = cell === 'M'
       ? (this.manifest.heights && terrain > 0 ? terrain : SWIM_SURFACE_Y)
       : cell === 'I' ? Math.max(1.2, terrain) : terrain;
-    for (const b of this.near(x, z))
+    for (const b of this.near(x, z)) {
+      if (b.kind === 'parapeito' && refY < b.surfaceY - 0.25) continue;
       if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ &&
           b.baseY <= refY + 0.6 && b.surfaceY > best)
         best = b.surfaceY;
+    }
     return best;
   }
   // Classifica onde o pássaro pousou comparando com o terreno real
@@ -234,12 +237,8 @@ export class Collision implements WorldQuery {
   // em cima — esse pode andar pelo parapeito e descer pra laje.
   // Sem isto, o degrau de 0,37 m cabia no STEP_UP e o pássaro
   // subia no parapeito andando e caía pra fora do prédio.
-  blockedAt(x: number, z: number, feet: number): boolean {
-    for (const b of this.near(x, z))
-      if (b.kind === 'parapeito' &&
-          x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ &&
-          feet >= b.baseY - 0.6 && feet < b.surfaceY - 0.06)
-        return true;
+  blockedAt(_x: number, _z: number, _feet: number): boolean {
+    // Parapeito não bloqueia mais a caminhada na laje: permite cair da borda.
     return false;
   }
   // Contato de voo com superfície (build 12): o teste de pouso vem
@@ -250,19 +249,20 @@ export class Collision implements WorldQuery {
   // empurrão); entrando pela lateral abaixo do topo é parede.
   resolveFlightSurface(
     p: { x: number; y: number; z: number }, prevY: number, radius: number,
-  ): { contact: SurfaceContact; surface: number; hit: boolean; hitNormal: { nx: number; nz: number } | null } {
+  ): { contact: SurfaceContact; surface: number; hit: boolean; hitNormal: { nx: number; nz: number } | null; hitKind: string | null } {
     const surface = this.surfaceAt(p.x, p.z, Math.max(prevY, p.y));
     const contact = classifySurfaceContact(prevY, p.y, surface);
     if (contact === 'land')
-      return { contact, surface, hit: false, hitNormal: null as { nx: number; nz: number } | null };
+      return { contact, surface, hit: false, hitNormal: null, hitKind: null };
     const hit = this.resolve(p, radius);
-    return { contact, surface, hit, hitNormal: hit ? this.lastHitNormal : null };
+    return { contact, surface, hit, hitNormal: hit ? this.lastHitNormal : null, hitKind: hit ? this.lastHitKind : null };
   }
   // Empurra pra fora de sólido se estiver dentro (abaixo do topo e
   // acima da base — por baixo da copa não empurra).
   resolve(p: { x: number; y: number; z: number }, radius: number): boolean {
     let hit = false;
     this.lastHitNormal = null;
+    this.lastHitKind = null;
     // Baldes vizinhos também: o raio pode alcançar a caixa do lado.
     const seen = new Set<Box>();
     for (const [ox, oz] of [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]]) {
@@ -281,6 +281,7 @@ export class Collision implements WorldQuery {
           else if (m === dxr) { p.x = b.maxX + radius; this.lastHitNormal = { nx: 1, nz: 0 }; }
           else if (m === dzl) { p.z = b.minZ - radius; this.lastHitNormal = { nx: 0, nz: -1 }; }
           else { p.z = b.maxZ + radius; this.lastHitNormal = { nx: 0, nz: 1 }; }
+          this.lastHitKind = b.kind;
           hit = true;
         }
       }

@@ -104,7 +104,12 @@ if (import.meta.main) {
     if (!/^build.*\.test\.ts$/.test(name)) continue;
     const path = `tests/${name}`;
     const content = readFileSync(path, 'utf8');
-    writeFileSync(path, replacePinnedTestVersion(content, currentVersion, prepared.nextVersion));
+    let updated = replacePinnedTestVersion(content, currentVersion, prepared.nextVersion);
+    updated = updated.replace(
+      /\[Não publicado\]: https:\/\/github\.com\/LuanRaabe\/voo-livre\/compare\/v[^ ]+\.\.\.HEAD/g,
+      `[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v${prepared.nextVersion}...HEAD`,
+    );
+    writeFileSync(path, updated);
   }
   console.log(prepared.nextVersion);
 }

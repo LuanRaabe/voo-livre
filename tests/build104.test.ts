@@ -74,11 +74,13 @@ describe('semáforos, placas e zebras (build 104)', () => {
 
   test('main cria, atualiza e limpa os props junto com a cidade', () => {
     const main = src('src/main.ts');
+    const session = src('src/gameplay/gameSession.ts');
+    const worldFrame = src('src/gameplay/gameWorldFrame.ts');
     expect(main).toContain("import { StreetPropsManager } from './world/streetProps'");
-    expect(main).toContain('streetProps = new StreetPropsManager(collision)');
-    expect(main).toContain('streetProps?.update(dt, {');
-    expect(main).toContain('simTime, x: flight.x, z: flight.z, activeChunkKeys');
-    expect(main).toContain('streetProps.dispose()');
+    expect(session).toContain('context.streetProps = new context.StreetPropsManager(context.collision)');
+    expect(worldFrame).toContain('context.streetProps?.update(dt, {');
+    expect(worldFrame).toContain('activeChunkKeys');
+    expect(session).toContain('context.streetProps.dispose()');
   });
 });
 
@@ -95,51 +97,57 @@ describe('modo foto (build 104)', () => {
   });
 
   test('pausa, esconde a pausa, salva PNG e sai no Escape/P', () => {
+    const pause = src('src/ui/gamePauseController.ts');
     const main = src('src/main.ts');
-    expect(main).toContain('function enterPhotoMode()');
-    expect(main).toContain('function exitPhotoMode()');
-    expect(main).toContain('function capturePhoto()');
+    const input = src('src/gameplay/gameInput.ts');
+    expect(pause).toContain('function enterPhotoMode()');
+    expect(pause).toContain('function exitPhotoMode()');
+    expect(pause).toContain('function capturePhoto()');
+    expect(pause).toContain('options.captureImage()');
     expect(main).toContain("renderer.domElement.toDataURL('image/png')");
-    expect(main).toContain('if (photoMode && (input.pressed(\'Escape\') || input.pressed(\'KeyP\') || gamepad.pressed.start))');
+    expect(input).toContain("context.photoMode && (context.input.pressed('Escape')");
   });
 });
 
 describe('qualidade gráfica no modal (build 104)', () => {
   test('preferências gravadas no navegador e aplicadas', () => {
     const main = src('src/main.ts');
-    expect(main).toContain("const QUALITY_PREFS_KEY = 'voo-livre:quality-prefs'");
-    expect(main).toContain('function loadQualityPrefs()');
+    const prefs = src('src/ui/qualityPreferences.ts');
+    const panel = src('src/ui/controlSettingsPanel.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    const quality = src('src/gameplay/gameQualityController.ts');
+    expect(prefs).toContain("const QUALITY_PREFS_KEY = 'voo-livre:quality-prefs'");
+    expect(prefs).toContain('function loadQualityPrefs(');
     expect(main).toContain('function saveQualityPrefs()');
-    expect(main).toContain('function applyQualityPrefs()');
-    expect(main).toContain("mkPills('Sombras'");
-    expect(main).toContain("mkPills('Distância'");
-    expect(main).toContain("mkPills('Tráfego'");
-    expect(main).toContain("qualityPrefs.traffic !== 'desligado'");
-    expect(main).toContain("if (qualityPrefs.mode === 'auto') quality.sample(dt, applyQuality);");
+    expect(quality).toContain('function applyQualityPrefs()');
+    expect(panel).toContain("pills('Sombras'");
+    expect(panel).toContain("pills('Distância'");
+    expect(panel).toContain("pills('Tráfego'");
+    expect(quality).toContain("options.qualityPrefs.traffic !== 'desligado'");
+    expect(renderer).toContain("if (context.qualityPrefs.mode === 'auto') context.quality.sample(dt, context.applyQuality);");
   });
 
   test('mantém os presets de controle (build 103) no modal', () => {
-    const main = src('src/main.ts');
-    const modal = main.slice(main.indexOf('const openControlsModal'), main.indexOf('ctrlBtn.addEventListener'));
-    expect(modal).toContain('renderPresetControls(bodyEl)');
+    const panel = src('src/ui/controlSettingsPanel.ts');
+    expect(panel).toContain('renderPresetControls(bodyEl)');
   });
 });
 
 describe('som de cidade, buzina e poleiro (build 104)', () => {
   test('trânsito distante e buzina no áudio e no laço principal', () => {
     const sound = src('src/audio/sound.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
     expect(sound).toContain('setCityAmbient(level: number)');
     expect(sound).toContain('honk()');
-    const main = src('src/main.ts');
-    expect(main).toContain('sound.setCityAmbient(');
-    expect(main).toContain('sound.honk()');
+    expect(renderer).toContain('context.sound.setCityAmbient(');
+    expect(renderer).toContain('context.sound.honk()');
   });
 
   test('poleiro recarrega energia mais rápido', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('landedOnPerch = landKind === \'perch\'');
-    expect(main).toContain('hunger.energy = Math.min(100, hunger.energy + 9.0 * dt)');
-    expect(main).toContain('Poleiro! Energia recarregando rápido (+5)');
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    expect(simulation).toContain('context.landedOnPerch = landKind === \'perch\'');
+    expect(simulation).toContain('context.hunger.energy = Math.min(100, context.hunger.energy + 9.0 * dt)');
+    expect(simulation).toContain('Poleiro! Energia recarregando rápido (+5)');
   });
 
   test('no modo dois analógicos o botão de pouso fica à esquerda do analógico direito', () => {
@@ -154,8 +162,8 @@ describe('som de cidade, buzina e poleiro (build 104)', () => {
     const anim = src('src/birds/animation.ts');
     expect(anim).toContain('visualFlap?: boolean;');
     expect(anim).toContain('const visualFlap = ctx.wantFlap || ctx.visualFlap === true;');
-    const main = src('src/main.ts');
-    expect(main).toContain('visualFlap: hovering || flappingNow,');
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    expect(simulation).toContain('visualFlap: context.hovering || context.flappingNow,');
     const flight = src('src/birds/flight.ts');
     expect(flight).toContain('const isTwinHover = twinMode && s.speed <= 0.05;');
     expect(flight).toContain('(input.throttle ?? 0) > 0.02 || s.speed <= 0.05');
@@ -183,10 +191,11 @@ describe('som de cidade, buzina e poleiro (build 104)', () => {
   });
 
   test('botão de pouso desacelera até parar antes de pairar', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain("mode = 'landing'; landingApproach = true;");
-    expect(main).toContain("landing: landingApproach && mode === 'landing',");
-    expect(main).toContain("if (mode === 'landing' && landingApproach && flight.speed <= 0.05)");
+    const actions = src('src/gameplay/gameActions.ts');
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    expect(actions).toContain("context.mode = 'landing'; context.landingApproach = true;");
+    expect(simulation).toContain('landing: context.landingApproach && context.mode === \'landing\',');
+    expect(simulation).toContain("if (context.mode === 'landing' && context.landingApproach && context.flight.speed <= 0.05)");
     const pombo = speciesById('pombo');
     const s = newFlight(0, 40, 0, 0); s.speed = 16;
     for (let i = 0; i < 120; i++)
@@ -216,6 +225,6 @@ describe('som de cidade, buzina e poleiro (build 104)', () => {
 
   test('modo história esconde velocidade, altura e pontos', () => {
     expect(src('src/ui/hud.ts')).toContain('setStatsVisible(v: boolean)');
-    expect(src('src/main.ts')).toContain("hud.setStatsVisible(sel.mode !== 'historia');");
+    expect(src('src/gameplay/gameSession.ts')).toContain("context.hud.setStatsVisible(sel.mode !== 'historia');");
   });
 });

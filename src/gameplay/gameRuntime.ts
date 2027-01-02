@@ -1,4 +1,4 @@
-import type { GameRuntimeContext } from '../main';
+import type { GameRuntimeContext } from './gameRuntimeContext';
 import { createGameActions } from './gameActions';
 import { createGameFrame } from './gameFrame';
 import { createGameSession } from './gameSession';

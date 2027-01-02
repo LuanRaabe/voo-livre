@@ -98,7 +98,7 @@ describe('citiesWithProgress (build 54)', () => {
 
 describe('menu e main (build 54)', () => {
   const menu = src('src/ui/menu.ts');
-  const main = src('src/main.ts');
+  const menuController = src('src/ui/gameMenuController.ts');
 
   test('tela inicial tem a seção "Seu progresso"', () => {
     // Build 88: sem cabeçalho nem texto de vazio — chips compactos
@@ -130,7 +130,7 @@ describe('menu e main (build 54)', () => {
   });
 
   test('main passa o save atual ao menu', () => {
-    expect(main).toContain('() => save.data');
+    expect(menuController).toContain('() => options.save.data');
   });
 
   test('estilos do progresso no menu existem', () => {

@@ -34,7 +34,7 @@ describe('setas e toast (build 107)', () => {
 
   test('HUD ainda esconde o placar no modo História', () => {
     expect(src('src/ui/hud.ts')).toContain('setStatsVisible(v: boolean)');
-    expect(src('src/main.ts')).toContain("hud.setStatsVisible(sel.mode !== 'historia');");
+    expect(src('src/gameplay/gameSession.ts')).toContain("context.hud.setStatsVisible(sel.mode !== 'historia');");
   });
 });
 

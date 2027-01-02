@@ -1,42 +1,44 @@
 // Boot + máquina de telas (menu -> carregando -> voando -> pausa).
 // Simulação separada da renderização; aqui só orquestra os módulos.
 import { createGameRuntime } from './gameplay/gameRuntime';
+import type { GameRuntimeContext } from './gameplay/gameRuntimeContext';
+import { createGameBootstrap } from './gameplay/gameBootstrap';
+import { createGameQualityController } from './gameplay/gameQualityController';
+import { createGameStoryController } from './gameplay/gameStoryController';
+import {
+  loadQualityPrefs, saveQualityPrefs as persistQualityPrefs,
+  type QualityMode, type QualityPrefs, type TrafficMode, type ViewDistMode,
+} from './ui/qualityPreferences';
 import { registerGameProbe } from './debug/registerGameProbe';
+import { createGameDebugController } from './debug/gameDebugController';
+import { runDebugLaunchOptions } from './debug/debugLaunchOptions';
+import { createControlSettingsPanel } from './ui/controlSettingsPanel';
+import { createGamePauseController } from './ui/gamePauseController';
 import { CONFIG, setCityCells } from './config';
 import { Loop } from './core/loop';
-import { StateMachine } from './core/state';
-import { Input } from './core/input';
 import { GamepadInput, padActive } from './core/gamepad';
-import { Save, exportSaveJson, saveBestScore } from './core/save';
+import { saveBestScore } from './core/save';
 import { buildFlightSummary } from './core/flightSummary';
-import { Quality } from './core/quality';
 import { ALL_PATTERNS, PATTERNS } from './world/generator';
 import { MODE_INFO, STORY_MAP, type GameMode } from './core/modes';
-import { StoryMarkers, nearestStoryMarker } from './gameplay/storyMarkers';
+import { nearestStoryMarker } from './gameplay/storyMarkers';
 import {
   STORY_POINTS, STORY_CARDS, STORY_SPEECH, defaultStoryProgress,
   isStoryStage, storyObjective, storyOnLanded, storySaturation,
   type StoryStage,
 } from './gameplay/story';
-import { Partner } from './gameplay/partner';
-import { StoryAssets, correioBoxes, farolBoxes, CORREIO, FAROL } from './gameplay/storyAssets';
-import { StoryCard } from './ui/storyCard';
-import { SpeechBubble } from './ui/speechBubble';
+import { correioBoxes, farolBoxes, CORREIO, FAROL } from './gameplay/storyAssets';
 import { createFoodModel } from './gameplay/food';
 import type { CityManifest } from './world/cityTypes';
-import { Materials } from './world/materials';
-import { ChunkBuilder } from './world/chunkBuilder';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { Collision } from './world/collision';
 import {
   drawPlayerMinimap, drawMinimapPin, pinDistance, pinRelativeBearing,
-  nextMapPinIndex, type MapPin,
 } from './world/minimap';
 import {
-  defaultMapFilters, formatMapDistance, poiFilterId, visibleMarkers,
-  type MapFilters, type MapMarker,
+  formatMapDistance, visibleMarkers,
 } from './world/mapFilters';
-import { MapView } from './ui/mapView';
+import { createGameMapController } from './ui/gameMapController';
 import { speciesById, Species } from './birds/species';
 import type { BirdModel } from './birds/birdModel';
 import { createBirdModel } from './birds/birdModel';
@@ -51,10 +53,8 @@ import {
 } from './birds/animation';
 import { createIdleState, stepIdle, forceSleep, triggerGesture } from './birds/idle';
 import { BUILD_LABEL } from './core/version';
-import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCityAsync, parseCityKey } from './world/cityLoader';
-import { createLightingAndSky, createHeroEnvironment, CloudLayer, WorldEnvironment, applyQualitySettings } from './world/environment';
-import { FarCity } from './world/farCity';
-import { BirdEffects } from './gameplay/effects';
+import { fetchManifest, cityDataFor, isFetchFallback, ensureGeneratedCityAsync } from './world/cityLoader';
+import { applyQualitySettings } from './world/environment';
 import { setupOrbitControls } from './camera/orbitControls';
 
 import { Bots } from './birds/bots';
@@ -71,25 +71,20 @@ import { DayNightCycle, type TimeOfDayMode } from './world/dayNight';
 import { setDistrictBuildingsNightFactor, updateDistrictBuildingsSmoke } from './world/districtBuildings';
 import { WeatherSystem, type WeatherMode } from './world/weather';
 import { DogSystem } from './gameplay/dogModel';
-import { FreeMissionTracker } from './gameplay/freeMissions';
-import { AchievementTracker, type AchievementId } from './gameplay/achievements';
+import type { AchievementId } from './gameplay/achievements';
 import { EventBus } from './core/eventBus';
 import { SessionState } from './core/sessionState';
 import { CarRideController } from './gameplay/carRide';
+import { createGameProgression } from './gameplay/gameProgression';
 import { MissionCoordinator } from './gameplay/missionCoordinator';
 import { resolveCircleBody, resolveObbBody, resolveBirdBody } from './gameplay/dynamicCollision';
 import { isPointInsideOBB } from './gameplay/obb2d';
-import { FollowCamera } from './camera/followCamera';
-import { Sound } from './audio/sound';
-import { Menu, MenuSelection } from './ui/menu';
+import type { MenuSelection } from './ui/menu';
 import type { ModelViewer } from './debug/modelViewer';
 import { DEBUG_MODELS } from './debug/catalog';
 import { Hud } from './ui/hud';
 import { controlHint, actionLabel, controlsModalHtml, controlsDeviceLabel } from './ui/controlHints';
-import { Tutorial } from './ui/tutorial';
-import { BirdPreview } from './ui/birdPreview';
-import { wireFullscreenButtons } from './ui/fullscreen';
-import { registerServiceWorker } from './ui/pwa';
+import { createGameMenuController } from './ui/gameMenuController';
 import { canPeckCell, rollWorm, peckPoseAmount, PECK_DURATION, PECK_COOLDOWN, WORM_SCORE, WORM_HUNGER } from './gameplay/peck';
 import { TouchControls, TouchActionId } from './ui/touchControls';
 import { loadControlPrefs, saveControlPrefs, CONTROL_PRESETS, type ControlPrefs } from './ui/controlPresets';
@@ -107,108 +102,42 @@ window.addEventListener('error', e => {
   el.textContent = 'Ops, algo quebrou: ' + (e.message || 'erro desconhecido') + ' — recarrega a página pra tentar de novo.';
 });
 
-// ---------- cena base ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-$('game').appendChild(renderer.domElement);
-const scene = new THREE.Scene();
-// Environment leve pros heróis PBR (build 65), intensidade baixa
-// pra não lavar a paleta fofa.
-try {
-  scene.environment = createHeroEnvironment(renderer);
-  scene.environmentIntensity = 0.3;
-} catch (err) { console.warn('environment falhou', err); }
-scene.background = new THREE.Color('#8fd3f4');
-scene.fog = new THREE.Fog(new THREE.Color('#bfe6f7'), CONFIG.fogNear, CONFIG.fogFar);
-// near 0,3 / far 1400 (build 15): 0,1/2400 destruía a precisão
-// do z-buffer e as superfícies sobrepostas do modelo flickavam.
-const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1400);
-camera.position.set(0, 46, -60);
-const quality = new Quality(CONFIG.maxPixelRatio);
-function resize() {
-  renderer.setPixelRatio(quality.pixelRatio);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', resize); resize();
-
-// Qualidade automática aplicada: pixelRatio, shadow map e nuvens.
-const state = new StateMachine();
-const input = new Input();
-const save = new Save();
-const sound = new Sound();
-const mats = new Materials();
-const builder = new ChunkBuilder(mats);
-const followCam = new FollowCamera(camera);
+const {
+  renderer, scene, camera, quality, resize, state, input, save, sound,
+  mats, builder, followCam, hemi, sun, SUN_DIR, skyDome, clouds, worldEnv,
+  farCity, effects, storyMarkers, partner, storyAssets, storyCard, speechBubble,
+} = createGameBootstrap();
 // Build 30: modelos são GLBs externos — preload no boot; bots só
 // nascem com os GLBs prontos (menu aparece antes, sem travar).
 let bots: Bots | null = null;
-const { hemi, sun, SUN_DIR, skyUniforms, skyDome } = createLightingAndSky(scene);
-const clouds = new CloudLayer(scene);
-const worldEnv = new WorldEnvironment({ scene, mats, skyUniforms, sun });
-const farCity = new FarCity(scene);
-const effects = new BirdEffects(scene);
 // Build 59: marcadores dos lugares reservados da História
 // (ninho/parceiro/missões), só no mapa fixo.
-const storyMarkers = new StoryMarkers(scene);
 let storyMarkerToastAt = 0;
 let storyMarkerToastName = '';
 // Build 67: história jogável — parceiro, cartão/objetivo e o
 // milho na janela do neto depois da primeira entrega.
-const partner = new Partner(scene);
-const storyAssets = new StoryAssets(scene);
-const storyCard = new StoryCard(document.body);
-const speechBubble = new SpeechBubble(document.body);
+let debugController: ReturnType<typeof createGameDebugController> | null = null;
 let storyProgress = defaultStoryProgress();
-let storyMilho: any = null;
 const isStory = () => currentSel?.mode === 'historia';
-function applyStorySaturation() {
-  const el = renderer.domElement as HTMLElement;
-  el.style.transition = 'filter 2.5s ease';
-  el.style.filter = isStory()
-    ? `saturate(${storySaturation(storyProgress.colorLevel).toFixed(2)})` : '';
-}
-function refreshStoryObjective() {
-  if (!isStory() || !collision) { storyCard.hideObjective(); return; }
-  const stage = isStoryStage(storyProgress.stage) ? storyProgress.stage : 'acorda';
-  const obj = storyObjective(stage);
-  storyMarkers.setTarget(obj ? obj.point : null,
-    (x, z) => collision!.surfaceAt(x, z));
-  if (!obj) { storyCard.hideObjective(); return; }
-  const d = Math.hypot(obj.point.x - flight.x, obj.point.z - flight.z);
-  storyCard.setObjective(obj.text, d, stage === 'entregar-carta');
-}
-function spawnStoryMilho() {
-  if (storyMilho || !collision) return;
-  const pt = STORY_POINTS.neto;
-  const y = collision.surfaceAt(pt.x, pt.z);
-  storyMilho = new THREE.Group();
-  storyMilho.name = 'milho-na-janela';
-  const foodModel = createFoodModel('fruta');
-  foodModel.position.set(pt.x, y + 1.2, pt.z);
-  storyMilho.add(foodModel);
-  // Bandeirinhas coloridas na janela: a mudança visível da entrega.
-  const colors = [0xe63946, 0xffd23f, 0x2a9d8f, 0xff8fab, 0x4cc9f0];
-  for (let i = 0; i < 9; i++) {
-    const flag = new THREE.Mesh(
-      new THREE.ConeGeometry(0.55, 1.1, 3),
-      new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide }));
-    flag.position.set(pt.x - 6 + i * 1.5, y + 4.6 - Math.sin(i / 8 * Math.PI) * 0.7, pt.z);
-    flag.rotation.x = Math.PI;
-    storyMilho.add(flag);
-  }
-  scene.add(storyMilho);
-}
-function clearStoryMilho() {
-  if (!storyMilho) return;
-  scene.remove(storyMilho);
-  storyMilho = null;
-}
+const storyController = createGameStoryController({
+  scene,
+  getCanvas: () => renderer.domElement as HTMLElement,
+  isStory,
+  getProgress: () => storyProgress,
+  getCollision: () => collision,
+  getFlight: () => flight,
+  storyMarkers, storyCard, storyPoints: STORY_POINTS,
+  isStoryStage, storyObjective, storySaturation,
+  createMilhoGroup: () => new THREE.Group(),
+  createFoodModel,
+  createFlag: color => new THREE.Mesh(
+    new THREE.ConeGeometry(0.55, 1.1, 3),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
+  ),
+});
+const {
+  applyStorySaturation, refreshStoryObjective, spawnStoryMilho, clearStoryMilho,
+} = storyController;
 
 const assetsReady = preloadAssets((done, total) => {
   const el = document.getElementById('assets-progress');
@@ -219,7 +148,7 @@ const assetsReady = preloadAssets((done, total) => {
   clouds.build();
   // Debug pode ter sido selecionado antes do preload: troca o
   // estado "carregando" pelo modelo real (build 31).
-  modelViewer?.refreshAfterAssets();
+  debugController?.modelViewer?.refreshAfterAssets();
   menu.refreshBirdCards(); // ave 3D dos cartões entra quando o GLB chega
   if (assetsError) hud.toast('Algum modelo não carregou — veja o debug', simTime);
 });
@@ -230,43 +159,10 @@ function applyQuality(q: { pixelRatio: number; shadowSize: number; cloudScale: n
   applyQualitySettings(renderer, sun, clouds, q);
 }
 applyQuality(quality.settings);
-// Preferências manuais de qualidade (#21), persistidas no navegador.
-type QualityMode = 'auto' | 'alta' | 'media' | 'baixa';
-type ViewDistMode = 'curta' | 'padrao' | 'longa';
-type TrafficMode = 'normal' | 'baixo' | 'desligado';
-interface QualityPrefs { mode: QualityMode; viewDistance: ViewDistMode; traffic: TrafficMode; }
-const QUALITY_PREFS_KEY = 'voo-livre:quality-prefs';
-function loadQualityPrefs(): QualityPrefs {
-  try {
-    const raw = localStorage.getItem(QUALITY_PREFS_KEY);
-    if (raw) {
-      const p = JSON.parse(raw);
-      return {
-        mode: ['auto', 'alta', 'media', 'baixa'].includes(p.mode) ? p.mode : 'auto',
-        viewDistance: ['curta', 'padrao', 'longa'].includes(p.viewDistance) ? p.viewDistance : 'padrao',
-        traffic: ['normal', 'baixo', 'desligado'].includes(p.traffic) ? p.traffic : 'normal',
-      };
-    }
-  } catch { /* ignore */ }
-  return { mode: 'auto', viewDistance: 'padrao', traffic: 'normal' };
-}
 const qualityPrefs: QualityPrefs = loadQualityPrefs();
 function saveQualityPrefs() {
-  try { localStorage.setItem(QUALITY_PREFS_KEY, JSON.stringify(qualityPrefs)); } catch { /* ignore */ }
+  persistQualityPrefs(qualityPrefs);
 }
-const BASE_CAM_FAR = camera.far;
-function applyQualityPrefs() {
-  if (qualityPrefs.mode === 'alta') { quality.tier = 0; applyQuality(quality.settings); }
-  else if (qualityPrefs.mode === 'media') { quality.tier = 1; applyQuality(quality.settings); }
-  else if (qualityPrefs.mode === 'baixa') { quality.tier = 4; applyQuality(quality.settings); }
-  const mult = qualityPrefs.viewDistance === 'curta' ? 0.65 : qualityPrefs.viewDistance === 'longa' ? 1.35 : 1;
-  camera.far = BASE_CAM_FAR * mult;
-  camera.updateProjectionMatrix();
-  if (scene.fog && 'far' in scene.fog) (scene.fog as any).far = BASE_CAM_FAR * mult * 0.92;
-  if (cars) cars.group.visible = qualityPrefs.traffic !== 'desligado';
-  if (peds) peds.group.visible = qualityPrefs.traffic !== 'desligado';
-}
-applyQualityPrefs();
 
 
 // ---------- estado da partida ----------
@@ -298,6 +194,12 @@ let streamer: ChunkStreamer | null = null;
 let collision: Collision | null = null;
 let peds: Pedestrians | null = null;
 let cars: Cars | null = null;
+const qualityController = createGameQualityController({
+  camera, scene, quality, qualityPrefs, applyQuality,
+  getCars: () => cars, getPedestrians: () => peds,
+});
+const { applyQualityPrefs } = qualityController;
+applyQualityPrefs();
 let streetProps: StreetPropsManager | null = null;
 let thermals: ThermalSystem | null = null;
 const session = new SessionState();
@@ -307,71 +209,19 @@ scene.add(weather.group);
 let dogs: DogSystem | null = null;
 const gameEvents = new EventBus();
 const missions = new MissionCoordinator(gameEvents);
-gameEvents.on('delivery:picked', () => {
-  sound.ding();
-  hud.toast('Carta pega! Leve até o ponto B verde (+50)', simTime);
-});
-gameEvents.on('delivery:completed', ({ points }) => {
-  session.score += points;
-  sound.ding();
-  hud.toast(`Carta entregue! (+${points}) Nova rota marcada!`, simTime);
-  grantAchievement('first_delivery');
-});
-gameEvents.on('collectible:picked', ({ total, points }) => {
-  session.score += points;
-  sound.ding();
-  hud.toast(`Pena rara coletada! (+${points} · ${total} no total)`, simTime);
-  if (total >= 3) grantAchievement('macaw_friend');
-  if (total >= 5) grantAchievement('collector_5');
-});
-gameEvents.on('nest:rested', () => {
-  hunger.energy = 100;
-  hunger.hunger = Math.min(100, hunger.hunger + 20);
-  sound.ding();
-  hud.toast('De volta ao ninho! Energia cheia (100%)', simTime);
-  grantAchievement('nest_home');
-});
-gameEvents.on('race:ring', ({ ringIdx, totalRings, placement }) => {
-  sound.ding();
-  hud.toast(`Anel ${ringIdx}/${totalRings} · ${placement}º lugar`, simTime);
-});
-gameEvents.on('race:finished', ({ placement, points }) => {
-  session.score += points;
-  sound.ding();
-  hud.toast(`Corrida concluída! ${placement}º lugar (+${points})`, simTime);
-  if (placement === 1) grantAchievement('race_win');
-});
-gameEvents.on('car:landed', ({ points }) => {
-  session.score += points;
-  hud.toast(`Carona no teto do carro! (+${points})`, simTime);
-  sound.chirp();
-  saveCurrentBest();
-});
-gameEvents.on('thermal:entered', () => {
-  hud.toast('Térmica! Subindo com o ar quente', simTime);
-  reportFreeMission('thermal');
-  grantAchievement('thermal_rider');
-});
 const carRide = new CarRideController();
-const achievements = new AchievementTracker();
-function grantAchievement(id: AchievementId) {
-  const def = achievements.unlock(id);
-  if (def) {
-    session.score += def.bonus;
-    sound.ding();
-    hud.toast(`Conquista: ${def.title} (+${def.bonus})`, simTime);
-  }
+let progressionController: ReturnType<typeof createGameProgression> | null = null;
+function progressionOrThrow() {
+  if (!progressionController) throw new Error('game progression has not been initialized');
+  return progressionController;
 }
-const freeMissions = new FreeMissionTracker();
+function grantAchievement(id: AchievementId) {
+  progressionOrThrow().grantAchievement(id);
+}
 let timeOfDay: TimeOfDayMode = 'auto';
 let weatherMode: WeatherMode = 'limpo';
 function reportFreeMission(event: 'flyDist' | 'perch' | 'thermal' | 'bath' | 'photo' | 'land', amount = 1) {
-  const res = freeMissions.record(event, amount);
-  if (res) {
-    session.score += res.completed.reward;
-    sound.ding();
-    hud.toast(`Missão concluída (+${res.completed.reward})! Próxima: ${res.next.label}`, simTime);
-  }
+  progressionOrThrow().reportFreeMission(event, amount);
 }
 let currentSel: MenuSelection | null = null;
 let currentManifest: CityManifest | null = null;
@@ -419,95 +269,40 @@ let hasFlownOnce = false;
 const intro = { active: false, t: 0, dur: 3.4 };
 let peckT = -1; // >=0: ciscando (segundos decorridos)
 let peckCooldown = 0;
-let mapReturnTo: 'flying' | 'paused' = 'flying';
-
-// Build 80 (PR #35): alfinetes do mapa completo, da sessão;
-// activePin é o escolhido pro HUD e o minimapa.
-let mapPins: MapPin[] = [];
-function clearMapPins() {
-  mapPins = []; session.activePin = -1;
-  mapView.setPins(mapPins, session.activePin); hud.setPin(null);
+const pauseEl = $('pause');
+function saveCurrentBest() {
+  if (currentSel) saveBestScore(save, session.score);
 }
-function selectMapPin(index: number) {
-  if (index < 0 || index >= mapPins.length) return;
-  session.activePin = index;
-  mapView.setPins(mapPins, session.activePin);
-}
-function cycleMapPin() {
-  if (mapPins.length < 2) return;
-  selectMapPin(nextMapPinIndex(session.activePin, mapPins.length));
-}
-const hud = new Hud(document.body, () => pauseGame(), cycleMapPin);
-// Mapa completo (build 45): clique no minimapa abre, centrado no pássaro.
-// Build 73: filtros por categoria — o estado vive aqui e alimenta o
-// mapa completo e o minimapa; a missão atual aparece no minimapa
-// mesmo com o filtro de missões desligado.
-let mapFilters: MapFilters = defaultMapFilters();
-const mapView = new MapView(() => closeMap(), (pins, active) => {
-  mapPins = pins.map(p => ({ ...p })); session.activePin = active;
+const pauseController = createGamePauseController({
+  state, sound, saveCurrentBest, reportFreeMission, grantAchievement,
+  getSpeciesId: () => species.id,
+  captureImage: () => {
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/png');
+  },
 });
-const minimapEl = $('minimap') as HTMLCanvasElement;
-minimapEl.addEventListener('click', () => openMap());
-// Marcadores do mapa/minimapa a partir do estado vivo do jogo:
-// POIs do manifest por categoria, objetivo atual da história,
-// correio, parceiro ao vivo e comida perto (só no Livre —
-// História não tem fome). `foodCount` menor no minimapa pra não
-// poluir o círculo; no mapa completo cabem mais.
-function buildMapMarkers(foodCount: number): MapMarker[] {
-  if (!currentManifest) return [];
-  const markers: MapMarker[] = currentManifest.pois.map(poi => ({
-    x: poi.x, z: poi.z, category: poiFilterId(poi.kind),
-    name: poi.name.replace(/\s*\(reservado\)\s*$/, ''),
-  }));
-  if (isStory()) {
-    const stage = isStoryStage(storyProgress.stage) ? storyProgress.stage : 'acorda';
-    const obj = storyObjective(stage);
-    if (obj) markers.push({
-      x: obj.point.x, z: obj.point.z, category: 'mission',
-      name: obj.point.name, current: true,
-    });
-    markers.push({
-      x: STORY_POINTS.correio.x, z: STORY_POINTS.correio.z,
-      category: 'places', name: STORY_POINTS.correio.name,
-    });
-    if (partner.visible) markers.push({
-      x: partner.x, z: partner.z, category: 'partner', name: 'Parceiro',
-    });
-  } else {
-    for (const f of food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, foodCount)) {
-      markers.push({
-        x: f.x, z: f.z, category: 'food', name: FOOD_LABEL[f.kind] || f.kind,
-        color: '#' + FOOD_COLOR[f.kind].toString(16).padStart(6, '0'),
-      });
-    }
-  }
-  return markers;
-}
-function openMap() {
-  if ((state.state !== 'flying' && state.state !== 'paused') || !currentManifest) return;
-  mapReturnTo = state.state === 'paused' ? 'paused' : 'flying';
-  state.set('paused'); // mapa aberto pausa o voo; painel de pausa fica escondido
-  $('pause').style.display = 'none';
-  mapView.open(currentManifest,
-    { x: flight.x, z: flight.z, heading: flight.heading },
-    {
-      mode: currentSel?.mode ?? 'livre',
-      markers: buildMapMarkers(40),
-      filters: mapFilters,
-      onFilters: f => { mapFilters = f; },
-    });
-  mapView.setPins(mapPins, session.activePin);
-  input.clearPressed();
-}
-function closeMap() {
-  if (!mapView.isOpen) return;
-  mapView.close();
-  // Veio da pausa (botão Minimapa): volta pra pausa, não pro voo.
-  if (mapReturnTo === 'paused' && state.state === 'paused')
-    $('pause').style.display = 'flex';
-  else if (state.state === 'paused') resumeGame();
-  input.clearPressed();
-}
+const {
+  pauseGame, resumeGame, syncMuteButton, exitPhotoMode,
+} = pauseController;
+const hud = new Hud(document.body, () => pauseGame(), () => mapController.cycleMapPin());
+progressionController = createGameProgression({
+  events: gameEvents, session, sound,
+  getHud: () => hud, getHunger: () => hunger, getSimTime: () => simTime,
+  saveCurrentBest,
+});
+const mapController = createGameMapController({
+  state, input, session,
+  getManifest: () => currentManifest,
+  getSelection: () => currentSel,
+  getFlight: () => flight,
+  isStory,
+  getStoryProgress: () => storyProgress,
+  partner, food, foodRadarRange: CONFIG.foodRadarRange, foodColor: FOOD_COLOR, foodLabel: FOOD_LABEL,
+  hud, resumeGame,
+});
+const {
+  mapView, minimapEl, clearMapPins, selectMapPin, buildMapMarkers, openMap, closeMap,
+} = mapController;
 const triggerManualAction = (id: TouchActionId) => {
   if (id === 'poop') { gameRuntime.tryPoop(); return; }
   if (id === 'sleep') {
@@ -532,119 +327,28 @@ const gamepad = new GamepadInput(connected => {
     hud.toast(connected ? 'Controle conectado' : 'Controle desconectado', simTime);
 });
 let padCamDragging = false;
-// Cidade salva (build 52): restaura o padrão e a seed do save, e
-// regenera a cidade gerada quando a seed não é a oficial.
-const savedCity = parseCityKey(save.data.livre.cityKey);
-const menu = new Menu(document.body, sel => gameRuntime.startGame(sel), patternId => {
-  const words = ['brisa', 'maré', 'vento', 'praça', 'telhado', 'farol', 'nuvem', 'asa'];
-  const seed = words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(10 + Math.random() * 90);
-  return ensureGeneratedCityAsync(patternId, seed).then(manifest => {
-    if (!manifest) throw new Error(`padrão de cidade inválido: ${patternId}`);
-    return manifest;
-  });
-}, () => openDebug('menu'), {
-  mode: save.data.mode,
-  birdId: save.data.livre.birdId, patternId: savedCity?.patternId ?? 'orla', seed: savedCity?.seed,
-  storyBirdId: save.data.historia.birdId,
-}, () => downloadSave(), raw => {
-  // Importar save: mesma leitura tolerante; inválido não muda nada.
-  return save.applyImport(raw) ? save.data : null;
-}, async (patternId, seed) => {
-  // Importar/abrir cidade gerada: mesma seed = mesma cidade. Seed
-  // oficial volta pro JSON oficial.
-  return seed === ALL_PATTERNS[patternId].officialSeed
-    ? await fetchManifest(patternId)
-    : await ensureGeneratedCityAsync(patternId, seed);
-}, () => save.data, () => { save.clear(); });
-if (savedCity?.generated) {
-  void ensureGeneratedCityAsync(savedCity.patternId, savedCity.seed).then(manifest => {
-    if (manifest) menu.setManifest(savedCity.patternId, manifest);
-  }).catch(error => {
-    console.error('não foi possível restaurar a cidade salva', error);
-    hud.toast('Não foi possível restaurar a cidade salva.', simTime);
-  });
-}
-// Exportar save: baixa um JSON com todos os dados (sem criptografia).
-function downloadSave() {
-  const blob = new Blob([exportSaveJson(save.data)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = 'voo-livre-save.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-for (const id of Object.keys(PATTERNS)) fetchManifest(id).then(m => menu.setManifest(id, m));
-// O manifest da Cidade Grande tem 1,3 MB: só busca quando o
-// jogador abre o Modo História (ou entra nele direto do save).
-let storyManifestRequested = false;
-function requestStoryManifest() {
-  if (storyManifestRequested) return;
-  storyManifestRequested = true;
-  fetchManifest(STORY_MAP.patternId).then(m => menu.setManifest(STORY_MAP.patternId, m));
-}
-menu.onChooseMode = mode => { if (mode === 'historia') requestStoryManifest(); };
-if (save.data.mode === 'historia') requestStoryManifest();
-// Ave 3D animada nos cartões de escolha (build 49).
-const birdPreview = new BirdPreview();
-menu.onBirdCards = canvases => { birdPreview.attach(canvases); };
-menu.refreshBirdCards();
-assetsReady.then(() => menu.refreshBirdCards());
-// Mini tutorial pós-cena (build 49), uma ação por vez.
-const tutorial = new Tutorial(document.body);
-// Tela cheia (build 50): botão ⛶ no menu inicial e na pausa,
-// trava em paisagem ao entrar e destrava ao sair. Sem suporte
-// (iPhone Safari) ou já instalado como app, o botão some.
-// Entrar/sair redimensiona canvas + HUD/minimapa (widescreen
-// assume em paisagem; sair volta ao normal).
-wireFullscreenButtons(
-  Array.from(document.querySelectorAll<HTMLElement>('.btn-fullscreen')),
-  { onChange: () => { resize(); requestAnimationFrame(resize); } },
-);
-// PWA instalável (build 50): SW mínimo sem cache (src/ui/pwa.ts).
-registerServiceWorker();
+const menuController = createGameMenuController({
+  save,
+  startGame: selection => { void gameRuntime.startGame(selection); },
+  ensureGeneratedCityAsync, fetchManifest,
+  openDebug, assetsReady, resize,
+  getHud: () => hud, getSimTime: () => simTime,
+});
+const { menu, birdPreview, tutorial } = menuController;
 
-// Menu de debug (build 17): palco de modelos/animações por cima
-// do menu ou da pausa, sem tocar no estado da partida. Voltar
-// devolve pra tela de onde abriu (menu ou pausa, voo intacto).
-let debugReturnTo: 'menu' | 'paused' = 'menu';
-let modelViewer: ModelViewer | null = null;
-let modelViewerLoad: Promise<ModelViewer> | null = null;
-// Code splitting (zip 46): o ModelViewer é carregado sob demanda num
-// chunk separado; o bundle inicial não carrega o palco de debug.
-async function ensureModelViewer(): Promise<ModelViewer> {
-  if (!modelViewer) {
-    if (!modelViewerLoad) {
-      modelViewerLoad = import('./debug/modelViewer').then(m => {
-        modelViewer = new m.ModelViewer(document.body, () => closeDebug());
-        return modelViewer;
-      });
-    }
-    await modelViewerLoad;
-  }
-  return modelViewer!;
+debugController = createGameDebugController({ state, input, menu, assetsReady });
+function debugControllerOrThrow() {
+  if (!debugController) throw new Error('debug controller has not been initialized');
+  return debugController;
 }
-async function openDebug(returnTo: 'menu' | 'paused') {
-  if (state.state === 'debug') return;
-  await assetsReady;
-  const mv = await ensureModelViewer();
-  debugReturnTo = returnTo;
-  menu.setVisible(false);
-  $('pause').style.display = 'none';
-  state.set('debug');
-  mv.open();
-  input.clearPressed();
+function ensureModelViewer(): Promise<ModelViewer> {
+  return debugControllerOrThrow().ensureModelViewer();
 }
-function closeDebug() {
-  if (state.state !== 'debug') return;
-  modelViewer?.close();
-  if (debugReturnTo === 'menu') {
-    state.set('menu');
-    menu.setVisible(true);
-  } else {
-    state.set('paused');
-    $('pause').style.display = 'flex';
-  }
-  input.clearPressed();
+function openDebug(returnTo: 'menu' | 'paused'): Promise<void> {
+  return debugControllerOrThrow().openDebug(returnTo);
+}
+function closeDebug(): void {
+  debugControllerOrThrow().closeDebug();
 }
 
 setupOrbitControls({
@@ -652,188 +356,13 @@ setupOrbitControls({
   isFlying: () => state.state === 'flying',
 });
 
-// Pausa
-const pauseEl = $('pause');
-// Build 53: grava o recorde da cidade atual ao pousar, pausar e fechar
-// a aba (antes o placar só ia pro save ao comer/ciscar/acertar cocô).
-function saveCurrentBest() {
-  if (currentSel) saveBestScore(save, session.score);
-}
-function pauseGame() {
-  if (state.state !== 'flying') return;
-  state.set('paused');
-  saveCurrentBest(); // pausou: recorde já vai pro save
-  // Build 86: pausa só com ícones, sem texto (o resumo do voo
-  // mora na tela inicial ao sair; a etiqueta de build, no menu).
-  syncMuteButton();
-  pauseEl.style.display = 'flex';
-}
-function resumeGame() { if (state.state === 'paused') { state.set('flying'); pauseEl.style.display = 'none'; } }
-$('btn-resume').addEventListener('click', resumeGame);
-// Build 67: mudo mora na pausa (saiu do HUD), nos dois modos.
-function syncMuteButton() {
-  const b = $('btn-mute-pause');
-  // Ícone troca pelo aria-pressed (CSS); nome só no aria-label.
-  b.setAttribute('aria-label', sound.muted ? 'Som: desligado' : 'Som: ligado');
-  b.setAttribute('aria-pressed', String(sound.muted));
-}
-$('btn-mute-pause').addEventListener('click', () => {
-  sound.init(); sound.muted = !sound.muted; syncMuteButton();
-});
-// Modo foto (#20): esconde HUD/controles, pausa a simulação e permite salvar PNG.
-let photoMode = false;
-const photoBarEl = $('photo-bar');
-function enterPhotoMode() {
-  if (state.state !== 'paused' && state.state !== 'flying') return;
-  if (state.state === 'flying') pauseGame();
-  photoMode = true;
-  pauseEl.style.display = 'none';
-  document.body.classList.add('photo-mode');
-  photoBarEl.setAttribute('aria-hidden', 'false');
-}
-function exitPhotoMode() {
-  if (!photoMode) return;
-  photoMode = false;
-  document.body.classList.remove('photo-mode');
-  photoBarEl.setAttribute('aria-hidden', 'true');
-  if (state.state === 'paused') pauseEl.style.display = 'flex';
-}
-function capturePhoto() {
-  try {
-    renderer.render(scene, camera);
-    const dataUrl = renderer.domElement.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = `voo-livre-${species.id}-${Date.now()}.png`;
-    reportFreeMission('photo'); grantAchievement('photographer');
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  } catch (err) {
-    console.warn('Falha ao capturar foto:', err);
-  }
-}
-$('btn-photo-mode').addEventListener('click', enterPhotoMode);
-$('btn-photo-save').addEventListener('click', capturePhoto);
-$('btn-photo-exit').addEventListener('click', exitPhotoMode);
 $('btn-pause-map').addEventListener('click', () => openMap());
-{
-  const ctrlBtn = $('btn-pause-controls');
-  const backdrop = $('controls-modal-backdrop');
-  const bodyEl = $('controls-modal-body');
-  const badgeEl = $('controls-device-badge');
-  const closeBtn = $('btn-close-controls');
-  const closeModal = () => {
-    backdrop.classList.remove('open');
-    backdrop.setAttribute('aria-hidden', 'true');
-  };
-  const renderPresetControls = (container: HTMLElement) => {
-    const box = document.createElement('div');
-    box.style.cssText = 'margin-bottom:12px;padding:10px;border-radius:12px;background:rgba(15,23,42,.06);display:flex;flex-direction:column;gap:8px;';
-    const title = document.createElement('div');
-    title.textContent = 'Modo de controle';
-    title.style.cssText = 'font-weight:700;font-size:13px;';
-    box.appendChild(title);
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
-    for (const pr of CONTROL_PRESETS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = pr.label;
-      const active = controlPrefs.preset === pr.id;
-      b.style.cssText = `padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ${active ? '#c9611b' : '#cbd5e1'};background:${active ? '#e87a2e' : '#fff'};color:${active ? '#fff' : '#1e293b'};cursor:pointer;`;
-      b.onclick = () => {
-        controlPrefs.preset = pr.id;
-        saveControlPrefs(controlPrefs);
-        touch.applyPreset(pr.id);
-        openControlsModal();
-      };
-      row.appendChild(b);
-    }
-    box.appendChild(row);
-    const curDesc = CONTROL_PRESETS.find(x => x.id === controlPrefs.preset)?.desc ?? '';
-    const desc = document.createElement('div');
-    desc.textContent = curDesc;
-    desc.style.cssText = 'font-size:11px;opacity:.8;';
-    box.appendChild(desc);
-    const toggles = document.createElement('div');
-    toggles.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;font-size:12px;font-weight:600;';
-    const mkChk = (label: string, checked: boolean, onChange: (v: boolean) => void) => {
-      const lbl = document.createElement('label');
-      lbl.style.cssText = 'display:flex;align-items:center;gap:5px;cursor:pointer;';
-      const chk = document.createElement('input');
-      chk.type = 'checkbox'; chk.checked = checked;
-      chk.onchange = () => { onChange(chk.checked); saveControlPrefs(controlPrefs); };
-      lbl.appendChild(chk); lbl.appendChild(document.createTextNode(label));
-      return lbl;
-    };
-    toggles.appendChild(mkChk('Inverter Y', controlPrefs.invertY, v => { controlPrefs.invertY = v; }));
-    toggles.appendChild(mkChk('Câmera volta ao acelerar', controlPrefs.autoRearCam, v => { controlPrefs.autoRearCam = v; }));
-    box.appendChild(toggles);
-    // Controles manuais de qualidade (#21)
-    const qBox = document.createElement('div');
-    qBox.style.cssText = 'margin-bottom:12px;padding:10px;border-radius:12px;background:rgba(15,23,42,.06);display:flex;flex-direction:column;gap:8px;';
-    const qTitle = document.createElement('div');
-    qTitle.textContent = 'Qualidade gráfica';
-    qTitle.style.cssText = 'font-weight:700;font-size:13px;';
-    qBox.appendChild(qTitle);
-    const mkPills = (label: string, opts: [string, string][], current: string, onPick: (v: string) => void) => {
-      const wrap = document.createElement('div');
-      wrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:600;';
-      const lbl = document.createElement('span');
-      lbl.textContent = label + ':';
-      lbl.style.minWidth = '72px';
-      wrap.appendChild(lbl);
-      for (const [val, txt] of opts) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = txt;
-        const active = current === val;
-        b.style.cssText = `padding:5px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid ${active ? '#c9611b' : '#cbd5e1'};background:${active ? '#e87a2e' : '#fff'};color:${active ? '#fff' : '#1e293b'};cursor:pointer;`;
-        b.onclick = () => { onPick(val); saveQualityPrefs(); applyQualityPrefs(); openControlsModal(); };
-        wrap.appendChild(b);
-      }
-      return wrap;
-    };
-    qBox.appendChild(mkPills('Sombras', [['auto','Auto'],['alta','Alta'],['media','Média'],['baixa','Baixa']], qualityPrefs.mode, v => { qualityPrefs.mode = v as QualityMode; }));
-    qBox.appendChild(mkPills('Distância', [['curta','Curta'],['padrao','Padrão'],['longa','Longa']], qualityPrefs.viewDistance, v => { qualityPrefs.viewDistance = v as ViewDistMode; }));
-    qBox.appendChild(mkPills('Tráfego', [['normal','Normal'],['baixo','Baixo'],['desligado','Off']], qualityPrefs.traffic, v => { qualityPrefs.traffic = v as TrafficMode; }));
-    qBox.appendChild(mkPills('Horário', [['auto','Auto'],['dia','Dia'],['entardecer','Tarde'],['noite','Noite']], timeOfDay, v => { timeOfDay = v as TimeOfDayMode; }));
-    qBox.appendChild(mkPills('Clima', [['limpo','Limpo'],['chuva','Chuva'],['arco-iris','Arco-íris']], weatherMode, v => { weatherMode = v as WeatherMode; }));
-    const raceBtn = document.createElement('button');
-    raceBtn.type = 'button';
-    raceBtn.textContent = missions.isRaceActive() ? 'Encerrar Corrida Aérea' : 'Iniciar Corrida Aérea (3 NPCs)';
-    raceBtn.style.cssText = 'margin-top:4px;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;border:0;background:#0ea5e9;color:#fff;cursor:pointer;';
-    raceBtn.onclick = () => {
-      if (missions.isRaceActive()) {
-        missions.stopRace();
-        hud.toast('Corrida encerrada', simTime);
-      } else if (!isCat() && missions.startRace(flight.x, flight.y, flight.z, flight.heading)) {
-        hud.toast('Corrida iniciada! Passe pelos 5 anéis ciano', simTime);
-      } else if (isCat()) {
-        hud.toast('Escolha um pássaro para a corrida aérea', simTime);
-      }
-      openControlsModal();
-    };
-    qBox.appendChild(raceBtn);
-    container.prepend(qBox);
-    container.prepend(box);
-  };
-  const openControlsModal = () => {
-    const dev = input.device;
-    badgeEl.textContent = controlsDeviceLabel(dev);
-    bodyEl.innerHTML = controlsModalHtml(dev);
-    renderPresetControls(bodyEl);
-    backdrop.classList.add('open');
-    backdrop.setAttribute('aria-hidden', 'false');
-  };
-  ctrlBtn.addEventListener('click', openControlsModal);
-  menu.onOpenControls = openControlsModal;
-  closeBtn.addEventListener('click', closeModal);
-  backdrop.addEventListener('click', e => {
-    if (e.target === backdrop) closeModal();
-  });
-}
+createControlSettingsPanel({
+  input, menu, touch, controlPrefs, qualityPrefs, saveQualityPrefs, applyQualityPrefs,
+  getTimeOfDay: () => timeOfDay, setTimeOfDay: value => { timeOfDay = value; },
+  getWeatherMode: () => weatherMode, setWeatherMode: value => { weatherMode = value; },
+  missions, isCat, getFlight: () => flight, hud, getSimTime: () => simTime,
+});
 $('btn-restart').addEventListener('click', () => { pauseEl.style.display = 'none'; tutorial.hide(); if (currentSel) gameRuntime.startGame(currentSel); });
 // Build 56: ao sair do voo, monta o resumo, grava o recorde e mostra
 // o resumo na tela inicial do menu.
@@ -903,40 +432,14 @@ const groundSurface = {
 // teleporta pra cena de captura (build 33: conferir cor do mundo
 // sem dirigir o pássaro na mão); &pausa=1 congela a simulação
 // (o streaming de chunks continua no render).
-{
-  const params = new URLSearchParams(location.search);
-  if (params.has('cena')) {
-    const cena = params.get('cena');
-    const patternId = cena === 'historia' ? STORY_MAP.patternId : 'orla';
-    gameRuntime.startGame({
-      mode: patternId === STORY_MAP.patternId ? 'historia' : 'livre',
-      birdId: params.get('ave') || 'pombo', patternId,
-      seed: ALL_PATTERNS[patternId].officialSeed, generated: false,
-    }, { skipIntro: true }).then(() => {
-      const num = (k: string, dflt: number) => {
-        const v = parseFloat(params.get(k) || '');
-        return Number.isFinite(v) ? v : dflt;
-      };
-      flight.x = num('x', flight.x); flight.y = num('y', flight.y);
-      flight.z = num('z', flight.z);
-      flight.heading = num('heading', flight.heading);
-      prevFlight = { ...flight };
-      followCam.resetOrbit();
-      followCam.snap(flight.x, flight.y, flight.z, flight.heading);
-      if (params.has('pausa')) pauseGame();
-    });
-  }
-  if (params.has('debug') || location.hash === '#debug') {
-    void openDebug('menu').then(async () => {
-      const mv = await ensureModelViewer();
-      const model = params.get('model');
-      if (model) mv.select(model, params.get('anim') || undefined,
-        params.get('variant') || undefined);
-      const view = params.get('view');
-      if (view) mv.setView(view);
-    });
-  }
-}
+runDebugLaunchOptions({
+  search: location.search, hash: location.hash, storyPatternId: STORY_MAP.patternId,
+  patterns: ALL_PATTERNS,
+  startGame: (selection, options) => gameRuntime.startGame(selection, options),
+  getFlight: () => flight,
+  setPreviousFlight: value => { prevFlight = value; },
+  followCam, pauseGame, openDebug, ensureModelViewer,
+});
 
 // Build 53: fechar a aba, trocar de aba ou sair pelo histórico (bfcache)
 // grava o recorde pendente antes de a página sumir.
@@ -948,7 +451,7 @@ document.addEventListener('visibilitychange', () => {
 
 
 
-function createGameRuntimeContext() {
+function createGameRuntimeContext(): GameRuntimeContext {
   return {
     $,
     applyLandingFlare,
@@ -1084,10 +587,10 @@ function createGameRuntimeContext() {
     get landingApproach() { return landingApproach; },
     set landingApproach(value: typeof landingApproach) { landingApproach = value; },
     lerpAngle,
-    get mapFilters() { return mapFilters; },
-    set mapFilters(value: typeof mapFilters) { mapFilters = value; },
-    get mapPins() { return mapPins; },
-    set mapPins(value: typeof mapPins) { mapPins = value; },
+    get mapFilters() { return mapController.mapFilters; },
+    set mapFilters(value: typeof mapController.mapFilters) { mapController.mapFilters = value; },
+    get mapPins() { return mapController.mapPins; },
+    set mapPins(value: typeof mapController.mapPins) { mapController.mapPins = value; },
     mapView,
     mats,
     get meals() { return meals; },
@@ -1098,8 +601,8 @@ function createGameRuntimeContext() {
     get mode() { return mode; },
     set mode(value: typeof mode) { mode = value; },
     MODE_INFO,
-    get modelViewer() { return modelViewer; },
-    set modelViewer(value: typeof modelViewer) { modelViewer = value; },
+    get modelViewer() { return debugControllerOrThrow().modelViewer; },
+    set modelViewer(value: ModelViewer | null) { debugControllerOrThrow().modelViewer = value; },
     nearestStoryMarker,
     newFlight,
     openDebug,
@@ -1118,8 +621,8 @@ function createGameRuntimeContext() {
     Pedestrians,
     get peds() { return peds; },
     set peds(value: typeof peds) { peds = value; },
-    get photoMode() { return photoMode; },
-    set photoMode(value: typeof photoMode) { photoMode = value; },
+    get photoMode() { return pauseController.photoMode; },
+    set photoMode(value: boolean) { pauseController.photoMode = value; },
     pinDistance,
     pinRelativeBearing,
     playerPose,
@@ -1259,7 +762,6 @@ function createGameRuntimeContext() {
   };
 }
 
-export type GameRuntimeContext = ReturnType<typeof createGameRuntimeContext>;
 const runtimeContext = createGameRuntimeContext();
 gameRuntime = createGameRuntime(runtimeContext);
 registerGameProbe(runtimeContext, gameRuntime);

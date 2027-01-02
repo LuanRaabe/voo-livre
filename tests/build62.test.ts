@@ -87,14 +87,17 @@ describe('combo de acertos (build 62)', () => {
 describe('código e versão (build 62)', () => {
   test('main.ts usa o combo no acerto e no HUD', () => {
     const main = src('src/main.ts');
+    const actions = src('src/gameplay/gameActions.ts');
+    const session = src('src/gameplay/gameSession.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
     expect(main).toContain("from './gameplay/combo'");
     expect(main).toContain('let combo = createComboState();');
-    expect(main).toContain('const hit = registerPoopHit(combo, points, simTime);');
-    expect(main).toContain('score += hit.points;');
-    expect(main).toContain('hud.setCombo(comboLabel(combo, simTime));');
-    expect(main).toContain('Combo x${hit.multiplier}! +${hit.points} cocô no ${label}!');
+    expect(actions).toContain('context.registerPoopHit(context.combo, points, context.simTime)');
+    expect(actions).toContain('context.session.score += hit.points;');
+    expect(renderer).toContain('context.hud.setCombo(context.comboLabel(context.combo, context.simTime));');
+    expect(actions).toContain('Combo x${hit.multiplier}! +${hit.points} cocô no ${label}!');
     // O combo zera ao começar uma partida nova.
-    expect(main).toContain('combo = createComboState(); hud.setCombo(null);');
+    expect(session).toContain('context.combo = context.createComboState(); context.hud.setCombo(null);');
   });
 
   test('HUD tem o aviso de combo', () => {

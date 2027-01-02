@@ -76,29 +76,32 @@ describe('ganchos no jogo (build 53)', () => {
   });
 
   test('pausa grava o recorde', () => {
-    const pause = main.slice(main.indexOf('function pauseGame()'), main.indexOf('function resumeGame()'));
-    expect(pause).toContain('saveCurrentBest()');
+    const pause = src('src/ui/gamePauseController.ts');
+    expect(pause).toContain('options.saveCurrentBest()');
   });
 
   test('pouso no chão/telhado/poleiro/água grava o recorde depois do +5', () => {
-    const land = main.slice(main.indexOf("if (contact === 'land')"), main.indexOf('Mundo miúdo dinâmico'));
-    const plus = land.indexOf('session.score += 5;');
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    const land = simulation.slice(simulation.indexOf("if (contact === 'land')"), simulation.indexOf('Mundo miúdo dinâmico'));
+    const plus = land.indexOf('context.session.score += 5;');
     expect(plus).toBeGreaterThan(-1);
-    expect(land.indexOf('saveCurrentBest()', plus)).toBeGreaterThan(plus);
+    expect(land.indexOf('context.saveCurrentBest()', plus)).toBeGreaterThan(plus);
   });
 
   test('pouso no teto do carro grava o recorde depois do +5', () => {
     // Zip 43-45: a carona emite 'car:landed' no EventBus; o handler
     // soma os pontos, dá o toast e grava o recorde.
-    expect(main).toContain('carRide.attach(b)');
-    expect(main).toContain("gameEvents.emit('car:landed', { carId: b.id, points: 5 })");
-    const handlerStart = main.indexOf("gameEvents.on('car:landed'");
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    const progression = src('src/gameplay/gameProgression.ts');
+    expect(simulation).toContain('context.carRide.attach(b)');
+    expect(simulation).toContain("context.gameEvents.emit('car:landed', { carId: b.id, points: 5 })");
+    const handlerStart = progression.indexOf("options.events.on('car:landed'");
     expect(handlerStart).toBeGreaterThan(-1);
-    const handler = main.slice(handlerStart, main.indexOf('});', handlerStart));
-    expect(handler).toContain('session.score += points');
+    const handler = progression.slice(handlerStart, progression.indexOf('});', handlerStart));
+    expect(handler).toContain('options.session.score += points');
     expect(handler).toContain('Carona no teto do carro');
-    expect(handler).toContain('saveCurrentBest()');
-    expect(handler.indexOf('saveCurrentBest()')).toBeGreaterThan(handler.indexOf('session.score += points'));
+    expect(handler).toContain('options.saveCurrentBest()');
+    expect(handler.indexOf('options.saveCurrentBest()')).toBeGreaterThan(handler.indexOf('options.session.score += points'));
   });
 
   test('fechar a aba, trocar de aba e sair pelo histórico gravam o recorde', () => {

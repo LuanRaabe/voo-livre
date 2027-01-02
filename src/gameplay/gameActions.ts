@@ -1,6 +1,6 @@
-import type { GameRuntimeContext } from '../main';
+import type { GameActionsContext } from './gameRuntimeContext';
 
-export function createGameActions(context: GameRuntimeContext) {
+export function createGameActions(context: GameActionsContext) {
   const api = {
     finishIntro() {
   if (!context.intro.active) return;

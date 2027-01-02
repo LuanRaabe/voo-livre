@@ -1,96 +1,13 @@
-import type { GameRuntimeContext } from '../main';
+import type { GameSimulationContext } from './gameRuntimeContext';
 import type { GameRuntimeActions } from './gameActions';
 import type { StoryStage } from './story';
+import { createGameInput } from './gameInput';
 
-export function createGameSimulation(context: GameRuntimeContext, actions: GameRuntimeActions) {
+export function createGameSimulation(context: GameSimulationContext, actions: GameRuntimeActions) {
+  const gameInput = createGameInput(context, actions);
   return {
     update(dt: number) {
-  context.input.pad = context.gamepad.poll();
-  // Dica por contexto (build 49): controle em uso assume a dica;
-  // tecla/toque trocam de volta (listeners no Input).
-  if (context.padActive(context.input.pad)) context.input.device = 'gamepad';
-  if (document.body.dataset.device !== context.input.device)
-    document.body.dataset.device = context.input.device;
-  context.menu.setContext(context.input.device);
-  context.tutorial.setContext(context.input.device);
-  // Cena de entrada: ave voa reto e rápido, jogador ainda sem
-  // controle; qualquer tecla/botão pula direto pro tutorial.
-  if (context.intro.active) {
-    context.simTime += dt;
-    context.intro.t += dt;
-    context.prevFlight = { ...context.flight };
-    context.flight.x += Math.sin(context.flight.heading) * context.flight.speed * dt;
-    context.flight.z += Math.cos(context.flight.heading) * context.flight.speed * dt;
-    context.flight.y += Math.sin(context.intro.t * 2.2) * 1.6 * dt;
-    context.flight.pitch = Math.sin(context.intro.t * 2.2) * 0.05;
-    context.flight.bank = Math.sin(context.intro.t * 1.4) * 0.12;
-    context.flappingNow = true; context.flapEnvelope = 1; context.flapPhysics = 1;
-    if (context.intro.t >= context.intro.dur || context.input.anyPressed() ||
-        context.gamepad.pressed.poop || context.gamepad.pressed.land ||
-        context.gamepad.pressed.peck || context.gamepad.pressed.look || context.gamepad.pressed.sing || context.gamepad.pressed.bath || context.gamepad.pressed.sleep || context.gamepad.pressed.start)
-      actions.finishIntro();
-    return;
-  }
-  if (context.state.state === 'debug') {
-    // No palco de debug o voo não anda: Esc/F2 volta pra tela
-    // de onde abriu (menu ou pausa), partida intacta.
-    if (context.input.pressed('Escape') || context.input.pressed('F2')) context.closeDebug();
-    return;
-  }
-  if (context.mapView.isOpen) {
-    // Mapa completo aberto: o voo fica congelado; Esc/P, Start ou o botão fecham.
-    if (context.input.pressed('Escape') || context.input.pressed('KeyP') || context.gamepad.pressed.start) context.closeMap();
-    return;
-  }
-  context.simTime += dt;
-  if (context.isStory()) context.hunger.hunger = 100;
-  if (context.input.pressed('F2')) {
-    if (context.state.state === 'menu') context.openDebug('menu');
-    else if (context.state.state === 'paused') context.openDebug('paused');
-    else if (context.state.state === 'flying') { context.pauseGame(); context.openDebug('paused'); }
-    return;
-  }
-  if (context.photoMode && (context.input.pressed('Escape') || context.input.pressed('KeyP') || context.gamepad.pressed.start)) {
-    context.exitPhotoMode();
-    return;
-  }
-  if (context.input.pressed('Escape') || context.input.pressed('KeyP') || context.gamepad.pressed.start) {
-    if (context.state.state === 'flying') context.pauseGame(); else if (context.state.state === 'paused') context.resumeGame();
-  }
-  if (context.input.pressed('KeyM')) { context.sound.muted = !context.sound.muted; context.syncMuteButton(); }
-  if (context.input.pressed('Backquote') || context.input.pressed('F9')) context.debugOn = !context.debugOn;
-  if (context.state.state !== 'flying' || !context.collision || !context.bird) return;
-  context.prevFlight = { ...context.flight }; // p/ interpolar o render (build 15)
-  if (context.input.pressed('KeyF') || context.gamepad.pressed.poop) actions.tryPoop();   // F ou B
-  if (context.input.pressed('KeyE') || context.gamepad.pressed.land) actions.tryLandToggle(); // E ou Y
-  if (context.input.pressed('KeyC') || context.gamepad.pressed.peck) actions.tryPeck();   // C ou X: ciscar
-  if (context.input.pressed('Digit1') || context.gamepad.pressed.look) context.triggerManualAction('look');   // 1 ou D-pad ←
-  if (context.input.pressed('Digit2') || context.gamepad.pressed.sing) context.triggerManualAction('sing');   // 2 ou D-pad ↑
-  if (context.input.pressed('Digit3') || context.gamepad.pressed.bath) context.triggerManualAction('bath');   // 3 ou D-pad →
-  if (context.input.pressed('Digit4') || context.gamepad.pressed.sleep) context.triggerManualAction('sleep'); // 4 ou D-pad ↓
-  // Tutorial (build 49): passos detectados pelo uso real.
-  if (context.tutorial.active) {
-    if (context.input.flap) context.tutorial.complete('flap');
-    if (Math.abs(context.input.turn) > 0.35) context.tutorial.complete('turn');
-    if (Math.abs(context.input.pitch) > 0.45) context.tutorial.complete('pitch');
-    if (context.followCam.dragging || context.followCam.orbitYaw !== 0 || context.followCam.zoom !== 1 ||
-        (context.input.pad && (context.input.pad.camX !== 0 || context.input.pad.camY !== 0 ||
-        context.input.pad.zoomIn || context.input.pad.zoomOut))) context.tutorial.complete('camera');
-    if (context.mode === 'landed') context.tutorial.complete('land');
-    if (context.mode === 'landed' && Math.abs(context.groundSpeed) > 0.9) context.tutorial.complete('walk');
-  }
-  // Câmera no controle: analógico direito gira (igual arrastar),
-  // LB/RB dão zoom. Soltou o analógico, o arrasto termina (senão o
-  // realinhamento no chão ficaria suspenso pra sempre).
-  if (context.input.pad?.connected) {
-    const { camX, camY, zoomIn, zoomOut } = context.input.pad;
-    if (camX !== 0 || camY !== 0) {
-      context.followCam.dragBy(camX * dt * 340, camY * dt * 260);
-      context.padCamDragging = true;
-    } else if (context.padCamDragging) { context.followCam.endDrag(); context.padCamDragging = false; }
-    if (zoomIn !== zoomOut && !(context.input.pad?.connected && context.flight.speed <= 0.05))
-      context.followCam.zoomBy(Math.exp((zoomOut ? 1 : -1) * 1.6 * dt));
-  } else if (context.padCamDragging) { context.followCam.endDrag(); context.padCamDragging = false; }
+  if (!gameInput.prepare(dt) || !context.collision || !context.bird) return;
 
   const surf = actions.surfaceWithCars(context.flight.x, context.flight.z, context.flight.y);
   context.settleRemaining = Math.max(0, context.settleRemaining - dt);

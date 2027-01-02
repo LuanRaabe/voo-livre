@@ -60,12 +60,14 @@ describe('assets da história (build 68)', () => {
     expect(STORY_SPEECH.parceiro.name).toBe('Parceiro');
     expect(STORY_SPEECH.donaCida.text).toContain('neto');
     expect(STORY_SPEECH.neto.text).toContain('vó');
-    const main = src('src/main.ts');
-    expect(main).toContain('speechBubble.show');
-    expect(main).toContain('speechBubble.update(camera)');
-    expect(main).toContain('storyAssets.attachLegLetter(bird.group)');
-    expect(main).toContain('...correioBoxes(collision.terrainAt(CORREIO.x, CORREIO.z))');
-    expect(main).toContain('...farolBoxes(collision.terrainAt(FAROL.x, FAROL.z))'); // farol entra na build 75, platô na 79
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    const worldFrame = src('src/gameplay/gameWorldFrame.ts');
+    const session = src('src/gameplay/gameSession.ts');
+    expect(simulation).toContain('context.speechBubble.show');
+    expect(worldFrame).toContain('context.speechBubble.update(context.camera)');
+    expect(session).toContain('context.storyAssets.attachLegLetter(context.bird.group)');
+    expect(session).toContain('...context.correioBoxes(context.collision.terrainAt(context.CORREIO.x, context.CORREIO.z))');
+    expect(session).toContain('...context.farolBoxes(context.collision.terrainAt(context.FAROL.x, context.FAROL.z))'); // farol entra na build 75, platô na 79
     const bubble = src('src/ui/speechBubble.ts');
     expect(bubble).toContain('project(camera)');
     expect(src('src/ui/styles.css')).toContain('#speech-bubble');

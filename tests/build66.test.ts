@@ -16,16 +16,16 @@ describe('vento, environment e boot das skills (build 66)', () => {
     expect(glb).toContain('float windK = smoothstep(1.8, 5.5, position.y);');
     expect(glb).toContain("instanceMatrix[3][0] * 0.35");
     expect(glb).toContain("'-wind'");
-    expect(src('src/main.ts')).toContain('setWindTime(envTime);');
+    expect(src('src/gameplay/gameRenderer.ts')).toContain('context.setWindTime(context.envTime);');
   });
 
   test('environment PMREM próprio, intensidade baixa', () => {
     const env = src('src/world/environment.ts');
     expect(env).toContain('export function createHeroEnvironment');
     expect(env).toContain('new THREE.PMREMGenerator(renderer)');
-    const main = src('src/main.ts');
-    expect(main).toContain('scene.environment = createHeroEnvironment(renderer);');
-    expect(main).toContain('scene.environmentIntensity = 0.3;');
+    const bootstrap = src('src/gameplay/gameBootstrap.ts');
+    expect(bootstrap).toContain('scene.environment = createHeroEnvironment(renderer);');
+    expect(bootstrap).toContain('scene.environmentIntensity = 0.3;');
   });
 
   test('progresso real do preload no menu', () => {

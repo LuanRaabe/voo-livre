@@ -81,12 +81,13 @@ describe('filtros do mapa (build 73)', () => {
     expect(mapView).toContain('formatMapDistance');
     expect(src('src/ui/index.template.html')).toContain('id="map-filters"');
     expect(src('src/ui/styles.css')).toContain('.map-filter.off');
-    const main = src('src/main.ts');
-    expect(main).toContain('buildMapMarkers');
-    expect(main).toContain('missionAlways: true');
+    const mapController = src('src/ui/gameMapController.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    expect(mapController).toContain('buildMapMarkers');
+    expect(renderer).toContain('missionAlways: true');
     // Comida só no Livre; parceiro e objetivo só na História.
-    expect(main).toContain("category: 'partner'");
-    expect(main).toContain('current: true');
+    expect(mapController).toContain("category: 'partner'");
+    expect(mapController).toContain('current: true');
   });
 
   test('versão build 73 / v1.31.0', () => {

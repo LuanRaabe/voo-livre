@@ -1,7 +1,7 @@
-import type { GameRuntimeContext } from '../main';
+import type { GameSessionContext } from './gameRuntimeContext';
 import type { MenuSelection } from '../ui/menu';
 
-export function createGameSession(context: GameRuntimeContext) {
+export function createGameSession(context: GameSessionContext) {
   return {
     async startGame(sel: MenuSelection, opts: { skipIntro?: boolean } = {}) {
   // Build 67: História é só o pombo, venha de onde vier a seleção.

@@ -1,8 +1,8 @@
 import type { GameMode } from '../core/modes';
-import type { GameRuntimeContext } from '../main';
+import type { RegisterGameProbeContext } from '../gameplay/gameRuntimeContext';
 import type { createGameRuntime } from '../gameplay/gameRuntime';
 
-export function registerGameProbe(context: GameRuntimeContext, runtime: ReturnType<typeof createGameRuntime>): void {
+export function registerGameProbe(context: RegisterGameProbeContext, runtime: ReturnType<typeof createGameRuntime>): void {
   (window as any).__vooLivre = {
   sleepNow: () => context.forceSleep(context.idle),
   state: () => ({

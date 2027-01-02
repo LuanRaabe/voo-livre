@@ -108,9 +108,10 @@ describe('animações novas das aves (build 89)', () => {
   });
 
   test('jogador/parceiro/debug ligados aos estados reais', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('dive: diveAmount');
-    expect(main).toContain('poopAnimT = 0');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    const actions = src('src/gameplay/gameActions.ts');
+    expect(renderer).toContain('dive: context.diveAmount');
+    expect(actions).toContain('context.poopAnimT = 0');
     expect(src('src/gameplay/partner.ts')).toContain('diving');
     const ids = BIRD_ANIMATION_DEFS.map(a => a.id);
     for (const id of ['mergulho', 'curva', 'coco-voo', 'idle-canto',

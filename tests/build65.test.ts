@@ -47,7 +47,7 @@ describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
     // Longe do centro, enrola pra dentro da caixa do jogador.
     const wrapped = wrapCloudCoord(0, 5000);
     expect(Math.abs(wrapped - 5000)).toBeLessThanOrEqual(CLOUD_BOX / 2);
-    expect(src('src/main.ts')).toContain('clouds.update(envTime,');
+    expect(src('src/gameplay/gameRenderer.ts')).toContain('context.clouds.update(context.envTime,');
   });
 
   test('versão e build batem com o CHANGELOG', () => {

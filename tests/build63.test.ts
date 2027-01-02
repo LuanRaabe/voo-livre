@@ -240,12 +240,12 @@ describe('ligação menu/main (build 63)', () => {
   });
 
   test('main troca o tamanho do mundo e o save pelo modo', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('setCityCells(manifest.size)');
-    expect(main).toContain('save.setMode(sel.mode)');
-    expect(main).toContain("streamer.prefetchWindowChunks = sel.mode === 'historia' ? CONFIG.prefetchWindowChunks : 0");
-    expect(main).toContain('storyMarkers.setManifest(manifest');
-    expect(main).toContain('startMode:');
+    const session = src('src/gameplay/gameSession.ts');
+    expect(session).toContain('context.setCityCells(manifest.size)');
+    expect(session).toContain('context.save.setMode(sel.mode)');
+    expect(session).toContain("context.streamer.prefetchWindowChunks = sel.mode === 'historia' ? context.CONFIG.prefetchWindowChunks : 0");
+    expect(session).toContain('context.storyMarkers.setManifest(manifest');
+    expect(session).toContain("context.state.set('flying')");
   });
 
   test('versão e build batem com o CHANGELOG', () => {

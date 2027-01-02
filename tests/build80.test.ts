@@ -139,15 +139,17 @@ describe('alfinete no mapa completo (build 80)', () => {
     expect(minimap).toContain(`export const PIN_COLOR = '${PIN_COLOR}';`);
     expect(minimap).toContain('export function drawMinimapPin(canvas: HTMLCanvasElement, player: MapPlayer, pin: MapPin)');
 
-    const main = src('src/main.ts');
-    expect(main).toContain('let mapPins: MapPin[] = [];');
-    expect(main).toContain('mapView.setPins(mapPins, session.activePin);');
-    expect(main).toContain('const activePinPoint = mapFilters.pins && session.activePin >= 0 ? mapPins[session.activePin] : null;');
-    expect(main).toContain('if (activePinPoint) drawMinimapPin(minimapEl, { x: rx, z: rz, heading: rHeading }, activePinPoint);');
-    expect(main).toContain("const label = mapPins.length > 1 ? `Alfinete ${session.activePin + 1}/${mapPins.length}` : 'Alfinete';");
-    expect(main).toContain('function clearMapPins()');
-    expect(main).toContain('function cycleMapPin()');
-    expect(main).toContain('selectPin: (index: number) => { selectMapPin(index); return session.activePin; },');
+    const mapController = src('src/ui/gameMapController.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    const probe = src('src/debug/registerGameProbe.ts');
+    expect(mapController).toContain('let mapPins: MapPin[] = [];');
+    expect(mapController).toContain('mapView.setPins(mapPins, options.session.activePin);');
+    expect(renderer).toContain('const activePinPoint = context.mapFilters.pins && context.session.activePin >= 0 ? context.mapPins[context.session.activePin] : null;');
+    expect(renderer).toContain('if (activePinPoint) context.drawMinimapPin(context.minimapEl, { x: rx, z: rz, heading: rHeading }, activePinPoint);');
+    expect(renderer).toContain("const label = context.mapPins.length > 1 ? `Alfinete ${context.session.activePin + 1}/${context.mapPins.length}` : 'Alfinete';");
+    expect(mapController).toContain('function clearMapPins()');
+    expect(mapController).toContain('function cycleMapPin()');
+    expect(probe).toContain('selectPin: (index: number) => { context.selectMapPin(index); return context.session.activePin; },');
 
     const html = src('src/ui/index.template.html');
     expect(html).toContain('toque ou segure para fixar um alfinete');

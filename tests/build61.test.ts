@@ -83,9 +83,10 @@ describe('código dos bots (build 61)', () => {
   });
 
   test('main.ts passa a seed da cidade para os bots', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain("bots?.reseed(manifest.pattern + ':' + manifest.seed)");
-    expect(main.indexOf('bots?.reseed(')).toBeGreaterThan(main.indexOf('currentManifest = manifest'));
+    const session = src('src/gameplay/gameSession.ts');
+    expect(session).toContain("context.bots?.reseed(manifest.pattern + ':' + manifest.seed)");
+    expect(session.indexOf('context.bots?.reseed('))
+      .toBeGreaterThan(session.indexOf('context.currentManifest = manifest'));
   });
 
   test('versão e build batem com o CHANGELOG', () => {

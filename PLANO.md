@@ -994,15 +994,24 @@ sistemas ainda dependem de `(collision as any)` e `cellAt(): string`.
 - Tirar chamadas diretas a `sound`, `hud.toast`, `grantAchievement` e
   `reportFreeMission` de dentro dos `if` do loop principal.
 
-### Fase 3 — Fatiar o `src/main.ts` (eliminar o God File)
-- Extrair `src/core/sessionState.ts` (`mode`, `score`, `activePin`,
-  `deliveryPin`, `nightFactor`, `ridingCar`, com `reset()`).
-- Extrair `src/gameplay/carRide.ts` (pouso, `dYaw`, `slopeF` e limites OBB).
-- Extrair `src/core/missionCoordinator.ts` (entregas, corrida, missões curtas,
-  penas e conquistas via `eventBus`).
-- Adicionar `src/core/fixedStep.ts` (acumulador fixo `1/60 s` para física e
-  carona não variarem entre 60 Hz e 120 Hz).
-- Meta: reduzir `src/main.ts` para ~500–700 linhas.
+### Fase 3 — Fatiar o `src/main.ts` (em andamento)
+- Já extraídos `SessionState`, `CarRideController`, `MissionCoordinator` e
+  `FixedTimestep`, além dos contratos e controladores de sessão, ações, input,
+  frame do mundo/renderização, progressão, história, preferências gráficas,
+  atalhos de inicialização, ciclo de vida do menu/save, probe, debug, mapa,
+  pausa, painel de controles e aplicação de qualidade/distância/tráfego.
+- Os módulos de runtime recebem contratos de
+  `src/gameplay/gameRuntimeContext.ts`; nenhum deles importa `src/main.ts`.
+- A atualização de mundo e missões está em `gameWorldFrame.ts`, separada do
+  renderer, e o input está em `gameInput.ts`. `main.ts` preserva a composição e
+  a ordem das fases do frame.
+- `tests/architecture.test.ts` verifica as fronteiras entre composição,
+  simulação, atualização do mundo e renderização; os testes de comportamento
+  devem ler o arquivo dono da implementação, sem concatenar fontes.
+- **Pendente:** `src/main.ts` está com 768 linhas, acima da meta de ~500–700.
+  Extrair responsabilidades de inicialização e serviços restantes sem apenas
+  deslocar a fábrica do contexto, depois atualizar as verificações de fonte que
+  ainda presumem que a implementação mora em `main.ts`.
 
 ### Fase 4 — Fonte única de verdade e chunks
 - Alinhar `streetProps` e `thermals` ao ciclo de vida por chunk (`chunkKey`)

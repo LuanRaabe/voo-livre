@@ -93,7 +93,7 @@ describe('Save.clear e hasProgress (build 55)', () => {
 
 describe('menu e main (build 55)', () => {
   const menu = src('src/ui/menu.ts');
-  const main = src('src/main.ts');
+  const menuController = src('src/ui/gameMenuController.ts');
 
   test('menu tem botão "Apagar save" nas ações de save', () => {
     expect(menu).toContain('id="btn-delete-save"');
@@ -137,7 +137,7 @@ describe('menu e main (build 55)', () => {
   });
 
   test('main liga o apagar do menu ao clear do save', () => {
-    expect(main).toContain('() => { save.clear(); });');
+    expect(menuController).toContain('() => { options.save.clear(); });');
   });
 
   test('botão de apagar tem estilo e Save expõe clear', () => {

@@ -95,12 +95,12 @@ describe('ligação no menu e no main (build 52)', () => {
   });
 
   test('main regenera a cidade gerada salva ao abrir e ao importar', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('parseCityKey(save.data.livre.cityKey)');
-    expect(main).toContain('seed: savedCity?.seed');
-    expect(main).toContain('ensureGeneratedCity');
-    expect(main).toContain('menu.setManifest(savedCity.patternId, manifest)');
-    expect(main).toContain('seed === ALL_PATTERNS[patternId].officialSeed');
+    const menuController = src('src/ui/gameMenuController.ts');
+    expect(menuController).toContain('parseCityKey(options.save.data.livre.cityKey)');
+    expect(menuController).toContain('seed: savedCity?.seed');
+    expect(menuController).toContain('ensureGeneratedCityAsync');
+    expect(menuController).toContain('menu.setManifest(savedCity.patternId, manifest)');
+    expect(menuController).toContain('seed === ALL_PATTERNS[patternId].officialSeed');
     const loader = src('src/world/cityLoader.ts');
     expect(loader).toContain('export function parseCityKey');
     expect(loader).toContain('export function ensureGeneratedCity');

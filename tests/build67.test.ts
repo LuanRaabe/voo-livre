@@ -21,11 +21,12 @@ describe('comida no mapa (build 67)', () => {
   });
 
   test('o radar aponta 5 comidas e o mapa usa a mesma lista do frame', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5)');
-    expect(main).toContain('buildMapMarkers(40)');
-    expect(main).toContain("category: 'food'");
-    expect(main).toContain("color: '#' + FOOD_COLOR[f.kind].toString(16).padStart(6, '0')");
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    const mapController = src('src/ui/gameMapController.ts');
+    expect(renderer).toContain('context.food.nearest(context.flight.x, context.flight.z, context.CONFIG.foodRadarRange, 5)');
+    expect(mapController).toContain('buildMapMarkers(40)');
+    expect(mapController).toContain("category: 'food'");
+    expect(mapController).toContain("color: '#' + options.foodColor[item.kind].toString(16).padStart(6, '0')");
   });
 
   test('no minimapa girado a comida à frente fica pra cima e a de trás pra baixo', () => {

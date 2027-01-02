@@ -49,13 +49,13 @@ describe('presets de controle (build 103)', () => {
   });
 
   test('modal de controles tem o bloco de presets e o botão do menu abre o modal', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('renderPresetControls(bodyEl);');
-    expect(main).toContain("title.textContent = 'Modo de controle';");
-    expect(main).toContain("mkChk('Inverter Y'");
-    expect(main).toContain("mkChk('Câmera volta ao acelerar'");
-    expect(main).toContain('touch.applyPreset(controlPrefs.preset);');
-    expect(main).toContain('menu.onOpenControls = openControlsModal;');
+    const panel = src('src/ui/controlSettingsPanel.ts');
+    expect(panel).toContain('renderPresetControls(bodyEl);');
+    expect(panel).toContain("title.textContent = 'Modo de controle';");
+    expect(panel).toContain("checkbox('Inverter Y'");
+    expect(panel).toContain("checkbox('Câmera volta ao acelerar'");
+    expect(panel).toContain('options.touch.applyPreset(preset.id);');
+    expect(panel).toContain('options.menu.onOpenControls = openControlsModal;');
     const menu = src('src/ui/menu.ts');
     expect(menu).toContain('onOpenControls: (() => void) | null = null;');
   });

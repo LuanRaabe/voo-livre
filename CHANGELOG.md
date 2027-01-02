@@ -12,6 +12,8 @@ comportamento; o processo está em [RELEASE.md](RELEASE.md).
 
 ## [Não publicado]
 
+## [1.51.1] - 2027-01-02
+
 **Build 110 — Worker efetivo e arquitetura alinhada (minor, v1.52.0).**
 Geração de cidade com seed passa pelo Web Worker também no botão de nova
 cidade e na restauração de saves, com fallback síncrono em caso de falha.
@@ -1303,7 +1305,8 @@ modelos, pedestre refeito, câmera orbital, tráfego, silhueta,
 controles, menu/tutorial e PWA) estão no histórico de commits e nas
 descrições das PRs.
 
-[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.51.1...HEAD
+[1.51.1]: https://github.com/LuanRaabe/voo-livre/compare/v1.28.0...v1.51.1
 [1.41.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.41.0
 [1.40.0]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.40.0
 [1.39.1]: https://github.com/LuanRaabe/voo-livre/releases/tag/v1.39.1

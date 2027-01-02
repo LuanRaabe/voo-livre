@@ -241,7 +241,7 @@
 // A build 110 (v1.52.0, minor) corrige o caminho de geração de cidade para
 // sempre aguardar o Worker quando há seed gerada, limita o JavaScript total
 // do jogo a 2 MiB e fecha o ciclo de vida por chunk de sistemas urbanos.
-export const VERSION = '1.51.0';
+export const VERSION = '1.51.1';
 export const BUILD_NUMBER = 110;
 const HASH = typeof __BUILD_HASH__ !== 'undefined' ? __BUILD_HASH__ : 'dev';
 export const BUILD_LABEL = `v${VERSION} · build ${BUILD_NUMBER} · ${HASH}`;

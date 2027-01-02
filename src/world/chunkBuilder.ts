@@ -20,6 +20,126 @@ import { tryAddProceduralPropInstances } from './proceduralProps';
 
 const predioGeoCache = new Map<string, any>();
 const predioMatCache = new Map<string, any>();
+let predioWallMat: any = null;
+
+function makePredioCanvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): any {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  draw(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  if ('SRGBColorSpace' in THREE && 'colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createPredioWallMaterials(): { map: any; emissiveMap: any } {
+  const W = 256, H = 128;
+  const map = makePredioCanvasTex(W, H, (ctx, w, h) => {
+    // Parede clara com leve textura horizontal de laje
+    ctx.fillStyle = '#f3f4f6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    ctx.fillRect(0, 0, w, 10);
+    ctx.fillRect(0, h - 10, w, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(0, 10, w, 4);
+
+    // Grade de 4 janelas por módulo
+    const cols = 4, margin = 16, gap = 14;
+    const winW = (w - margin * 2 - gap * (cols - 1)) / cols;
+    const winH = 66, winY = 28;
+    for (let i = 0; i < cols; i++) {
+      const wx = margin + i * (winW + gap);
+      // Moldura escura
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(wx - 3, winY - 3, winW + 6, winH + 6);
+      // Vidro azulado com reflexo diagonal
+      const g = ctx.createLinearGradient(wx, winY, wx + winW, winY + winH);
+      g.addColorStop(0, '#335c81');
+      g.addColorStop(0.55, '#1e3a5f');
+      g.addColorStop(1, '#2b4c73');
+      ctx.fillStyle = g;
+      ctx.fillRect(wx, winY, winW, winH);
+      ctx.fillStyle = 'rgba(224,242,254,0.28)';
+      ctx.fillRect(wx + 4, winY + 4, winW * 0.35, winH - 12);
+      // Divisória central
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(wx + winW / 2 - 1.5, winY, 3, winH);
+      ctx.fillRect(wx, winY + winH * 0.56, winW, 3);
+      // Peitoril
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(wx - 4, winY + winH + 2, winW + 8, 6);
+    }
+  });
+
+  const emissiveMap = makePredioCanvasTex(W, H, (ctx, w, h) => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+    const cols = 4, margin = 16, gap = 14;
+    const winW = (w - margin * 2 - gap * (cols - 1)) / cols;
+    const winH = 66, winY = 28;
+    for (let i = 0; i < cols; i++) {
+      // Nem todas as janelas acendem à noite
+      if (i === 1) continue;
+      const wx = margin + i * (winW + gap);
+      ctx.fillStyle = i % 2 === 0 ? '#ffd88a' : '#ffe6ad';
+      ctx.fillRect(wx + 2, winY + 2, winW - 4, winH - 4);
+    }
+  });
+  return { map, emissiveMap };
+}
+
+function createPredioGroundTex(): any {
+  return makePredioCanvasTex(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#d1d5db';
+    ctx.fillRect(0, 0, w, h);
+    // Faixa de rodapé
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(0, h - 18, w, 18);
+    // Vitrine comercial à esquerda e à direita + porta central
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(14, 24, 78, 86);
+    ctx.fillRect(164, 24, 78, 86);
+    ctx.fillStyle = '#2a547a';
+    ctx.fillRect(20, 30, 66, 74);
+    ctx.fillRect(170, 30, 66, 74);
+    ctx.fillStyle = 'rgba(224,242,254,0.28)';
+    ctx.fillRect(24, 34, 24, 62);
+    ctx.fillRect(174, 34, 24, 62);
+    // Porta central
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(108, 30, 40, 80);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(112, 34, 32, 74);
+    // Marquise superior
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(6, 10, w - 12, 14);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let x = 14; x < w - 14; x += 24) ctx.fillRect(x, 10, 10, 14);
+  });
+}
+
+function createPredioRoofTex(): any {
+  return makePredioCanvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(10, 10, w - 20, h - 20);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(18, 18, w - 36, h - 36);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(24, 24, 24, 18);
+  });
+}
+
+export function setPredioNightFactor(nightFactor: number): void {
+  if (predioWallMat) {
+    predioWallMat.emissiveIntensity = Math.max(0, Math.min(1, nightFactor)) * 0.9;
+  }
+}
 function getPredioGeo(key: string, make: () => any): any {
   let g = predioGeoCache.get(key);
   if (!g) { g = make(); g.userData.shared = true; predioGeoCache.set(key, g); }
@@ -705,17 +825,32 @@ export class ChunkBuilder {
         g.translate(0, h / 2, 0);
         return g;
       };
-      addProcPredio('terreo', mkBox(8.34, 3.6, 8.34), 'predio-base',
-        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),
+      addProcPredio('terreo', mkBox(8.34, 3.6, 8.34), 'predio-base-tex',
+        () => new THREE.MeshStandardMaterial({ color: 0xffffff, map: createPredioGroundTex(), roughness: 0.86 }),
         terreo, level >= 1, predioBase);
-      addProcPredio(level === 2 ? 'andar' : 'andar-lod', mkBox(8.34, 3.2, 8.34), 'predio-wall',
-        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }),
+      const getWallMat = () => {
+        if (!predioWallMat) {
+          const { map, emissiveMap } = createPredioWallMaterials();
+          predioWallMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map,
+            emissive: new THREE.Color(0xffd089),
+            emissiveMap,
+            emissiveIntensity: 0,
+            roughness: 0.78,
+          });
+          predioWallMat.userData.shared = true;
+        }
+        return predioWallMat;
+      };
+      addProcPredio(level === 2 ? 'andar' : 'andar-lod', mkBox(8.34, 3.2, 8.34), 'predio-wall-tex',
+        getWallMat,
         andar, level >= 1, predioWalls);
-      addProcPredio('andar-alto', mkBox(8.34, 3.2, 8.34), 'predio-wall',
-        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }),
+      addProcPredio('andar-alto', mkBox(8.34, 3.2, 8.34), 'predio-wall-tex',
+        getWallMat,
         andarAlto, false, predioWalls);
-      addProcPredio('topo', mkBox(8.34, 0.35, 8.34), 'predio-roof',
-        () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }),
+      addProcPredio('topo', mkBox(8.34, 0.35, 8.34), 'predio-roof-tex',
+        () => new THREE.MeshStandardMaterial({ color: 0xffffff, map: createPredioRoofTex(), roughness: 0.9 }),
         topo, false, predioRoof);
       addProcPredio('caixa', () => {
         const g = new THREE.CylinderGeometry(0.65, 0.65, 1.15, 8);

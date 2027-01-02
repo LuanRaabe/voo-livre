@@ -26,7 +26,7 @@ describe('setas e toast (build 107)', () => {
 
   test('toast sobe e fica acima da cena', () => {
     const css = src('src/ui/styles.css');
-    expect(css).toContain('#toast { position: absolute; top: 29%;');
+    expect(css).toContain('#toast { position: absolute; top: clamp(148px, 38%, 220px);');
     expect(css).toContain('z-index: 12;');
     expect(css).toContain('#hud-pin-arrow { display: inline-flex;');
     expect(css).toContain('.ra-tri { width: 22px; height: 22px;');

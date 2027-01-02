@@ -1,4 +1,5 @@
 import type { GameRuntimeContext } from './gameRuntimeContext';
+import { setPredioNightFactor } from '../world/chunkBuilder';
 
 type GameWorldFrameContext = Pick<GameRuntimeContext,
   'bots' | 'camera' | 'cars' | 'collision' | 'currentSel' | 'dayNight' | 'dogs' |
@@ -31,6 +32,7 @@ export function createGameWorldFrame(context: GameWorldFrameContext) {
       );
       context.session.nightFactor = dayNight.nightFactor;
       context.setDistrictBuildingsNightFactor(context.session.nightFactor);
+      setPredioNightFactor(context.session.nightFactor);
       context.updateDistrictBuildingsSmoke(context.envTime);
       context.weather.update(dt, context.flight.x, context.flight.y, context.flight.z, context.weatherMode);
       context.dogs?.update(dt, context.simTime, context.flight.x, context.flight.z);

@@ -64,21 +64,14 @@ export class CloudLayer {
 
   build(): void {
     const cloudGeo = new THREE.DodecahedronGeometry(1.0, 1);
-    cloudGeo.scale(1.9, 0.55, 1.35);
-    const cloudMat = new THREE.MeshStandardMaterial({
+    cloudGeo.scale(1.8, 0.72, 1.25);
+    const cloudMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      roughness: 0.95,
-      metalness: 0,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.9,
+      fog: true,
     });
     const inst = new THREE.InstancedMesh(cloudGeo, cloudMat, CLOUD_GROUPS);
-    inst.material.transparent = true;
-    inst.material.opacity = 0.94;
-    if (inst.material.emissive) {
-      inst.material.emissive.setHex(0xcfe2ee);
-      inst.material.emissiveIntensity = 0.35;
-    }
     this.base = [];
     for (let i = 0; i < CLOUD_GROUPS; i++) {
       this.base.push({

@@ -399,7 +399,7 @@ $('btn-menu').addEventListener('click', () => {
 // Fim da cena de entrada (natural ou pulada): câmera atrás do
 // pássaro, HUD de volta e mini tutorial uma ação por vez.
 
-$('btn-skip-intro').addEventListener('click', gameRuntime.finishIntro);
+$('btn-skip-intro').addEventListener('click', () => gameRuntime.finishIntro());
 
 // Superfície de chão incluindo teto de carro: pousado no teto, o
 // stepGround enxerga o carro como chão (e sair da borda cai).

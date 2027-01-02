@@ -69,6 +69,7 @@ describe('runtime architecture', () => {
     expect(main).toContain('const storyController = createGameStoryController({');
     expect(main).toContain('runDebugLaunchOptions({');
     expect(main).toContain('const menuController = createGameMenuController({');
+    expect(main).toContain("$('btn-skip-intro').addEventListener('click', () => gameRuntime.finishIntro());");
     expect(main).toContain('new Loop(CONFIG.fixedStep, gameRuntime.update, gameRuntime.render).start();');
   });
 });

@@ -2,6 +2,7 @@
 // instalável (manifesto + ícones + SW sem cache) e tutorial fora
 // do analógico esquerdo.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   fullscreenSupported, fullscreenButtonLabel, isStandaloneDisplay,
@@ -10,7 +11,7 @@ import {
 } from '../src/ui/fullscreen';
 import { registerServiceWorker } from '../src/ui/pwa';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 function fakeDoc(opts: { supported?: boolean; active?: boolean; failOptions?: boolean; failAll?: boolean } = {}) {
   const calls: string[] = [];
@@ -103,10 +104,10 @@ describe('tela cheia (build 50)', () => {
     expect(src('src/ui/menu.ts')).toContain('aria-label="Tela cheia"'); // build 88: só ícone
     const html = src('src/ui/index.template.html');
     expect(html).toContain('id="btn-fullscreen-pause"');
-    const main = src('src/main.ts');
-    expect(main).toContain("querySelectorAll<HTMLElement>('.btn-fullscreen')");
-    expect(main).toContain('wireFullscreenButtons');
-    expect(main).toContain('requestAnimationFrame(resize)');
+    const menuController = src('src/ui/gameMenuController.ts');
+    expect(menuController).toContain("querySelectorAll<HTMLElement>('.btn-fullscreen')");
+    expect(menuController).toContain('wireFullscreenButtons');
+    expect(menuController).toContain('requestAnimationFrame(options.resize)');
     const fs = src('src/ui/fullscreen.ts');
     expect(fs).toContain("lock?.('landscape')");
     expect(fs).toContain('fullscreenchange');
@@ -169,7 +170,7 @@ describe('PWA (build 50)', () => {
     registerServiceWorker(undefined, 'https:', 'voo-livre.vercel.app');
     await Promise.resolve();
     expect(registered).toEqual(['sw.js']);
-    expect(src('src/main.ts')).toContain('registerServiceWorker()');
+    expect(src('src/ui/gameMenuController.ts')).toContain('registerServiceWorker()');
   });
   test('build copia manifesto, SW e ícones pra raiz do dist', () => {
     const build = src('tools/build.ts');
@@ -192,7 +193,7 @@ describe('tutorial fora do analógico (build 50)', () => {
     expect(src('src/ui/tutorial.ts')).toContain("this.el.style.display = 'flex'");
   });
   test('build 63', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 109');
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 110');
     expect(src('src/core/version.ts')).toContain("VERSION = '1.51.0'");
   });
 });

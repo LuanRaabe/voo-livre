@@ -51,7 +51,7 @@ function roadStats(city: ReturnType<typeof generateCity>) {
 
 describe('relevo angular (build 84)', () => {
   test('versão e junção das PRs #41 + #42', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');

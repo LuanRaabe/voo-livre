@@ -2,14 +2,15 @@
 // natural e malhas fundidas por material, fumaça presa ao dono, cache de
 // placas, ModelViewer preguiçoso, alvo A/B da entrega e cache no Vercel.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('versão (build 106)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 106');
@@ -53,20 +54,21 @@ describe('prédios de distrito (build 106)', () => {
 
 describe('integração (build 106)', () => {
   test('ModelViewer só é criado ao abrir o debug', () => {
-    const main = src('src/main.ts');
+    const debug = src('src/debug/gameDebugController.ts');
     // Zip 46/108: ModelViewer vira chunk carregado sob demanda.
-    expect(main).toContain('let modelViewer: ModelViewer | null = null;');
-    expect(main).toContain('async function ensureModelViewer(): Promise<ModelViewer> {');
-    expect(main).toContain("import('./debug/modelViewer')");
-    expect(main).toContain('modelViewer = new m.ModelViewer(document.body, () => closeDebug());');
-    expect(main).toContain('mv.open()');
+    expect(debug).toContain('let modelViewer: ModelViewer | null = null;');
+    expect(debug).toContain('async function ensureModelViewer(): Promise<ModelViewer> {');
+    expect(debug).toContain("import('./modelViewer')");
+    expect(debug).toContain('modelViewer = new module.ModelViewer(document.body, closeDebug);');
+    expect(debug).toContain('viewer.open()');
   });
 
   test('alvo A/B da entrega usa deliveryPin', () => {
-    const main = src('src/main.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    const worldFrame = src('src/gameplay/gameWorldFrame.ts');
     // Zip 44: o alvo A/B mora no MissionCoordinator e o HUD o lê.
-    expect(main).toContain('} else if (missions.deliveryPin) {');
-    expect(main).toContain('mapView.setPins(mapPins, -1)');
+    expect(renderer).toContain('} else if (context.missions.deliveryPin) {');
+    expect(worldFrame).toContain('context.mapView.setPins(context.mapPins, -1)');
     const mc = src('src/gameplay/missionCoordinator.ts');
     expect(mc).toContain('deliveryPin: DeliveryPin | null = null;');
     expect(mc).toContain('this.deliveryPin = null;');

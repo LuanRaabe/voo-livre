@@ -4,6 +4,7 @@
 // bairro. Regras do Luan: História sem escolha de personagem (só
 // pombo), sem fome/comida (energia fica) e mudo na pausa.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   STORY_POINTS, STORY_CARDS, defaultStoryProgress, storyObjective,
@@ -11,7 +12,7 @@ import {
 } from '../src/gameplay/story';
 import { parseSaveData, exportSaveJson, defaultSaveData } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('missão da primeira carta (build 67)', () => {
   test('fluxo completo: acordar -> correio -> pegar -> entregar -> memória e cor', () => {
@@ -99,19 +100,21 @@ describe('regras do Luan na fatia (build 67)', () => {
     const menu = src('src/ui/menu.ts');
     expect(menu).toContain("birdSection.style.display = historia ? 'none' : 'block'");
     expect(menu).toContain("mode === 'historia' ? 'pombo'");
-    const main = src('src/main.ts');
-    expect(main).toContain("if (sel.mode === 'historia') sel = { ...sel, birdId: 'pombo' }");
+    const session = src('src/gameplay/gameSession.ts');
+    expect(session).toContain("if (sel.mode === 'historia') sel = { ...sel, birdId: 'pombo' }");
   });
 
   test('História sem fome: barra some, comida não sincroniza, sem aviso', () => {
     const hud = src('src/ui/hud.ts');
     expect(hud).toContain('setHungerVisible');
-    const main = src('src/main.ts');
-    expect(main).toContain("hud.setHungerVisible(sel.mode === 'livre')");
-    expect(main).toContain("if (sel.mode === 'livre')");
-    expect(main).toContain('food.sync(streamer.dataMap');
-    expect(main).toContain("if (isStory()) hunger.hunger = 100");
-    expect(main).toContain("!isStory() && hunger.hunger < 18");
+    const session = src('src/gameplay/gameSession.ts');
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    const input = src('src/gameplay/gameInput.ts');
+    expect(session).toContain("context.hud.setHungerVisible(sel.mode === 'livre')");
+    expect(session).toContain("context.food.sync(context.streamer.dataMap");
+    expect(session).toContain('context.hunger.hunger = 100');
+    expect(input).toContain('if (context.isStory()) context.hunger.hunger = 100');
+    expect(simulation).toContain('!context.isStory() && context.hunger.hunger < 18');
     // Energia fica: barra de energia continua no HUD.
     expect(hud).toContain('bar-energy');
   });
@@ -119,25 +122,26 @@ describe('regras do Luan na fatia (build 67)', () => {
   test('mudo saiu do HUD e mora na pausa, nos dois modos', () => {
     expect(src('src/ui/hud.ts')).not.toContain('btn-mute');
     expect(src('src/ui/index.template.html')).toContain('btn-mute-pause');
-    const main = src('src/main.ts');
-    expect(main).toContain("$('btn-mute-pause').addEventListener('click'");
-    expect(main).toContain('Som: desligado');
+    const pause = src('src/ui/gamePauseController.ts');
+    expect(pause).toContain("document.getElementById('btn-mute-pause')!.addEventListener('click'");
+    expect(pause).toContain('Som: desligado');
   });
 
   test('acorda pousado no ninho com parceiro do lado e objetivo no HUD', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('partner.place(nest.x + 3.2');
-    expect(main).toContain("mode = 'landed'");
-    expect(main).toContain('storyCard.showCard(card.title, card.text, card.button)');
-    expect(main).toContain('radar.updateTargets');
-    expect(main).toContain('spawnStoryMilho');
+    const session = src('src/gameplay/gameSession.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    expect(session).toContain('context.partner.place(nest.x + 3.2');
+    expect(session).toContain("context.mode = 'landed'");
+    expect(session).toContain('context.storyCard.showCard(card.title, card.text, card.button)');
+    expect(renderer).toContain('context.radar.updateTargets');
+    expect(session).toContain('context.spawnStoryMilho');
     expect(src('src/gameplay/partner.ts')).toContain('dorme junto');
   });
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.31.0] - 2026-12-28');

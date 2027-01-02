@@ -3,11 +3,12 @@
 // (mesmo de src/core/rng.ts), com padrão determinístico e reseed pela
 // cidade no main.ts.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { Rng } from '../src/core/rng';
 import { BOT_DEFAULT_SEED, groundBotSpot } from '../src/birds/bots';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const rngOf = (seed: string | number) => {
   const r = new Rng(seed);
   return () => r.next();
@@ -82,15 +83,16 @@ describe('código dos bots (build 61)', () => {
   });
 
   test('main.ts passa a seed da cidade para os bots', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain("bots?.reseed(manifest.pattern + ':' + manifest.seed)");
-    expect(main.indexOf('bots?.reseed(')).toBeGreaterThan(main.indexOf('currentManifest = manifest'));
+    const session = src('src/gameplay/gameSession.ts');
+    expect(session).toContain("context.bots?.reseed(manifest.pattern + ':' + manifest.seed)");
+    expect(session.indexOf('context.bots?.reseed('))
+      .toBeGreaterThan(session.indexOf('context.currentManifest = manifest'));
   });
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.25.1] - 2026-12-28');

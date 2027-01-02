@@ -11,6 +11,7 @@
 // pedestres compacto pra abertura e o voo não travarem.
 // Missões/ninho/parceiro depois.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, readdirSync } from 'fs';
 import { generateCity, validateCity, PATTERNS, ALL_PATTERNS } from '../src/world/generator';
 import { manifestSchemaError, encodeManifest, decodeManifest } from '../src/world/cityTypes';
@@ -23,7 +24,7 @@ import { StreetNetwork } from '../src/world/street';
 import { setCityCells, CONFIG } from '../src/config';
 import { ASSET_METRICS } from '../src/assets/assetMetrics';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 // Gera uma vez pra suíte inteira (mapa grande, ~5 s).
 const historia = generateCity('historia', STORY_MAP.seed);
@@ -239,18 +240,18 @@ describe('ligação menu/main (build 63)', () => {
   });
 
   test('main troca o tamanho do mundo e o save pelo modo', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('setCityCells(manifest.size)');
-    expect(main).toContain('save.setMode(sel.mode)');
-    expect(main).toContain("streamer.prefetchWindowChunks = sel.mode === 'historia' ? CONFIG.prefetchWindowChunks : 0");
-    expect(main).toContain('storyMarkers.setManifest(manifest');
-    expect(main).toContain('startMode:');
+    const session = src('src/gameplay/gameSession.ts');
+    expect(session).toContain('context.setCityCells(manifest.size)');
+    expect(session).toContain('context.save.setMode(sel.mode)');
+    expect(session).toContain("context.streamer.prefetchWindowChunks = sel.mode === 'historia' ? context.CONFIG.prefetchWindowChunks : 0");
+    expect(session).toContain('context.storyMarkers.setManifest(manifest');
+    expect(session).toContain("context.state.set('flying')");
   });
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 63 — dois modos');
@@ -484,7 +485,7 @@ describe('cor do prédio e varanda encostada (build 63)', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('prédios com cor de verdade na sombra e varandas');

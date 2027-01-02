@@ -16,6 +16,7 @@
 import { CONFIG, chunksPerSide } from '../config';
 import type { ChunkData, CityData } from './cityTypes';
 import { ChunkBuilder, BuiltChunk, ChunkDetail } from './chunkBuilder';
+import { chunkIndexAtWorld, chunkKeyAtWorld } from './chunkKey';
 
 interface Entry {
   key: string; cx: number; cz: number; data?: ChunkData;
@@ -55,6 +56,12 @@ export class ChunkStreamer {
   updateCalls = 0; buildsAttempted = 0;
   constructor(private scene: any, private city: CityData, private builder: ChunkBuilder) {}
   get activeCount() { return [...this.entries.values()].filter(e => e.built).length; }
+  get activeChunkKeys(): ReadonlySet<string> {
+    const keys = new Set<string>();
+    for (const [key, entry] of this.entries)
+      if (entry.built) keys.add(key);
+    return keys;
+  }
   get queueLength() { return this.queue.length; }
   get readyCount() { return this.prefetched.size; }
 
@@ -74,8 +81,7 @@ export class ChunkStreamer {
     const farDist = (CONFIG.streamKeepRadius + 1) * CH * CS;
     const jobs: { cx: number; cz: number; d: number; score: number }[] = [];
     const win = this.prefetchWindowChunks;
-    const pcx = Math.floor(px / (CS * CH) + chunksPerSide() / 2);
-    const pcz = Math.floor(pz / (CS * CH) + chunksPerSide() / 2);
+    const pcx = chunkIndexAtWorld(px), pcz = chunkIndexAtWorld(pz);
     this.lastPrefetchChunk = pcx + ',' + pcz;
     if (win > 0) this.evictFar(pcx, pcz, win + CONFIG.prefetchEvictMarginChunks);
     for (let cz = 0; cz < chunksPerSide(); cz++) for (let cx = 0; cx < chunksPerSide(); cx++) {
@@ -143,8 +149,7 @@ export class ChunkStreamer {
 
   update(px: number, pz: number, heading: number) {
     this.updateCalls++;
-    const ccx = Math.floor(px / (CONFIG.cellSize * CONFIG.chunkCells) + chunksPerSide() / 2);
-    const ccz = Math.floor(pz / (CONFIG.cellSize * CONFIG.chunkCells) + chunksPerSide() / 2);
+    const ccx = chunkIndexAtWorld(px), ccz = chunkIndexAtWorld(pz);
     if (this.prefetchWindowChunks > 0 && this.lastPrefetchChunk !== ccx + ',' + ccz)
       this.prefetchAll(px, pz, heading);
     const R = CONFIG.streamRadius;

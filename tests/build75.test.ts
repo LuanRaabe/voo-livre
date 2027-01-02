@@ -4,6 +4,7 @@
 // Freebuff: categorias da PR #35 e comida no mapa da PR #31,
 // adaptadas pra História (missão atual, correio, parceiro ao vivo).
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   MAP_FILTER_LABELS, defaultMapFilters, filtersForMode, formatMapDistance,
@@ -11,7 +12,7 @@ import {
 } from '../src/world/mapFilters';
 import { clampToMinimapCircle } from '../src/world/minimap';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('filtros do mapa (build 73)', () => {
   test('cada modo mostra só os filtros que fazem sentido', () => {
@@ -80,18 +81,19 @@ describe('filtros do mapa (build 73)', () => {
     expect(mapView).toContain('formatMapDistance');
     expect(src('src/ui/index.template.html')).toContain('id="map-filters"');
     expect(src('src/ui/styles.css')).toContain('.map-filter.off');
-    const main = src('src/main.ts');
-    expect(main).toContain('buildMapMarkers');
-    expect(main).toContain('missionAlways: true');
+    const mapController = src('src/ui/gameMapController.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    expect(mapController).toContain('buildMapMarkers');
+    expect(renderer).toContain('missionAlways: true');
     // Comida só no Livre; parceiro e objetivo só na História.
-    expect(main).toContain("category: 'partner'");
-    expect(main).toContain('current: true');
+    expect(mapController).toContain("category: 'partner'");
+    expect(mapController).toContain('current: true');
   });
 
   test('versão build 73 / v1.31.0', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.33.0] - 2026-12-28');

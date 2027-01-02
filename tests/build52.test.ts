@@ -2,12 +2,13 @@
 // (cityKey "padrão:seed") é restaurada ao abrir e ao importar, e a cidade
 // é regenerada a partir dela (mesma seed = mesma cidade).
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { generateCity, PATTERNS } from '../src/world/generator';
 import { cityDataFor, ensureGeneratedCity, generatedCache, parseCityKey } from '../src/world/cityLoader';
 import { importSaveJson } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const GEN_SEED = 'brisa-42';
 
 describe('chave de cidade do save (build 52)', () => {
@@ -94,19 +95,19 @@ describe('ligação no menu e no main (build 52)', () => {
   });
 
   test('main regenera a cidade gerada salva ao abrir e ao importar', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('parseCityKey(save.data.livre.cityKey)');
-    expect(main).toContain('seed: savedCity?.seed');
-    expect(main).toContain('ensureGeneratedCity');
-    expect(main).toContain('menu.setManifest(savedCity.patternId, m)');
-    expect(main).toContain('seed === ALL_PATTERNS[patternId].officialSeed');
+    const menuController = src('src/ui/gameMenuController.ts');
+    expect(menuController).toContain('parseCityKey(options.save.data.livre.cityKey)');
+    expect(menuController).toContain('seed: savedCity?.seed');
+    expect(menuController).toContain('ensureGeneratedCityAsync');
+    expect(menuController).toContain('menu.setManifest(savedCity.patternId, manifest)');
+    expect(menuController).toContain('seed === ALL_PATTERNS[patternId].officialSeed');
     const loader = src('src/world/cityLoader.ts');
     expect(loader).toContain('export function parseCityKey');
     expect(loader).toContain('export function ensureGeneratedCity');
   });
 
   test('build 52 entra no build 63 e versão 1.27.0 no package e no version', () => {
-    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 109');
+    expect(src('src/core/version.ts')).toContain('BUILD_NUMBER = 110');
     expect(src('src/core/version.ts')).toContain("VERSION = '1.51.0'");
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('## [1.22.0]');

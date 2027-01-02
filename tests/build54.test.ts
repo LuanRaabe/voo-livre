@@ -1,12 +1,13 @@
 // Build 54: progresso por cidade no menu.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   Save, SAVE_STORAGE_KEY, StorageLike, cityProgressSummary, citiesWithProgress,
   defaultSaveData, type ModeSave,
 } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 class MemoryStorage implements StorageLike {
   items = new Map<string, string>();
@@ -97,7 +98,7 @@ describe('citiesWithProgress (build 54)', () => {
 
 describe('menu e main (build 54)', () => {
   const menu = src('src/ui/menu.ts');
-  const main = src('src/main.ts');
+  const menuController = src('src/ui/gameMenuController.ts');
 
   test('tela inicial tem a seção "Seu progresso"', () => {
     // Build 88: sem cabeçalho nem texto de vazio — chips compactos
@@ -129,7 +130,7 @@ describe('menu e main (build 54)', () => {
   });
 
   test('main passa o save atual ao menu', () => {
-    expect(main).toContain('() => save.data');
+    expect(menuController).toContain('() => options.save.data');
   });
 
   test('estilos do progresso no menu existem', () => {
@@ -145,7 +146,7 @@ describe('build 54', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');

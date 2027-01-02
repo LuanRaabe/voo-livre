@@ -4,12 +4,13 @@
 // entrar como marcadores filtráveis (world/mapFilters.ts, build 75):
 // o teste acompanha a API nova sem perder a intenção original.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { FOOD_COLOR, foodCssColor } from '../src/gameplay/food';
 import { minimapProject } from '../src/world/minimap';
 import { visibleMarkers, defaultMapFilters } from '../src/world/mapFilters';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('comida no mapa (build 67)', () => {
   test('a cor CSS da comida é a mesma do radar', () => {
@@ -20,11 +21,12 @@ describe('comida no mapa (build 67)', () => {
   });
 
   test('o radar aponta 5 comidas e o mapa usa a mesma lista do frame', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('food.nearest(flight.x, flight.z, CONFIG.foodRadarRange, 5)');
-    expect(main).toContain('buildMapMarkers(40)');
-    expect(main).toContain("category: 'food'");
-    expect(main).toContain("color: '#' + FOOD_COLOR[f.kind].toString(16).padStart(6, '0')");
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    const mapController = src('src/ui/gameMapController.ts');
+    expect(renderer).toContain('context.food.nearest(context.flight.x, context.flight.z, context.CONFIG.foodRadarRange, 5)');
+    expect(mapController).toContain('buildMapMarkers(40)');
+    expect(mapController).toContain("category: 'food'");
+    expect(mapController).toContain("color: '#' + options.foodColor[item.kind].toString(16).padStart(6, '0')");
   });
 
   test('no minimapa girado a comida à frente fica pra cima e a de trás pra baixo', () => {
@@ -53,7 +55,7 @@ describe('comida no mapa (build 67)', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.29.0] - 2026-12-28');

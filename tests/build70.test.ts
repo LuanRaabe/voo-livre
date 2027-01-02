@@ -2,13 +2,14 @@
 // limpo + textura assada, pousável), carta/envelope, Dona Cida e
 // neto nomeados e balão de fala.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, existsSync } from 'fs';
 import { STORY_POINTS, STORY_SPEECH } from '../src/gameplay/story';
 import { CORREIO, correioBoxes } from '../src/gameplay/storyAssets';
 import { ASSET_NAMES, ASSET_METRICS } from '../src/assets/glbAssets';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('assets da história (build 68)', () => {
   test('correio e carta são procedurais (zips 49/51), sem GLB no preload', () => {
@@ -59,12 +60,14 @@ describe('assets da história (build 68)', () => {
     expect(STORY_SPEECH.parceiro.name).toBe('Parceiro');
     expect(STORY_SPEECH.donaCida.text).toContain('neto');
     expect(STORY_SPEECH.neto.text).toContain('vó');
-    const main = src('src/main.ts');
-    expect(main).toContain('speechBubble.show');
-    expect(main).toContain('speechBubble.update(camera)');
-    expect(main).toContain('storyAssets.attachLegLetter(bird.group)');
-    expect(main).toContain('...correioBoxes(collision.terrainAt(CORREIO.x, CORREIO.z))');
-    expect(main).toContain('...farolBoxes(collision.terrainAt(FAROL.x, FAROL.z))'); // farol entra na build 75, platô na 79
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    const worldFrame = src('src/gameplay/gameWorldFrame.ts');
+    const session = src('src/gameplay/gameSession.ts');
+    expect(simulation).toContain('context.speechBubble.show');
+    expect(worldFrame).toContain('context.speechBubble.update(context.camera)');
+    expect(session).toContain('context.storyAssets.attachLegLetter(context.bird.group)');
+    expect(session).toContain('...context.correioBoxes(context.collision.terrainAt(context.CORREIO.x, context.CORREIO.z))');
+    expect(session).toContain('...context.farolBoxes(context.collision.terrainAt(context.FAROL.x, context.FAROL.z))'); // farol entra na build 75, platô na 79
     const bubble = src('src/ui/speechBubble.ts');
     expect(bubble).toContain('project(camera)');
     expect(src('src/ui/styles.css')).toContain('#speech-bubble');
@@ -73,7 +76,7 @@ describe('assets da história (build 68)', () => {
   test('versão build 68 / v1.30.0', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 68');
   });

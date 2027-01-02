@@ -1,6 +1,7 @@
 // Build 62: combo de acertos — acertar cocô em sequência (dentro de
 // 6 s) multiplica os pontos até 4×, com aviso "Combo xN" no HUD.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import {
   COMBO_MAX_MULTIPLIER, COMBO_WINDOW,
@@ -8,7 +9,7 @@ import {
   registerPoopHit, resetCombo,
 } from '../src/gameplay/combo';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('combo de acertos (build 62)', () => {
   test('o primeiro acerto vale 1× e abre a sequência', () => {
@@ -86,14 +87,17 @@ describe('combo de acertos (build 62)', () => {
 describe('código e versão (build 62)', () => {
   test('main.ts usa o combo no acerto e no HUD', () => {
     const main = src('src/main.ts');
+    const actions = src('src/gameplay/gameActions.ts');
+    const session = src('src/gameplay/gameSession.ts');
+    const renderer = src('src/gameplay/gameRenderer.ts');
     expect(main).toContain("from './gameplay/combo'");
     expect(main).toContain('let combo = createComboState();');
-    expect(main).toContain('const hit = registerPoopHit(combo, points, simTime);');
-    expect(main).toContain('score += hit.points;');
-    expect(main).toContain('hud.setCombo(comboLabel(combo, simTime));');
-    expect(main).toContain('Combo x${hit.multiplier}! +${hit.points} cocô no ${label}!');
+    expect(actions).toContain('context.registerPoopHit(context.combo, points, context.simTime)');
+    expect(actions).toContain('context.session.score += hit.points;');
+    expect(renderer).toContain('context.hud.setCombo(context.comboLabel(context.combo, context.simTime));');
+    expect(actions).toContain('Combo x${hit.multiplier}! +${hit.points} cocô no ${label}!');
     // O combo zera ao começar uma partida nova.
-    expect(main).toContain('combo = createComboState(); hud.setCombo(null);');
+    expect(session).toContain('context.combo = context.createComboState(); context.hud.setCombo(null);');
   });
 
   test('HUD tem o aviso de combo', () => {
@@ -107,7 +111,7 @@ describe('código e versão (build 62)', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.26.0] - 2026-12-28');

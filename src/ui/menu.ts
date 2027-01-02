@@ -74,7 +74,7 @@ export class Menu {
   // Build 101: o botão de controles do menu abre o modal de controles.
   onOpenControls: (() => void) | null = null;
   constructor(parent: HTMLElement, private onFly: (sel: MenuSelection) => void,
-              private onNewCity: (patternId: string) => CityManifest,
+              private onNewCity: (patternId: string) => CityManifest | Promise<CityManifest>,
               private onDebug: () => void = () => {},
               initial?: { mode?: GameMode; birdId?: string; patternId?: string; seed?: string; storyBirdId?: string },
               private onExportSave: () => void = () => {},
@@ -267,11 +267,31 @@ export class Menu {
       this.renderHomeProgress(); this.renderModeProgress(); this.applyModeToSelect();
       this.showSaveStatus('Save apagado. O jogo voltou ao começo.');
     });
-    (this.el.querySelector('#btn-new-city') as HTMLElement).addEventListener('click', () => {
-      const manifest = this.onNewCity(this.selection.patternId);
-      this.manifests[this.selection.patternId] = manifest;
-      this.selection.seed = manifest.seed; this.selection.generated = true;
-      this.renderCities();
+    (this.el.querySelector('#btn-new-city') as HTMLButtonElement).addEventListener('click', async () => {
+      const patternId = this.selection.patternId;
+      const button = this.el.querySelector('#btn-new-city') as HTMLButtonElement;
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      this.showSaveStatus('Gerando nova cidade…');
+      try {
+        const manifest = await this.onNewCity(patternId);
+        this.manifests[patternId] = manifest;
+        if (this.selection.patternId === patternId) {
+          this.selection.seed = manifest.seed;
+          this.selection.generated = true;
+          this.renderCities();
+        }
+        this.showSaveStatus('Nova cidade pronta.');
+      } catch (error) {
+        console.error('não foi possível gerar uma nova cidade', error);
+        this.showSaveStatus('Não foi possível gerar a cidade. Tente novamente.');
+      } finally {
+        const currentButton = this.el.querySelector('#btn-new-city') as HTMLButtonElement | null;
+        if (currentButton) {
+          currentButton.disabled = false;
+          currentButton.removeAttribute('aria-busy');
+        }
+      }
     });
   }
   // Escolhe o modo na tela inicial e abre a seleção dele. No

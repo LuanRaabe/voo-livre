@@ -2,11 +2,12 @@
 // Linha da praia derivada do manifest (uShoreZ), mar aberto e
 // chão base escalados, nuvens reciclando ao redor do jogador.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { shorelineZ, islandSeaRadius, wrapCloudCoord, CLOUD_BOX } from '../src/world/environment';
 import { generateCity } from '../src/world/generator';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
   test('Modo Livre é ilha: sem linha de praia, com raio de costa', () => {
@@ -46,13 +47,13 @@ describe('água, mar e nuvens pelo tamanho do mundo (build 65)', () => {
     // Longe do centro, enrola pra dentro da caixa do jogador.
     const wrapped = wrapCloudCoord(0, 5000);
     expect(Math.abs(wrapped - 5000)).toBeLessThanOrEqual(CLOUD_BOX / 2);
-    expect(src('src/main.ts')).toContain('clouds.update(envTime,');
+    expect(src('src/gameplay/gameRenderer.ts')).toContain('context.clouds.update(context.envTime,');
   });
 
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('Build 65 — água, mar e nuvens pelo tamanho do mundo');

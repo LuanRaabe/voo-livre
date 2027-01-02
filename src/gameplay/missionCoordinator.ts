@@ -16,24 +16,23 @@ export interface DeliveryPin {
 }
 
 export interface MissionUpdateInput {
-  dt: number;
   simTime: number;
   x: number;
   y: number;
   z: number;
   landed: boolean;
   isFreeMode: boolean;
-  onDeliveryPicked: () => void;
   onDeliveryPinChanged: (pin: DeliveryPin) => void;
 }
 
-export class MissionCoordinator implements GameSystem {
+export class MissionCoordinator implements GameSystem<MissionUpdateInput> {
   readonly name = 'missions';
   delivery: DeliveryMission | null = null;
   airRace: AirRaceSystem | null = null;
   collectibles: CollectibleSystem | null = null;
   nestSite: NestSite | null = null;
   deliveryPin: DeliveryPin | null = null;
+  private scene: any | null = null;
 
   constructor(private readonly events: EventBus) {}
 
@@ -43,7 +42,8 @@ export class MissionCoordinator implements GameSystem {
     spawnX: number,
     spawnZ: number,
   ): void {
-    this.dispose(scene);
+    this.dispose();
+    this.scene = scene;
     this.delivery = new DeliveryMission(collision);
     scene.add(this.delivery.group);
     this.airRace = new AirRaceSystem(collision);
@@ -54,27 +54,33 @@ export class MissionCoordinator implements GameSystem {
     scene.add(this.nestSite.group);
   }
 
-  dispose(scene: any): void {
+  dispose(): void {
+    const scene = this.scene;
     if (this.delivery) {
       this.delivery.clear();
-      scene.remove(this.delivery.group);
+      scene?.remove(this.delivery.group);
       this.delivery = null;
     }
     if (this.airRace) {
       this.airRace.stop();
-      scene.remove(this.airRace.group);
+      scene?.remove(this.airRace.group);
       this.airRace = null;
     }
     if (this.collectibles) {
       this.collectibles.clear();
-      scene.remove(this.collectibles.group);
+      scene?.remove(this.collectibles.group);
       this.collectibles = null;
     }
     if (this.nestSite) {
-      scene.remove(this.nestSite.group);
+      scene?.remove(this.nestSite.group);
       this.nestSite = null;
     }
     this.deliveryPin = null;
+    this.scene = null;
+  }
+
+  reset(): void {
+    this.dispose();
   }
 
   isRaceActive(): boolean {
@@ -93,16 +99,12 @@ export class MissionCoordinator implements GameSystem {
     return true;
   }
 
-  update(_dt: number, _simTime: number): void {
-    // Atualização completa feita via tick(input) com contexto espacial.
-  }
-
-  tick(input: MissionUpdateInput): void {
-    const { dt, simTime, x, y, z, landed, isFreeMode } = input;
+  update(dt: number, input: MissionUpdateInput): void {
+    const { simTime, x, y, z, landed, isFreeMode } = input;
     if (this.delivery && isFreeMode) {
       const dev = this.delivery.update(simTime, x, y, z);
       if (dev === 'picked') {
-        input.onDeliveryPicked();
+        this.events.emit('delivery:picked', { x, z });
       } else if (dev === 'delivered') {
         this.events.emit('delivery:completed', {
           count: this.delivery.completedCount,

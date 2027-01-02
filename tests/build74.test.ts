@@ -5,11 +5,12 @@
 // do bundle. O original saiu com referencias/; o pipeline que
 // o gerou continua no repo como histórico.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, existsSync } from 'fs';
 import { ASSET_METRICS, ASSET_NAMES } from '../src/assets/glbAssets';
 import { DEBUG_MODELS } from '../src/debug/catalog';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('pombo construído aposentado (build 92)', () => {
   test('fora do catálogo, do preload, das métricas e do disco', () => {

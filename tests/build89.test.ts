@@ -1,13 +1,14 @@
 // Build 89: as 7 animações novas do Procedural (bath/sing/poop/dive/
 // flare/bank/look) ligadas aos estados reais do jogo.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync, existsSync } from 'fs';
 import { playerPose, flightPose, makePose } from '../src/birds/animation';
 import { createIdleState, stepIdle } from '../src/birds/idle';
 import { BIRD_ANIMATION_DEFS, BirdAnimationDriver } from '../src/debug/birdAnimations';
 import { speciesById } from '../src/birds/species';
 
-const src = (p: string) => readFileSync(p, 'utf8');
+const src = (path: string) => readProjectSource(path);
 const flying = (over: Partial<Parameters<typeof playerPose>[0]> = {}) =>
   playerPose({
     mode: 'flying', flapping: false, bank: 0, flare: 0, crouch: 0,
@@ -107,9 +108,10 @@ describe('animações novas das aves (build 89)', () => {
   });
 
   test('jogador/parceiro/debug ligados aos estados reais', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('dive: diveAmount');
-    expect(main).toContain('poopAnimT = 0');
+    const renderer = src('src/gameplay/gameRenderer.ts');
+    const actions = src('src/gameplay/gameActions.ts');
+    expect(renderer).toContain('dive: context.diveAmount');
+    expect(actions).toContain('context.poopAnimT = 0');
     expect(src('src/gameplay/partner.ts')).toContain('diving');
     const ids = BIRD_ANIMATION_DEFS.map(a => a.id);
     for (const id of ['mergulho', 'curva', 'coco-voo', 'idle-canto',

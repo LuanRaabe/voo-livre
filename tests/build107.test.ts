@@ -1,14 +1,15 @@
 // Build 107 (v1.49.2): zip 37 do Luan — setas do alfinete/radar em SVG,
 // toast mais alto, entrega só em terra seca e props de rua na grade real.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { BUILD_NUMBER, VERSION } from '../src/core/version';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('versão (build 107)', () => {
   test('versão e build batem com package.json e CHANGELOG', () => {
-    expect(BUILD_NUMBER).toBe(109);
+    expect(BUILD_NUMBER).toBe(110);
     expect(VERSION).toBe('1.51.0');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     expect(src('CHANGELOG.md')).toContain('Build 107');
@@ -33,7 +34,7 @@ describe('setas e toast (build 107)', () => {
 
   test('HUD ainda esconde o placar no modo História', () => {
     expect(src('src/ui/hud.ts')).toContain('setStatsVisible(v: boolean)');
-    expect(src('src/main.ts')).toContain("hud.setStatsVisible(sel.mode !== 'historia');");
+    expect(src('src/gameplay/gameSession.ts')).toContain("context.hud.setStatsVisible(sel.mode !== 'historia');");
   });
 });
 

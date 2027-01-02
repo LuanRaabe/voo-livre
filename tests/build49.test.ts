@@ -1,6 +1,7 @@
 // Build 49: dicas por contexto, ciscar/minhoca, menu inicial,
 // cena de entrada + tutorial, pausa enxuta, ave 3D e copa livre.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { controlHint, menuControlsSummary, initialInputContext, actionLabel } from '../src/ui/controlHints';
 import { canPeckCell, rollWorm, peckPoseAmount, WORM_CHANCE } from '../src/gameplay/peck';
@@ -9,7 +10,7 @@ import { mapGamepad, padActive } from '../src/core/gamepad';
 import { propBoxesForChunk } from '../src/world/props';
 import type { ChunkData } from '../src/world/cityTypes';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 describe('dicas por contexto (build 49)', () => {
   test('cada aparelho ouve a própria língua', () => {
@@ -117,14 +118,17 @@ describe('menu inicial, cena, tutorial e pausa (build 49)', () => {
     expect(menu).toContain('bird-svg'); // reserva sem GLB
     expect(preview).toContain('createBirdModel'); // modelo real do jogo
     expect(preview).toContain('playerPose');
-    expect(src('src/main.ts')).toContain('birdPreview.update');
+    expect(src('src/gameplay/gameRenderer.ts')).toContain('context.birdPreview.update');
   });
   test('cena de entrada: primeira vez, de frente, pulável, depois tutorial', () => {
-    const main = src('src/main.ts');
-    expect(main).toContain('hasFlownOnce');
-    expect(main).toContain('intro.active = true');
-    expect(main).toContain('finishIntro');
-    expect(main).toContain('tutorial.start(input.device)');
+    const session = src('src/gameplay/gameSession.ts');
+    const actions = src('src/gameplay/gameActions.ts');
+    const input = src('src/gameplay/gameInput.ts');
+    expect(session).toContain('context.hasFlownOnce');
+    expect(session).toContain('context.intro.active = true');
+    expect(actions).toContain('finishIntro()');
+    expect(actions).toContain('context.tutorial.start(context.input.device)');
+    expect(input).toContain('actions.finishIntro()');
     expect(src('src/ui/index.template.html')).toContain('btn-skip-intro');
   });
   test('tutorial cobre todas as ações, uma por vez, na língua do aparelho', () => {

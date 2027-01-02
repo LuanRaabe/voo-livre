@@ -1,9 +1,10 @@
 // Build 53: recorde salvo ao pousar, pausar e fechar a aba.
 import { describe, expect, test } from 'bun:test';
+import { readProjectSource } from './source';
 import { readFileSync } from 'fs';
 import { Save, saveBestScore, SAVE_STORAGE_KEY, StorageLike } from '../src/core/save';
 
-const src = (f: string) => readFileSync(f, 'utf8');
+const src = (path: string) => readProjectSource(path);
 
 class MemoryStorage implements StorageLike {
   items = new Map<string, string>();
@@ -70,34 +71,37 @@ describe('ganchos no jogo (build 53)', () => {
 
   test('main usa saveBestScore pelo saveCurrentBest', () => {
     expect(src('src/core/save.ts')).toContain('export function saveBestScore');
-    expect(main).toContain('saveBestScore(save, score)');
+    expect(main).toContain('saveBestScore(save, session.score)');
     expect(main).toContain('function saveCurrentBest()');
   });
 
   test('pausa grava o recorde', () => {
-    const pause = main.slice(main.indexOf('function pauseGame()'), main.indexOf('function resumeGame()'));
-    expect(pause).toContain('saveCurrentBest()');
+    const pause = src('src/ui/gamePauseController.ts');
+    expect(pause).toContain('options.saveCurrentBest()');
   });
 
   test('pouso no chão/telhado/poleiro/água grava o recorde depois do +5', () => {
-    const land = main.slice(main.indexOf("if (contact === 'land')"), main.indexOf('Mundo miúdo dinâmico'));
-    const plus = land.indexOf('score += 5;');
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    const land = simulation.slice(simulation.indexOf("if (contact === 'land')"), simulation.indexOf('Mundo miúdo dinâmico'));
+    const plus = land.indexOf('context.session.score += 5;');
     expect(plus).toBeGreaterThan(-1);
-    expect(land.indexOf('saveCurrentBest()', plus)).toBeGreaterThan(plus);
+    expect(land.indexOf('context.saveCurrentBest()', plus)).toBeGreaterThan(plus);
   });
 
   test('pouso no teto do carro grava o recorde depois do +5', () => {
     // Zip 43-45: a carona emite 'car:landed' no EventBus; o handler
     // soma os pontos, dá o toast e grava o recorde.
-    expect(main).toContain('carRide.attach(b)');
-    expect(main).toContain("gameEvents.emit('car:landed', { carId: b.id, points: 5 })");
-    const handlerStart = main.indexOf("gameEvents.on('car:landed'");
+    const simulation = src('src/gameplay/gameSimulation.ts');
+    const progression = src('src/gameplay/gameProgression.ts');
+    expect(simulation).toContain('context.carRide.attach(b)');
+    expect(simulation).toContain("context.gameEvents.emit('car:landed', { carId: b.id, points: 5 })");
+    const handlerStart = progression.indexOf("options.events.on('car:landed'");
     expect(handlerStart).toBeGreaterThan(-1);
-    const handler = main.slice(handlerStart, main.indexOf('});', handlerStart));
-    expect(handler).toContain('score += points');
+    const handler = progression.slice(handlerStart, progression.indexOf('});', handlerStart));
+    expect(handler).toContain('options.session.score += points');
     expect(handler).toContain('Carona no teto do carro');
-    expect(handler).toContain('saveCurrentBest()');
-    expect(handler.indexOf('saveCurrentBest()')).toBeGreaterThan(handler.indexOf('score += points'));
+    expect(handler).toContain('options.saveCurrentBest()');
+    expect(handler.indexOf('options.saveCurrentBest()')).toBeGreaterThan(handler.indexOf('options.session.score += points'));
   });
 
   test('fechar a aba, trocar de aba e sair pelo histórico gravam o recorde', () => {
@@ -113,7 +117,7 @@ describe('build 53', () => {
   test('versão e build batem com o CHANGELOG', () => {
     const version = src('src/core/version.ts');
     expect(version).toContain("VERSION = '1.51.0'");
-    expect(version).toContain('BUILD_NUMBER = 109');
+    expect(version).toContain('BUILD_NUMBER = 110');
     expect(JSON.parse(src('package.json')).version).toBe('1.51.0');
     const changelog = src('CHANGELOG.md');
     expect(changelog).toContain('## [1.22.0] - 2026-12-27');

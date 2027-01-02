@@ -327,13 +327,16 @@ export function createCatProcedural(
     headPivot.add(eg);
   });
 
-  // 3) Flexible 4-segment tapered tabby tail
+  // 3) Cauda listrada contínua e lisa (4 segmentos sem degraus)
+  const matTailSmooth = new THREE.MeshStandardMaterial({
+    vertexColors: true, flatShading: false, roughness: 0.86,
+  });
   const tailSegs: any[] = [];
   const tailSpecs = [
-    { rFront: 0.056, rBack: 0.048, len: 0.21, yOff: 0.04, zOff: -0.36, basePitch: 0.28, color: '#e88b3a' },
-    { rFront: 0.048, rBack: 0.042, len: 0.20, yOff: 0.01, zOff: -0.19, basePitch: 0.26, color: '#b95a18' },
-    { rFront: 0.042, rBack: 0.035, len: 0.19, yOff: 0.01, zOff: -0.18, basePitch: 0.24, color: '#e88b3a' },
-    { rFront: 0.035, rBack: 0.024, len: 0.18, yOff: 0.008, zOff: -0.17, basePitch: 0.20, color: '#b95a18' }
+    { rFront: 0.055, rBack: 0.048, len: 0.21, yOff: 0.04, zOff: -0.355, basePitch: 0.28, color: '#e88b3a' },
+    { rFront: 0.048, rBack: 0.042, len: 0.20, yOff: 0.0,  zOff: -0.195, basePitch: 0.26, color: '#b95a18' },
+    { rFront: 0.042, rBack: 0.035, len: 0.19, yOff: 0.0,  zOff: -0.186, basePitch: 0.24, color: '#e88b3a' },
+    { rFront: 0.035, rBack: 0.024, len: 0.18, yOff: 0.0,  zOff: -0.176, basePitch: 0.20, color: '#b95a18' }
   ];
   let parentTail = bodyPivot;
   tailSpecs.forEach((sp) => {
@@ -342,13 +345,13 @@ export function createCatProcedural(
     piv.rotation.x = sp.basePitch;
     parentTail.add(piv);
 
-    const cap = new THREE.Mesh(solidGeo(new THREE.IcosahedronGeometry(sp.rFront * 0.96, 1), sp.color, 0.02), matVSoft);
+    const cap = new THREE.Mesh(solidGeo(new THREE.SphereGeometry(sp.rFront, 12, 10), sp.color, 0.008), matTailSmooth);
     piv.add(cap);
 
-    const g = new THREE.CylinderGeometry(sp.rBack, sp.rFront, sp.len, 7, 1);
+    const g = new THREE.CylinderGeometry(sp.rBack, sp.rFront, sp.len, 16, 1);
     g.rotateX(Math.PI / 2);
-    g.translate(0, 0, -sp.len / 2 + 0.015);
-    const mesh = new THREE.Mesh(solidGeo(g, sp.color, 0.025), matVSoft);
+    g.translate(0, 0, -sp.len / 2);
+    const mesh = new THREE.Mesh(solidGeo(g, sp.color, 0.01), matTailSmooth);
     mesh.castShadow = true;
     piv.add(mesh);
 
@@ -356,7 +359,7 @@ export function createCatProcedural(
     tailSegs.push(piv);
     parentTail = piv;
   });
-  const tipCap = new THREE.Mesh(solidGeo(new THREE.IcosahedronGeometry(0.026, 1), '#b95a18', 0.02), matVSoft);
+  const tipCap = new THREE.Mesh(solidGeo(new THREE.SphereGeometry(0.024, 12, 10), '#b95a18', 0.008), matTailSmooth);
   tipCap.position.set(0, 0, -0.175);
   parentTail.add(tipCap);
 

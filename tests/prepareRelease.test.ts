@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { nextSemver, prepareReleaseFiles, replacePinnedTestVersion } from '../tools/prepareRelease';
 
 const changelog = `# Changelog
@@ -13,6 +12,19 @@ Build changes.
 Previous release.
 
 [Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.50.0...HEAD
+`;
+
+const currentChangelog = `# Changelog
+
+## [Não publicado]
+
+**Build 110 — Worker efetivo e arquitetura alinhada.**
+
+## [1.51.0] - 2026-01-01
+
+Fase 5 concluída.
+
+[Não publicado]: https://github.com/LuanRaabe/voo-livre/compare/v1.41.0...HEAD
 `;
 
 describe('release preparation', () => {
@@ -47,11 +59,11 @@ describe('release preparation', () => {
       .toBe("VERSION = '1.52.0';");
   });
 
-  test('can prepare the current changelog from the latest published tag', () => {
+  test('prepares a changelog fixture with unreleased notes from the latest published tag', () => {
     const prepared = prepareReleaseFiles(
-      readFileSync('package.json', 'utf8'),
-      readFileSync('src/core/version.ts', 'utf8'),
-      readFileSync('CHANGELOG.md', 'utf8'),
+      '{"name":"voo-livre","version":"1.51.0"}\n',
+      "export const VERSION = '1.51.0';\nexport const BUILD_NUMBER = 110;\n",
+      currentChangelog,
       'minor',
       '2026-03-20',
       '1.28.0',
@@ -59,6 +71,8 @@ describe('release preparation', () => {
 
     expect(prepared.nextVersion).toBe('1.52.0');
     expect(prepared.changelogContent).toContain('Build 110');
+    expect(prepared.changelogContent).toContain('## [1.52.0] - 2026-03-20');
     expect(prepared.changelogContent).toContain('compare/v1.28.0...v1.52.0');
+    expect(prepared.changelogContent).toContain('## [Não publicado]\n\n## [1.52.0]');
   });
 });
